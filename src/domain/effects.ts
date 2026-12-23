@@ -14,6 +14,7 @@ interface ResumeContext {
     | "Usage limit"
     | "Network failure"
     | "No changes"
+    | "Planned changes not made"
     | "Gate checks failed"
     | "Gate step refused"
     | "Protected paths changed after the commit"
@@ -28,6 +29,7 @@ interface ResumeContext {
     | "usage_limit"
     | "network_failure"
     | "no_changes"
+    | "planned_no_changes"
     | "gates_exhausted"
     | "gate_refused"
     | "protected_paths_changed"
@@ -51,6 +53,8 @@ interface ResumeContext {
   readonly protectedChanges?: readonly ProtectedChange[] | undefined;
   /** The last fix transcript of the phase, or null when none was made; set for kind `gates_exhausted`. */
   readonly lastFixTranscript?: string | null | undefined;
+  /** The phase's planned file changes it did not make; set for kind `planned_no_changes`. */
+  readonly plannedFiles?: readonly string[] | undefined;
 }
 
 export interface GateRefusal {

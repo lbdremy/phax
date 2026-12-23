@@ -247,6 +247,14 @@ function refusalMessageForRunState(shortName: string, runState: RunStatus["state
   }
 }
 
+/** The refusal of a failed run whose one failed phase is known: reset it, then resume. */
+function failedPhaseRefusal(shortName: string, phaseId: string): string {
+  return [
+    `run \`${shortName}\` failed and cannot be resumed`,
+    `help: run \`phax reset-phase ${shortName} ${phaseId} --yes\`, then \`phax resume ${shortName} --yes\``,
+  ].join("\n");
+}
+
 export function canResume(state: PhaxState): boolean {
   const disposition = interpret(state, {
     type: "RunResumeRequested",
@@ -324,9 +332,14 @@ export function inspectResumeFromInfo(
   });
 
   if (disposition.kind !== "Handled" && disposition.kind !== "Ignored") {
+    const failedPhases = info.phaseStatuses.filter((status) => status.state === "failed");
+    const failedPhase = failedPhases.length === 1 ? failedPhases[0] : undefined;
     return Result.fail({
       reason: state.run as ResumeRefusalReason,
-      message: refusalMessageForRunState(shortName, state.run as RunStatus["state"]),
+      message:
+        state.run === "failed" && failedPhase !== undefined
+          ? failedPhaseRefusal(shortName, failedPhase.phaseId)
+          : refusalMessageForRunState(shortName, state.run as RunStatus["state"]),
     });
   }
 

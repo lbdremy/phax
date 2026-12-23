@@ -302,6 +302,22 @@ export class PhaseHadNoChangesError extends Data.TaggedError("PhaseHadNoChangesE
   runPath: string;
 }> {}
 
+/**
+ * A phase whose plan lists planned file changes left its worktree clean: the
+ * phase and the run failed (never a pause), and the recovery is
+ * `phax reset-phase` then `phax resume`. Exits 1. `plannedFiles` holds the
+ * files to create then to edit, in plan order.
+ */
+export class PhaseMadeNoPlannedChangesError extends Data.TaggedError(
+  "PhaseMadeNoPlannedChangesError",
+)<{
+  message: string;
+  phaseId: string;
+  plannedFiles: readonly string[];
+  worktreePath: string;
+  runPath: string;
+}> {}
+
 export class HandoffPausedError extends Data.TaggedError("HandoffPausedError")<{
   message: string;
   phaseId: string;

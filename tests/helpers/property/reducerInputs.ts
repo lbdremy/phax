@@ -325,6 +325,16 @@ export const EVENT_GENERATORS: {
     "PhaseHadNoChanges",
     fc.record({ phaseId, worktreePath, sessionId, reason: text }),
   ),
+  PhaseMadeNoPlannedChanges: event(
+    "PhaseMadeNoPlannedChanges",
+    fc.record({
+      phaseId,
+      worktreePath,
+      sessionId,
+      plannedFiles: fc.array(text, { minLength: 1, maxLength: 3 }),
+      reason: text,
+    }),
+  ),
   ArtifactCompletionFailed: event(
     "ArtifactCompletionFailed",
     fc.record({ phaseId, worktreePath, reason: text }),

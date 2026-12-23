@@ -184,6 +184,16 @@ const sampleEvents: { readonly [K in PhaxEventType]: PhaxEvent & { type: K } } =
     sessionId,
     reason: "Phase phase-01 produced no changes",
   },
+  PhaseMadeNoPlannedChanges: {
+    ...base,
+    type: "PhaseMadeNoPlannedChanges",
+    phase: phaseId,
+    phaseId,
+    worktreePath,
+    sessionId,
+    plannedFiles: ["src/b.ts", "src/a.ts"],
+    reason: "phase `phase-01` planned file changes and made none",
+  },
   ArtifactCompletionFailed: {
     ...base,
     type: "ArtifactCompletionFailed",
@@ -1217,6 +1227,85 @@ describe("interpret — no-changes handling", () => {
   it("interrupted × PhaseHadNoChanges is Stale", () => {
     const d = interpret(representativeState.interrupted, sampleEvents.PhaseHadNoChanges);
     expect(d.kind).toBe("Stale");
+  });
+});
+
+describe("interpret — planned no-changes handling", () => {
+  const passed: PhaxState = { run: "running", phase: { state: "passed" } };
+
+  it("running + phase=passed × PhaseMadeNoPlannedChanges → failed run, failed phase, planned_no_changes instructions", () => {
+    const d = interpret(passed, sampleEvents.PhaseMadeNoPlannedChanges);
+
+    expect(d).toEqual({
+      kind: "Handled",
+      nextState: {
+        run: "failed",
+        cause: "phase `phase-01` planned file changes and made none",
+      },
+      effects: [
+        {
+          type: "PersistState",
+          patch: {
+            run: {
+              stoppedReason: "planned_no_changes",
+              lastError: "phase `phase-01` planned file changes and made none",
+            },
+            phase: { state: "failed" },
+          },
+        },
+        {
+          type: "WriteResumeInstructions",
+          ctx: {
+            reason: "Planned changes not made",
+            kind: "planned_no_changes",
+            phaseId: "phase-01",
+            worktreePath: "/tmp/wt",
+            sessionId: "session-1",
+            plannedFiles: ["src/b.ts", "src/a.ts"],
+          },
+        },
+        {
+          type: "EmitTrace",
+          name: "phase.planned_no_changes.detected",
+          status: "failed",
+          boundary: "commit",
+          details: { phaseId: "phase-01", plannedFiles: ["src/b.ts", "src/a.ts"] },
+        },
+      ],
+    });
+  });
+
+  it("never marks the phase skipped and offers no resume", () => {
+    const d = interpret(passed, sampleEvents.PhaseMadeNoPlannedChanges);
+    if (d.kind !== "Handled") throw new Error("expected Handled");
+    expect(JSON.stringify(d)).not.toContain("skipped");
+    expect(d.effects.some((e) => e.type === "EmitTrace" && e.name === "resume.available")).toBe(
+      false,
+    );
+  });
+
+  it("takes PhaseHadNoChanges's disposition kind in every other run state and phase state", () => {
+    const states: readonly PhaxState[] = [
+      ...runStateNames.map((r) => representativeState[r]),
+      { run: "running", phase: { state: "committed", hash: "abc" } },
+      { run: "running", phase: { state: "gates_failed", attempt: 1 } },
+      { run: "interrupted", phase: { state: "passed" } },
+      { run: "rate_limited", phase: { state: "passed" } },
+    ];
+    for (const state of states) {
+      expect(
+        interpret(state, sampleEvents.PhaseMadeNoPlannedChanges).kind,
+        JSON.stringify(state),
+      ).toBe(interpret(state, sampleEvents.PhaseHadNoChanges).kind);
+    }
+  });
+
+  it("mirrors PhaseHadNoChanges in every row of the disposition matrix", () => {
+    for (const r of runStateNames) {
+      expect(phaxDispositionMatrix[r].PhaseMadeNoPlannedChanges, r).toBe(
+        phaxDispositionMatrix[r].PhaseHadNoChanges,
+      );
+    }
   });
 });
 

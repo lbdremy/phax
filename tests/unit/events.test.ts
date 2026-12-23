@@ -180,6 +180,16 @@ const samples = {
     sessionId,
     reason: "empty diff",
   },
+  PhaseMadeNoPlannedChanges: {
+    ...base,
+    type: "PhaseMadeNoPlannedChanges",
+    phase: phaseId,
+    phaseId,
+    worktreePath,
+    sessionId,
+    plannedFiles: ["src/a.ts"],
+    reason: "planned file changes and made none",
+  },
   ArtifactCompletionFailed: {
     ...base,
     type: "ArtifactCompletionFailed",
@@ -328,6 +338,8 @@ function visit(event: PhaxEvent): string {
     case "PhaseHadNoChanges":
     case "ArtifactCompletionFailed":
       return `${event.type}:${event.phaseId}:${event.reason}`;
+    case "PhaseMadeNoPlannedChanges":
+      return `${event.type}:${event.phaseId}:${event.plannedFiles.join(",")}:${event.reason}`;
     case "PhaseResetRequested":
       return `${event.type}:${event.phaseId}`;
     case "RateLimitDetected":

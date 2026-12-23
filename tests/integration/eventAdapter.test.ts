@@ -6,6 +6,7 @@ import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import {
   AgentInvocationError,
   PhaseHadNoChangesError,
+  PhaseMadeNoPlannedChangesError,
   RateLimitError,
 } from "../../src/domain/errors.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
@@ -321,6 +322,10 @@ describe("adaptCommit", () => {
       title: "Phase 01",
       model: "claude-sonnet-4-6",
       effort: "low",
+      // No planned file changes: a clean worktree is the resumable no-changes pause.
+      plannedFilesToCreate: [],
+      plannedFilesToEdit: [],
+      optionalFilesToEdit: [],
       commit: { subject: "feat: phase-01", body: "Phase 01 work" },
     } as never,
     worktreePath,
@@ -406,6 +411,56 @@ describe("adaptCommit", () => {
     const resumeInstructions = fakeFs.impl.getFile(`${runPath}/resume-instructions.md`);
     expect(resumeInstructions).toBeTruthy();
     expect(resumeInstructions).toContain("No changes");
+  });
+
+  it("no changes with planned file changes → throws PhaseMadeNoPlannedChangesError and fails the run and the phase", async () => {
+    const fakeGit = makeFakeGit();
+    const fakeShell = makeFakeShell();
+    const fakeFs = makeFakeFileSystem();
+
+    fakeGit.impl.enqueueWorktreeIsClean(worktreePath, true);
+    fakeFs.impl.setFile(`${phaseFolderPath}/status.json`, phaseStatusSeed);
+    fakeFs.impl.setFile(`${runPath}/run-status.json`, runStatusSeed);
+
+    const layer = Layer.mergeAll(
+      fakeGit.layer,
+      fakeShell.layer,
+      fakeFs.layer,
+      NoopSystemTelemetryLayer,
+    );
+    const planned: CommitPhaseOptions = {
+      ...commitOpts,
+      phase: {
+        ...commitOpts.phase,
+        plannedFilesToCreate: ["src/b.ts", "src/a.ts"],
+        plannedFilesToEdit: ["src/a.ts", "src/c.ts"],
+        optionalFilesToEdit: ["src/d.ts"],
+      },
+    };
+
+    const result = await Effect.runPromise(
+      Effect.result(adaptCommit(planned, base).pipe(Effect.provide(layer))),
+    );
+
+    if (Result.isSuccess(result)) throw new Error("expected the commit to fail");
+    expect(result.failure).toBeInstanceOf(PhaseMadeNoPlannedChangesError);
+    // Files to create, then to edit, deduplicated in plan order; never the optional ones.
+    expect(result.failure).toMatchObject({
+      phaseId: "phase-01",
+      plannedFiles: ["src/b.ts", "src/a.ts", "src/c.ts"],
+    });
+
+    const runStatus: unknown = JSON.parse(fakeFs.impl.getFile(`${runPath}/run-status.json`) ?? "");
+    expect(runStatus).toMatchObject({ state: "failed", stoppedReason: "planned_no_changes" });
+    const phaseStatus: unknown = JSON.parse(
+      fakeFs.impl.getFile(`${phaseFolderPath}/status.json`) ?? "",
+    );
+    expect(phaseStatus).toMatchObject({ state: "failed" });
+
+    const resumeInstructions = fakeFs.impl.getFile(`${runPath}/resume-instructions.md`);
+    expect(resumeInstructions).toContain("planned file changes and made none");
+    expect(resumeInstructions).toContain("src/c.ts");
+    expect(resumeInstructions).not.toContain("src/d.ts");
   });
 });
 

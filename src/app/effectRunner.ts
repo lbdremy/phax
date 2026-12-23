@@ -329,6 +329,7 @@ export function run(
           failedStep: cmd.ctx.failedStep,
           protectedChanges: cmd.ctx.protectedChanges,
           lastFixTranscript: cmd.ctx.lastFixTranscript,
+          plannedFiles: cmd.ctx.plannedFiles,
           protectedRestore: yield* protectedRestoreFor(ctx, cmd),
           now: new Date(),
           platform,

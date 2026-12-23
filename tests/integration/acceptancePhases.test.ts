@@ -14,7 +14,7 @@ import {
   GateAttemptsExhaustedError,
   AcceptanceCommitMissingError,
   GateStepRefusedError,
-  PhaseHadNoChangesError,
+  PhaseMadeNoPlannedChangesError,
 } from "../../src/domain/errors.js";
 import { exitCodeForError } from "../../src/cli/commands/runLayers.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
@@ -792,8 +792,22 @@ describe("acceptance phases in a run", () => {
 
     const first = await h.execute();
 
-    if (Result.isSuccess(first)) throw new Error("expected the run to pause");
-    expect(first.failure).toBeInstanceOf(PhaseHadNoChangesError);
+    // An oracle phase always plans its test files, so a clean one now fails the
+    // run. A skipped oracle phase is what an earlier phax left: seed it so.
+    if (Result.isSuccess(first)) throw new Error("expected the run to fail");
+    expect(first.failure).toBeInstanceOf(PhaseMadeNoPlannedChangesError);
+    await writeFile(
+      join(h.runPath, "phase-02", "status.json"),
+      JSON.stringify({ ...(await h.readJson("phase-02", "status.json")), state: "skipped" }),
+    );
+    await writeFile(
+      join(h.runPath, "run-status.json"),
+      JSON.stringify({
+        ...(await h.readJson("run-status.json")),
+        state: "interrupted",
+        stoppedReason: "no_changes",
+      }),
+    );
     const phase02 = await h.readJson("phase-02", "status.json");
     expect(phase02).toMatchObject({ state: "skipped" });
     expect(phase02["commitHash"]).toBeUndefined();

@@ -365,6 +365,32 @@ describe("inspectResume", () => {
     expect(result.failure.message).toContain("phax reset-phase test-run");
   });
 
+  it("names the failed phase's reset, then the resume, when one phase failed", async () => {
+    writeFileSync(
+      join(runPath, "run-status.json"),
+      JSON.stringify(
+        makeRunStatus("failed", {
+          stoppedReason: "planned_no_changes",
+          lastError: "phase `phase-01` planned file changes and made none",
+        }),
+      ),
+    );
+    writeFileSync(
+      join(runPath, "phase-01", "status.json"),
+      JSON.stringify(makePhaseStatus("failed")),
+    );
+
+    const result = await inspectResumeOnDisk("test-project", shortName, stateRoot);
+
+    if (Result.isSuccess(result)) throw new Error("expected refusal");
+    expect(result.failure.message).toBe(
+      [
+        "run `test-run` failed and cannot be resumed",
+        "help: run `phax reset-phase test-run phase-01 --yes`, then `phax resume test-run --yes`",
+      ].join("\n"),
+    );
+  });
+
   it("refuses runs in review_open state with reason=review_open", async () => {
     writeFileSync(join(runPath, "run-status.json"), JSON.stringify(makeRunStatus("review_open")));
     writeFileSync(

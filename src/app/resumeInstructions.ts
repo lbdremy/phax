@@ -40,6 +40,8 @@ export interface ResumeInstructionsInput {
    *  gate pause, the phase commit after a handoff pause. Undefined when the
    *  phase's status.json could not be read. */
   readonly protectedRestore?: ProtectedRestore | undefined;
+  /** The phase's planned file changes it did not make (kind `planned_no_changes`). */
+  readonly plannedFiles?: readonly string[] | undefined;
   /** Current wall time — injected so the builder stays pure/testable. */
   readonly now: Date;
   /** Host platform — injected so the builder stays pure/testable. */
@@ -549,6 +551,45 @@ function buildArtifactCompletionFailedInstructions(input: ResumeInstructionsInpu
   return lines.join("\n");
 }
 
+/**
+ * A phase that planned file changes and made none: the run failed, so the
+ * steps reset the phase and resume the run at it, never the next phase.
+ */
+function buildPlannedNoChangesInstructions(input: ResumeInstructionsInput): string {
+  const phaseId = input.phaseId ?? "(unknown)";
+  const plannedFiles = input.plannedFiles ?? [];
+  const wn = buildWhatsNext(
+    {
+      kind: "phase_planned_no_changes",
+      shortName: input.shortName,
+      phaseId,
+      plannedFiles,
+    },
+    input.now,
+  );
+  const lines: string[] = [
+    `# Resume Instructions: ${input.shortName}`,
+    "",
+    `This run failed, because phase \`${phaseId}\` planned file changes and made none:`,
+    "its worktree was clean after the agent finished. The phase is not skipped.",
+    wn.headline,
+    "",
+    "## Why it stopped",
+    "",
+    `- **Reason:** ${input.reason}`,
+    `- **Current phase:** ${phaseId}`,
+    `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
+    `- **Claude session:** ${input.sessionId ?? "(not captured)"}`,
+    "",
+    "## Planned file changes",
+    "",
+    ...plannedFiles.map((path) => `- \`${path}\``),
+    "",
+    ...stepsToMarkdown(wn.steps),
+  ];
+  return lines.join("\n");
+}
+
 function buildAwaitingReviewInstructions(input: ResumeInstructionsInput): string {
   const phaseId = input.phaseId ?? "(unknown)";
   const lines: string[] = [
@@ -618,6 +659,9 @@ export function buildResumeInstructions(input: ResumeInstructionsInput): string 
   }
   if (input.kind === "stop_record_refused") {
     return buildStopRecordRefusedInstructions(input);
+  }
+  if (input.kind === "planned_no_changes") {
+    return buildPlannedNoChangesInstructions(input);
   }
   return buildRateLimitInstructions(input);
 }

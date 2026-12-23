@@ -18,6 +18,7 @@ import {
   GateStepRefusedError,
   LockConflictError as DomainLockConflictError,
   PhaseHadNoChangesError,
+  PhaseMadeNoPlannedChangesError,
   RateLimitError,
   type StopCloseRefusedError,
   type StopReport,
@@ -708,6 +709,52 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
     });
   }
   return null;
+}
+
+/** How many planned files the failure's `planned:` line names before it counts the rest. */
+const PLANNED_FILES_SHOWN = 2;
+
+/**
+ * The lines of a run failed because a phase planned file changes and made
+ * none: the failure, the first planned files with a count of the rest, then
+ * the reset-then-resume recovery, and where the resume instructions are.
+ */
+function plannedNoChangeLines(
+  err: PhaseMadeNoPlannedChangesError,
+  ctx: Pick<PauseContext, "qualifiedName" | "shortName" | "runFolder">,
+): ReadonlyArray<string> {
+  const shown = err.plannedFiles.slice(0, PLANNED_FILES_SHOWN);
+  const more = err.plannedFiles.length - shown.length;
+  return [
+    `run \`${ctx.qualifiedName}\` failed, because phase \`${err.phaseId}\` planned file changes and made none`,
+    `  planned: ${shown.join(", ")}${more > 0 ? ` (${more} more)` : ""}`,
+    renderWhatsNext(
+      buildWhatsNext(
+        {
+          kind: "phase_planned_no_changes",
+          shortName: ctx.shortName,
+          phaseId: err.phaseId,
+          plannedFiles: err.plannedFiles,
+        },
+        new Date(),
+      ),
+    ),
+    `See ${join(ctx.runFolder, "resume-instructions.md")} for details.`,
+  ];
+}
+
+/**
+ * The error of a run failed because a phase planned file changes and made
+ * none, with its lines and the warnings that ride on it (exit 1), or null for
+ * any other failure.
+ */
+export function plannedNoChangeFailure(
+  err: unknown,
+  ctx: Pick<PauseContext, "qualifiedName" | "shortName" | "runFolder">,
+  followUps: ReadonlyArray<string>,
+): RunCommandError | null {
+  if (!(err instanceof PhaseMadeNoPlannedChangesError)) return null;
+  return runError(exitCodeForError(err), [...plannedNoChangeLines(err, ctx), ...followUps]);
 }
 
 /** A refused close of a stop, on resume: the stop stays awaiting review, with the retry. */

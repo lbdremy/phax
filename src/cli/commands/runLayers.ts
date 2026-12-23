@@ -55,6 +55,7 @@ import {
   LockConflictError,
   ModelPreflightError,
   PhaseHadNoChangesError,
+  PhaseMadeNoPlannedChangesError,
   PlanNotApprovedError,
   HoldPreflightError,
   InteractivePreflightError,
@@ -290,6 +291,9 @@ export function exitCodeForError(err: unknown): number {
   if (err instanceof LockConflictError) return 7;
   if (err instanceof RateLimitError || err instanceof UsageLimitError) return 8;
   if (err instanceof PhaseHadNoChangesError) return 9;
+  // A phase that planned file changes and made none failed the run: the
+  // generic failure, never the resumable no-changes pause's 9.
+  if (err instanceof PhaseMadeNoPlannedChangesError) return 1;
   if (err instanceof RegistryCorruptionError) return 10;
   if (
     err instanceof SecurityEnforcementError ||

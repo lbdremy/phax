@@ -365,7 +365,7 @@ describe("a phase that planned file changes and made none", () => {
   });
 
   // ac-planned-no-change-fails
-  it.fails("fails the run and the phase, with an exit code other than 0 and 9", async () => {
+  it("fails the run and the phase, with an exit code other than 0 and 9", async () => {
     const f = await seed(stateRoot, rawPlanOf([], ["src/a.ts"]), "absent");
     const { layers } = cleanLayers(f);
 
@@ -378,7 +378,7 @@ describe("a phase that planned file changes and made none", () => {
   });
 
   // ac-planned-no-change-commit-only
-  it.fails("fails the same way on the commit-only resume path", async () => {
+  it("fails the same way on the commit-only resume path", async () => {
     const f = await seed(stateRoot, rawPlanOf([], ["src/a.ts"]), "passed");
     const { layers } = cleanLayers(f);
 
@@ -389,7 +389,7 @@ describe("a phase that planned file changes and made none", () => {
   });
 
   // ac-planned-no-change-message
-  it.fails("names the phase, its planned files, then reset-phase before resume", async () => {
+  it("names the phase, its planned files, then reset-phase before resume", async () => {
     const f = await seed(stateRoot, rawPlanOf(["src/b.ts"], ["src/a.ts"]), "absent");
     const { layers } = cleanLayers(f);
 
@@ -409,7 +409,7 @@ describe("a phase that planned file changes and made none", () => {
   });
 
   // ac-resume-refuses-failed
-  it.fails("refuses to resume the failed run, naming reset-phase", async () => {
+  it("refuses to resume the failed run, naming reset-phase", async () => {
     const f = await seed(stateRoot, rawPlanOf([], ["src/a.ts"]), "absent");
     const first = cleanLayers(f);
     failureOf(await resume(f, await resumeIndex(f), first.layers));
@@ -427,7 +427,7 @@ describe("a phase that planned file changes and made none", () => {
   });
 
   // ac-reset-failed-then-resume
-  it.fails("reset-phase then resume starts a fresh turn of the failed phase", async () => {
+  it("reset-phase then resume starts a fresh turn of the failed phase", async () => {
     const f = await seed(stateRoot, rawPlanOf([], ["src/a.ts"]), "absent");
     const first = cleanLayers(f);
     failureOf(await resume(f, await resumeIndex(f), first.layers));
