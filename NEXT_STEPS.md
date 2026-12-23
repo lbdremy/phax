@@ -295,10 +295,23 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         refresh confirms a Claude entry by real calls (record §1).
       - The sample plan headers in `docs/interactive-phases.md` and `docs/acceptance-phases.md`
         still name `claude-sonnet-5-5`, which now draws a lint warning when copied.
-- [ ] **`run-robustness`** — `docs/briefs/run-robustness.md`: a blocked phase fails instead of
-      being skipped and `reset-phase` takes a skipped phase, `plans lint` warns about commands named
-      only in instructions and about planned edits of protected paths, `approve` refuses lint errors,
-      phax's `.gitignore` line, a worktree left dirty after the commit, `sed -i -E` backups.
+- [x] **`run-robustness`** — merged 2026-12-23 (#349; briefs archived). A phase that planned
+      changes and made none fails instead of being skipped, `reset-phase` takes a skipped phase, a
+      cleanup refused on a dirty worktree names the paths and how to restore them, the phase prompt
+      forbids `sed -i` backups, `plans lint` warns about commands named only in instructions and
+      about planned edits of protected paths, and `approve` refuses a plan with plan-intrinsic lint
+      errors. phax's `.gitignore` line was already fixed. Left over:
+      - The first run was lost because a frozen acceptance test resumed without the start index, so
+        it failed for the wrong reason. The acceptance check cannot see a test that fails for the
+        wrong reason, and the frozen file cannot be repaired after the acceptance phase, so only a
+        restart with an amended plan recovered it.
+      - Two acceptance phases paused on errors their agent did not catch: a `!` assertion that
+        oxlint flags while `noUncheckedIndexedAccess` asks for it, and an `execFileSync` that the
+        bounded-spawn guard refuses. The operator fixed both by hand and resumed.
+      - Gate attempts timed out in vitest while the machine was loaded (load average about 55); the
+        same files passed alone.
+      - The review found that a reset skipped phase kept its old worktree path, so the resume
+        refused it; the acceptance test had assumed the worktree was still there. Fixed in review.
 - [ ] **`security-small-fixes`** — `docs/briefs/security-small-fixes.md`: security phase 6
       (SEC-12, SEC-15, SEC-16, SEC-17, SEC-19, SEC-24), SEC-10's adoption checks, `finding post`'s
       unrooted git layer, relative `mcp.allow` paths, `withoutMentions` next to a backtick, the
