@@ -6,6 +6,7 @@ import type { NonEmptyArray } from "./routing/priorityOverride.js";
 import type { ProviderId } from "./routing/types.js";
 import type { NonEmptyProtectedChanges, ProtectedChange } from "./security/protectedPaths.js";
 import type { StopCause } from "./state.js";
+import type { DirtyPath } from "./workingTree.js";
 
 export interface PhaxEventBase {
   readonly eventId: string;
@@ -237,6 +238,8 @@ export interface CleanupFailed extends PhaxEventBase {
   readonly phaseId: PhaseId;
   readonly worktreePath: WorktreePath;
   readonly reason: string;
+  /** The paths a dirty worktree holds, each with its kind; [] for any other failure. */
+  readonly dirtyPaths: ReadonlyArray<DirtyPath>;
 }
 
 // Cross-cutting: the run-completion step failed after the final phase committed.

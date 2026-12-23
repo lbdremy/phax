@@ -394,3 +394,60 @@ describe("buildResumeInstructions — planned_no_changes variant", () => {
     expect(md).not.toContain("--verbose");
   });
 });
+
+describe("buildResumeInstructions — cleanup_failed variant", () => {
+  const CLEANUP: ResumeInstructionsInput = {
+    ...BASE,
+    reason: "Cleanup failed",
+    kind: "cleanup_failed",
+    phaseId: "phase-01",
+    worktreePath: "/wt/phase-01",
+  };
+
+  it("lists each dirty path under Dirty paths, then the restore commands and the resume", () => {
+    const md = buildResumeInstructions({
+      ...CLEANUP,
+      dirtyPaths: [
+        { kind: "deleted", path: "src/app/codeReview.ts-E" },
+        { kind: "untracked", path: "notes.txt" },
+      ],
+    });
+    expect(md).toContain(
+      [
+        "## Dirty paths",
+        "",
+        "- deleted: src/app/codeReview.ts-E",
+        "- untracked: notes.txt",
+        "",
+      ].join("\n"),
+    );
+    expect(md).toContain(
+      [
+        "```bash",
+        "git -C '/wt/phase-01' reset --hard HEAD",
+        "git -C '/wt/phase-01' clean -fd",
+        "phax resume my-run --yes",
+        "```",
+      ].join("\n"),
+    );
+    expect(md).not.toContain("stash");
+    expect(md).not.toContain("commit or");
+  });
+
+  it("renders no gate-exhaustion step when a dirty path is given", () => {
+    const md = buildResumeInstructions({
+      ...CLEANUP,
+      dirtyPaths: [{ kind: "modified", path: "a.ts" }],
+    });
+    expect(md).not.toContain("Continue with the next phase");
+  });
+
+  it("keeps today's text with no dirty path", () => {
+    const md = buildResumeInstructions({ ...CLEANUP, dirtyPaths: [] });
+    expect(md).toContain(
+      "This run paused because the cleanup step failed after the commit landed.",
+    );
+    expect(md).not.toContain("## Dirty paths");
+    expect(buildResumeInstructions(CLEANUP)).toBe(md);
+  });
+});

@@ -1012,6 +1012,7 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
                   kind: "cleanup_failed",
                   phaseId: event.phase,
                   worktreePath: event.worktreePath as string,
+                  dirtyPaths: event.dirtyPaths,
                 },
               },
               {

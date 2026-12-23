@@ -10,6 +10,7 @@ import { renderRefusal } from "./routing/refusal.js";
 import type { RoutingRefusal } from "./routing/types.js";
 import type { NonEmptyProtectedChanges, ProtectedChange } from "./security/protectedPaths.js";
 import type { SessionFailure } from "./session/outcome.js";
+import type { DirtyPath } from "./workingTree.js";
 
 export class PlanValidationError extends Data.TaggedError("PlanValidationError")<{
   message: string;
@@ -276,6 +277,14 @@ export class ArchiveBlockedByDirtyWorktreeError extends Data.TaggedError(
 )<{
   message: string;
   worktreePath: string;
+}> {}
+
+/** Cleanup found the phase worktree dirty after the phase commit. `dirtyPaths` names each path
+ *  with its kind; the message carries them, with the restore-then-resume help. */
+export class CleanupDirtyWorktreeError extends Data.TaggedError("CleanupDirtyWorktreeError")<{
+  message: string;
+  worktreePath: string;
+  dirtyPaths: ReadonlyArray<DirtyPath>;
 }> {}
 
 export class ArchiveRefusedError extends Data.TaggedError("ArchiveRefusedError")<{
