@@ -273,10 +273,17 @@ unattended over the holidays. Specs are authored, decided and approved before 20
 two plans never overlap. The runs go one at a time, in this order, because `small-fixes-0-52` makes the later pull requests fail at the gate instead of
 the release rehearsal. `type-escapes` follows if time is left, alone.
 
-- [ ] **`small-fixes-0-52`** — `docs/briefs/small-fixes-0-52.md`: the corpus coverage test checks
-      a moved format's `next` shape, a nullable identifier's refusal label, `subcommand_required` on
-      every group, `$schema` on the plan auditor's request and answer, `do.maxFiles` with a user
-      overlay.
+- [x] **`small-fixes-0-52`** — merged 2026-12-23 (#347; briefs archived). The corpus coverage test
+      checks a moved format's `next` shape, a nullable identifier's refusal reads `Expected <label> |
+      null`, every command group carries `subcommand_required`, the plan auditor's request and answer
+      carry `$schema` (`plan-audit-request`, `plan-audit-report`), and `do.maxFiles` holds with a user
+      overlay. Left over:
+      - Two gates paused because the phase's fix attempt failed: once on an unused export in
+        `tests/behaviourCorpus/coverage.ts`, which knip reported, and once on an `as unknown as` cast
+        in a new test, which oxlint reported. The operator fixed both by hand and resumed.
+      - The `next` coverage check does not catch a test that pins `"next"` as a literal, which is the
+        loss accepted with q-coverage-direction. The review found two such tests, and they now read
+        the shape with `shapeAt("next", …)`.
 - [x] **`catalog-opus-sonnet-5-6`** — merged 2026-12-22 (#345; brief archived). Opus 5.6 and Sonnet
       5.6 head their families, GPT-6.3 Astra is anchored on Fable 5.2, the anchors are re-read on AA
       v5.1, and the defaults run on 5.6 at the same effort. Left over:
