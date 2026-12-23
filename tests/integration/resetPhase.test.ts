@@ -283,6 +283,44 @@ describe("resetPhase", () => {
     expect(runStatus).not.toHaveProperty("lastError");
   });
 
+  it("resets a skipped phase to pending and keeps its status file", async () => {
+    const { runPath } = await seedRun(stateRoot, {
+      runState: "interrupted",
+      stoppedReason: "no_changes",
+      phases: [
+        { id: "phase-01", index: 0, state: "cleaned_up", branchName: "ai/my-run--phase-01" },
+        { id: "phase-02", index: 1, state: "skipped", branchName: "ai/my-run--phase-02" },
+        { id: "phase-03", index: 2, state: "pending", branchName: "ai/my-run--phase-03" },
+      ],
+    });
+    const layers = Layer.mergeAll(
+      makeFakeGit().layer,
+      makeFakeShell().layer,
+      makeFakeLock().layer,
+      NodeFileSystemLayer,
+      NoopSystemTelemetryLayer,
+    );
+    const result = await Effect.runPromise(
+      Effect.result(
+        resetPhase({
+          shortName: shortName(),
+          namespace: NAMESPACE,
+          stateRoot,
+          repoRoot: stateRoot,
+          phaseId: "phase-02",
+        }).pipe(Effect.provide(layers)),
+      ),
+    );
+    if (Result.isFailure(result))
+      throw new Error(`expected success, got ${String(result.failure)}`);
+    const status: unknown = JSON.parse(
+      await readFile(join(runPath, "phase-02", "status.json"), "utf8"),
+    );
+    expect(status).toMatchObject({ state: "pending" });
+    const runStatus: unknown = JSON.parse(await readFile(join(runPath, "run-status.json"), "utf8"));
+    expect(runStatus).toMatchObject({ state: "interrupted", stoppedReason: "phase_reset" });
+  });
+
   it("rejects resetting a phase whose later sibling is already committed", async () => {
     await seedRun(stateRoot, {
       runState: "running",

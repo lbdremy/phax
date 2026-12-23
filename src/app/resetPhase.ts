@@ -213,8 +213,9 @@ function resetPhaseLocked(
 
     // 2) Archive the phase folder (tolerant of an already-absent folder).
     let archivedPath: string | undefined;
+    // A skipped phase keeps its folder: the reducer rewrote its status.json as pending.
     const folderExists = yield* fs.exists(phaseFolderPath);
-    if (folderExists) {
+    if (folderExists && target.state !== "skipped") {
       archivedPath = `${phaseFolderPath}.reset-${archiveTimestamp()}`;
       yield* fs.rename(phaseFolderPath, archivedPath);
     }

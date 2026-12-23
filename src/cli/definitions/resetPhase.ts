@@ -221,7 +221,7 @@ function renderResetPhase(value: ResetPhaseOutput): string {
 }
 
 const RESET_PHASE_HELP =
-  "phax reset-phase archives the folder of a stuck or failed phase and removes its worktree and branch. The run then becomes resumable, so phax resume starts the phase over. --dry-run previews what the reset would discard and exits 0 without changing anything, and --yes resets. Without either flag, a call that would reset asks nothing, on a terminal or not, and exits 15 with a sentence that names both.";
+  "phax reset-phase archives the folder of a stuck or failed phase and removes its worktree and branch. The run then becomes resumable, so phax resume starts the phase over. It also takes a skipped phase, one that made no changes and was skipped on resume: the phase goes back to pending, and phax resume runs it. It refuses a skipped phase while a later phase has started, names that phase and its state, and gives the reset of that phase as the first step. --dry-run previews what the reset would discard and exits 0 without changing anything, and --yes resets. Without either flag, a call that would reset asks nothing, on a terminal or not, and exits 15 with a sentence that names both.";
 
 const RESET_PHASE_TOPICS = [
   {

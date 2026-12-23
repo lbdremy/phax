@@ -1376,6 +1376,28 @@ describe("interpret — PhaseResetRequested", () => {
     expect(d.nextState).toEqual({ run: "interrupted", phase: { state: "pending" } });
   });
 
+  it("interrupted + phase=skipped × PhaseResetRequested → interrupted / pending, and persists pending", () => {
+    const state: PhaxState = { run: "interrupted", phase: { state: "skipped" } };
+    const d = interpret(state, sampleEvents.PhaseResetRequested);
+    expect(d.kind).toBe("Handled");
+    if (d.kind !== "Handled") return;
+    expect(d.nextState).toEqual({ run: "interrupted", phase: { state: "pending" } });
+    expect(d.effects).toContainEqual({
+      type: "PersistState",
+      patch: { run: { stoppedReason: "phase_reset" }, phase: { state: "pending" } },
+    });
+  });
+
+  it.each<PhaxState>([
+    { run: "interrupted", phase: { state: "pending" } },
+    { run: "interrupted", phase: { state: "running" } },
+    { run: "interrupted", phase: { state: "passed" } },
+    { run: "interrupted", phase: { state: "committed", hash: "abc" } },
+    { run: "interrupted", phase: { state: "handoff_failed", missing: ["## Summary"] } },
+  ])("interrupted phase %o × PhaseResetRequested is Rejected", (state) => {
+    expect(interpret(state, sampleEvents.PhaseResetRequested).kind).toBe("Rejected");
+  });
+
   it("running + phase=committed × PhaseResetRequested is Rejected", () => {
     const state: PhaxState = { run: "running", phase: { state: "committed", hash: "abc" } };
     const d = interpret(state, sampleEvents.PhaseResetRequested);

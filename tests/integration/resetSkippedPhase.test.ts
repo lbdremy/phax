@@ -157,7 +157,7 @@ describe("resetPhase takes a skipped phase", () => {
   });
 
   // ac-reset-skipped
-  it.fails("returns a skipped phase to pending, and the next resume restarts there without a skip", async () => {
+  it("returns a skipped phase to pending, and the next resume restarts there without a skip", async () => {
     const { runPath } = await seedRun(stateRoot, {
       runState: "interrupted",
       stoppedReason: "no_changes",
@@ -180,7 +180,7 @@ describe("resetPhase takes a skipped phase", () => {
   });
 
   // ac-reset-skipped-later-started
-  it.fails("refuses a skipped phase under a later gates_exhausted phase, naming it and its reset", async () => {
+  it("refuses a skipped phase under a later gates_exhausted phase, naming it and its reset", async () => {
     const { runPath } = await seedRun(stateRoot, {
       runState: "interrupted",
       stoppedReason: "gates_exhausted",

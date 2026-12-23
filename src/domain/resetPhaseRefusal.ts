@@ -14,6 +14,7 @@ export type ResetRefusalReason =
   | "phase_not_at_stop"
   | "phase_blocked_by_passing"
   | "phase_blocked_by_later_committed"
+  | "phase_blocked_by_later_started"
   | "not_resettable";
 
 export interface ResetRefusal {
@@ -162,6 +163,27 @@ export function resetPhaseRefusal(input: ResetRefusalInput): ResetRefusal | null
         `  the later phase \`${laterCommitted.phaseId}\` is already ${laterCommitted.state}`,
       ].join("\n"),
     };
+  }
+
+  if (target.state === "skipped") {
+    const laterStarted = phaseStatuses
+      .filter(
+        (p) =>
+          p.phaseIndex > target.phaseIndex &&
+          p.state !== "pending" &&
+          !TERMINAL_COMMITTED_STATES.has(p.state),
+      )
+      .toSorted((a, b) => a.phaseIndex - b.phaseIndex)[0];
+    if (laterStarted !== undefined) {
+      return {
+        reason: "phase_blocked_by_later_started",
+        message: [
+          `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
+          `  the later phase \`${laterStarted.phaseId}\` is ${laterStarted.state}`,
+          `help: reset \`${laterStarted.phaseId}\` first with \`phax reset-phase ${shortName} ${laterStarted.phaseId} --yes\``,
+        ].join("\n"),
+      };
+    }
   }
 
   const disposition = interpret(input.state(), input.event);
