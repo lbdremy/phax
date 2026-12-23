@@ -510,7 +510,7 @@ describe("phax enter-phase --new-session", () => {
           patchJson(join(run.runPath, "run-status.json"), { state: "running" }),
         ).pipe(Effect.andThen(fake.impl.acquire(k))),
       release: (k: string) => fake.impl.release(k),
-      renew: (k: string) => fake.impl.renew(k),
+      remove: (k: string) => fake.impl.remove(k),
       status: (k: string) => fake.impl.status(k),
     });
     const backend = answering(SESSION_X2);

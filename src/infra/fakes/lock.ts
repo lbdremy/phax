@@ -29,7 +29,8 @@ export class FakeLockImpl implements LockOps {
     return Effect.void;
   }
 
-  renew(_key: string): Effect.Effect<void> {
+  remove(key: string): Effect.Effect<void> {
+    this.statuses.set(key, { kind: "none" });
     return Effect.void;
   }
 

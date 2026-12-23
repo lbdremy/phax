@@ -5,6 +5,10 @@ import type { LockConflictError } from "../domain/errors.js";
 const LockFileSchema = Schema.Struct({
   runKey: Schema.NonEmptyString,
   pid: Schema.Int,
+  /** The holder's start time as the probe read it, or null when it could not be read. */
+  pidStartedAt: Schema.NullOr(Schema.NonEmptyString),
+  /** A random token only the acquiring layer knows; release removes only a lock that carries it. */
+  owner: Schema.NonEmptyString,
   status: Schema.Literal("active"),
   createdAt: Schema.NonEmptyString,
   updatedAt: Schema.NonEmptyString,
@@ -14,13 +18,27 @@ export type LockFile = Schema.Schema.Type<typeof LockFileSchema>;
 
 export const decodeLockFile = Schema.decodeUnknownResult(LockFileSchema, { reportInput: true });
 
+/** The lock file before process tracking: it names a pid and nothing else that identifies the holder. */
+const LegacyLockFileSchema = Schema.Struct({
+  runKey: Schema.NonEmptyString,
+  pid: Schema.Int,
+  status: Schema.Literal("active"),
+  createdAt: Schema.NonEmptyString,
+  updatedAt: Schema.NonEmptyString,
+});
+
+/** Reads an old-format lock, only to name the pid that holds it. */
+export const decodeLegacyLockFile = Schema.decodeUnknownResult(LegacyLockFileSchema, {
+  reportInput: true,
+});
+
 export type LockStatus =
   | { readonly kind: "none" }
   | { readonly kind: "active"; readonly pid: number; readonly updatedAt: string }
-  | { readonly kind: "stale"; readonly pid: number; readonly reason: "pid_dead" | "expired" };
+  | { readonly kind: "stale"; readonly pid: number; readonly reason: "pid_dead" | "pid_reused" };
 
 /** The answer to signal 0 for a pid. `denied` (EPERM) means the process exists, so it counts as alive. */
-type PidSignal = "running" | "absent" | "denied";
+export type PidSignal = "running" | "absent" | "denied";
 
 /** What the lock adapter asks the operating system about a process. */
 export interface ProcessProbe {
@@ -32,8 +50,10 @@ export interface ProcessProbe {
 
 export interface LockOps {
   acquire(key: string): Effect.Effect<void, LockConflictError | FsError>;
-  renew(key: string): Effect.Effect<void, FsError>;
+  /** Removes the lock this layer acquired; a lock held under another owner stays in place. */
   release(key: string): Effect.Effect<void, FsError>;
+  /** Removes the lock whoever holds it: `phax unlock`, once the operator has decided the lock is not wanted. */
+  remove(key: string): Effect.Effect<void, FsError>;
   status(key: string): Effect.Effect<LockStatus, FsError>;
 }
 

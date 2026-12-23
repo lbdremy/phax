@@ -578,7 +578,15 @@ export class DocumentMigrationRefusedError extends Data.TaggedError(
 
 /** The refusal of a run lock that a live process holds, as the lock adapter and its fake state it. */
 export function lockHeldMessage(key: string, pid: number): string {
-  return `run \`${key}\` is locked by pid ${pid}`;
+  return `run \`${key}\` is locked by process ${pid}, which is still running`;
+}
+
+/** The refusal of a run lock written before process tracking, whose pid still answers. */
+export function legacyLockHeldMessage(key: string, pid: number, lockPath: string): string {
+  return [
+    `run \`${key}\` is locked by process ${pid}, which is running, and its lock predates process tracking.`,
+    `If that process is not phax, delete ${lockPath} and retry.`,
+  ].join("\n");
 }
 
 export class LockConflictError extends Data.TaggedError("LockConflictError")<{

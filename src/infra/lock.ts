@@ -1,29 +1,21 @@
 import { Effect, Predicate, Result, Layer } from "effect";
+import { randomUUID } from "node:crypto";
 import { open as nodeOpen, readFile, rm, mkdir } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import {
   Lock,
+  decodeLegacyLockFile,
   decodeLockFile,
   type LockFile,
   type LockStatus,
   type ProcessProbe,
 } from "../ports/lock.js";
-import { LockConflictError, lockHeldMessage } from "../domain/errors.js";
+import { LockConflictError, legacyLockHeldMessage, lockHeldMessage } from "../domain/errors.js";
 import { FsError } from "../ports/fs.js";
-
-const DEFAULT_STALE_THRESHOLD_MS = 30 * 60 * 1000;
+import { nodeProcessProbe } from "./processProbe.js";
 
 function lockFilePath(stateRoot: string, key: string): string {
   return join(stateRoot, "locks", `${key}.lock`);
-}
-
-function isPidRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function nowIso(): string {
@@ -42,13 +34,22 @@ function wrapFsError(err: unknown): FsError {
   });
 }
 
-async function readLockFile(path: string): Promise<LockFile | undefined> {
+/** What a lock file holds: the current format, the format before process tracking, or neither. */
+type ReadLock =
+  | { readonly format: "current"; readonly lock: LockFile }
+  | { readonly format: "legacy"; readonly pid: number }
+  | { readonly format: "unreadable" };
+
+async function readLockFile(path: string): Promise<ReadLock> {
   try {
-    const content = await readFile(path, "utf8");
-    const decoded = decodeLockFile(JSON.parse(content) as unknown);
-    return Result.isSuccess(decoded) ? decoded.success : undefined;
+    const raw: unknown = JSON.parse(await readFile(path, "utf8"));
+    const current = decodeLockFile(raw);
+    if (Result.isSuccess(current)) return { format: "current", lock: current.success };
+    const legacy = decodeLegacyLockFile(raw);
+    if (Result.isSuccess(legacy)) return { format: "legacy", pid: legacy.success.pid };
+    return { format: "unreadable" };
   } catch {
-    return undefined;
+    return { format: "unreadable" };
   }
 }
 
@@ -63,119 +64,134 @@ async function writeLockFile(path: string, data: LockFile): Promise<void> {
   }
 }
 
-function classifyLock(lock: LockFile, staleThresholdMs: number): LockStatus {
-  if (!isPidRunning(lock.pid)) {
-    return { kind: "stale", pid: lock.pid, reason: "pid_dead" };
-  }
-  const age = Date.now() - new Date(lock.updatedAt).getTime();
-  if (age > staleThresholdMs) {
-    return { kind: "stale", pid: lock.pid, reason: "expired" };
-  }
-  return { kind: "active", pid: lock.pid, updatedAt: lock.updatedAt };
+/**
+ * Whether a lock is still held, decided from its holder's process alone, never from its age: a pid
+ * that is gone is stale; a pid that answers with a different start time than the lock recorded was
+ * reused; any other case, including a start time that could not be read on either side, is active.
+ */
+function classifyLock(probe: ProcessProbe, held: ReadLock & { format: "current" | "legacy" }) {
+  const pid = held.format === "current" ? held.lock.pid : held.pid;
+  return Effect.gen(function* (): Effect.fn.Return<LockStatus> {
+    if ((yield* probe.signal(pid)) === "absent") {
+      return { kind: "stale", pid, reason: "pid_dead" };
+    }
+    if (held.format === "current") {
+      const recorded = held.lock.pidStartedAt;
+      const current = yield* probe.startedAt(pid);
+      if (recorded !== null && current !== null && recorded !== current) {
+        return { kind: "stale", pid, reason: "pid_reused" };
+      }
+      return { kind: "active", pid, updatedAt: held.lock.updatedAt };
+    }
+    return { kind: "active", pid, updatedAt: "" };
+  });
+}
+
+function refuse(message: string, key: string, lockPath: string, pid: number): LockConflictError {
+  return new LockConflictError({ message, shortName: key, lockPath, lockingPid: pid });
 }
 
 export function makeNodeLockLayer(
   stateRoot: string,
-  // The probe is accepted so callers compile; the adapter reads it from phase-02 on.
-  _options?: { readonly probe?: ProcessProbe },
+  options?: { readonly probe?: ProcessProbe },
 ): Layer.Layer<Lock> {
-  const staleThresholdMs = DEFAULT_STALE_THRESHOLD_MS;
+  const probe = options?.probe ?? nodeProcessProbe;
+  // The owner token of each lock this layer acquired, by key.
+  const owned = new Map<string, string>();
+
   return Layer.succeed(Lock, {
     acquire: (key) => {
       const path = lockFilePath(stateRoot, key);
-      return Effect.tryPromise({
-        try: async () => {
-          await mkdir(dirname(path), { recursive: true });
-          const newLock: LockFile = {
-            runKey: key,
-            pid: process.pid,
-            status: "active",
-            createdAt: nowIso(),
-            updatedAt: nowIso(),
-          };
-          try {
-            await writeLockFile(path, newLock);
-          } catch (openErr) {
-            const code = errnoCode(openErr);
-            if (code !== "EEXIST") throw openErr;
+      return Effect.gen(function* () {
+        const owner = randomUUID();
+        const newLock: LockFile = {
+          runKey: key,
+          pid: process.pid,
+          pidStartedAt: yield* probe.startedAt(process.pid),
+          owner,
+          status: "active",
+          createdAt: nowIso(),
+          updatedAt: nowIso(),
+        };
+        const create = Effect.tryPromise({
+          try: () => writeLockFile(path, newLock),
+          catch: (err) => err,
+        });
 
-            const existing = await readLockFile(path);
-            if (!existing) {
-              throw new LockConflictError({
-                message: `run \`${key}\` is locked, and its lock file cannot be read`,
-                shortName: key,
-                lockPath: path,
-                lockingPid: -1,
-              });
-            }
+        const first = yield* Effect.result(create);
+        if (Result.isFailure(first)) {
+          if (errnoCode(first.failure) !== "EEXIST") return yield* Effect.fail(first.failure);
 
-            const lockStatus = classifyLock(existing, staleThresholdMs);
-            if (lockStatus.kind === "active") {
-              throw new LockConflictError({
-                message: lockHeldMessage(key, existing.pid),
-                shortName: key,
-                lockPath: path,
-                lockingPid: existing.pid,
-              });
-            }
-
-            // Stale lock — remove and retry once
-            await rm(path, { force: true });
-            try {
-              await writeLockFile(path, newLock);
-            } catch (retryErr) {
-              const retryCode = errnoCode(retryErr);
-              if (retryCode === "EEXIST") {
-                throw new LockConflictError({
-                  message: `run \`${key}\` was locked by another process while phax cleaned up its stale lock`,
-                  shortName: key,
-                  lockPath: path,
-                  lockingPid: -1,
-                });
-              }
-              throw retryErr;
-            }
+          const existing = yield* Effect.promise(() => readLockFile(path));
+          if (existing.format === "unreadable") {
+            return yield* Effect.fail(
+              refuse(`run \`${key}\` is locked, and its lock file cannot be read`, key, path, -1),
+            );
           }
-        },
-        catch: (err): LockConflictError | FsError => {
-          if (err instanceof LockConflictError) return err;
-          return wrapFsError(err);
-        },
-      });
-    },
-
-    renew: (key) => {
-      const path = lockFilePath(stateRoot, key);
-      return Effect.tryPromise({
-        try: async () => {
-          const existing = await readLockFile(path);
-          if (existing) {
-            const updated: LockFile = { ...existing, updatedAt: nowIso() };
-            await (await nodeOpen(path, "w")).writeFile(JSON.stringify(updated, null, 2), "utf8");
+          const classified = yield* classifyLock(probe, existing);
+          if (classified.kind === "active") {
+            const message =
+              existing.format === "legacy"
+                ? legacyLockHeldMessage(key, classified.pid, path)
+                : lockHeldMessage(key, classified.pid);
+            return yield* Effect.fail(refuse(message, key, path, classified.pid));
           }
-        },
-        catch: wrapFsError,
-      });
+
+          // Stale lock — remove and retry once
+          yield* Effect.promise(() => rm(path, { force: true }));
+          const retry = yield* Effect.result(create);
+          if (Result.isFailure(retry)) {
+            if (errnoCode(retry.failure) === "EEXIST") {
+              return yield* Effect.fail(
+                refuse(
+                  `run \`${key}\` was locked by another process while phax cleaned up its stale lock`,
+                  key,
+                  path,
+                  -1,
+                ),
+              );
+            }
+            return yield* Effect.fail(retry.failure);
+          }
+        }
+        owned.set(key, owner);
+        return undefined;
+      }).pipe(
+        Effect.mapError((err: unknown): LockConflictError | FsError =>
+          err instanceof LockConflictError ? err : wrapFsError(err),
+        ),
+      );
     },
 
     release: (key) => {
       const path = lockFilePath(stateRoot, key);
       return Effect.tryPromise({
-        try: () => rm(path, { force: true }),
+        try: async () => {
+          const token = owned.get(key);
+          if (token === undefined) return;
+          const held = await readLockFile(path);
+          if (held.format === "current" && held.lock.owner === token) {
+            await rm(path, { force: true });
+          }
+          owned.delete(key);
+        },
         catch: wrapFsError,
       });
     },
 
+    remove: (key) =>
+      Effect.tryPromise({
+        try: () => rm(lockFilePath(stateRoot, key), { force: true }),
+        catch: wrapFsError,
+      }),
+
     status: (key) => {
       const path = lockFilePath(stateRoot, key);
-      return Effect.tryPromise({
-        try: async (): Promise<LockStatus> => {
-          const existing = await readLockFile(path);
-          if (!existing) return { kind: "none" };
-          return classifyLock(existing, staleThresholdMs);
-        },
-        catch: wrapFsError,
-      });
+      return Effect.gen(function* (): Effect.fn.Return<LockStatus> {
+        const existing = yield* Effect.promise(() => readLockFile(path));
+        if (existing.format === "unreadable") return { kind: "none" };
+        return yield* classifyLock(probe, existing);
+      }).pipe(Effect.catchCause((cause) => Effect.fail(wrapFsError(cause))));
     },
   });
 }
