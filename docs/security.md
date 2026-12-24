@@ -47,7 +47,7 @@ Add a `security` block to your `phax.json`:
 | `network.profile`       | `"provider-only"` \| `"dev-allowlist"` \| `"open"`                      | `"provider-only"` | Network restriction profile                               |
 | `network.allowDomains`  | `string[]`                                                              | `[]`              | Additional allowed domains (added to provider API domain) |
 | `mcp.mode`              | `"disabled"` \| `"local-only"` \| `"allowlist"` \| `"provider-default"` | `"disabled"`      | MCP access mode                                           |
-| `mcp.allow`             | `string[]`                                                              | `[]`              | Paths to MCP server config files passed to the agent via `--mcp-config`. Name-based allowlisting (server names like `"nx-mcp"`) is not supported; phax validates that every entry resolves to a readable file before the run starts. |
+| `mcp.allow`             | `string[]`                                                              | `[]`              | Paths to MCP server config files passed to the agent via `--mcp-config`. Name-based allowlisting (server names like `"nx-mcp"`) is not supported; phax validates that every entry resolves to a readable file before the run starts. A relative entry resolves against the main checkout, not against a phase's worktree. |
 
 ### Network Profiles
 
@@ -117,7 +117,7 @@ This table shows what each provider is told in a secure session, for each MCP mo
 - The writable roots are limited to the worktree, the state root and the configured paths.
 - `network.profile` turns network egress on or off, and `provider-only` turns it off. There is no domain allowlist.
 - Under `disabled`, `local-only` and `allowlist`, every agent session starts with `--ignore-user-config`. That covers phase sessions, their fix turns and handoff turns, including `codex exec resume` turns, and review sessions. So the session leaves out every other key of `$CODEX_HOME/config.toml`, such as profiles, model providers and any other setting, while sign-in still uses `CODEX_HOME`. `provider-default` is the mode that keeps them.
-- Sealed Codex completions do not get it yet. Plan extraction is the structured call that turns a plan.md into phax-plan.json. It runs Codex read-only, with no MCP setting and without `--ignore-user-config`, so it still loads your `$CODEX_HOME/config.toml` and its MCP servers, whatever the MCP mode. This is a known residual.
+- Sealed Codex completions do not get it yet. Plan extraction is the structured call that turns a plan.md into phax-plan.json. Before 0.52.0 it ran Codex read-only, with no MCP setting and without `--ignore-user-config`, so it loaded your `$CODEX_HOME/config.toml` and its MCP servers, whatever the MCP mode. From 0.52.0 on, a sealed completion has no tools, so phax always passes it `--ignore-user-config` and never an `mcp_servers` override. It ignores your Codex config and loads no MCP server, whatever the MCP mode.
 - Under `allowlist`, each allowlisted server is passed to Codex on its own, as a `-c mcp_servers.<name>=…` override. An entry that is not a local command is refused with exit 11, and the refusal names the file and the server. Such an entry is a `url`, a name with characters other than letters, digits, `_` and `-`, or any key that phax cannot translate. A server name that two `mcp.allow` files both declare is refused too, and the refusal names the server and both files, because Codex is given exactly one server per name.
 - The approval mode is non-escaping.
 - The shell runs inside the OS sandbox, so any command is permitted, but it is confined (see [Shell command execution](#shell-command-execution)).
@@ -436,11 +436,22 @@ When `secure` mode is active, routing skips the providers that cannot meet stric
 
 Skipped providers are recorded in `RoutingResolution.skippedForSecurity`, and they appear in the security artifact and in the final report.
 
+## What running phax on a repository trusts
+
+A repository's `phax.json` carries the `setup`, `cleanup` and gate commands, and phax runs them with your rights. They run on your machine, outside the agent's sandbox, and they can read and write whatever you can. So running phax on a cloned repository is as trusted as running its build. Read the `phax.json` of a repository you did not write before you start a run on it.
+
+Run state under the state root, `~/.phax` by default, is private. Its folders have mode 0700 and its files have mode 0600, whatever your umask says. A run that an earlier release created is tightened the first time a writing command opens it. Files that git or the agent write inside a worktree keep their own modes, but the worktrees sit under the private state root, which other users cannot traverse.
+
+Two more rules protect that state:
+
+- **A live process keeps its run lock.** A run lock records the process that holds it and a start-time reading of that process. The lock is stale only when the process is gone, or when its start time differs from the recorded one, which means the pid was reused. Its age never makes it stale. When no start time can be read, the lock stays held until you delete the file.
+- **The skill-edit hook checks the edited path.** The hook of a skill edit grant allows an edit only when the path of the edit is exactly the granted file. A granted directory never allows a file beneath it.
+
 ## Supply-chain and distribution security
 
 The controls above govern the *agent* that PHAX runs. PHAX also hardens how it is distributed and what it depends on:
 
-- **Verified binary installs.** The npm wrapper, `@lbdremy/phax`, downloads a prebuilt binary from the matching GitHub release on its first run. It puts the binary into a private directory of its own, under `~/.phax/bin/<version>/`. Before the binary is made executable or run, the installer fetches the published `<name>.sha256` sidecar and recomputes the SHA-256 of the download. It refuses to run, and removes the private directory, when the fetch fails, when the checksum is malformed or when they do not match. Only a verified binary reaches the cache path, through a single rename. Redirects are limited to 5 and kept on https and GitHub hosts, and every request has a connect timeout and an idle timeout. So a release asset that is tampered with, corrupted or misdirected can never be executed silently (`npm/bin/phax`).
+- **Verified binary installs.** The npm wrapper, `@lbdremy/phax`, downloads a prebuilt binary from the matching GitHub release on its first run. It puts the binary into a private directory of its own, under `~/.phax/bin/<version>/`. Before the binary is made executable or run, the installer fetches the published `<name>.sha256` sidecar and recomputes the SHA-256 of the download. It refuses to run, and removes the private directory, when the fetch fails, when the checksum is malformed or when they do not match. Only a verified binary reaches the cache path, through a single rename. Redirects are limited to 5 and kept on https and GitHub hosts, and every request has a connect timeout and an idle timeout. So a release asset that is corrupted, misdirected or swapped on its own is never executed. The check has a limit: the binary and its `.sha256` come from the same release, so an attacker who can replace both the binary and its `.sha256` defeats it. The attestation under "Verifying what you install" in SECURITY.md does not depend on the sidecar (`npm/bin/phax`).
 - **Reproducible release checksums.** `scripts/build-binaries.ts` writes a `<name>.sha256` next to every release binary, in a format that `sha256sum` reads, and the release workflow publishes both. `scripts/security/release-audit.sh` verifies each binary again against its sidecar.
 - **npm provenance.** The release job publishes with `npm publish --provenance`. That produces a signed build-provenance attestation, which links the package to the workflow run and to the source commit.
 - **No install-time code execution.** The npm wrapper defines no `install` or `postinstall` lifecycle script. Nothing runs on `npm install`, and the verified binary is fetched only on the first invocation.
