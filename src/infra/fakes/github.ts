@@ -3,6 +3,19 @@ import type { BranchName } from "../../domain/branded.js";
 import type { RepoVisibility, VisibilityReading } from "../../domain/records/destination.js";
 import { GitHub, type GitHubOps, GitHubError, type PullRequestState } from "../../ports/github.js";
 
+/**
+ * One pull request whose head branch carries the name asked about, as the host reports it. Only the fake
+ * knows it for now, because the port still answers a single URL; the implementation phase moves it into
+ * the GitHub port, which this module then re-exports it from.
+ */
+export interface PullRequestCandidate {
+  readonly url: string;
+  readonly state: "OPEN" | "CLOSED" | "MERGED";
+  readonly isCrossRepository: boolean;
+  readonly headRepositoryOwner: string;
+  readonly headRefOid: string;
+}
+
 export type GitHubCall =
   | { method: "isAvailable" }
   | { method: "isAuthenticated"; repo: string }
@@ -38,6 +51,7 @@ export class FakeGitHubImpl implements GitHubOps {
   configuredWebUrl = "https://github.com/example/repo";
   private nextRepoWebUrlError: string | undefined;
   readonly existingPrs = new Map<string, string>();
+  private readonly seededPullRequests = new Map<string, readonly PullRequestCandidate[]>();
   createdPrUrl = "https://github.com/owner/repo/pull/1";
   createdIssueUrl = "https://github.com/owner/repo/issues/1";
   createdGistUrl = "https://gist.github.com/owner/abc123";
@@ -87,6 +101,11 @@ export class FakeGitHubImpl implements GitHubOps {
 
   seedExistingPr(branch: string, url: string): void {
     this.existingPrs.set(branch, url);
+  }
+
+  /** The candidates the host reports for the pull requests whose head branch is `branch`. */
+  seedPullRequests(branch: string, candidates: readonly PullRequestCandidate[]): void {
+    this.seededPullRequests.set(branch, candidates);
   }
 
   setCreatedPrUrl(url: string): void {
@@ -175,6 +194,8 @@ export class FakeGitHubImpl implements GitHubOps {
     repo: string,
   ): Effect.Effect<string | null, GitHubError> {
     this.calls.push({ method: "findPullRequestForBranch", branch, repo });
+    const seeded = this.seededPullRequests.get(branch)?.[0];
+    if (seeded !== undefined) return Effect.succeed(seeded.url);
     return Effect.succeed(this.existingPrs.get(branch as string) ?? null);
   }
 
