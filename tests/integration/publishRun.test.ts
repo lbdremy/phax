@@ -260,6 +260,7 @@ describe("publishRun", () => {
   it("reuses an existing PR (idempotency): prStatus exists, no duplicate createPullRequest", async () => {
     const { fs, git, github, layers } = setupLayers();
     seedSuccessPreconditions({ fs, git });
+    git.impl.setBranchRef(finalBranch, github.impl.existingPrHead);
     github.impl.seedExistingPr(finalBranch as string, "https://github.com/owner/repo/pull/7");
 
     const result = await Effect.runPromise(
@@ -1051,8 +1052,10 @@ describe("publishRun — the phax footer", () => {
     const { github, git, fs } = await publishBody({
       planRepoRelPath: LIVE_PLAN,
       head: [ARCHIVED_PLAN],
-      setup: ({ github: gh }) =>
-        gh.impl.seedExistingPr(finalBranch as string, "https://github.com/owner/repo/pull/7"),
+      setup: ({ github: gh, git: g }) => {
+        g.impl.setBranchRef(finalBranch, gh.impl.existingPrHead);
+        gh.impl.seedExistingPr(finalBranch as string, "https://github.com/owner/repo/pull/7");
+      },
     });
     expect(github.impl.calls.some((c) => c.method === "repoWebUrl")).toBe(false);
     expect(git.impl.calls.some((c) => c.method === "readTree")).toBe(false);

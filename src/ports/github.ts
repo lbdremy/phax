@@ -13,6 +13,18 @@ export class GitHubError extends Data.TaggedError("GitHubError")<{
 /** A pull request's state as the host reports it: open, merged, or closed without a merge. */
 export type PullRequestState = "open" | "merged" | "closed";
 
+/**
+ * One pull request whose head branch carries the name asked about, as the host reports it:
+ * its state, whether its head lives in a fork, the head repository's owner and the head commit.
+ */
+export interface PullRequestCandidate {
+  readonly url: string;
+  readonly state: "OPEN" | "CLOSED" | "MERGED";
+  readonly isCrossRepository: boolean;
+  readonly headRepositoryOwner: string;
+  readonly headRefOid: string;
+}
+
 export interface GitHubOps {
   isAvailable(): Effect.Effect<boolean, GitHubError>;
   isAuthenticated(repo: string): Effect.Effect<boolean, GitHubError>;
@@ -34,10 +46,11 @@ export interface GitHubOps {
    * about where the host serves the repository's pages.
    */
   repoWebUrl(repo: string): Effect.Effect<string, GitHubError>;
+  /** Every pull request on the head branch, in any state, as the host reports it. */
   findPullRequestForBranch(
     branch: BranchName,
     repo: string,
-  ): Effect.Effect<string | null, GitHubError>;
+  ): Effect.Effect<ReadonlyArray<PullRequestCandidate>, GitHubError>;
   createPullRequest(input: {
     branch: BranchName;
     base: string;

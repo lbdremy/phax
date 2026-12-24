@@ -16,6 +16,7 @@ import {
   runStatusView,
   withSchemaUrl,
 } from "../schemas/persisted.js";
+import { adoptablePullRequest } from "../domain/publish/adoption.js";
 import { selectPrTitle } from "../domain/publish/title.js";
 import { buildShortPrBody, type ShortPrBodyInput } from "../domain/publish/prBody.js";
 import type { PrFindings } from "../domain/publish/prFindings.js";
@@ -615,7 +616,14 @@ export function publishRun(
       );
     }
 
-    const existingUrl = existingResult.success;
+    // The pushed commit is the final branch's head, read back after the push. A head that cannot
+    // be read adopts nothing: publish opens its own pull request.
+    const pushedCommit = yield* Effect.result(git.resolveRef(opts.repoRoot, info.finalPhaseBranch));
+    const adopted =
+      Result.isSuccess(pushedCommit) && pushedCommit.success !== null
+        ? adoptablePullRequest(existingResult.success, pushedCommit.success)
+        : null;
+    const existingUrl = adopted === null ? null : adopted.url;
     if (existingUrl !== null) {
       const record: PublicationRecord = {
         ...baseRecord,

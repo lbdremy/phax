@@ -177,7 +177,7 @@ describe("publish adoption of an existing pull request", () => {
     ["(d) an open same-repository pull request at another commit", { headRefOid: otherCommit }],
   ];
 
-  it.fails.each(cases)("opens its own pull request instead of adopting %s", async (_name, over) => {
+  it.each(cases)("opens its own pull request instead of adopting %s", async (_name, over) => {
     const { result, created } = await publishWith(seeded(over));
 
     expect(result.kind).toBe("published");

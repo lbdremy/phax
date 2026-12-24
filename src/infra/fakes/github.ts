@@ -1,20 +1,15 @@
 import { Effect, Layer } from "effect";
 import type { BranchName } from "../../domain/branded.js";
 import type { RepoVisibility, VisibilityReading } from "../../domain/records/destination.js";
-import { GitHub, type GitHubOps, GitHubError, type PullRequestState } from "../../ports/github.js";
+import {
+  GitHub,
+  type GitHubOps,
+  GitHubError,
+  type PullRequestCandidate,
+  type PullRequestState,
+} from "../../ports/github.js";
 
-/**
- * One pull request whose head branch carries the name asked about, as the host reports it. Only the fake
- * knows it for now, because the port still answers a single URL; the implementation phase moves it into
- * the GitHub port, which this module then re-exports it from.
- */
-export interface PullRequestCandidate {
-  readonly url: string;
-  readonly state: "OPEN" | "CLOSED" | "MERGED";
-  readonly isCrossRepository: boolean;
-  readonly headRepositoryOwner: string;
-  readonly headRefOid: string;
-}
+export type { PullRequestCandidate };
 
 export type GitHubCall =
   | { method: "isAvailable" }
@@ -51,6 +46,8 @@ export class FakeGitHubImpl implements GitHubOps {
   configuredWebUrl = "https://github.com/example/repo";
   private nextRepoWebUrlError: string | undefined;
   readonly existingPrs = new Map<string, string>();
+  /** The head commit of a pull request seeded through `seedExistingPr`. */
+  existingPrHead = "0".repeat(40);
   private readonly seededPullRequests = new Map<string, readonly PullRequestCandidate[]>();
   createdPrUrl = "https://github.com/owner/repo/pull/1";
   createdIssueUrl = "https://github.com/owner/repo/issues/1";
@@ -99,6 +96,7 @@ export class FakeGitHubImpl implements GitHubOps {
     this.nextRepoWebUrlError = stderr;
   }
 
+  /** An open, same-repository pull request at `existingPrHead` (set it to the branch's tip to be adopted). */
   seedExistingPr(branch: string, url: string): void {
     this.existingPrs.set(branch, url);
   }
@@ -192,11 +190,21 @@ export class FakeGitHubImpl implements GitHubOps {
   findPullRequestForBranch(
     branch: BranchName,
     repo: string,
-  ): Effect.Effect<string | null, GitHubError> {
+  ): Effect.Effect<ReadonlyArray<PullRequestCandidate>, GitHubError> {
     this.calls.push({ method: "findPullRequestForBranch", branch, repo });
-    const seeded = this.seededPullRequests.get(branch)?.[0];
-    if (seeded !== undefined) return Effect.succeed(seeded.url);
-    return Effect.succeed(this.existingPrs.get(branch as string) ?? null);
+    const seeded = this.seededPullRequests.get(branch);
+    if (seeded !== undefined) return Effect.succeed(seeded);
+    const url = this.existingPrs.get(branch);
+    if (url === undefined) return Effect.succeed([]);
+    return Effect.succeed([
+      {
+        url,
+        state: "OPEN",
+        isCrossRepository: false,
+        headRepositoryOwner: "owner",
+        headRefOid: this.existingPrHead,
+      },
+    ]);
   }
 
   createPullRequest(input: {

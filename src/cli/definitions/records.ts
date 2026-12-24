@@ -21,7 +21,7 @@ import {
   recordsBranchRemedy,
 } from "../../domain/records/branchState.js";
 import { makeClackPromptLayer } from "../../infra/prompt.js";
-import { NodeGitLayer } from "../../infra/git.js";
+import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { FileSystem } from "../../ports/fs.js";
@@ -186,7 +186,14 @@ export function makeRecordsInitCommand(
           namespace: config.namespace,
           ...(input.flags.force !== undefined ? { force: input.flags.force } : {}),
         }).pipe(
-          Effect.provide(Layer.mergeAll(promptLayer, fileSystem, NodeGitLayer, githubLayer)),
+          Effect.provide(
+            Layer.mergeAll(
+              promptLayer,
+              fileSystem,
+              makeNodeGitLayer({ repoRoot: config.repoRoot }),
+              githubLayer,
+            ),
+          ),
           // A cancelled prompt writes nothing and is not a failure.
           Effect.catchTag("PromptCancelled", () => Effect.succeed(undefined)),
         );
@@ -360,7 +367,14 @@ const recordsSyncCommand = defineHomeCommand({
         repoRoot: config.repoRoot,
         publishRemote: config.publish.remote,
         replay: input.flags.replay === true,
-      }).pipe(Effect.provide(Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeGitLayer)));
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            makeRepoRootedFileSystemLayer(config),
+            makeNodeGitLayer({ repoRoot: config.repoRoot }),
+          ),
+        ),
+      );
       const remoteName =
         config.records.destination.kind === "in-repo" ? config.publish.remote : ORIGIN;
       switch (sync.kind) {
@@ -505,7 +519,14 @@ const recordsStatusCommand = defineHomeCommand({
         });
         const registry = yield* readRegistry(config.stateRoot);
         return { pending: computed, runs: groupPendingByRun(computed, registry) };
-      }).pipe(Effect.provide(Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeGitLayer)));
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            makeRepoRootedFileSystemLayer(config),
+            makeNodeGitLayer({ repoRoot: config.repoRoot }),
+          ),
+        ),
+      );
       return {
         kind: "status",
         destination:
@@ -692,7 +713,11 @@ const recordsListCommand = defineHomeCommand({
         publishRemote: config.publish.remote,
         ...(clonePath !== undefined ? { recordsClonePath: clonePath } : {}),
         ...(input.flags.run !== undefined ? { runId: input.flags.run } : {}),
-      }).pipe(Effect.provide(Layer.mergeAll(NodeGitLayer, NodeShellLayer)));
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(makeNodeGitLayer({ repoRoot: config.repoRoot }), NodeShellLayer),
+        ),
+      );
       return outcome.kind === "disabled"
         ? ({ kind: "disabled" } as const)
         : ({ kind: "listed", records: outcome.records } as const);
