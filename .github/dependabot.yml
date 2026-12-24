@@ -12,12 +12,17 @@
 #
 # @types/node stays on the major phax builds against; a new major would type
 # APIs the declared Node (engines) may lack.
+#
+# Every pull request Dependabot opens, version or security update, is assigned
+# to the maintainer, so it shows up in their review queue.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    assignees:
+      - lbdremy
     cooldown:
       default-days: 7
     ignore:
@@ -30,6 +35,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    assignees:
+      - lbdremy
     cooldown:
       default-days: 7
     groups:
