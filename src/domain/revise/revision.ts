@@ -7,6 +7,7 @@ import {
   sameRendering,
 } from "../artifact/sidecar.js";
 import type { ResolvedArbiter } from "../artifact/arbiter.js";
+import { trimTrailingWhitespace } from "../text/whitespace.js";
 import {
   type RevisionRefusal,
   answerStampViolation,
@@ -224,7 +225,7 @@ export function reviseCommitMessage(input: ReviseCommitInput): {
     body: [
       `Revised headless (${input.model} / ${input.effort}, ${input.provider}) from this amendment:`,
       "",
-      input.amendment.replace(/\s+$/, ""),
+      trimTrailingWhitespace(input.amendment),
       "",
       `Artifact: ${input.path}`,
       `Revised-By: ${revisedByTrailer(input.requester)}`,

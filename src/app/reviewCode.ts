@@ -72,6 +72,7 @@ import { FileSystem, type FsError } from "../ports/fs.js";
 import { PHAX_CONTEXT_DIR, writePhaxContextFile } from "./phaxContext.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
 import type { RunId } from "../domain/branded.js";
+import { capCodeReviewAnswer } from "../domain/review/agentTextCaps.js";
 import {
   makeStepStartedTelemetryEvent,
   makeStepCompletedTelemetryEvent,
@@ -579,7 +580,8 @@ export function loadCodeReviewWorklist(
 function decodeReviewAnswer(result: AgentRunResult): Result.Result<CodeReview, string> {
   const parsed = answerJson(result);
   if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
-  return readCodeReviewAnswer(parsed.success);
+  const decoded = readCodeReviewAnswer(parsed.success);
+  return Result.isFailure(decoded) ? decoded : capCodeReviewAnswer(decoded.success);
 }
 
 export type HeadlessCodeReviewResult =

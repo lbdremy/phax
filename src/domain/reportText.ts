@@ -1,3 +1,5 @@
+import { collapseLineBreakRuns } from "./text/whitespace.js";
+
 /**
  * `value` with every string in it on one line: each run of line breaks and the
  * spaces around it becomes one space. A report's text is the provider's, and
@@ -6,7 +8,7 @@
  * markdown heading or slip past the pushed brief's line cap.
  */
 export function onOneLine<T>(value: T): T {
-  if (typeof value === "string") return value.replace(/\s*[\r\n]+\s*/g, " ") as T;
+  if (typeof value === "string") return collapseLineBreakRuns(value, "cr-or-lf") as T;
   if (Array.isArray(value)) return value.map(onOneLine) as T;
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
