@@ -72,6 +72,76 @@ describe("security audit toolkit: a failure is a finding (ac-audit-crash)", () =
     ).toBe(true);
     expect(run.status).toBe(1);
   });
+
+  // A check that crashes before finish_check exits 1 or 2 with no finding of its own: bash exits
+  // 1 on an unbound variable under `set -u`, and 2 on a syntax error or builtin misuse.
+  const unmatched = [
+    {
+      name: "dies on an unbound variable",
+      script: 'set -uo pipefail\necho "$NOT_SET_ANYWHERE"\n',
+      status: 1,
+    },
+    {
+      name: "exits 1 with only a low finding",
+      script: [
+        "set -uo pipefail",
+        'source "$(dirname "$0")/lib.sh"',
+        'CHECK_NAME="deps"',
+        'finding low "a low finding"',
+        "exit 1",
+        "",
+      ].join("\n"),
+      status: 1,
+    },
+    {
+      name: "exits 2 with only a med finding",
+      script: [
+        "set -uo pipefail",
+        'source "$(dirname "$0")/lib.sh"',
+        'CHECK_NAME="deps"',
+        'finding med "a med finding"',
+        "exit 2",
+        "",
+      ].join("\n"),
+      status: 2,
+    },
+    { name: "exits 2 with no finding", script: "exit 2\n", status: 2 },
+  ];
+
+  it.each(unmatched)("a check that $name is a high finding; the audit exits 1", (row) => {
+    const r = fresh();
+    writeFileSync(join(r.scriptsDir, "deps-audit.sh"), row.script);
+
+    const run = runAudit(r, ["deps"]);
+
+    expect(run.findings).toContainEqual({
+      check: "deps",
+      severity: "high",
+      title: `check exited ${row.status} without a matching finding`,
+      detail: expect.stringContaining("deps-audit.sh"),
+    });
+    expect(run.status).toBe(1);
+  });
+
+  it("a check that exits 1 with its own med finding adds no high finding", () => {
+    const r = fresh();
+    writeFileSync(
+      join(r.scriptsDir, "deps-audit.sh"),
+      [
+        "set -uo pipefail",
+        'source "$(dirname "$0")/lib.sh"',
+        'CHECK_NAME="deps"',
+        'finding med "a med finding"',
+        "finish_check",
+        "",
+      ].join("\n"),
+    );
+
+    const run = runAudit(r, ["deps"]);
+
+    expect(run.findings.map((f) => f.severity)).toEqual(["med"]);
+    expect(run.status).toBe(0);
+  });
 });
 
 describe("security audit toolkit: an unknown check (ac-audit-unknown)", () => {

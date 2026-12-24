@@ -21,8 +21,9 @@
 #   1  a finding at or above FAIL_ON
 #   2  usage error: an unknown check name or an unsafe AUDIT_OUT_DIR; nothing
 #      was run or deleted
-# A check's own exit of 0, 1 or 2 means clean, med or high; any other exit is
-# recorded as a high finding.
+# A check's own exit of 0, 1 or 2 means clean, med or high. An exit of 1 needs
+# a med or high finding from that check, and an exit of 2 a high one; without
+# it, and for any other exit, the audit records a high finding.
 set -uo pipefail
 SEC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR_EMPTY=0
@@ -86,12 +87,24 @@ export AUDIT_JSONL="$AUDIT_OUT_DIR/findings.jsonl"
 printf '%s\n' "${C_BOLD}phax security audit${C_RESET} — $(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo 'no-git')" >&2
 info "Output: $AUDIT_OUT_DIR"
 
+# Whether check $1 recorded a finding whose severity matches the pattern $2.
+has_finding() { grep -Eq "^\{\"check\":\"$1\",\"severity\":\"($2)\"" "$AUDIT_JSONL"; }
+
+# A check that crashes before finish_check also exits 1 (an unbound variable
+# under set -u) or 2 (a syntax error), so those exits count only when the check
+# recorded a finding that explains them.
 for c in "${CHECKS[@]}"; do
   s="$(script_for "$c")"
   AUDIT_JSONL="$AUDIT_JSONL" bash "$SEC_DIR/$s"
   rc=$?
   case "$rc" in
-    0|1|2) ;;
+    0) ;;
+    1|2)
+      want="high"; (( rc == 1 )) && want="med|high"
+      if ! has_finding "$c" "$want"; then
+        CHECK_NAME="$c" finding high "check exited ${rc} without a matching finding" \
+          "$s exited with status ${rc} but recorded no finding of severity ${want//|/ or }, so it may have crashed and its result cannot be trusted."
+      fi;;
     *) CHECK_NAME="$c" finding high "check exited ${rc} — treated as high" \
          "$s exited with status ${rc}, so its result cannot be trusted.";;
   esac

@@ -32,9 +32,16 @@ resolves the directory to an absolute path, following `.`, `..` and symbolic
 links. It refuses an empty value, and it refuses the directory when that path is
 `/`, your home directory, the repository root, or a directory that contains your
 home directory or the repository. In both cases the audit stops before it runs
-any check or deletes anything. A check that crashes, or an optional tool such as
-semgrep, gitleaks or osv-scanner that fails to run, is recorded as a high
-finding, never as a clean pass.
+any check or deletes anything.
+
+A check that crashes is recorded as a high finding, never as a clean pass. Each
+check exits `0` when it is clean, `1` when its worst finding is medium and `2`
+when it is high. But bash also exits `1` on an unbound variable and `2` on a
+syntax error, so the audit trusts those codes only when the check recorded a
+finding that explains them. A check that exits `1` without a medium or high
+finding of its own, `2` without a high one, or with any other code is counted as
+crashed. An optional tool such as semgrep, gitleaks or osv-scanner that fails to
+run is also recorded as a high finding.
 
 ## Checks
 
