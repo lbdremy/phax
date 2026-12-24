@@ -4,9 +4,16 @@ allowBuilds:
   msgpackr-extract: true
   workerd: false
 
-# parse5 before 8.1.1 crashes on two consecutive low surrogates (GHSA-wp8c-jm64-5g84), and no
-# 7.x release has the fix. unhead 2.1.18 and later still ask for parse5 ^7.3.0, so this override
-# gives it 8.1.1; the docs site, which reaches unhead through @rspress/core, builds with it.
-# Drop the override once unhead asks for parse5 8.1.1 or later.
+# Each override moves a vulnerable transitive version to the first patched one, and can go once
+# no package asks for a vulnerable version any more.
+#
+# parse5 before 8.1.1 crashes on two consecutive low surrogates (GHSA-wp8c-jm64-5g84), and no 7.x
+# release has the fix. unhead 2.1.18 and later still ask for parse5 ^7.3.0, so the override gives
+# unhead 8.1.1. The docs site, which reaches unhead through @rspress/core, builds with it.
+#
+# ws 8 before 8.23.0 answers pings without a bound and can exhaust memory (GHSA-37g9-w4hg-h9qr).
+# The miniflare that wrangler 4.168 pins asks for ws 8.21.0 exactly; wrangler 4.175 pins a
+# patched one.
 overrides:
   "parse5@<8.1.1": "^8.1.1"
+  "ws@>=8.0.0 <8.23.0": "^8.23.0"
