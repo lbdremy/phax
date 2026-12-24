@@ -3,7 +3,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
-import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolveModel, unfilteredRouting } from "../../../src/domain/routing/resolve.js";
 import { resolvedModel, withProviderEnabled } from "../../helpers/resolution.js";
 import type { ModelRouting } from "../../../src/schemas/modelRouting.js";
 import type { ProviderConfig } from "../../../src/schemas/providerConfig.js";
@@ -55,6 +55,7 @@ describe("resolveModel — native same-family passthrough", () => {
       { model: "claude-sonnet-4-6", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.requested.family).toBe("claude-sonnet");
     expect(result.selected.provider).toBe("claude-code");
@@ -69,6 +70,7 @@ describe("resolveModel — native same-family passthrough", () => {
       { model: "claude-opus-4-8", effort: "ultracode" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -83,6 +85,7 @@ describe("resolveModel — native same-family passthrough", () => {
       { model: "claude-sonnet-4-6", effort: "xhigh" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.family).toBe("claude-sonnet");
     expect(result.selected.thinking).toBe("high");
@@ -94,6 +97,7 @@ describe("resolveModel — native same-family passthrough", () => {
       { model: "claude-sonnet-4-6", effort: "medium" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -105,6 +109,7 @@ describe("resolveModel — native same-family passthrough", () => {
       { model: "gpt-6-luna", effort: "medium" },
       codexPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
@@ -120,6 +125,7 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
       { model: "claude-sonnet-5-5", effort: "medium" },
       codexPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
@@ -133,6 +139,7 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
       { model: "claude-sonnet-4-6", effort: "high" },
       mistralPriority,
       allEnabledActiveMedium,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("mistral-vibe");
     expect(result.selected.family).toBe("mistral-medium");
@@ -147,6 +154,7 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralPriority,
       allEnabledActiveMedium,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.concreteModel).toBe("claude-sonnet-4-6");
@@ -159,6 +167,7 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
       { model: "claude-sonnet-4-6", effort: "high" },
       mistralPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.concreteModel).toBe("claude-sonnet-4-6");
@@ -170,6 +179,7 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
       { model: "claude-opus-5-5", effort: "medium" },
       codexPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
@@ -181,7 +191,12 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
   it("gpt-5.5/medium with codex-cli disabled runs claude-sonnet-4-6/medium through its anchor", () => {
     // gpt-5.5 medium is anchored to claude-sonnet-4-6/medium (equivalent).
     const codexOff = withProviderEnabled(allEnabled, "codex-cli", false);
-    const result = resolvedModel({ model: "gpt-5.5", effort: "medium" }, claudeOnly, codexOff);
+    const result = resolvedModel(
+      { model: "gpt-5.5", effort: "medium" },
+      claudeOnly,
+      codexOff,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
     expect(result.selected.concreteModel).toBe("claude-sonnet-4-6");
@@ -199,7 +214,12 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
   it("gpt-5.5/medium with codex-cli enabled runs on codex-cli whatever the priority says", () => {
     // A spoke request whose own provider is enabled runs there natively: gpt-5.5 is
     // deprecated, so its family's first active entry is picked.
-    const result = resolvedModel({ model: "gpt-5.5", effort: "medium" }, claudeOnly, allEnabled);
+    const result = resolvedModel(
+      { model: "gpt-5.5", effort: "medium" },
+      claudeOnly,
+      allEnabled,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.route).toEqual({ kind: "direct" });
   });
@@ -211,6 +231,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
       { model: "claude-opus-5-5", effort: "xhigh" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -224,6 +245,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
       { model: "claude-opus-5", effort: "xhigh" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -237,6 +259,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
       { model: "claude-fable-5-1", effort: "ultracode" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-fable");
@@ -250,6 +273,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
       { model: "claude-opus-4-8", effort: "ultracode" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -263,6 +287,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
       { model: "claude-sonnet-4-6", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -279,7 +304,12 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
     ["claude-opus-5-5", "claude-opus", "xhigh"],
     ["claude-sonnet-5-5", "claude-sonnet", "medium"],
   ] as const)("%s/%s resolves exactly to itself on claude-code", (model, family, effort) => {
-    const result = resolvedModel({ model, effort }, claudeOnly, DEFAULT_PROVIDER_CONFIG);
+    const result = resolvedModel(
+      { model, effort },
+      claudeOnly,
+      DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe(family);
     expect(result.selected.concreteModel).toBe(model);
@@ -291,6 +321,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "opus", effort: "high" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -304,6 +335,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "sonnet", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -317,6 +349,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "claude-sonnet-5-5", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -330,6 +363,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "claude-sonnet-5", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.concreteModel).toBe("claude-sonnet-5");
@@ -342,6 +376,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "haiku", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-haiku");
@@ -355,6 +390,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "haiku", effort: "none" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
     expect(result.selected.thinking).toBe("low");
@@ -366,6 +402,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "claude-haiku-5-5", effort: "low" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
     expect(result.selected.thinking).toBe("low");
@@ -377,6 +414,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "claude-haiku-4-5-20251001", effort: "none" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.concreteModel).toBe("claude-haiku-4-5-20251001");
     expect(result.selected.thinking).toBe("none");
@@ -388,6 +426,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "claude-haiku-4-5", effort: "none" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
     expect(result.selected.thinking).toBe("low");
@@ -399,6 +438,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
       { model: "fable", effort: "high" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-fable");
@@ -414,6 +454,7 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
       { model: "gpt-6-astra", effort: "ultra" },
       codexPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
@@ -427,6 +468,7 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
       { model: "gpt-6-astra", effort: "high" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -447,6 +489,7 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
         { model: "claude-fable-5-2", effort: "high" },
         routing,
         allEnabled,
+        unfilteredRouting("catalog-preflight"),
       );
       expect(result.selected.provider).toBe("codex-cli");
       expect(result.selected.family).toBe("openai-gpt");
@@ -462,7 +505,12 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: true,
     };
-    const result = resolvedModel({ model: "claude-fable-5-2", effort: "low" }, routing, allEnabled);
+    const result = resolvedModel(
+      { model: "claude-fable-5-2", effort: "low" },
+      routing,
+      allEnabled,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.concreteModel).toBe("gpt-6.3-astra");
     expect(result.selected.thinking).toBe("low");
@@ -475,7 +523,12 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: false,
     };
-    const result = resolvedModel({ model: "claude-fable-5-2", effort: "low" }, routing, allEnabled);
+    const result = resolvedModel(
+      { model: "claude-fable-5-2", effort: "low" },
+      routing,
+      allEnabled,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.concreteModel).toBe("claude-fable-5-2");
     expect(result.relationship).toBe("exact");
@@ -490,7 +543,12 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: true,
     };
-    const result = resolvedModel({ model, effort }, routing, allEnabled);
+    const result = resolvedModel(
+      { model, effort },
+      routing,
+      allEnabled,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.concreteModel).toBe(model);
     expect(result.relationship).toBe("exact");
@@ -501,6 +559,7 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
       { model: "gpt-6.3-astra", effort: "medium" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.concreteModel).toBe("claude-fable-5-2");
@@ -516,7 +575,12 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: true,
     };
-    const result = resolvedModel({ model: "claude-opus-5-5", effort: "high" }, routing, allEnabled);
+    const result = resolvedModel(
+      { model: "claude-opus-5-5", effort: "high" },
+      routing,
+      allEnabled,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
     expect(result.selected.concreteModel).toBe("gpt-6.2-sol");
@@ -530,7 +594,12 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: false,
     };
-    const result = resolvedModel({ model: "claude-opus-5-5", effort: "max" }, routing, allEnabled);
+    const result = resolvedModel(
+      { model: "claude-opus-5-5", effort: "max" },
+      routing,
+      allEnabled,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
     expect(result.selected.concreteModel).toBe("claude-opus-5-5");
@@ -543,6 +612,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       { model: "claude-haiku-5-5", effort: "medium" },
       codexPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
@@ -561,6 +631,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       { model: "claude-sonnet-5-5", effort: "xhigh" },
       routing,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
@@ -579,6 +650,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       { model: "claude-sonnet-5-5", effort: "xhigh" },
       routing,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -599,6 +671,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
         { model: "claude-sonnet-5-5", effort: "high" },
         routing,
         allEnabled,
+        unfilteredRouting("catalog-preflight"),
       );
       expect(result.selected.provider).toBe("codex-cli");
       expect(result.selected.concreteModel).toBe("gpt-6.1-terra");
@@ -617,6 +690,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       { model: "claude-sonnet-5-5", effort: "medium" },
       routing,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
@@ -630,6 +704,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       { model: "gpt-6-sol", effort: "max" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -643,6 +718,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       { model: "gpt-6.1-terra", effort: "medium" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -666,7 +742,12 @@ describe("resolveModel — allowDowngrade floor", () => {
         },
       },
     };
-    const result = resolvedModel({ model: "claude-opus-4-8", effort: "max" }, routing, allEnabled);
+    const result = resolvedModel(
+      { model: "claude-opus-4-8", effort: "max" },
+      routing,
+      allEnabled,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
     expect(result.relationship).toBe("exact");
@@ -685,7 +766,12 @@ describe("resolveModel — allowDowngrade floor", () => {
         },
       },
     };
-    const result = resolvedModel({ model: "claude-opus-4-8", effort: "max" }, routing, allEnabled);
+    const result = resolvedModel(
+      { model: "claude-opus-4-8", effort: "max" },
+      routing,
+      allEnabled,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
     expect(result.selected.thinking).toBe("xhigh");
@@ -699,6 +785,7 @@ describe("resolveModel — allowDowngrade floor", () => {
       { model: "claude-opus-4-8", effort: "ultracode" },
       { ...codexPriority, allowDowngrade: false },
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -715,6 +802,7 @@ describe("resolveModel — claude-code is the terminal only while enabled", () =
       { model: "claude-sonnet-5-5", effort: "medium" },
       mistralPriority,
       claudeOff,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(outcome).toEqual({
       kind: "refused",
@@ -732,7 +820,12 @@ describe("resolveModel — claude-code is the terminal only while enabled", () =
   });
 
   it("refuses an alias with claude-code off, naming the family's current entry", () => {
-    const outcome = resolveModel({ model: "opus", effort: "high" }, claudeOnly, claudeOff);
+    const outcome = resolveModel(
+      { model: "opus", effort: "high" },
+      claudeOnly,
+      claudeOff,
+      unfilteredRouting("catalog-preflight"),
+    );
     expect(
       outcome.kind === "refused" &&
         outcome.refusal.cause === "disabled" &&
@@ -754,6 +847,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralPriority,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -765,6 +859,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
       { model: "claude-opus-4-8", effort: "ultracode" },
       mistralPriority,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -777,6 +872,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
       { model: "totally-unknown-model", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     // Unknown id → familyOfId misses, fallback: claude-sonnet, newest-first entry.
     expect(result.requested.family).toBe("claude-sonnet");
@@ -790,6 +886,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
       { model: "claude-opus-9-9", effort: "high" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.requested.family).toBe("claude-opus");
     expect(result.selected.family).toBe("claude-opus");
@@ -805,6 +902,7 @@ describe("resolveModel — reason and skippedForSecurity", () => {
       { model: "claude-sonnet-4-6", effort: "high" },
       mistralPriority,
       allEnabledActiveMedium,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.reason).toMatch(/mistral-vibe/);
     expect(result.reason).toMatch(/equivalent/);
@@ -815,6 +913,7 @@ describe("resolveModel — reason and skippedForSecurity", () => {
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.skippedForSecurity).toBeUndefined();
     expect(result.reason).not.toMatch(/Skipped for security/);
@@ -882,6 +981,7 @@ describe("resolveModel — by-name entries", () => {
         { model: "claude-haiku-5-5", effort },
         byNameRouting(allowDowngrade),
         byNameConfig("by-name", true),
+        unfilteredRouting("catalog-preflight"),
       );
       expect(result.selected.concreteModel).not.toBe("mistral-large-4-0");
       expect(result.selected.provider).toBe("claude-code");
@@ -894,6 +994,7 @@ describe("resolveModel — by-name entries", () => {
       { model: "claude-haiku-5-5", effort: "high" },
       byNameRouting(true),
       byNameConfig("active", true),
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("mistral-vibe");
     expect(result.selected.concreteModel).toBe("mistral-large-4-0");
@@ -904,6 +1005,7 @@ describe("resolveModel — by-name entries", () => {
       { model: "mistral-large-4-0", effort: "high" },
       byNameRouting(false),
       byNameConfig("by-name", true),
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("mistral-vibe");
     expect(result.selected.family).toBe("mistral-large");
@@ -917,6 +1019,7 @@ describe("resolveModel — by-name entries", () => {
       { model: "mistral-large-4-0", effort: "high" },
       byNameRouting(false),
       byNameConfig("by-name", false),
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-haiku");
@@ -930,6 +1033,7 @@ describe("resolveModel — by-name entries", () => {
       { model: "large", effort: "high" },
       byNameRouting(true),
       byNameConfig("by-name", true),
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.requested.family).toBe("mistral-large");
     expect(result.selected.concreteModel).toBe("mistral-large-3-0");
@@ -940,6 +1044,7 @@ describe("resolveModel — by-name entries", () => {
       { model: "mistral-large-9-9", effort: "high" },
       byNameRouting(true),
       byNameConfig("by-name", true),
+      unfilteredRouting("catalog-preflight"),
     );
     expect(outcome).toEqual({
       kind: "refused",

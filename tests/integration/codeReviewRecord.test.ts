@@ -1,3 +1,4 @@
+import { unfilteredRouting } from "../../src/domain/routing/resolve.js";
 // The headless code review keeps its code-review.json as a review entry on
 // phax/records/v1 (spec headless-code-review §5.23): one commit under the run's
 // `code-review` key beside the phase records, replaced by a later review with
@@ -420,6 +421,7 @@ describe("code review entry (real git)", () => {
       { model: ML4, effort: "high" },
       DEFAULT_MODEL_ROUTING,
       vibeOffCodexOn,
+      unfilteredRouting("catalog-preflight"),
     );
     const outcome = await reviewAnswering(["via the anchor"], RECORDS, [], ranOn);
     expect(outcome.record.kind).toBe("written");
@@ -451,7 +453,12 @@ describe("code review entry (real git)", () => {
       "codex-cli",
       false,
     );
-    const ranOn = resolvedModel({ model: ML4, effort: "high" }, DEFAULT_MODEL_ROUTING, claudeOnly);
+    const ranOn = resolvedModel(
+      { model: ML4, effort: "high" },
+      DEFAULT_MODEL_ROUTING,
+      claudeOnly,
+      unfilteredRouting("catalog-preflight"),
+    );
     const outcome = await reviewAnswering(["on Claude"], RECORDS, [], ranOn);
     expect(outcome.record.kind).toBe("written");
     expect(recordedManifest()).toEqual({

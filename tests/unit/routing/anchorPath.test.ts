@@ -18,7 +18,7 @@ import {
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
 import { renderRefusal } from "../../../src/domain/routing/refusal.js";
-import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolveModel, unfilteredRouting } from "../../../src/domain/routing/resolve.js";
 import type {
   BlockedProvider,
   ModelFamily,
@@ -295,6 +295,7 @@ describe("resolveModel — the anchor-path decision table", () => {
         { model: row.model, effort: "high" },
         routingWith(row.priority, row.allowDowngrade),
         configWith(row.enabled),
+        unfilteredRouting("catalog-preflight"),
       );
       const { expected } = row;
       if (expected.kind === "refused") {
@@ -321,6 +322,7 @@ describe("resolveModel — the anchor-path decision table", () => {
       { model: ML4, effort: "high" },
       routingWith(VIBE_FIRST),
       configWith({ "mistral-vibe": off, "codex-cli": off, "claude-code": on }),
+      unfilteredRouting("catalog-preflight"),
     );
     expect(outcome.kind === "resolved" && outcome.resolution.reason).toContain(
       `mistral-vibe is disabled, so it went through its Claude anchor ${HAIKU}/high (upgrade)`,
@@ -333,6 +335,7 @@ describe("resolveModel — the anchor-path decision table", () => {
       request,
       routingWith(VIBE_FIRST),
       configWith({ "mistral-vibe": off, "codex-cli": off, "claude-code": on }),
+      unfilteredRouting("catalog-preflight"),
     );
     expect(claudeOn.kind === "resolved" && claudeOn.resolution.selected.family).toBe(
       "claude-sonnet",
@@ -341,6 +344,7 @@ describe("resolveModel — the anchor-path decision table", () => {
       request,
       routingWith(VIBE_FIRST),
       configWith({ "mistral-vibe": on, "codex-cli": on, "claude-code": off }),
+      unfilteredRouting("catalog-preflight"),
     );
     expect(claudeOff.kind).toBe("refused");
   });
@@ -352,6 +356,7 @@ describe("renderRefusal", () => {
       { model: ML4, effort: "high" },
       routingWith(VIBE_FIRST),
       configWith({ "mistral-vibe": off, "codex-cli": off, "claude-code": off }),
+      unfilteredRouting("catalog-preflight"),
     );
     if (outcome.kind !== "refused") throw new Error("expected a refusal");
     expect(renderRefusal(outcome.refusal, "~/.phax/providers.json")).toEqual([
@@ -473,7 +478,12 @@ describe("resolveModel — property: the anchor path (ac-disabled-claude-never)"
         (model, effort, enabled, priority, allowDowngrade) => {
           const routing = routingWith(priority, allowDowngrade);
           const cfg = configWith(enabled);
-          const outcome = resolveModel({ model, effort }, routing, cfg);
+          const outcome = resolveModel(
+            { model, effort },
+            routing,
+            cfg,
+            unfilteredRouting("catalog-preflight"),
+          );
           const reachable = referenceReachable(model, effort, routing, enabled);
           if (outcome.kind === "refused") {
             expect(reachable).toBe(false);

@@ -35,6 +35,7 @@ import {
 } from "../domain/revise/revision.js";
 import { resolveModel } from "../domain/routing/resolve.js";
 import type { ProviderId } from "../domain/routing/types.js";
+import { securityFilterFor } from "../domain/security/capabilities.js";
 import { resolveReviewSecurityPolicy } from "../domain/security/resolveReviewPolicy.js";
 import { answerJson } from "../domain/session/structuredAnswer.js";
 import { Backend, type AgentRunResult } from "../ports/backend.js";
@@ -344,7 +345,18 @@ export function reviseArtifact(
       ...(input.effort === undefined ? {} : { flagEffort: input.effort as Effort }),
       configured: input.authoring[kind],
     });
-    const outcome = resolveModel(selection, input.routing, input.providerConfig);
+    const outcome = resolveModel(
+      selection,
+      input.routing,
+      input.providerConfig,
+      securityFilterFor(
+        resolveReviewSecurityPolicy({
+          mode: input.security.profile,
+          worktreePath: input.repoRoot,
+          config: input.security,
+        }),
+      ),
+    );
     if (outcome.kind === "refused") {
       return yield* Effect.fail(routingRefusedError(outcome.refusal, input.providersPath));
     }

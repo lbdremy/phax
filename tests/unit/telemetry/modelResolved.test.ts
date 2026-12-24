@@ -1,3 +1,4 @@
+import { unfilteredRouting } from "../../../src/domain/routing/resolve.js";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { decodeRunId } from "../../../src/domain/branded.js";
@@ -113,7 +114,12 @@ describe("agent.model.resolved for Mistral 5 (ac-family-recorded)", () => {
     { model: "mistral-5-0-flash", family: "mistral-flash" },
     { model: "mistral-5-0-nano", family: "mistral-nano" },
   ] as const)("names $family as requested and selected for $model", ({ model, family }) => {
-    const resolution = resolvedModel({ model, effort: "high" }, DEFAULT_MODEL_ROUTING, vibeOn);
+    const resolution = resolvedModel(
+      { model, effort: "high" },
+      DEFAULT_MODEL_ROUTING,
+      vibeOn,
+      unfilteredRouting("catalog-preflight"),
+    );
     // The fields executePlan records for a phase's resolution.
     const event = makeModelResolvedTelemetryEvent({
       runId,

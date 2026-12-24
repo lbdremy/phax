@@ -13,6 +13,26 @@ import {
   DEFAULT_VERDICTS_MODEL,
 } from "../../../src/schemas/phaxConfig.js";
 import type { ProviderConfig } from "../../../src/schemas/providerConfig.js";
+import { securityFilterFor } from "../../../src/domain/security/capabilities.js";
+
+// An unsafe-mode policy admits every provider, so these tests stay about the catalog.
+const OPEN_FILTER = securityFilterFor({
+  mode: "unsafe",
+  filesystem: { allowRead: [], allowWrite: [] },
+  network: { profile: "provider-only" },
+  mcp: { mode: "disabled", allow: [] },
+  agentCommands: [],
+  failClosed: false,
+});
+
+function verdictsModel(
+  flagModel: string | undefined,
+  flagEffort: string | undefined,
+  routing: ModelRouting,
+  providerConfig: ProviderConfig,
+) {
+  return resolveVerdictsModel(flagModel, flagEffort, routing, providerConfig, OPEN_FILTER);
+}
 
 // Spec artifact-decide §5.3 and the plan's arbitration: decide runs on Claude
 // Code only, from its flags, else the built-in default.
@@ -92,9 +112,7 @@ describe("resolveVerdictsModel", () => {
     expect(DEFAULT_VERDICTS_MODEL).toBe("claude-sonnet-5-6");
     expect(DEFAULT_VERDICTS_EFFORT).toBe("medium");
     expect(
-      Result.getOrThrow(
-        resolveVerdictsModel(undefined, undefined, ROUTING, DEFAULT_PROVIDER_CONFIG),
-      ),
+      Result.getOrThrow(verdictsModel(undefined, undefined, ROUTING, DEFAULT_PROVIDER_CONFIG)),
     ).toMatchObject({
       model: "claude-sonnet-5-6",
       effort: "medium",
@@ -109,7 +127,7 @@ describe("resolveVerdictsModel", () => {
 
   it("stays on claude-code with codex enabled, since Sonnet 5.6 has no Codex edge", () => {
     expect(
-      Result.getOrThrow(resolveVerdictsModel(undefined, undefined, ROUTING, CODEX_ENABLED)),
+      Result.getOrThrow(verdictsModel(undefined, undefined, ROUTING, CODEX_ENABLED)),
     ).toMatchObject({
       model: "claude-sonnet-5-6",
       provider: "claude-code",
@@ -122,7 +140,7 @@ describe("resolveVerdictsModel", () => {
     { model: "claude-haiku-5-5", effort: "low" },
   ])("takes --model $model and --effort $effort, each source a flag", (c) => {
     expect(
-      Result.getOrThrow(resolveVerdictsModel(c.model, c.effort, ROUTING, DEFAULT_PROVIDER_CONFIG)),
+      Result.getOrThrow(verdictsModel(c.model, c.effort, ROUTING, DEFAULT_PROVIDER_CONFIG)),
     ).toMatchObject({
       model: c.model,
       effort: c.effort,
@@ -136,13 +154,13 @@ describe("resolveVerdictsModel", () => {
 
   it("names each source on its own", () => {
     expect(
-      Result.getOrThrow(resolveVerdictsModel(undefined, "high", ROUTING, DEFAULT_PROVIDER_CONFIG)),
+      Result.getOrThrow(verdictsModel(undefined, "high", ROUTING, DEFAULT_PROVIDER_CONFIG)),
     ).toMatchObject({ modelSource: "built-in default", effortSource: "flag" });
   });
 
   it("routes to the provider routing selects: gpt-6-luna goes to codex-cli once it is enabled", () => {
     const resolved = Result.getOrThrow(
-      resolveVerdictsModel("gpt-6-luna", undefined, ROUTING, CODEX_ENABLED),
+      verdictsModel("gpt-6-luna", undefined, ROUTING, CODEX_ENABLED),
     );
     expect(resolved).toMatchObject({
       model: "gpt-6-luna",
@@ -157,7 +175,7 @@ describe("resolveVerdictsModel", () => {
       requestedModelNormalization: { "mystery-1": "openai-gpt" },
     };
     const resolved = Result.getOrThrow(
-      resolveVerdictsModel("mystery-1", "medium", routing, DEFAULT_PROVIDER_CONFIG),
+      verdictsModel("mystery-1", "medium", routing, DEFAULT_PROVIDER_CONFIG),
     );
     expect(resolved).toMatchObject({
       model: "mystery-1",
@@ -168,12 +186,7 @@ describe("resolveVerdictsModel", () => {
   });
 
   it("does not refuse an unknown model id: it routes", () => {
-    const resolved = resolveVerdictsModel(
-      "claude-opus-9",
-      undefined,
-      ROUTING,
-      DEFAULT_PROVIDER_CONFIG,
-    );
+    const resolved = verdictsModel("claude-opus-9", undefined, ROUTING, DEFAULT_PROVIDER_CONFIG);
     expect(Result.isSuccess(resolved)).toBe(true);
   });
 
@@ -185,22 +198,22 @@ describe("resolveVerdictsModel", () => {
       },
     };
     for (const model of ["claude-sonnet-4-6", "mistral-medium-3.5"]) {
-      const resolved = resolveVerdictsModel(model, "medium", ROUTING, vibeEnabled);
+      const resolved = verdictsModel(model, "medium", ROUTING, vibeEnabled);
       expect(Result.isSuccess(resolved), model).toBe(true);
     }
     expect(
-      Result.getOrThrow(resolveVerdictsModel("mistral-medium-3.5", "medium", ROUTING, vibeEnabled))
+      Result.getOrThrow(verdictsModel("mistral-medium-3.5", "medium", ROUTING, vibeEnabled))
         .provider,
     ).toBe("mistral-vibe");
     // The built-in default still routes to Claude Code with Vibe enabled.
     expect(
-      Result.getOrThrow(resolveVerdictsModel(undefined, undefined, ROUTING, vibeEnabled)).provider,
+      Result.getOrThrow(verdictsModel(undefined, undefined, ROUTING, vibeEnabled)).provider,
     ).toBe("claude-code");
   });
 
   it("refuses an effort outside low, medium and high, naming the effort and the allowed values", () => {
     for (const effort of ["xhigh", "max", "ultra", "loud"]) {
-      const resolved = resolveVerdictsModel(undefined, effort, ROUTING, DEFAULT_PROVIDER_CONFIG);
+      const resolved = verdictsModel(undefined, effort, ROUTING, DEFAULT_PROVIDER_CONFIG);
       expect(Result.isFailure(resolved), effort).toBe(true);
       if (Result.isFailure(resolved)) {
         expect(resolved.failure.kind).toBe("effort");

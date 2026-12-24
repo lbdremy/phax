@@ -41,6 +41,8 @@ import {
   codeReviewFixHint,
   describeFindingCounts,
 } from "../../domain/review/codeReviewFindings.js";
+import { securityFilterFor } from "../../domain/security/capabilities.js";
+import { resolveReviewSecurityPolicy } from "../../domain/security/resolveReviewPolicy.js";
 import { resolveModel } from "../../domain/routing/resolve.js";
 import { runKey } from "../../domain/runRef.js";
 import type { RunReviewInfo } from "../../domain/runReviewInfo.js";
@@ -441,7 +443,13 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
           { model: config.complianceReview.model, effort: config.complianceReview.effort },
           routing,
           providerConfig,
-          () => ({ allowed: true }),
+          securityFilterFor(
+            resolveReviewSecurityPolicy({
+              mode: config.security.profile,
+              worktreePath: info.worktreePath,
+              config: config.security,
+            }),
+          ),
         );
         if (routed.kind === "refused") {
           return yield* fail(reviewRefusal("compliance review", routed.refusal, home));
@@ -654,7 +662,13 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
       { model: effectiveConfig.model, effort: effectiveConfig.effort },
       routing,
       providerConfig,
-      () => ({ allowed: true }),
+      securityFilterFor(
+        resolveReviewSecurityPolicy({
+          mode: config.security.profile,
+          worktreePath: info.worktreePath,
+          config: config.security,
+        }),
+      ),
     );
     if (routed.kind === "refused") {
       return yield* fail(reviewRefusal("code review", routed.refusal, home));

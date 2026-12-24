@@ -1,3 +1,4 @@
+import { unfilteredRouting } from "../../src/domain/routing/resolve.js";
 // The routing record the authoring, revision and review manifests carry: what was asked for,
 // the route (direct, or through a Claude anchor with each step's relationship), what was
 // selected, and the composed relationship. It is read from the resolution the session ran on,
@@ -127,6 +128,7 @@ describe("routingRecordOf", () => {
         { model: "mistral-large-4-0", effort: "high" },
         DEFAULT_MODEL_ROUTING,
         claudeOnly,
+        unfilteredRouting("catalog-preflight"),
       ),
     );
     expect(record).toEqual(ANCHOR);
@@ -139,6 +141,7 @@ describe("routingRecordOf", () => {
         { model: "mistral-large-4-0", effort: "high" },
         DEFAULT_MODEL_ROUTING,
         withProviderEnabled(DEFAULT_PROVIDER_CONFIG, "mistral-vibe", true),
+        unfilteredRouting("catalog-preflight"),
       ),
     );
     expect(record.route).toEqual({ kind: "direct" });

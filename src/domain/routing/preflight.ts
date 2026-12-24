@@ -1,6 +1,6 @@
 import { cataloguedMistralIds, entryFor, isMistralId, nearestEfforts } from "./catalog.js";
 import { cataloguedMistralLine, refusalHelp, refusalReasons } from "./refusal.js";
-import { resolveModel } from "./resolve.js";
+import { resolveModel, unfilteredRouting } from "./resolve.js";
 import type { ModelFamily, ThinkingLevel } from "./types.js";
 import type { ModelRouting } from "../../schemas/modelRouting.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
@@ -133,7 +133,12 @@ export function preflightPhaseModels(
       }
     }
 
-    const outcome = resolveModel({ model: phase.model, effort }, routing, providerConfig);
+    const outcome = resolveModel(
+      { model: phase.model, effort },
+      routing,
+      providerConfig,
+      unfilteredRouting("catalog-preflight"),
+    );
     let help: string | undefined;
     if (outcome.kind === "refused") {
       // One reason per line, without the indentation the refusal's own block carries.

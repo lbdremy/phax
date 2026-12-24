@@ -1,3 +1,4 @@
+import { unfilteredRouting } from "../../../src/domain/routing/resolve.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -156,6 +157,7 @@ describe("ac-fable-5-2: Claude Fable 5.2 is the current Fable", () => {
       { model: "fable", effort: "high" },
       { ...DEFAULT_MODEL_ROUTING, providerPriority: ["claude-code"] },
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(resolution.selected.provider).toBe("claude-code");
     expect(resolution.selected.concreteModel).toBe("claude-fable-5-2");
@@ -224,7 +226,12 @@ describe("ac-ml4-no-implicit: no Claude request reaches Mistral Large 4", () => 
       for (const entry of family.models) {
         if (entry.status !== "active") continue;
         for (const effort of entry.efforts) {
-          const resolution = resolvedModel({ model: entry.id, effort }, routing, config);
+          const resolution = resolvedModel(
+            { model: entry.id, effort },
+            routing,
+            config,
+            unfilteredRouting("catalog-preflight"),
+          );
           expect(resolution.selected.concreteModel, `${entry.id}/${effort}`).not.toBe(
             "mistral-large-4-0",
           );
@@ -260,6 +267,7 @@ describe("ac-medium-deprecated: mistral-medium-3.5 is deprecated in favour of La
       { model: "claude-haiku-4-5-20251001", effort: "none" },
       vibeFirst,
       vibeOn,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(resolution.selected.concreteModel).not.toBe("mistral-medium-3.5");
     expect(resolution.selected.concreteModel).toBe("claude-haiku-4-5-20251001");
@@ -301,6 +309,7 @@ describe("ac-ml4-fallback-haiku: Large 4 is anchored on Claude Haiku 5.5", () =>
       { model: "mistral-large-4-0", effort: "high" },
       DEFAULT_MODEL_ROUTING,
       withEnabled({ "claude-code": true }),
+      unfilteredRouting("catalog-preflight"),
     );
     expect(resolution.selected.provider).toBe("claude-code");
     expect(resolution.selected.concreteModel).toBe("claude-haiku-5-5");

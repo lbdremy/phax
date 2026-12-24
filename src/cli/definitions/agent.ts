@@ -20,6 +20,9 @@ import { applyProviderSetup, planProviderSetup } from "../../app/providerSetup.j
 import { confirmationOf } from "../../domain/confirmation.js";
 import { routingRefusedError } from "../../domain/errors.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
+import { securityFilterFor } from "../../domain/security/capabilities.js";
+import type { SecurityPolicy } from "../../domain/security/types.js";
+import { DEFAULT_SECURITY_PROFILE } from "../../schemas/securityConfig.js";
 import { resolveModel } from "../../domain/routing/resolve.js";
 import type { ThinkingLevel } from "../../domain/routing/types.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
@@ -93,6 +96,20 @@ class InvalidEffortError extends Data.TaggedError("InvalidEffortError")<{
 class AgentSetupError extends Data.TaggedError("AgentSetupError")<{
   readonly message: string;
 }> {}
+
+/**
+ * The policy `agent resolve` routes under: the default security profile, with
+ * nothing granted. The command has no run or config in scope, so it asks for
+ * the model a session under the default profile would get.
+ */
+const AGENT_RESOLVE_POLICY: SecurityPolicy = {
+  mode: DEFAULT_SECURITY_PROFILE,
+  filesystem: { allowRead: [], allowWrite: [] },
+  network: { profile: "provider-only" },
+  mcp: { mode: "disabled", allow: [] },
+  agentCommands: [],
+  failClosed: true,
+};
 
 const configErrors = { RoutingConfigError: 2 } as const;
 const configFields = { RoutingConfigError: MessageFields } as const;
@@ -312,6 +329,7 @@ export function makeAgentResolveCommand(layers: AgentLayers) {
           { model, effort: effort as ThinkingLevel },
           routing,
           providerConfig,
+          securityFilterFor(AGENT_RESOLVE_POLICY),
         );
         if (outcome.kind === "refused") {
           return yield* Effect.fail(

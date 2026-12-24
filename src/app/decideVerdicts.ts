@@ -34,6 +34,7 @@ import {
   routingRefusedError,
 } from "../domain/errors.js";
 import type { ProviderId } from "../domain/routing/types.js";
+import { securityFilterFor } from "../domain/security/capabilities.js";
 import { resolveReviewSecurityPolicy } from "../domain/security/resolveReviewPolicy.js";
 import { Backend, type AgentRunResult } from "../ports/backend.js";
 import { FileSystem } from "../ports/fs.js";
@@ -410,6 +411,13 @@ export function decideVerdicts(
       input.effort,
       input.routing,
       input.providerConfig,
+      securityFilterFor(
+        resolveReviewSecurityPolicy({
+          mode: input.security.profile,
+          worktreePath: input.repoRoot,
+          config: input.security,
+        }),
+      ),
     );
     if (Result.isFailure(model)) {
       const failure = model.failure;

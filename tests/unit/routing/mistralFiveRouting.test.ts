@@ -16,7 +16,7 @@ import {
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
 import { PHASE_MODEL_POLICY } from "../../../src/domain/routing/phaseModelPolicy.js";
-import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolveModel, unfilteredRouting } from "../../../src/domain/routing/resolve.js";
 import type { ModelFamily, ThinkingLevel } from "../../../src/domain/routing/types.js";
 import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 import { currentSchemaUrl, readModelResolutionFile } from "../../../src/schemas/persisted.js";
@@ -77,7 +77,12 @@ describe("an uncatalogued Mistral id is refused (ac-heuristic)", () => {
     "$id with normalization #$n names the catalogued Mistral ids and no family",
     ({ id, requestedModelNormalization }) => {
       const routing: ModelRouting = { ...DEFAULT_MODEL_ROUTING, requestedModelNormalization };
-      const outcome = resolveModel({ model: id, effort: "high" }, routing, vibeAndCodexOn);
+      const outcome = resolveModel(
+        { model: id, effort: "high" },
+        routing,
+        vibeAndCodexOn,
+        unfilteredRouting("catalog-preflight"),
+      );
       expect(outcome).toEqual({
         kind: "refused",
         refusal: {
@@ -93,7 +98,12 @@ describe("an uncatalogued Mistral id is refused (ac-heuristic)", () => {
 
   it("a catalogued Mistral id still resolves", () => {
     for (const id of CATALOGUED_MISTRAL) {
-      const outcome = resolveModel({ model: id, effort: "high" }, DEFAULT_MODEL_ROUTING, vibeOn);
+      const outcome = resolveModel(
+        { model: id, effort: "high" },
+        DEFAULT_MODEL_ROUTING,
+        vibeOn,
+        unfilteredRouting("catalog-preflight"),
+      );
       expect(outcome.kind, id).toBe("resolved");
     }
   });
@@ -124,6 +134,7 @@ describe("a requestedModelNormalization key mapped to a by-name-only family", ()
           { model: key, effort },
           withKey(key, family),
           vibeAndCodexOn,
+          unfilteredRouting("catalog-preflight"),
         );
         expect(BY_NAME, effort).not.toContain(resolution.selected.concreteModel);
         expect(resolution.requested.family, effort).toBe(family);
@@ -140,7 +151,12 @@ describe("a requestedModelNormalization key mapped to a by-name-only family", ()
     "$key → $family with claude-code disabled is refused, naming no by-name entry",
     ({ key, family }) => {
       const claudeOff = withProviderEnabled(vibeAndCodexOn, "claude-code", false);
-      const outcome = resolveModel({ model: key, effort: "high" }, withKey(key, family), claudeOff);
+      const outcome = resolveModel(
+        { model: key, effort: "high" },
+        withKey(key, family),
+        claudeOff,
+        unfilteredRouting("catalog-preflight"),
+      );
       expect(outcome.kind).toBe("refused");
       if (outcome.kind !== "refused" || outcome.refusal.cause !== "disabled") return;
       for (const blocked of outcome.refusal.blocked) {
@@ -154,6 +170,7 @@ describe("a requestedModelNormalization key mapped to a by-name-only family", ()
       { model: "my-flash", effort: "high" },
       withKey("my-flash", "mistral-flash"),
       vibeAndCodexOn,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(resolution.selected).toEqual({
       provider: "mistral-vibe",
@@ -186,7 +203,12 @@ describe("hub → spoke reaches Flash only on an exact edge (ac-flash-only-sonne
 
   it("with Vibe first and Codex off, only Sonnet 5.5 at low, high and max selects Flash", () => {
     for (const effort of EVERY_EFFORT) {
-      const outcome = resolveModel({ model: SONNET, effort }, DEFAULT_MODEL_ROUTING, vibeOn);
+      const outcome = resolveModel(
+        { model: SONNET, effort },
+        DEFAULT_MODEL_ROUTING,
+        vibeOn,
+        unfilteredRouting("catalog-preflight"),
+      );
       const selected = outcome.kind === "resolved" ? outcome.resolution.selected : undefined;
       if (flashEfforts.includes(effort)) {
         expect(selected, effort).toEqual({
@@ -207,6 +229,7 @@ describe("hub → spoke reaches Flash only on an exact edge (ac-flash-only-sonne
         { model: SONNET, effort },
         DEFAULT_MODEL_ROUTING,
         vibeAndCodexOn,
+        unfilteredRouting("catalog-preflight"),
       );
       expect(result.selected.concreteModel, effort).toBe("gpt-6.1-terra");
       expect(result.selected.thinking, effort).toBe(effort);
@@ -264,7 +287,12 @@ describe("a phase's model-resolution.json records the Mistral 5 families (ac-fam
   ] as const;
 
   it.each(cases)("$model @ high", async ({ model, requested, selected }) => {
-    const resolution = resolvedModel({ model, effort: "high" }, DEFAULT_MODEL_ROUTING, vibeOn);
+    const resolution = resolvedModel(
+      { model, effort: "high" },
+      DEFAULT_MODEL_ROUTING,
+      vibeOn,
+      unfilteredRouting("catalog-preflight"),
+    );
     const { impl, layer } = makeFakeFileSystem();
     const folder = "/state/runs/r/phases/phase-01";
     await Effect.runPromise(writeModelResolution(folder, resolution).pipe(Effect.provide(layer)));
