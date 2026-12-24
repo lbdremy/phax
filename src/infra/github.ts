@@ -4,6 +4,7 @@ import { GitHub, GitHubError, type PullRequestState } from "../ports/github.js";
 import type { BranchName } from "../domain/branded.js";
 import type { RepoVisibility, VisibilityReading } from "../domain/records/destination.js";
 import { formatParseError } from "../schemas/formatError.js";
+import { decodeGhPullRequestList } from "../schemas/ghPullRequestList.js";
 import { decodeGithubPrView } from "../schemas/githubPrView.js";
 import { decodeGithubRepoView } from "../schemas/githubRepoView.js";
 
@@ -126,17 +127,39 @@ export const NodeGitHubLayer = Layer.succeed(GitHub, {
     );
   },
 
-  findPullRequestForBranch: (branch: BranchName, repo: string) =>
-    ghRun(
-      ["pr", "list", "--head", branch, "--state", "all", "--json", "url", "-q", ".[0].url"],
-      repo,
-    ).pipe(
-      Effect.map(({ stdout }) => {
-        const trimmed = stdout.trim();
-        return trimmed.length > 0 ? trimmed : null;
+  findPullRequestForBranch: (branch: BranchName, repo: string) => {
+    const args = [
+      "pr",
+      "list",
+      "--head",
+      branch,
+      "--state",
+      "all",
+      "--json",
+      "url,state,isCrossRepository,headRepositoryOwner,headRefOid",
+    ] as const;
+    const command = `gh ${args.join(" ")}`;
+    const refuse = (message: string) => new GitHubError({ message, command, args: [...args] });
+    return ghRun(args, repo).pipe(
+      Effect.flatMap(({ stdout }) => {
+        let json: unknown;
+        try {
+          json = JSON.parse(stdout);
+        } catch {
+          return Effect.fail(refuse(`${command} did not answer JSON`));
+        }
+        return Result.match(decodeGhPullRequestList(json), {
+          onFailure: (err) =>
+            Effect.fail(
+              refuse(
+                `${command} answered an unexpected shape: ${onOneLine(formatParseError(err))}`,
+              ),
+            ),
+          onSuccess: (list) => Effect.succeed(list),
+        });
       }),
-      Effect.catch(() => Effect.succeed(null)),
-    ),
+    );
+  },
 
   createPullRequest: ({ branch, base, title, bodyFile, repo }) =>
     ghRun(

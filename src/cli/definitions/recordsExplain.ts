@@ -18,7 +18,7 @@ import {
 } from "../../app/recordsExplain.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import { displayStepCommand } from "../../domain/gate/stepCommand.js";
-import { NodeGitLayer } from "../../infra/git.js";
+import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import {
   RecordAcceptanceRoleSchema,
@@ -968,7 +968,11 @@ export const recordsExplainCommand = defineHomeCommand({
         records: config.records,
         publishRemote: config.publish.remote,
         ...(clonePath !== undefined ? { recordsClonePath: clonePath } : {}),
-      }).pipe(Effect.provide(Layer.mergeAll(NodeGitLayer, NodeShellLayer)));
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(makeNodeGitLayer({ repoRoot: config.repoRoot }), NodeShellLayer),
+        ),
+      );
 
       switch (outcome.kind) {
         case "records-disabled":

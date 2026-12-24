@@ -44,7 +44,7 @@ describe("phax finding post, rooted git", () => {
   });
 
   // AC-finding-rooted
-  it.fails("pushes without running the worktree's pre-push hook", async () => {
+  it("pushes without running the worktree's pre-push hook", async () => {
     writeInWorktree(repo, "tests/gate.test.ts", "export const gateTest = 2;\n");
     const fixed = await runnerCall(
       [findingGroup],

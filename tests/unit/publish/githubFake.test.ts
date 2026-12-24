@@ -97,7 +97,7 @@ describe("FakeGitHubImpl contract", () => {
         "/repo",
       ),
     );
-    expect(result).toBeNull();
+    expect(result).toEqual([]);
     expect(impl.calls).toContainEqual({
       method: "findPullRequestForBranch",
       branch: "my-branch",
@@ -114,7 +114,15 @@ describe("FakeGitHubImpl contract", () => {
         "/repo",
       ),
     );
-    expect(result).toBe("https://github.com/owner/repo/pull/42");
+    expect(result).toEqual([
+      {
+        url: "https://github.com/owner/repo/pull/42",
+        state: "OPEN",
+        isCrossRepository: false,
+        headRepositoryOwner: "owner",
+        headRefOid: impl.existingPrHead,
+      },
+    ]);
   });
 
   it("createPullRequest returns configured URL", async () => {

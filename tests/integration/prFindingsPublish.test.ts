@@ -8,6 +8,7 @@ import {
   findingsSection,
   type PrRunRepo,
   publishPr,
+  remoteHead,
 } from "../fixtures/findings/prRunRepo.js";
 import { runnerCall } from "../helpers/runnerCall.js";
 
@@ -80,6 +81,7 @@ describe("publishing a run with findings", () => {
     const bodyFile = first?.method === "createPullRequest" ? first.bodyFile : "";
     const body = readFileSync(bodyFile, "utf8");
 
+    fake.impl.existingPrHead = remoteHead(repo) ?? "";
     fake.impl.seedExistingPr(repo.runBranch, "https://github.com/owner/repo/pull/1");
     expect((await publish()).code).toBe(0);
     expect(created()).toHaveLength(1);

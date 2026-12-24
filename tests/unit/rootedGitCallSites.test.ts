@@ -15,12 +15,12 @@ const read = (file: string): string => readFileSync(join(process.cwd(), file), "
 
 describe("rooted git call sites", () => {
   // AC-finding-rooted
-  it.fails("none of the three provides the unrooted NodeGitLayer", () => {
+  it("none of the three provides the unrooted NodeGitLayer", () => {
     const offenders = FILES.filter((file) => /\bNodeGitLayer\b/.test(read(file)));
     expect(offenders).toEqual([]);
   });
 
-  it.fails("each of the three uses makeNodeGitLayer({ repoRoot })", () => {
+  it("each of the three uses makeNodeGitLayer({ repoRoot })", () => {
     const missing = FILES.filter((file) => !/makeNodeGitLayer\(\s*\{\s*repoRoot/.test(read(file)));
     expect(missing).toEqual([]);
   });

@@ -10,7 +10,7 @@ import { followSubject } from "../../domain/findings/landed.js";
 import { postFindings } from "../../app/findingPost.js";
 import { deferFindings, dismissFindings } from "../../app/findingSettle.js";
 import { listRunFindings } from "../../app/findingList.js";
-import { NodeGitLayer, makeNodeGitLayer } from "../../infra/git.js";
+import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import { NodeTerminalLayer } from "../../infra/terminal.js";
 import {
@@ -159,7 +159,12 @@ const listCommand = defineHomeCommand({
       const home = yield* usableHomeOf(preflight, "finding list");
       const config = yield* configured(home);
       const answer = yield* listRunFindings({ ref: input.args[0], config, home }).pipe(
-        Effect.provide(Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeGitLayer)),
+        Effect.provide(
+          Layer.mergeAll(
+            makeRepoRootedFileSystemLayer(config),
+            makeNodeGitLayer({ repoRoot: config.repoRoot }),
+          ),
+        ),
       );
       for (const note of answer.notes) yield* say(note);
       return withSchemaUrl("finding-list", answer.document);
@@ -772,7 +777,11 @@ const postCommand = defineHomeCommand({
       const [ref, ...operands] = input.args;
       return yield* postFindings({ ref, operands, config, home }).pipe(
         Effect.provide(
-          Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeGitLayer, NodeGitHubLayer),
+          Layer.mergeAll(
+            makeRepoRootedFileSystemLayer(config),
+            makeNodeGitLayer({ repoRoot: config.repoRoot }),
+            NodeGitHubLayer,
+          ),
         ),
       );
     }).pipe(Effect.mapError(exposeMessage)),
