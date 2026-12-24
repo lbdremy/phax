@@ -26,7 +26,7 @@ A run is finished with the phax release that started it. Some releases change wh
 
 ### 0.52.0
 
-- **Run state is now private.** Run folders have mode 0700 and run files have mode 0600. phax tightens an existing run's folder the first time a writing command opens it. To tighten every run at once, run `chmod -R go-rwx .phax`, written relative to the state root, which is `~/.phax` by default.
+- **Run state is now private.** Run folders have mode 0700 and run files have mode 0600. phax tightens the folder of an existing run the first time a writing command opens that run. To tighten every run at once, run `chmod -R go-rwx ~/.phax`, which names the default state root, so it works from any folder. If you set `state.root`, run the same command on that folder instead.
 - **An old-format run lock is refused while its pid runs.** The run lock now records a process start time and an owner token. phax takes over an old-format lock whose pid is gone. When the pid still runs, phax refuses and names the lock file. Delete that file once the process is not phax.
 - **`phax unlock --json` no longer answers `expired`.** From this release on, a run lock never expires by age, so `phax unlock` never removes a lock because it expired. The `removed` field of its answer is now one of `stale`, `forced` and `none`, and the schema of the answer no longer lists `expired`. A script that reads the answer can drop the branch it kept for `expired`.
 - **`run-audit.sh` now exits 2 on an unknown check.** A check name that the script does not know no longer passes silently.
