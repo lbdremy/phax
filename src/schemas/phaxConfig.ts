@@ -198,6 +198,8 @@ export interface ResolvedConfig {
    *  loadConfig always sets it; absent, as `protectedPaths` was, the config
    *  declares nothing protected. */
   readonly protection?: Protection;
+  /** The submodule paths of the repository's .gitmodules (none without the file); `phax validate` names the ones a `**` glob skips. */
+  readonly submodules?: readonly string[];
   /** phax.json's global before-gate steps, which every run order starts with.
    *  loadConfig always sets it; absent, the config declares none. */
   readonly beforeGate?: readonly BeforeGateStep[];

@@ -15,6 +15,7 @@ import {
   type Protection,
   type ProtectedList,
   protectedListsByProfile,
+  skippedSubmodules,
 } from "../../domain/security/protectedPaths.js";
 import { reject } from "../commandLibrary/contract/index.js";
 import { configProblemLines } from "../commands/reportConfigError.js";
@@ -69,6 +70,8 @@ const ValidateOutput = Schema.Struct({
   profileProtectedPaths: Schema.Array(
     Schema.Struct({ profile: Schema.String, globs: Schema.Array(ProtectedGlob) }),
   ),
+  // The submodule paths .gitmodules declares; the text names the ones a `**` glob skips.
+  submodules: Schema.Array(Schema.String),
   partialPrefixes: Schema.Array(
     Schema.Struct({ profile: Schema.String, prefixes: Schema.Array(Schema.String) }),
   ),
@@ -193,6 +196,7 @@ export const validateCommand = defineHomeCommand({
                 global: sources.globalOverlay ?? null,
               },
         ...protectedPathsOf(config.protection),
+        submodules: config.submodules ?? [],
         partialPrefixes: partialPrefixesByProfile(config.raw),
         assignments,
         plan: null,
@@ -303,7 +307,12 @@ function renderValidated(value: typeof ValidateOutput.Type): string {
     lines.push(`  global:  ${value.sources.global ?? "(none)"}`);
   }
   if (value.protectedPaths !== null) {
-    const each = value.protectedPaths.map(({ glob, origin }) => `${glob} (${origin})`);
+    const each = value.protectedPaths.map(({ glob, origin }) => {
+      const skipped = skippedSubmodules(glob, value.submodules);
+      const noun = skipped.length === 1 ? "submodule" : "submodules";
+      const skips = skipped.length === 0 ? "" : `; skips ${noun} ${skipped.join(", ")}`;
+      return `${glob} (${origin}${skips})`;
+    });
     lines.push(`  protected paths: ${each.join(", ")}`);
   }
   for (const { profile, globs } of value.profileProtectedPaths) {

@@ -361,6 +361,14 @@ export function reachesBelow(glob: string, path: string): boolean {
   return false;
 }
 
+// The declared submodules a glob with a `**` segment could reach below, in declaration order:
+// their files are not part of this repository's tree, so the glob protects none of them. Any
+// other glob answers [] (`submoduleConflict` refuses one that names a submodule outright).
+export function skippedSubmodules(glob: string, submodules: readonly string[]): readonly string[] {
+  if (!glob.includes("**/")) return [];
+  return submodules.filter((submodule) => reachesBelow(glob, submodule));
+}
+
 export function mirroredAtTarget(glob: string, path: string): boolean {
   const segments = glob.toLowerCase().split("/");
   if (segments[0] !== "**") return false;

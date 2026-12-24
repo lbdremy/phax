@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe("mcp.allow resolved against the main checkout", () => {
-  it.fails("loads a relative entry as an absolute path and hands it to Claude", () => {
+  it("loads a relative entry as an absolute path and hands it to Claude", () => {
     writeFileSync(
       join(repoDir, "phax.json"),
       JSON.stringify({

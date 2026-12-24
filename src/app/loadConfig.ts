@@ -1172,6 +1172,7 @@ export function resolveConfigLayers(
     return paths.map((p) => resolve(root, expandTilde(p)));
   }
 
+  const declaredSubmodules = readSubmodulePaths(gitRoot, configPath);
   const rawSecurity = config.security;
   const resolvedSecurity = resolveSecurityConfig(
     rawSecurity
@@ -1181,6 +1182,16 @@ export function resolveConfigLayers(
             ? {
                 allowRead: resolvePathList(rawSecurity.filesystem.allowRead),
                 allowWrite: resolvePathList(rawSecurity.filesystem.allowWrite),
+              }
+            : undefined,
+          // A relative mcp.allow entry is the main checkout's file for every consumer, so
+          // Claude, the preflight and Codex all read the same absolute path.
+          mcp: rawSecurity.mcp
+            ? {
+                ...rawSecurity.mcp,
+                ...(rawSecurity.mcp.allow !== undefined
+                  ? { allow: resolvePathList(rawSecurity.mcp.allow) }
+                  : {}),
               }
             : undefined,
         }
@@ -1216,6 +1227,7 @@ export function resolveConfigLayers(
     // From phax.json alone: read off the decoded project layer, never an overlay.
     protection: protectionOf(projectConfig, relativeConfigPath),
     beforeGate: projectConfig.beforeGate,
+    submodules: Result.isSuccess(declaredSubmodules) ? declaredSubmodules.success : [],
   };
 
   return Result.succeed(resolved);

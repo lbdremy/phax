@@ -13,11 +13,11 @@ const options: CompletionOptions = {
 };
 
 describe("buildCodexCompletionArgs — sealed completion and user MCP", () => {
-  it.fails("carries --ignore-user-config", () => {
+  it("carries --ignore-user-config", () => {
     expect(buildCodexCompletionArgs(options)).toContain("--ignore-user-config");
   });
 
-  it.fails("carries no mcp_servers override", () => {
+  it("carries no mcp_servers override", () => {
     const args = buildCodexCompletionArgs(options);
     expect(args).toContain("--ignore-user-config");
     expect(args.filter((arg) => arg.startsWith("mcp_servers"))).toEqual([]);

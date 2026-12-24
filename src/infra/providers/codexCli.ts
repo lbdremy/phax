@@ -21,7 +21,7 @@ import {
   type UsageLimitError,
 } from "../../domain/errors.js";
 import { buildCodexSecurityFlags, checkCodexEffort } from "../../domain/session/codexFlags.js";
-import { codexMcpFlags } from "../../domain/session/codexMcp.js";
+import { CODEX_IGNORE_USER_CONFIG, codexMcpFlags } from "../../domain/session/codexMcp.js";
 import {
   CODEX_NETWORK_WATCH_START,
   type CodexNetworkWatch,
@@ -323,6 +323,9 @@ export function buildCodexCompletionArgs(
   // `workspace-write` mode, so we do NOT emit a `network_access=false` override
   // here — it would be a no-op under read-only and misleadingly imply a write
   // sandbox is in play.
+  // A sealed completion has no tools: it runs the disabled MCP mode whatever the session
+  // policy says, so the user's config (and its MCP servers) is ignored and no `mcp_servers`
+  // override is added.
   return [
     "exec",
     "-C",
@@ -330,6 +333,7 @@ export function buildCodexCompletionArgs(
     "--json",
     ...outputSchemaFlags(schemaPath),
     "--skip-git-repo-check",
+    CODEX_IGNORE_USER_CONFIG,
     "-c",
     `sandbox_mode="read-only"`,
     "-c",
