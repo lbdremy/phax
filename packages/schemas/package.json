@@ -20,7 +20,7 @@
     "./json/*": "./json/*"
   },
   "dependencies": {
-    "effect": "^4.1.6"
+    "effect": "^4.2.1"
   },
   "engines": {
     "node": ">=22"
