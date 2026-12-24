@@ -4,7 +4,35 @@ import {
   buildSkillEditGrantSettings,
 } from "../../../src/infra/providers/claudeSkillEditSettings.js";
 
-const ALLOW_ECHO = `echo '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'`;
+const escapeRegExp = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The command shape of a handler for `grantedPath`: env prefix, quoted grant, absolute awk. */
+const hookCommand = (grantedPath: string): unknown =>
+  expect.stringMatching(
+    new RegExp(`^LC_ALL=C PHAX_GRANT='${escapeRegExp(grantedPath)}' /usr/bin/awk '[^']+'$`),
+  );
+
+const FOO_HOOK = hookCommand("/wt/.claude/skills/foo/SKILL.md");
+const BAR_HOOK = hookCommand("/wt/.claude/skills/bar/SKILL.md");
+
+/** The `command` of every handler in `settings`. */
+function commandsOf(settings: object | undefined): string[] {
+  if (settings === undefined) throw new Error("no settings built");
+  const hooks: unknown = Reflect.get(settings, "hooks");
+  if (typeof hooks !== "object" || hooks === null) throw new Error("no hooks");
+  const requests: unknown = Reflect.get(hooks, "PermissionRequest");
+  if (!Array.isArray(requests)) throw new Error("no PermissionRequest");
+  const entry: unknown = requests[0];
+  if (typeof entry !== "object" || entry === null) throw new Error("no PermissionRequest entry");
+  const handlers: unknown = Reflect.get(entry, "hooks");
+  if (!Array.isArray(handlers)) throw new Error("no handlers");
+  return handlers.map((handler: unknown) => {
+    const command: unknown =
+      typeof handler === "object" && handler !== null ? Reflect.get(handler, "command") : undefined;
+    if (typeof command !== "string") throw new Error("handler without a command");
+    return command;
+  });
+}
 
 describe("buildSkillEditGrantSettings", () => {
   it("returns undefined when nothing is granted", () => {
@@ -25,32 +53,32 @@ describe("buildSkillEditGrantSettings", () => {
               {
                 type: "command",
                 if: "Edit(//wt/.claude/skills/foo/SKILL.md)",
-                command: ALLOW_ECHO,
+                command: FOO_HOOK,
               },
               {
                 type: "command",
                 if: "Write(//wt/.claude/skills/foo/SKILL.md)",
-                command: ALLOW_ECHO,
+                command: FOO_HOOK,
               },
               {
                 type: "command",
                 if: "MultiEdit(//wt/.claude/skills/foo/SKILL.md)",
-                command: ALLOW_ECHO,
+                command: FOO_HOOK,
               },
               {
                 type: "command",
                 if: "Edit(//wt/.claude/skills/bar/SKILL.md)",
-                command: ALLOW_ECHO,
+                command: BAR_HOOK,
               },
               {
                 type: "command",
                 if: "Write(//wt/.claude/skills/bar/SKILL.md)",
-                command: ALLOW_ECHO,
+                command: BAR_HOOK,
               },
               {
                 type: "command",
                 if: "MultiEdit(//wt/.claude/skills/bar/SKILL.md)",
-                command: ALLOW_ECHO,
+                command: BAR_HOOK,
               },
             ],
           },
@@ -62,6 +90,29 @@ describe("buildSkillEditGrantSettings", () => {
   it("tolerates a trailing slash on the worktree root", () => {
     const settings = buildSkillEditGrantSettings("/wt/", [".claude/skills/foo/SKILL.md"]);
     expect(JSON.stringify(settings)).toContain('"Edit(//wt/.claude/skills/foo/SKILL.md)"');
+    for (const command of commandsOf(settings)) expect(command).toEqual(FOO_HOOK);
+  });
+
+  it("quotes a granted path holding a single quote as one shell word", () => {
+    const settings = buildSkillEditGrantSettings("/w't d", [".claude/skills/foo/SKILL.md"]);
+    for (const command of commandsOf(settings)) {
+      expect(
+        command.startsWith(`LC_ALL=C PHAX_GRANT='/w'\\''t d/.claude/skills/foo/SKILL.md' `),
+      ).toBe(true);
+    }
+  });
+
+  it("runs one awk program, the same for every handler, holding the allow decision", () => {
+    const commands = commandsOf(
+      buildSkillEditGrantSettings("/wt", [".claude/skills/foo/SKILL.md", ".claude/skills/b/x.md"]),
+    );
+    const programs = new Set(commands.map((command) => command.split(" /usr/bin/awk ")[1]));
+    expect(programs.size).toBe(1);
+    const [program] = programs;
+    expect(program).toContain('ENVIRON["PHAX_GRANT"]');
+    expect(program).toContain(
+      'print "{\\"hookSpecificOutput\\":{\\"hookEventName\\":\\"PermissionRequest\\",\\"decision\\":{\\"behavior\\":\\"allow\\"}}}"',
+    );
   });
 
   it("round-trips through JSON", () => {
