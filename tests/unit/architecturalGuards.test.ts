@@ -383,17 +383,7 @@ describe("architectural guard: no direct Node I/O outside ports/infra", () => {
 
 const PROCESS_WRITE = /\bprocess\.(?:stdout|stderr)\.write\(|\bconsole\.(?:log|warn|error|info)\(/;
 
-const APP_PROCESS_WRITE_ALLOWLIST: ReadonlyMap<string, string> = new Map([
-  [
-    "src/app/costLedger.ts",
-    "withInvocationCost wraps every provider invocation (phases, fixes, stops, handoffs, reviews); its rare ledger-write warning has no port to reach yet",
-  ],
-]);
-
-// Lifted for the security-small-fixes run: phase-10 routes costLedger's ledger-write warning through
-// the OutputPort, so the file stops writing to the process. The restore after the run removes this
-// list, its `continue`, and the costLedger.ts entry of APP_PROCESS_WRITE_ALLOWLIST.
-const APP_PROCESS_WRITE_PENDING_REMOVAL: ReadonlyArray<string> = ["src/app/costLedger.ts"];
+const APP_PROCESS_WRITE_ALLOWLIST: ReadonlyMap<string, string> = new Map<string, string>();
 
 describe("architectural guard: use cases write through their OutputPort", () => {
   it("no file under src/app/ writes to process.stdout, process.stderr or the console (except the documented allowlist)", () => {
@@ -406,7 +396,6 @@ describe("architectural guard: use cases write through their OutputPort", () => 
 
   it("app process-write allowlist entries are kept honest by still writing to the process", () => {
     for (const rel of APP_PROCESS_WRITE_ALLOWLIST.keys()) {
-      if (APP_PROCESS_WRITE_PENDING_REMOVAL.includes(rel)) continue;
       expect(
         PROCESS_WRITE.test(readFileSync(join(repoRoot, rel), "utf8")),
         `${rel} no longer writes to the process — remove it from APP_PROCESS_WRITE_ALLOWLIST`,
