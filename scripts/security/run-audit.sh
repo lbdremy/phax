@@ -12,7 +12,8 @@
 #     release     release/distribution & CI hardening
 #
 # Env:
-#   AUDIT_OUT_DIR   report directory (default dist/security-audit); emptied first
+#   AUDIT_OUT_DIR   report directory (default dist/security-audit); emptied first,
+#                   so /, $HOME, the repository root and their ancestors are refused
 #   FAIL_ON=high|med|none   exit-code gate (default high)
 #
 # Exit codes:
@@ -54,14 +55,30 @@ for c in "${CHECKS[@]}"; do
 done
 
 # The output directory is emptied, so refuse one that could be something else.
-out_norm="$AUDIT_OUT_DIR"
-while [[ "$out_norm" == */ && "$out_norm" != "/" ]]; do out_norm="${out_norm%/}"; done
-if (( OUT_DIR_EMPTY == 1 )) || [[ -z "$out_norm" || "$out_norm" == "/" \
-     || "$out_norm" == "${HOME:-}" || "$out_norm" == "$REPO_ROOT" ]]; then
-  log "refusing to clear unsafe AUDIT_OUT_DIR: '${out_norm}'"
+# It is compared as an absolute physical path, so `.`, `..`, `$REPO_ROOT/.` and
+# a symlink resolve to the folder they name. `/`, the repository root, $HOME and
+# every ancestor of the repository root or of $HOME are refused.
+refuse_out_dir() {
+  log "refusing to clear unsafe AUDIT_OUT_DIR: '${AUDIT_OUT_DIR}'${1:+ ($1)}"
   exit 2
+}
+# Whether $1 is $2 or an ancestor of $2; both are absolute physical paths.
+is_self_or_ancestor() { [[ "$1" == "/" || "$2" == "$1" || "$2" == "$1"/* ]]; }
+if (( OUT_DIR_EMPTY == 1 )) || [[ -z "$AUDIT_OUT_DIR" ]]; then refuse_out_dir; fi
+mkdir -p -- "$AUDIT_OUT_DIR" || refuse_out_dir "cannot create it"
+out_abs="$(CDPATH= cd -- "$AUDIT_OUT_DIR" && pwd -P)" || refuse_out_dir "cannot resolve it"
+repo_abs="$(CDPATH= cd -- "$REPO_ROOT" && pwd -P)" || refuse_out_dir "cannot resolve the repository root"
+if is_self_or_ancestor "$out_abs" "$repo_abs"; then
+  refuse_out_dir "$out_abs is the repository root or one of its ancestors"
 fi
-mkdir -p "$AUDIT_OUT_DIR"
+if [[ -n "${HOME:-}" ]]; then
+  home_abs="$(CDPATH= cd -- "$HOME" 2>/dev/null && pwd -P)" || home_abs="$HOME"
+  if is_self_or_ancestor "$out_abs" "$home_abs"; then
+    refuse_out_dir "$out_abs is \$HOME or one of its ancestors"
+  fi
+fi
+AUDIT_OUT_DIR="$out_abs"
+export AUDIT_OUT_DIR
 find "$AUDIT_OUT_DIR" -mindepth 1 -delete
 export AUDIT_JSONL="$AUDIT_OUT_DIR/findings.jsonl"
 : >"$AUDIT_JSONL"
