@@ -18,6 +18,7 @@ import {
 } from "../../domain/session/failureArchive.js";
 import { sessionFailureError } from "../../domain/session/failureError.js";
 import type { SessionEnd, SessionFailure, SessionOutcome } from "../../domain/session/outcome.js";
+import { collapseLineBreakRuns } from "../../domain/text/whitespace.js";
 import { mkdirPrivateSync, writeFilePrivateSync } from "../privateFiles.js";
 
 export interface AgentErrorContext {
@@ -87,7 +88,7 @@ function failureHeader(failure: SessionFailure, transcript: string | null): stri
   return [
     `failure: ${failure.kind}`,
     `provider: ${failure.provider}`,
-    `message: ${failure.message.replace(/\s*\r?\n\s*/g, " ").trim()}`,
+    `message: ${collapseLineBreakRuns(failure.message, "lf").trim()}`,
     `session: ${failure.sessionId ?? "none"}`,
     `transcript: ${transcript ?? "none"}`,
     "",

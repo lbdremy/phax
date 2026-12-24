@@ -3,6 +3,7 @@ import { slugifyShortName } from "../branded.js";
 import { PlanValidationError } from "../errors.js";
 import type { DisplayedPhaxPlan, ExtractedPhaxPlan, PhaxPlan } from "../../schemas/phaxPlan.js";
 import { readPlanGateProfile } from "./parsePlanMarkdown.js";
+import { parsePhaseHeading } from "../text/whitespace.js";
 import { phaseHeadingSources } from "./sections.js";
 
 export interface FinalizeResult {
@@ -18,8 +19,6 @@ export interface DisplayedFinalizeResult {
   readonly detectedAnchors: string[];
 }
 
-const PHASE_TITLE_RE = /^##\s+(phase-\d{2})\s*[—–-]\s*(.+?)\s*\{#[^}]*\}\s*$/i;
-
 type PhaseHeadings = ReturnType<typeof phaseHeadingSources>;
 
 // Derive each phase title from its plan.md heading rather than asking the model
@@ -30,10 +29,10 @@ type PhaseHeadings = ReturnType<typeof phaseHeadingSources>;
 function parsePhaseTitles(headings: PhaseHeadings): Map<string, string> {
   const titles = new Map<string, string>();
   for (const { source } of headings) {
-    const m = PHASE_TITLE_RE.exec(source);
-    if (m === null) continue;
-    const id = m[1]!.toLowerCase();
-    const title = m[2]!.trim();
+    const heading = parsePhaseHeading(source);
+    if (heading === null) continue;
+    const id = heading.id.toLowerCase();
+    const title = heading.title.trim();
     if (title.length > 0) titles.set(id, title);
   }
   return titles;

@@ -1,3 +1,5 @@
+import { collapseLineBreakRuns } from "../text/whitespace.js";
+
 // Markdown building blocks shared by the spec and plan renderers. Pure and
 // total: every function maps any string to the same output, every time.
 
@@ -43,5 +45,5 @@ export function sentence(text: string): string {
 
 /** Headings are single lines: interior line breaks fold to one space. */
 export function headingText(text: string): string {
-  return text.replace(/\s*(?:\r\n?|\n)\s*/g, " ").trim();
+  return collapseLineBreakRuns(text, "cr-or-lf").trim();
 }

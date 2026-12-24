@@ -1,3 +1,4 @@
+import { collapseLineBreakRuns } from "../text/whitespace.js";
 import type { InteractiveHandoffSummary } from "./handoff.js";
 
 // A stopped phase as the review surfaces show it. Pure: no I/O.
@@ -24,7 +25,7 @@ function guardsCell(phase: ReviewedPhase): string {
 }
 
 function cell(text: string): string {
-  return text.replace(/\|/g, "\\|").replace(/\s*\r?\n\s*/g, " ");
+  return collapseLineBreakRuns(text.replace(/\|/g, "\\|"), "lf");
 }
 
 /**

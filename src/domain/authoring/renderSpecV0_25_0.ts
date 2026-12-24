@@ -1,4 +1,5 @@
 import type { SpecDocumentV0_25_0Value } from "../../schemas/persisted.js";
+import { collapseLineBreakRuns } from "../text/whitespace.js";
 
 // The spec rendering of spec-document 0.25.0, frozen: the layout phax 0.25.0
 // and 0.26.0 wrote for a spec sidecar stamped 0.25.0 — a surface element is
@@ -45,7 +46,7 @@ function sentence(text: string): string {
 }
 
 function headingText(text: string): string {
-  return text.replace(/\s*(?:\r\n?|\n)\s*/g, " ").trim();
+  return collapseLineBreakRuns(text, "cr-or-lf").trim();
 }
 
 function listOrNone(items: readonly string[]): string {

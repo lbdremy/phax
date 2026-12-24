@@ -44,6 +44,6 @@ const QUADRATIC_BEFORE: ReadonlyArray<readonly [string, Fn, (n: number) => strin
 
 describe("whitespace helpers run in linear time", () => {
   for (const [name, fn, shape] of QUADRATIC_BEFORE) {
-    it.fails(name, () => runsInLinearTime(fn, shape));
+    it(name, () => runsInLinearTime(fn, shape));
   }
 });
