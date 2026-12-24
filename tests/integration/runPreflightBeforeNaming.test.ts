@@ -356,10 +356,11 @@ const SCENARIOS = {
   "mcp-allow": {
     fixture: { config: { security: { mcp: { mode: "allowlist", allow: ["mcp/missing.json"] } } } },
     exitCode: 11,
-    errorLine: () =>
+    // The entry is resolved against the main checkout before the preflight reads it (spec §5.25).
+    errorLine: (roots) =>
       `phax run failed: ${[
         "Security preflight failed: 1 `mcp.allow` entry does not resolve to a readable file",
-        `  missing: "mcp/missing.json"`,
+        `  missing: "${join(roots.repo, "mcp/missing.json")}"`,
         "help: give each `mcp.allow` entry as the path to an MCP server config file, not as a server name",
       ].join("\n")}`,
   },
@@ -373,10 +374,10 @@ const SCENARIOS = {
       vi.mocked(loadProviderConfig).mockReturnValue(Effect.succeed(CODEX_PROVIDER_CONFIG));
     },
     exitCode: 11,
-    errorLine: () =>
+    errorLine: (roots) =>
       [
         'phax run failed: Security preflight failed: `phase-01` routes to `codex-cli` under `mcp.mode` "allowlist"',
-        `  server \`remote\` of \`${REMOTE_ALLOW}\` is not a local command that Codex can be given, because only \`command\`, \`args\` and \`env\` are passed to Codex`,
+        `  server \`remote\` of \`${join(roots.repo, REMOTE_ALLOW)}\` is not a local command that Codex can be given, because only \`command\`, \`args\` and \`env\` are passed to Codex`,
       ].join("\n"),
   },
   "records-destination": {

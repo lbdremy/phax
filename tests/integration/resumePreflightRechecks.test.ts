@@ -225,10 +225,11 @@ interface RecheckCase {
 const CASES: Record<string, RecheckCase> = {
   "the mcp.allow file named in phax.json is deleted": {
     change: (roots) => rmSync(join(roots.repo, MCP_FILE)),
-    message: () =>
+    // The entry is resolved against the main checkout before the preflight reads it (spec §5.25).
+    message: (roots) =>
       [
         "Security preflight failed: 1 `mcp.allow` entry does not resolve to a readable file",
-        `  missing: "${MCP_FILE}"`,
+        `  missing: "${join(roots.repo, MCP_FILE)}"`,
         "help: give each `mcp.allow` entry as the path to an MCP server config file, not as a server name",
       ].join("\n"),
   },

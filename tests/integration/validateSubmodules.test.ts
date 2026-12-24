@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 describe("phax validate and declared submodules", () => {
-  it.fails("marks each ** glob (origin global, as validate prints it) with its submodule", () => {
+  it("marks each ** glob (origin global, as validate prints it) with its submodule", () => {
     const result = boundedSpawn(CLI_LAUNCHER, cliArgs("validate"), {
       boundMs: CLI_BOUND_MS,
       cwd: repo,

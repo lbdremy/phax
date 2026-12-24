@@ -252,8 +252,8 @@ describe("buildCodexArgs — MCP", () => {
     );
   });
 
-  it("leaves a sealed completion as it was: it carries no security policy", () => {
-    expect(buildCodexCompletionArgs(completionOptions())).not.toContain("--ignore-user-config");
+  it("seals a completion: it ignores the user config, whatever the session policy", () => {
+    expect(buildCodexCompletionArgs(completionOptions())).toContain("--ignore-user-config");
   });
 });
 

@@ -342,7 +342,8 @@ const SHARED_SET: Record<string, RefusalCase> = {
       11,
       "PreflightRefusedError",
       "phax run failed: Security preflight failed: 1 `mcp.allow` entry does not resolve to a readable file",
-      '  missing: "mcp/missing.json"',
+      // The entry is resolved against the main checkout before the preflight reads it (spec §5.25).
+      '  missing: "<repo>/mcp/missing.json"',
       "help: give each `mcp.allow` entry as the path to an MCP server config file, not as a server name",
     ),
   },

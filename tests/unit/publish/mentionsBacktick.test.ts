@@ -45,7 +45,7 @@ function mentionsOutsideSpans(text: string): number[] {
 
 describe("withoutMentions beside backticks", () => {
   for (const input of ["`` @victim `", "see `@victim"]) {
-    it.fails(`leaves no @victim outside a code span in ${JSON.stringify(input)}`, () => {
+    it(`leaves no @victim outside a code span in ${JSON.stringify(input)}`, () => {
       const output = withoutMentions(input);
       expect(output).toContain("@victim");
       expect(mentionsOutsideSpans(output)).toEqual([]);
