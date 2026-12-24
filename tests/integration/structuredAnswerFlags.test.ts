@@ -1080,15 +1080,15 @@ describe("ac-vibe: the compliance review on Mistral Vibe", () => {
       expect(options.provider).toBe("mistral-vibe");
       // The use case hands the schema; the Vibe adapter turns it into no option at all.
       expect(options.answerSchema?.call).toBe("compliance-review");
-      const withSchema = buildVibeArgs({ executable: "vibe" }, prompt, options, resumeId);
+      const withSchema = buildVibeArgs({ executable: "vibe" }, options, resumeId);
       const withoutSchema = buildVibeArgs(
         { executable: "vibe" },
-        prompt,
         { ...options, answerSchema: undefined },
         resumeId,
       );
       expect(withSchema).toEqual(withoutSchema);
-      expect(withSchema.filter((arg) => /schema/i.test(arg) && arg !== prompt)).toEqual([]);
+      expect(withSchema).not.toContain(prompt);
+      expect(withSchema.filter((arg) => /schema/i.test(arg))).toEqual([]);
     }
   });
 });

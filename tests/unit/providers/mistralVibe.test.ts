@@ -85,10 +85,8 @@ const baseOptions = (security: SecurityPolicy, cwd = "/tmp/work"): AgentRunOptio
 
 describe("buildVibeArgs — unsafe mode", () => {
   it("emits the host-trusted vector with --trust and unscoped workdir", () => {
-    const args = buildVibeArgs(baseEntry, "print ok", baseOptions(unsafePolicy));
+    const args = buildVibeArgs(baseEntry, baseOptions(unsafePolicy));
     expect(args).toEqual([
-      "-p",
-      "print ok",
       "--agent",
       "auto-approve",
       "--model",
@@ -100,18 +98,19 @@ describe("buildVibeArgs — unsafe mode", () => {
       "--trust",
       "--workdir",
       "/tmp/work",
+      "-p",
     ]);
   });
 
   it("passes the --model/--thinking pair on a new session and no --target", () => {
-    const args = buildVibeArgs(baseEntry, "print ok", baseOptions(unsafePolicy));
+    const args = buildVibeArgs(baseEntry, baseOptions(unsafePolicy));
     expect(args).not.toContain("--target");
     expect(args[args.indexOf("--model") + 1]).toBe("mistral-medium-3.5");
     expect(args[args.indexOf("--thinking") + 1]).toBe("high");
   });
 
   it("appends --resume when a session id is provided, and neither --model nor --thinking", () => {
-    const args = buildVibeArgs(baseEntry, "do thing", baseOptions(unsafePolicy), "sess-abc-123");
+    const args = buildVibeArgs(baseEntry, baseOptions(unsafePolicy), "sess-abc-123");
     const resumeIdx = args.indexOf("--resume");
     expect(resumeIdx).toBeGreaterThan(0);
     expect(args[resumeIdx + 1]).toBe("sess-abc-123");
@@ -120,9 +119,9 @@ describe("buildVibeArgs — unsafe mode", () => {
   });
 
   it("defaults --agent to auto-approve when entry has no defaultAgent", () => {
-    const args = buildVibeArgs({ executable: "vibe" }, "p", baseOptions(unsafePolicy));
+    const args = buildVibeArgs({ executable: "vibe" }, baseOptions(unsafePolicy));
     const agentIdx = args.indexOf("--agent");
-    expect(agentIdx).toBeGreaterThan(0);
+    expect(agentIdx).toBeGreaterThanOrEqual(0);
     expect(args[agentIdx + 1]).toBe("auto-approve");
   });
 
@@ -130,7 +129,7 @@ describe("buildVibeArgs — unsafe mode", () => {
     ["/runs/r1/phase-01/output.jsonl", "/runs/r1/phase-01/output.vibe-export"],
     ["/runs/r1/phase-01/fix-attempt-01.jsonl", "/runs/r1/phase-01/fix-attempt-01.vibe-export"],
   ])("sends --output-dir the export directory of the transcript %s", (transcript, exportDir) => {
-    const args = buildVibeArgs(baseEntry, "p", {
+    const args = buildVibeArgs(baseEntry, {
       ...baseOptions(unsafePolicy),
       outputJsonlPath: transcript,
     });
@@ -140,24 +139,24 @@ describe("buildVibeArgs — unsafe mode", () => {
 
 describe("buildVibeArgs — secure mode", () => {
   it("drops blanket --trust", () => {
-    const args = buildVibeArgs(baseEntry, "p", baseOptions(securePolicy));
+    const args = buildVibeArgs(baseEntry, baseOptions(securePolicy));
     expect(args).not.toContain("--trust");
   });
 
   it("does not pass --target", () => {
-    const args = buildVibeArgs(baseEntry, "p", baseOptions(securePolicy));
+    const args = buildVibeArgs(baseEntry, baseOptions(securePolicy));
     expect(args).not.toContain("--target");
   });
 
   it("scopes --workdir to the cwd (worktree)", () => {
-    const args = buildVibeArgs(baseEntry, "p", baseOptions(securePolicy));
+    const args = buildVibeArgs(baseEntry, baseOptions(securePolicy));
     const idx = args.indexOf("--workdir");
     expect(idx).toBeGreaterThanOrEqual(0);
     expect(args[idx + 1]).toBe("/tmp/work");
   });
 
   it("emits --add-dir for writable paths outside cwd (e.g. ~/.phax)", () => {
-    const args = buildVibeArgs(baseEntry, "p", baseOptions(securePolicy));
+    const args = buildVibeArgs(baseEntry, baseOptions(securePolicy));
     const addDirs: string[] = [];
     for (let i = 0; i < args.length - 1; i += 1) {
       if (args[i] === "--add-dir") {
@@ -170,20 +169,18 @@ describe("buildVibeArgs — secure mode", () => {
 
   it("runs the accept-edits agent whatever the provider entry's defaultAgent says", () => {
     const entry = { ...baseEntry, defaultAgent: "auto-approve" };
-    const args = buildVibeArgs(entry, "p", baseOptions(securePolicy));
+    const args = buildVibeArgs(entry, baseOptions(securePolicy));
     expect(args[args.indexOf("--agent") + 1]).toBe("accept-edits");
     expect(args).not.toContain("auto-approve");
     expect(args).not.toContain("--auto-approve");
   });
 
-  it("keeps the argv order: prompt, agent, model and thinking (new session only), output, output dir, workdir, add-dirs", () => {
-    const args = buildVibeArgs(baseEntry, "p", {
+  it("keeps the argv order: agent, model and thinking (new session only), output, output dir, workdir, add-dirs, -p", () => {
+    const args = buildVibeArgs(baseEntry, {
       ...baseOptions(securePolicy),
       outputJsonlPath: "/runs/r1/phase-01/output.jsonl",
     });
     expect(args).toEqual([
-      "-p",
-      "p",
       "--agent",
       "accept-edits",
       "--model",
@@ -198,19 +195,17 @@ describe("buildVibeArgs — secure mode", () => {
       "/tmp/work",
       "--add-dir",
       "/home/me/.phax",
+      "-p",
     ]);
   });
 
-  it("keeps the argv order of a resume: no model and thinking, --resume last", () => {
+  it("keeps the argv order of a resume: no model and thinking, --resume, -p last", () => {
     const args = buildVibeArgs(
       baseEntry,
-      "p",
       { ...baseOptions(securePolicy), outputJsonlPath: "/runs/r1/phase-01/output.jsonl" },
       "sess-xyz",
     );
     expect(args).toEqual([
-      "-p",
-      "p",
       "--agent",
       "accept-edits",
       "--output",
@@ -223,11 +218,12 @@ describe("buildVibeArgs — secure mode", () => {
       "/home/me/.phax",
       "--resume",
       "sess-xyz",
+      "-p",
     ]);
   });
 
   it("isolated mode follows the secure branch for type totality (CLI gates it earlier)", () => {
-    const args = buildVibeArgs(baseEntry, "p", baseOptions({ ...securePolicy, mode: "isolated" }));
+    const args = buildVibeArgs(baseEntry, baseOptions({ ...securePolicy, mode: "isolated" }));
     expect(args).not.toContain("--trust");
     expect(args).toContain("--workdir");
   });
@@ -240,7 +236,7 @@ describe("buildVibeArgs — secure mode fail-closed", () => {
       filesystem: { allowRead: [], allowWrite: [] },
     };
     try {
-      buildVibeArgs(baseEntry, "p", baseOptions(impossiblePolicy));
+      buildVibeArgs(baseEntry, baseOptions(impossiblePolicy));
       throw new Error("expected buildVibeArgs to throw");
     } catch (err) {
       expect(err).toBeInstanceOf(SecurityEnforcementError);
@@ -262,18 +258,11 @@ describe("buildVibeArgs — a structured call", () => {
   it("holds no schema option and leaves the argv as it was, on a new session and a resume", () => {
     const options = { ...baseOptions(unsafePolicy), readOnly: true };
     for (const resume of [undefined, "sess-abc-123"]) {
-      const withSchema = buildVibeArgs(
-        baseEntry,
-        promptWithSchema,
-        { ...options, answerSchema },
-        resume,
-      );
-      const without = buildVibeArgs(baseEntry, promptWithSchema, options, resume);
+      const withSchema = buildVibeArgs(baseEntry, { ...options, answerSchema }, resume);
+      const without = buildVibeArgs(baseEntry, options, resume);
       expect(withSchema).toEqual(without);
-      expect(withSchema.filter((arg) => /schema/i.test(arg) && arg !== promptWithSchema)).toEqual(
-        [],
-      );
-      expect(withSchema).toContain(promptWithSchema);
+      expect(withSchema.filter((arg) => /schema/i.test(arg))).toEqual([]);
+      expect(withSchema).not.toContain(promptWithSchema);
     }
   });
 });
@@ -513,7 +502,7 @@ describe("runVibeAgent against a fake vibe", () => {
       vi.unstubAllEnvs();
     }
 
-    const turn = fake.invocations().find((line) => line.startsWith("-p ")) ?? "";
+    const turn = fake.invocations().find((line) => line.endsWith(" -p")) ?? "";
     expect(turn).toContain("--agent accept-edits");
     expect(turn).not.toContain("auto-approve");
     expect(turn).not.toContain("--trust");
@@ -544,7 +533,7 @@ describe("runVibeAgent against a fake vibe", () => {
       });
 
       expect(Result.isSuccess(result)).toBe(true);
-      const turn = fake.invocations().find((line) => line.startsWith("-p ")) ?? "";
+      const turn = fake.invocations().find((line) => line.endsWith(" -p")) ?? "";
       expect(turn).toContain("--agent accept-edits --enabled-tools read_file --enabled-tools grep");
       expect(turn.includes("--enabled-tools bash")).toBe(bash);
       expect(turn).not.toContain("--trust");
@@ -656,7 +645,7 @@ describe("runVibeAgent against a fake vibe", () => {
       });
 
       expect(Result.isSuccess(result)).toBe(true);
-      expect(fake.invocations().find((line) => line.startsWith("-p "))).not.toContain("--add-dir");
+      expect(fake.invocations().find((line) => line.endsWith(" -p"))).not.toContain("--add-dir");
     });
 
     it.each([
@@ -720,7 +709,7 @@ describe("runVibeAgent against a fake vibe", () => {
       expect(Result.isSuccess(resumed)).toBe(true);
       if (Result.isFailure(resumed)) return;
       expect(resumed.success).toMatchObject({ finalText: "PONG", sessionId: VIBE3_SESSION_ID });
-      const [, resumeTurn] = fake.invocations().filter((line) => line.startsWith("-p "));
+      const [, resumeTurn] = fake.invocations().filter((line) => line.endsWith(" -p"));
       expect(resumeTurn).toContain(`--resume ${VIBE3_SESSION_ID}`);
       expect(resumeTurn).not.toContain("--model");
       expect(resumeTurn).not.toContain("--thinking");
@@ -759,7 +748,7 @@ describe("runVibeAgent against a fake vibe", () => {
       const result = await complete(fake.executable);
 
       expect(Result.isSuccess(result) && result.success.finalText).toBe("PONG");
-      const turn = fake.invocations().find((line) => line.startsWith("-p ")) ?? "";
+      const turn = fake.invocations().find((line) => line.endsWith(" -p")) ?? "";
       expect(turn).toContain("--agent accept-edits --disabled-tools *");
       expect(turn).toContain(`--workdir ${root}`);
       expect(turn).not.toContain("--add-dir");
@@ -809,7 +798,7 @@ describe("runVibeAgent against a fake vibe", () => {
     const env = fake.turnEnv();
     expect(env["VIBE_OUTSIDE_WORKDIR"]).toBeUndefined();
     expect(env["VIBE_TOOLS"]).toBeUndefined();
-    expect(fake.invocations().find((line) => line.startsWith("-p "))).toContain(
+    expect(fake.invocations().find((line) => line.endsWith(" -p"))).toContain(
       "--agent auto-approve",
     );
   });
@@ -819,7 +808,7 @@ describe("runVibeAgent against a fake vibe", () => {
 
     await run(fake.executable, optionsFor(), VIBE3_SESSION_ID);
 
-    const turn = fake.invocations().find((line) => line.startsWith("-p "));
+    const turn = fake.invocations().find((line) => line.endsWith(" -p"));
     expect(turn).toContain(`--output-dir ${join(phaseFolder, "output.vibe-export")}`);
     expect(turn).toContain(`--resume ${VIBE3_SESSION_ID}`);
   });

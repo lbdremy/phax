@@ -342,7 +342,7 @@ async function handoffTurnOn(provider: ProviderName): Promise<HandoffTurn> {
     if (handoff === undefined) throw new Error("no Vibe handoff turn");
     return {
       argv: handoff.argv,
-      prompt: handoff.argv[handoff.argv.indexOf("-p") + 1] ?? "",
+      prompt: handoff.stdin,
       turns: turns.length,
       document,
       phaseFolder,

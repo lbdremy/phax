@@ -1455,8 +1455,6 @@ Write facts and decisions, not a transcript of the session. Before you end your 
 exports[`a phase on mistral-vibe in a project that declares no protectedPaths > keeps its argv, environment, prompts, gate logs and output > argv 1`] = `
 [
   [
-    "-p",
-    "<prompt>",
     "--agent",
     "accept-edits",
     "--model",
@@ -1469,10 +1467,9 @@ exports[`a phase on mistral-vibe in a project that declares no protectedPaths > 
     "<ROOT>/state/runs/example.invoice-export/phase-01/output.vibe-export",
     "--workdir",
     "<ROOT>/state/worktrees/example.invoice-export/phase-01",
+    "-p",
   ],
   [
-    "-p",
-    "<prompt>",
     "--agent",
     "accept-edits",
     "--output",
@@ -1483,10 +1480,9 @@ exports[`a phase on mistral-vibe in a project that declares no protectedPaths > 
     "<ROOT>/state/worktrees/example.invoice-export/phase-01",
     "--resume",
     "<SESSION>",
+    "-p",
   ],
   [
-    "-p",
-    "<prompt>",
     "--agent",
     "accept-edits",
     "--output",
@@ -1497,6 +1493,7 @@ exports[`a phase on mistral-vibe in a project that declares no protectedPaths > 
     "<ROOT>/state/worktrees/example.invoice-export/phase-01",
     "--resume",
     "<SESSION>",
+    "-p",
   ],
 ]
 `;

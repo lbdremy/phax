@@ -360,12 +360,9 @@ async function runPhase(
   if (provider === "mistral-vibe") {
     const turns = vibe.traces();
     return {
-      argv: turns.map((turn) => {
-        const at = turn.argv.indexOf("-p");
-        return turn.argv.map((arg, i) => (i === at + 1 ? "<prompt>" : arg));
-      }),
+      argv: turns.map((turn) => [...turn.argv]),
       vibeEnv: turns.map((turn) => turn.env),
-      prompts: turns.map((turn) => turn.argv[turn.argv.indexOf("-p") + 1] ?? ""),
+      prompts: turns.map((turn) => turn.stdin),
       phaseFolder,
       worktree,
       realWorktree,

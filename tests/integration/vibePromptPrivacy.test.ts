@@ -102,7 +102,7 @@ const session = (vibeConfig: string | null) => ({
 });
 
 describe("a Vibe turn keeps the prompt out of argv and out of the error log", () => {
-  it.fails("passes a session's prompt outside argv (ac-vibe-argv)", async () => {
+  it("passes a session's prompt outside argv (ac-vibe-argv)", async () => {
     process.env["FAKE_VIBE_EXIT"] = "1";
     await Effect.runPromise(
       Effect.result(
@@ -114,7 +114,7 @@ describe("a Vibe turn keeps the prompt out of argv and out of the error log", ()
     for (const line of argvLog().split("\n")) expect(line).not.toContain(MARKER);
   });
 
-  it.fails("passes a completion's prompt outside argv (ac-vibe-argv)", async () => {
+  it("passes a completion's prompt outside argv (ac-vibe-argv)", async () => {
     process.env["FAKE_VIBE_EXIT"] = "0";
     try {
       await Effect.runPromise(
@@ -139,7 +139,7 @@ describe("a Vibe turn keeps the prompt out of argv and out of the error log", ()
     for (const line of argvLog().split("\n")) expect(line).not.toContain(MARKER);
   });
 
-  it.fails("holds no prompt text in a failed session's agent-error.log (ac-vibe-log)", async () => {
+  it("holds no prompt text in a failed session's agent-error.log (ac-vibe-log)", async () => {
     process.env["FAKE_VIBE_EXIT"] = "1";
     const result = await Effect.runPromise(
       Effect.result(
@@ -155,7 +155,7 @@ describe("a Vibe turn keeps the prompt out of argv and out of the error log", ()
 });
 
 describe("a confined Vibe session and Vibe's agent_paths", () => {
-  it.fails("refuses before spawning when an agent_paths directory holds accept-edits.toml (ac-vibe-agent-paths)", async () => {
+  it("refuses before spawning when an agent_paths directory holds accept-edits.toml (ac-vibe-agent-paths)", async () => {
     const agents = join(root, "vibe-agents");
     mkdirSync(agents, { recursive: true });
     const profile = join(agents, "accept-edits.toml");

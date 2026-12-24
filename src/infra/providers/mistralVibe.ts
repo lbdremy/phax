@@ -2,7 +2,7 @@ import { Effect, Result } from "effect";
 import { execFile, spawn } from "node:child_process";
 import { realpathSync, type WriteStream } from "node:fs";
 import { access, readdir, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import type {
   AgentRunOptions,
   AgentRunResult,
@@ -38,6 +38,10 @@ import {
   type VibeFlags,
   type VibeFlagsInput,
 } from "../../domain/session/vibeFlags.js";
+import {
+  vibeAgentPathsOf,
+  vibeAgentPathsUnreadableRefusal,
+} from "../../domain/session/vibeAgentPaths.js";
 import { decodeVibeOutcomeText } from "../../schemas/vibeExport.js";
 import { createPrivateWriteStream, mkdirPrivate } from "../privateFiles.js";
 import {
@@ -127,11 +131,41 @@ async function exists(path: string): Promise<boolean> {
     await access(path);
     return true;
   } catch (err) {
-    if (isAbsence(err)) return false;
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === "EACCES" || code === "EPERM") return false;
+    if (isAbsence(err) || isDenied(err)) return false;
     throw err;
   }
+}
+
+// Whether a failure is the process being refused access to a path.
+function isDenied(err: unknown): boolean {
+  const code = (err as NodeJS.ErrnoException).code;
+  return code === "EACCES" || code === "EPERM";
+}
+
+/**
+ * Why Vibe's `agent_paths` in `config` refuses a confined session: a listed directory holds an
+ * `accept-edits.toml`, or the key cannot be read. A relative entry resolves against the Vibe home
+ * (the config's directory). A `~` entry is not expanded, because the adapter holds no home
+ * directory; it counts as unreadable, which refuses.
+ */
+async function agentPathsRefusalOf(config: string): Promise<string | undefined> {
+  let text: string;
+  try {
+    text = await readFile(config, "utf8");
+  } catch (err) {
+    if (isAbsence(err) || isDenied(err)) return undefined;
+    throw err;
+  }
+  const read = vibeAgentPathsOf(text);
+  if (read.kind === "none") return undefined;
+  if (read.kind === "unreadable") return vibeAgentPathsUnreadableRefusal(config);
+  for (const entry of read.paths) {
+    if (entry === "~" || entry.startsWith("~/")) return vibeAgentPathsUnreadableRefusal(config);
+    const dir = isAbsolute(entry) ? entry : join(dirname(config), entry);
+    const profile = join(dir, "accept-edits.toml");
+    if (await exists(profile)) return vibeAcceptEditsOverrideRefusal(profile);
+  }
+  return undefined;
 }
 
 /**
@@ -142,11 +176,14 @@ async function exists(path: string): Promise<boolean> {
 async function confinementRefusal(
   input: VibeFlagsInput,
   override: string | null,
+  vibeConfig: string | null,
 ): Promise<string | undefined> {
   if (!isConfinedVibeSession(input)) return undefined;
   if (override !== null && (await exists(override))) {
     return vibeAcceptEditsOverrideRefusal(override);
   }
+  const agentPathsRefusal = vibeConfig === null ? undefined : await agentPathsRefusalOf(vibeConfig);
+  if (agentPathsRefusal !== undefined) return agentPathsRefusal;
   if (input.readOnly === true) return undefined;
   for (const root of vibeExtraRoots(input.security, input.cwd)) {
     for (const dir of VIBE_PROJECT_CONFIG_DIRS) {
@@ -169,6 +206,7 @@ export function vibeConfinementRefusal(
   options: AgentRunOptions,
   entry: VibeProviderEntry | undefined,
   acceptEditsOverride: string | null,
+  vibeConfig: string | null,
 ): Effect.Effect<string | null, FsError> {
   return Effect.suspend(() => {
     const input = vibeFlagsInputOf(entry ?? {}, options);
@@ -179,7 +217,7 @@ export function vibeConfinementRefusal(
       throw err;
     }
     return Effect.tryPromise({
-      try: () => confinementRefusal(input, acceptEditsOverride),
+      try: () => confinementRefusal(input, acceptEditsOverride, vibeConfig),
       catch: wrapFsError,
     }).pipe(Effect.map((refusal) => refusal ?? null));
   });
@@ -187,7 +225,6 @@ export function vibeConfinementRefusal(
 
 export function buildVibeArgs(
   entry: VibeProviderEntry,
-  prompt: string,
   options: AgentRunOptions,
   resumeSessionId?: string,
 ): string[] {
@@ -197,8 +234,6 @@ export function buildVibeArgs(
   // because Vibe keeps the session's model and level and refuses `--model` on a
   // resume. `vibe` has no `--target` flag, so it must not be added to this argv.
   const args: string[] = [
-    "-p",
-    prompt,
     ...flags.agent,
     ...(resumeSessionId ? [] : ["--model", options.model, "--thinking", options.effort]),
     "--output",
@@ -212,12 +247,16 @@ export function buildVibeArgs(
   if (resumeSessionId) {
     args.push("--resume", resumeSessionId);
   }
+  // Operator read, 2026-12-22: Vibe 3.2.7 reads its prompt from stdin when `-p` has no text
+  // (spec q-vibe-prompt), so the prompt never reaches argv, `ps` or agent-error.log.
+  args.push("-p");
   return args;
 }
 
 function spawnVibe(
   entry: VibeProviderEntry,
   args: readonly string[],
+  input: string,
   outputJsonlPath: string | undefined,
   cwd: string,
   envAdditions: Readonly<Record<string, string>>,
@@ -237,10 +276,14 @@ function spawnVibe(
     const env: NodeJS.ProcessEnv = { ...inherited, ...envAdditions };
 
     const proc = spawn(entry.executable, [...args], {
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["pipe", "pipe", "pipe"],
       cwd,
       env,
     });
+
+    // The prompt goes in on stdin; a vibe that exits without reading it is no error here.
+    proc.stdin.on("error", () => {});
+    proc.stdin.end(input);
 
     let stdoutBuf = "";
     proc.stdout.on("data", (chunk: Buffer) => {
@@ -439,6 +482,22 @@ export function captureVibeTranscript(
   });
 }
 
+/** The argv of a sealed completion: always a new session, `-p` last, the prompt on stdin. */
+function buildVibeCompletionArgs(options: CompletionOptions, flags: VibeFlags): string[] {
+  return [
+    ...flags.agent,
+    "--model",
+    options.model,
+    "--thinking",
+    options.effort,
+    "--output",
+    "streaming",
+    ...flags.scope,
+    // Operator read, 2026-12-22: Vibe 3.2.7 reads the prompt from stdin when `-p` has no text.
+    "-p",
+  ];
+}
+
 /**
  * A one-message sealed Vibe completion: every tool disabled, no session
  * recorded and no export read. The answer comes from the stream.
@@ -452,24 +511,12 @@ export function runVibeCompletion(
   AgentInvocationError | AgentSessionFailedError | RateLimitError | UsageLimitError | FsError
 > {
   const flags = buildSealedVibeFlags(options.cwd);
-  const args = [
-    "-p",
-    prompt,
-    ...flags.agent,
-    // A sealed completion is always a new session.
-    "--model",
-    options.model,
-    "--thinking",
-    options.effort,
-    "--output",
-    "streaming",
-    ...flags.scope,
-  ];
+  const args = buildVibeCompletionArgs(options, flags);
   const argv = [entry.executable, ...args];
   return Effect.gen(function* () {
     yield* requireSupportedVibe(entry.executable, undefined);
     const { lines, stderr, end } = yield* Effect.tryPromise({
-      try: () => spawnVibe(entry, args, undefined, options.cwd, flags.env),
+      try: () => spawnVibe(entry, args, prompt, undefined, options.cwd, flags.env),
       catch: (err): AgentInvocationError =>
         new AgentInvocationError({
           message: err instanceof Error ? err.message : String(err),
@@ -526,7 +573,7 @@ export function runVibeAgent(
   let args: string[];
   let envAdditions: Readonly<Record<string, string>>;
   try {
-    args = buildVibeArgs(entry, prompt, options, resumeSessionId);
+    args = buildVibeArgs(entry, options, resumeSessionId);
     // The same input the post-turn read-back compares against.
     envAdditions = buildVibeFlags(flagsInput).env;
   } catch (err) {
@@ -547,7 +594,7 @@ export function runVibeAgent(
     yield* requireSupportedVibe(entry.executable, options.phaseFolderPath);
 
     const refusal = yield* Effect.tryPromise({
-      try: () => confinementRefusal(flagsInput, session.acceptEditsOverride),
+      try: () => confinementRefusal(flagsInput, session.acceptEditsOverride, session.vibeConfig),
       catch: wrapFsError,
     });
     if (refusal !== undefined) {
@@ -573,7 +620,15 @@ export function runVibeAgent(
 
     const { lines, stderr, end } = yield* Effect.tryPromise({
       try: () =>
-        spawnVibe(entry, args, transcriptPath, options.cwd, envAdditions, session.killAfterMs),
+        spawnVibe(
+          entry,
+          args,
+          prompt,
+          transcriptPath,
+          options.cwd,
+          envAdditions,
+          session.killAfterMs,
+        ),
       catch: (err): AgentInvocationError =>
         failInvocation(err instanceof Error ? err.message : String(err)),
     });

@@ -133,6 +133,7 @@ function nodeBackend(
             options,
             providerConfig.providers["mistral-vibe"],
             roots.vibeAcceptEditsOverride,
+            roots.vibeConfig,
           );
         default:
           return absurd(options.provider);
