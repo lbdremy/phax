@@ -104,15 +104,16 @@ import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
  * the identity `NodeFileSystemLayer` instead of this helper.
  */
 export function makeRepoRootedFileSystemLayer(config: ResolvedConfig): Layer.Layer<FileSystem> {
-  return makeRootedNodeFileSystemLayer(config.repoRoot);
+  return makeRootedNodeFileSystemLayer(config.repoRoot, { privateRoot: config.stateRoot });
 }
 
 /**
  * The global telemetry journal (or a no-op when telemetry is disabled), fully
  * provided with its own filesystem. The journal and its telemetry.json live in
  * the command's phax `home`; the path is absolute, so it is deliberately
- * backed by the identity `NodeFileSystemLayer` rather than a repo-rooted view —
- * encapsulated here so commands never reach for the identity layer directly.
+ * backed by a view rooted at the home rather than a repo-rooted one, with the home as its private
+ * root: the journal is written readable by its user alone. Encapsulated here so commands never
+ * reach for the identity layer directly.
  */
 export function makeGlobalTelemetryJournalLayerOrNoop(
   home: UsableHome,
@@ -122,7 +123,9 @@ export function makeGlobalTelemetryJournalLayerOrNoop(
     ? telemetryConfig.success.enabled
     : true;
   return telemetryEnabled
-    ? makeGlobalTelemetryJournalLayer(home.path).pipe(Layer.provide(NodeFileSystemLayer))
+    ? makeGlobalTelemetryJournalLayer(home.path).pipe(
+        Layer.provide(makeRootedNodeFileSystemLayer(home.path, { privateRoot: home.path })),
+      )
     : NoopSystemTelemetryLayer;
 }
 

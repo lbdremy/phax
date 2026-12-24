@@ -54,7 +54,7 @@ function offenders(path: string): string[] {
 }
 
 describe("private state root", () => {
-  it.fails("ac-modes: writes under the state root are 0700/0600 under umask 022", async () => {
+  it("ac-modes: writes under the state root are 0700/0600 under umask 022", async () => {
     const layer = makeRootedNodeFileSystemLayer(stateRoot, { privateRoot: stateRoot });
     const phase = join(stateRoot, "runs", "ns", "r1", "phase-01");
     await Effect.runPromise(
@@ -73,7 +73,7 @@ describe("private state root", () => {
     expect(offenders(stateRoot)).toEqual([]);
   });
 
-  it.fails("ac-modes-upgrade: opening an existing run tightens its folder", async () => {
+  it("ac-modes-upgrade: opening an existing run tightens its folder", async () => {
     const run = join(stateRoot, "runs", "ns", "r1");
     const phase = join(run, "phase-01");
     mkdirSync(phase, { recursive: true });

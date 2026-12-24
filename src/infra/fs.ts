@@ -16,9 +16,17 @@ import {
 } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { type EntryKind, FileSystem, type FileSystemOps, FsError } from "../ports/fs.js";
+import {
+  PRIVATE_FILE_MODE,
+  isAtOrUnder,
+  mkdirPrivate,
+  tightenFolder,
+  tightenTree,
+  writeFilePrivate,
+} from "./privateFiles.js";
 
 function wrapFsError(cause: unknown): FsError {
   return new FsError({
@@ -76,14 +84,23 @@ async function entryKindOf(path: string): Promise<EntryKind> {
 
 // Stream `source`'s bytes onto the end of `target`. The source is opened
 // first, so a missing source fails before `target` is created or touched.
-async function appendFileFrom(target: string, source: string): Promise<void> {
+async function appendFileFrom(
+  target: string,
+  source: string,
+  privateRoot: string | undefined,
+): Promise<void> {
   const handle = await open(source, "r");
   try {
-    await mkdir(dirname(target), { recursive: true });
+    if (privateRoot === undefined) await mkdir(dirname(target), { recursive: true });
+    else await mkdirPrivate(dirname(target), privateRoot);
     await pipeline(
       handle.createReadStream({ autoClose: false }),
-      createWriteStream(target, { flags: "a" }),
+      createWriteStream(target, {
+        flags: "a",
+        ...(privateRoot === undefined ? {} : { mode: PRIVATE_FILE_MODE }),
+      }),
     );
+    if (privateRoot !== undefined) await chmod(target, PRIVATE_FILE_MODE);
   } finally {
     await handle.close();
   }
@@ -96,13 +113,16 @@ async function writeAtomicFile(
   resolved: string,
   content: string | Uint8Array,
   mode: number | undefined,
+  privateRoot: string | undefined,
 ): Promise<void> {
-  await mkdir(dirname(resolved), { recursive: true });
+  if (privateRoot === undefined) await mkdir(dirname(resolved), { recursive: true });
+  else await mkdirPrivate(dirname(resolved), privateRoot);
   const rand = randomBytes(6).toString("hex");
   const tmpPath = `${resolved}.tmp.${rand}`;
-  const handle = await open(tmpPath, "w", mode);
+  const fileMode = mode ?? (privateRoot === undefined ? undefined : PRIVATE_FILE_MODE);
+  const handle = await open(tmpPath, "w", fileMode);
   try {
-    if (mode !== undefined) await handle.chmod(mode);
+    if (fileMode !== undefined) await handle.chmod(fileMode);
     await handle.writeFile(content);
     await handle.sync();
   } finally {
@@ -111,7 +131,16 @@ async function writeAtomicFile(
   await nodeRename(tmpPath, resolved);
 }
 
-function makeNodeFileSystemOps(resolvePath: (path: string) => string): FileSystemOps {
+// `privateRoot` is a resolved path, or undefined for a filesystem with none. Whatever a write
+// operation creates at or under it is private (folders 0700, files 0600, set by chmod); paths
+// outside it behave as they would without a private root.
+function makeNodeFileSystemOps(
+  resolvePath: (path: string) => string,
+  privateRoot?: string,
+): FileSystemOps {
+  // The private root a write at `resolved` is held to, or undefined when it lies outside it.
+  const privateRootFor = (resolved: string): string | undefined =>
+    privateRoot !== undefined && isAtOrUnder(privateRoot, resolved) ? privateRoot : undefined;
   return {
     readText: (path) =>
       Effect.tryPromise({
@@ -127,13 +156,19 @@ function makeNodeFileSystemOps(resolvePath: (path: string) => string): FileSyste
 
     writeAtomic: (path, content) =>
       Effect.tryPromise({
-        try: () => writeAtomicFile(resolvePath(path), content, undefined),
+        try: () => {
+          const resolved = resolvePath(path);
+          return writeAtomicFile(resolved, content, undefined, privateRootFor(resolved));
+        },
         catch: wrapFsError,
       }),
 
     writeAtomicBytes: (path, bytes, options) =>
       Effect.tryPromise({
-        try: () => writeAtomicFile(resolvePath(path), bytes, options?.mode),
+        try: () => {
+          const resolved = resolvePath(path);
+          return writeAtomicFile(resolved, bytes, options?.mode, privateRootFor(resolved));
+        },
         catch: wrapFsError,
       }),
 
@@ -141,7 +176,12 @@ function makeNodeFileSystemOps(resolvePath: (path: string) => string): FileSyste
       Effect.tryPromise({
         try: async () => {
           try {
-            await writeFile(resolvePath(path), content, { encoding: "utf8", flag: "wx" });
+            const resolved = resolvePath(path);
+            if (privateRootFor(resolved) === undefined) {
+              await writeFile(resolved, content, { encoding: "utf8", flag: "wx" });
+            } else {
+              await writeFilePrivate(resolved, content, "wx");
+            }
             return true;
           } catch (err) {
             if ((err as NodeJS.ErrnoException).code === "EEXIST") return false;
@@ -156,15 +196,29 @@ function makeNodeFileSystemOps(resolvePath: (path: string) => string): FileSyste
         try: async () => {
           const resolved = resolvePath(path);
           const dir = dirname(resolved);
-          await mkdir(dir, { recursive: true });
-          await appendFile(resolved, line + "\n", "utf8");
+          const root = privateRootFor(resolved);
+          if (root === undefined) {
+            await mkdir(dir, { recursive: true });
+            await appendFile(resolved, line + "\n", "utf8");
+            return;
+          }
+          await mkdirPrivate(dir, root);
+          await appendFile(resolved, line + "\n", { encoding: "utf8", mode: PRIVATE_FILE_MODE });
+          await chmod(resolved, PRIVATE_FILE_MODE);
         },
         catch: wrapFsError,
       }),
 
     appendFrom: (target, source) =>
       Effect.tryPromise({
-        try: () => appendFileFrom(resolvePath(target), resolvePath(source)),
+        try: () => {
+          const resolvedTarget = resolvePath(target);
+          return appendFileFrom(
+            resolvedTarget,
+            resolvePath(source),
+            privateRootFor(resolvedTarget),
+          );
+        },
         catch: wrapFsError,
       }),
 
@@ -172,7 +226,9 @@ function makeNodeFileSystemOps(resolvePath: (path: string) => string): FileSyste
       Effect.tryPromise({
         try: async () => {
           const resolved = resolvePath(path);
-          await mkdir(resolved, { recursive: true });
+          const root = privateRootFor(resolved);
+          if (root === undefined) await mkdir(resolved, { recursive: true });
+          else await mkdirPrivate(resolved, root);
           if (options?.mode !== undefined) await chmod(resolved, options.mode);
         },
         catch: wrapFsError,
@@ -229,8 +285,26 @@ function makeNodeFileSystemOps(resolvePath: (path: string) => string): FileSyste
         catch: wrapFsError,
       }),
 
+    tightenPrivate: (path) =>
+      Effect.tryPromise({
+        try: async () => {
+          const resolved = resolvePath(path);
+          const tightened = await tightenTree(resolved);
+          // The private root itself, when the folder lies beneath it.
+          const rootTightened =
+            privateRoot !== undefined && privateRootFor(resolved) !== undefined
+              ? await tightenFolder(privateRoot)
+              : false;
+          return tightened || rootTightened;
+        },
+        catch: wrapFsError,
+      }),
+
     rootedAt: (root) =>
-      makeNodeFileSystemOps((path) => resolvePath(isAbsolute(path) ? path : join(root, path))),
+      makeNodeFileSystemOps(
+        (path) => resolvePath(isAbsolute(path) ? path : join(root, path)),
+        privateRoot,
+      ),
   };
 }
 
@@ -249,8 +323,11 @@ export const NodeFileSystemLayer = Layer.succeed(
  */
 export function makeRootedNodeFileSystemLayer(
   root: string,
-  // Stub: the private-root behaviour lands with the state-modes fix; the option is ignored.
-  _options?: { readonly privateRoot?: string },
+  options?: { readonly privateRoot?: string },
 ): Layer.Layer<FileSystem> {
-  return Layer.succeed(FileSystem, makeNodeFileSystemOps((path) => path).rootedAt(root));
+  const privateRoot = options?.privateRoot === undefined ? undefined : resolve(options.privateRoot);
+  return Layer.succeed(
+    FileSystem,
+    makeNodeFileSystemOps((path) => path, privateRoot).rootedAt(root),
+  );
 }
