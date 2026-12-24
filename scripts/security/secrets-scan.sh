@@ -20,13 +20,17 @@ GITLEAKS_CFG=()
 if have gitleaks; then
   info "Running gitleaks (working tree)"
   report="$AUDIT_OUT_DIR/gitleaks.json"
-  if gitleaks detect --no-banner --redact ${GITLEAKS_CFG[@]+"${GITLEAKS_CFG[@]}"} \
-       --report-format json --report-path "$report" \
-       --source "$REPO_ROOT" >/dev/null 2>&1; then
+  gitleaks detect --no-git --no-banner --redact ${GITLEAKS_CFG[@]+"${GITLEAKS_CFG[@]}"} \
+    --report-format json --report-path "$report" \
+    --source "$REPO_ROOT" >/dev/null 2>&1
+  grc=$?
+  if (( grc == 0 )); then
     ok "gitleaks: no secrets in working tree"
-  else
+  elif (( grc == 1 )); then
     n=$(grep -o '"RuleID"' "$report" 2>/dev/null | wc -l | tr -d ' ')
     finding high "gitleaks flagged ${n} potential secret(s)" "See $report (values redacted)"
+  else
+    finding high "gitleaks failed with exit ${grc}" "The working-tree scan did not complete; it is not a clean result."
   fi
   if [[ "${SCAN_HISTORY:-0}" == "1" ]]; then
     info "Running gitleaks (full history) — this can be slow"
@@ -64,7 +68,7 @@ while IFS= read -r f; do
     pnpm-lock.yaml|deno.lock|*.min.js) continue;;
   esac
   for pat in "${patterns[@]}"; do
-    if match=$(grep -nEo "$pat" "$f" 2>/dev/null | head -1); then
+    if match=$(grep -nEo -e "$pat" -- "$f" 2>/dev/null | head -1); then
       [[ -z "$match" ]] && continue
       finding high "Possible secret in ${f}" "matched pattern near: ${match%%:*} (redacted match omitted)"
       hits=$((hits+1))

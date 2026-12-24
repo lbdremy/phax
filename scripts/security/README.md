@@ -18,19 +18,25 @@ scripts/security/run-audit.sh code
 scripts/security/run-audit.sh deps secrets
 ```
 
-Reports are written to `dist/security-audit/` (gitignored):
+Reports are written to `dist/security-audit/` (gitignored). Each run empties that
+directory first, so a file in it always comes from the run that just finished:
 
 - `report.md` — human-readable, grouped by severity
 - `findings.jsonl` — one JSON object per finding (for CI / diffing)
 - per-tool raw output (`pnpm-audit.json`, `semgrep.json`, `gitleaks.json`, …)
 
-Exit code: `0` clean (or low/info only), `1` when the `FAIL_ON` threshold is met.
+The exit code is `0` when no finding reaches the `FAIL_ON` threshold, `1` when one
+does, and `2` when the command line is wrong. Exit `2` means an unknown check name
+or an unsafe `AUDIT_OUT_DIR` (empty, `/`, your home directory or the repository
+root); the audit stops before it runs any check or deletes anything. A check that
+crashes, or an optional tool such as semgrep, gitleaks or osv-scanner that fails
+to run, is recorded as a high finding, never as a clean pass.
 
 ## Checks
 
 | Check     | Script             | What it looks for                                                                                                                                                      |
 | --------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `deps`    | `deps-audit.sh`    | pnpm advisory audit (prod), lockfile hygiene, optional osv-scanner/trivy + SBOM (syft/cdxgen)                                                                          |
+| `deps`    | `deps-audit.sh`    | pnpm advisory audit (all dependencies, dev included), lockfile hygiene, optional osv-scanner/trivy + SBOM (syft/cdxgen)                                                |
 | `secrets` | `secrets-scan.sh`  | gitleaks (working tree + optional history) or a built-in pattern scan; tracked credential files                                                                        |
 | `code`    | `code-scan.sh`     | `shell:true`, interpolated `exec`/`execSync`, `eval`/`new Function`, side-effect imports leaking out of `src/infra`, git argv without `--`; optional semgrep deep pass |
 | `release` | `release-audit.sh` | npm publish surface, installer checksum verification, release-binary SHA-256 sidecars, Actions pinning + token scope, provenance                                       |
@@ -39,7 +45,7 @@ Exit code: `0` clean (or low/info only), `1` when the `FAIL_ON` threshold is met
 
 | Var             | Default               | Effect                                   |
 | --------------- | --------------------- | ---------------------------------------- |
-| `AUDIT_OUT_DIR` | `dist/security-audit` | Report directory                         |
+| `AUDIT_OUT_DIR` | `dist/security-audit` | Report directory, emptied at the start   |
 | `FAIL_ON`       | `high`                | Exit-code gate: `high`, `med`, or `none` |
 | `AUDIT_LEVEL`   | `high`                | pnpm audit threshold                     |
 | `SCAN_HISTORY`  | `0`                   | `1` = also gitleaks the full git history |

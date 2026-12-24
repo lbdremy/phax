@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dependency & supply-chain audit.
-#   - pnpm audit against the advisory DB (production deps by default)
+#   - pnpm audit against the advisory DB (all dependencies, dev included)
 #   - lockfile integrity (no stray package-lock.json; pnpm-lock present)
 #   - optional deep scan with osv-scanner / trivy / snyk when installed
 #   - optional SBOM generation with syft / cdxgen when installed
@@ -29,10 +29,10 @@ fi
 
 # --- 2. pnpm audit -----------------------------------------------------------
 if have pnpm; then
-  info "Running: pnpm audit --prod --audit-level=${AUDIT_LEVEL}"
+  info "Running: pnpm audit --audit-level=${AUDIT_LEVEL}"
   audit_json="$AUDIT_OUT_DIR/pnpm-audit.json"
   # --json exits non-zero when advisories are found; capture regardless.
-  pnpm audit --prod --json >"$audit_json" 2>/dev/null || true
+  pnpm audit --json >"$audit_json" 2>/dev/null || true
   # pnpm's own counters, metadata.vulnerabilities, as "critical high moderate
   # low". A report that does not parse or lacks them is a finding, not a pass.
   counts=$(node -e '
@@ -47,10 +47,10 @@ if have pnpm; then
   else
     read -r local_crit local_high local_mod local_low <<<"$counts"
     if (( local_crit > 0 )); then
-      finding high "${local_crit} critical advisory/advisories in production deps" "See $audit_json"
+      finding high "${local_crit} critical advisory/advisories in dependencies" "See $audit_json"
     fi
     if (( local_high > 0 )); then
-      finding high "${local_high} high advisory/advisories in production deps" "See $audit_json"
+      finding high "${local_high} high advisory/advisories in dependencies" "See $audit_json"
     fi
     if (( local_mod > 0 )); then
       finding med "${local_mod} moderate advisory/advisories" "See $audit_json"
@@ -59,7 +59,7 @@ if have pnpm; then
       finding low "${local_low} low advisory/advisories" "See $audit_json"
     fi
     if (( local_crit + local_high + local_mod + local_low == 0 )); then
-      ok "pnpm audit: no known advisories in production dependencies"
+      ok "pnpm audit: no known advisories in dependencies"
     fi
   fi
 else
@@ -69,12 +69,16 @@ fi
 # --- 3. optional deep scanners ----------------------------------------------
 if have osv-scanner; then
   info "Running osv-scanner (lockfile)"
-  osv-scanner --lockfile=pnpm-lock.yaml --format=json >"$AUDIT_OUT_DIR/osv.json" 2>/dev/null || true
-  vulns=$(grep -o '"id"' "$AUDIT_OUT_DIR/osv.json" 2>/dev/null | wc -l | tr -d ' ')
-  if (( vulns > 0 )); then
+  osv-scanner --lockfile=pnpm-lock.yaml --format=json >"$AUDIT_OUT_DIR/osv.json" 2>/dev/null
+  osv_rc=$?
+  if (( osv_rc == 0 )); then
+    ok "osv-scanner: clean"
+  elif (( osv_rc == 1 )); then
+    vulns=$(grep -o '"id"' "$AUDIT_OUT_DIR/osv.json" 2>/dev/null | wc -l | tr -d ' ')
     finding med "osv-scanner reported ${vulns} vulnerability record(s)" "See $AUDIT_OUT_DIR/osv.json"
   else
-    ok "osv-scanner: clean"
+    finding high "osv-scanner failed (exit ${osv_rc})" \
+      "osv-scanner exited ${osv_rc}, so the lockfile was not scanned. This is not a clean result."
   fi
 else
   info "osv-scanner not installed (optional). Install: brew install osv-scanner"
