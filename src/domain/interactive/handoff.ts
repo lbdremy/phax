@@ -1,5 +1,6 @@
 import { Result } from "effect";
 import type { InteractiveHandoff } from "../../schemas/interactiveHandoff.js";
+import { collapseLineBreakRuns, parseH2Title } from "../text/whitespace.js";
 
 // The interactive handoff: what a stop leaves for the phases after it. One
 // shape, whether a closing turn's answer is rendered into it or a person
@@ -62,9 +63,9 @@ function splitSections(markdown: string): {
       if (fence === null) fence = marker;
       else if (marker.startsWith(fence.charAt(0)) && marker.length >= fence.length) fence = null;
     }
-    const heading = fence === null ? /^## (.+?)\s*$/.exec(line) : null;
-    if (heading !== null) {
-      const title = `## ${heading[1] ?? ""}`;
+    const headingTitle = fence === null ? parseH2Title(line) : null;
+    if (headingTitle !== null) {
+      const title = `## ${headingTitle}`;
       if (isSection(title)) {
         current = { title, lines: [] };
         sections.push(current);
@@ -188,7 +189,7 @@ export function summarizeInteractiveHandoff(text: string): InteractiveHandoffSum
 
 // One line per entry, so a multi-line answer cannot change the entry count.
 function oneLine(text: string): string {
-  return text.replace(/\s*\r?\n\s*/g, " ").trim();
+  return collapseLineBreakRuns(text, "lf").trim();
 }
 
 function bullets(items: readonly string[]): string[] {

@@ -243,6 +243,31 @@ describe("reviewCodeHeadless", () => {
     expect(t.fs.impl.getFile(reviewPath)).toBeUndefined();
   });
 
+  it.each([
+    ["message", 4000],
+    ["suggestion", 4000],
+    ["file", 1024],
+  ])(
+    "refuses a finding %s over its cap, naming the field and the limit, and writes no code-review.json",
+    async (field, limit) => {
+      const t = setup();
+      const overCap = answerOf(finding(), finding({ [field]: "x".repeat(limit + 1) }));
+      t.session("session-a", overCap);
+      t.retry("session-a", overCap);
+
+      const result = await t.review();
+
+      expect(result.kind).toBe("failed");
+      if (result.kind !== "failed") return;
+      expect(result.reason).toMatch(/^code-review answer rejected twice — first answer: /);
+      expect(result.reason).toContain(
+        `findings[1].${field}: longer than ${limit} characters (limit ${limit})`,
+      );
+      expect(t.backend.impl.resumeCalls).toHaveLength(1);
+      expect(t.fs.impl.getFile(reviewPath)).toBeUndefined();
+    },
+  );
+
   it("resumes the first session once when its answer is refused, and keeps the retry's", async () => {
     const t = setup();
     t.session("session-a", answerOf(finding({ lens: "security" })));

@@ -1,4 +1,5 @@
 import type { SpecDocumentV0_17_0Value } from "../../schemas/persisted.js";
+import { collapseLineBreakRuns } from "../text/whitespace.js";
 
 // The spec rendering of spec-document 0.17.0, frozen: the layout phax wrote
 // for a spec sidecar stamped 0.17.0 or written before `$schema` — a single
@@ -43,7 +44,7 @@ function sentence(text: string): string {
 }
 
 function headingText(text: string): string {
-  return text.replace(/\s*(?:\r\n?|\n)\s*/g, " ").trim();
+  return collapseLineBreakRuns(text, "cr-or-lf").trim();
 }
 
 function listOrNone(items: readonly string[]): string {

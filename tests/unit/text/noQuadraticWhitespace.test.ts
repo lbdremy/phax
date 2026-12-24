@@ -20,7 +20,7 @@ const sourceFiles = (dir: string): string[] =>
   });
 
 describe("no quadratic whitespace pattern in src/", () => {
-  it.fails("lists no file with a quadratic whitespace pattern", () => {
+  it("lists no file with a quadratic whitespace pattern", () => {
     const offenders = sourceFiles(SRC)
       .filter((file) => {
         const text = readFileSync(file, "utf8");

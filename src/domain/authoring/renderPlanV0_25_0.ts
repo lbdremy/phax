@@ -1,4 +1,5 @@
 import type { PlanDocumentV0_25_0Value } from "../../schemas/persisted.js";
+import { collapseLineBreakRuns } from "../text/whitespace.js";
 
 // The plan rendering of plan-document 0.25.0, frozen: the layout phax 0.25.0
 // wrote for a plan sidecar, `**Model reason:**` line included. Only `phax
@@ -44,7 +45,7 @@ function sentence(text: string): string {
 }
 
 function headingText(text: string): string {
-  return text.replace(/\s*(?:\r\n?|\n)\s*/g, " ").trim();
+  return collapseLineBreakRuns(text, "cr-or-lf").trim();
 }
 
 // The run title is read back as the H1's flattened text, which drops inline
