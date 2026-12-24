@@ -115,7 +115,6 @@ const seeded = (overrides: Partial<PullRequestCandidate>): PullRequestCandidate 
   url: seededUrl,
   state: "OPEN",
   isCrossRepository: false,
-  headRepositoryOwner: "owner",
   headRefOid: pushedCommit,
   ...overrides,
 });
@@ -169,10 +168,7 @@ async function publishWith(candidate: PullRequestCandidate) {
 // AC-publish-adopt
 describe("publish adoption of an existing pull request", () => {
   const cases: ReadonlyArray<readonly [string, Partial<PullRequestCandidate>]> = [
-    [
-      "(b) an open cross-repository pull request at the pushed commit",
-      { isCrossRepository: true, headRepositoryOwner: "someone-else" },
-    ],
+    ["(b) an open cross-repository pull request at the pushed commit", { isCrossRepository: true }],
     ["(c) a closed same-repository pull request at the pushed commit", { state: "CLOSED" }],
     ["(d) an open same-repository pull request at another commit", { headRefOid: otherCommit }],
   ];

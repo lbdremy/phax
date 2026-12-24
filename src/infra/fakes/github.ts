@@ -201,7 +201,6 @@ export class FakeGitHubImpl implements GitHubOps {
         url,
         state: "OPEN",
         isCrossRepository: false,
-        headRepositoryOwner: "owner",
         headRefOid: this.existingPrHead,
       },
     ]);

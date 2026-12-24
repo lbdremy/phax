@@ -119,7 +119,6 @@ describe("FakeGitHubImpl contract", () => {
         url: "https://github.com/owner/repo/pull/42",
         state: "OPEN",
         isCrossRepository: false,
-        headRepositoryOwner: "owner",
         headRefOid: impl.existingPrHead,
       },
     ]);

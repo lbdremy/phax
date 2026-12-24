@@ -4,7 +4,10 @@ import { GitHub, GitHubError, type PullRequestState } from "../ports/github.js";
 import type { BranchName } from "../domain/branded.js";
 import type { RepoVisibility, VisibilityReading } from "../domain/records/destination.js";
 import { formatParseError } from "../schemas/formatError.js";
-import { decodeGhPullRequestList } from "../schemas/ghPullRequestList.js";
+import {
+  GH_PULL_REQUEST_LIST_FIELDS,
+  decodeGhPullRequestList,
+} from "../schemas/ghPullRequestList.js";
 import { decodeGithubPrView } from "../schemas/githubPrView.js";
 import { decodeGithubRepoView } from "../schemas/githubRepoView.js";
 
@@ -136,7 +139,7 @@ export const NodeGitHubLayer = Layer.succeed(GitHub, {
       "--state",
       "all",
       "--json",
-      "url,state,isCrossRepository,headRepositoryOwner,headRefOid",
+      GH_PULL_REQUEST_LIST_FIELDS,
     ] as const;
     const command = `gh ${args.join(" ")}`;
     const refuse = (message: string) => new GitHubError({ message, command, args: [...args] });
