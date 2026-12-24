@@ -27,10 +27,14 @@ directory first, so a file in it always comes from the run that just finished:
 
 The exit code is `0` when no finding reaches the `FAIL_ON` threshold, `1` when one
 does, and `2` when the command line is wrong. Exit `2` means an unknown check name
-or an unsafe `AUDIT_OUT_DIR` (empty, `/`, your home directory or the repository
-root); the audit stops before it runs any check or deletes anything. A check that
-crashes, or an optional tool such as semgrep, gitleaks or osv-scanner that fails
-to run, is recorded as a high finding, never as a clean pass.
+or an unsafe `AUDIT_OUT_DIR`. Because the audit empties `AUDIT_OUT_DIR`, it first
+resolves the directory to an absolute path, following `.`, `..` and symbolic
+links. It refuses an empty value, and it refuses the directory when that path is
+`/`, your home directory, the repository root, or a directory that contains your
+home directory or the repository. In both cases the audit stops before it runs
+any check or deletes anything. A check that crashes, or an optional tool such as
+semgrep, gitleaks or osv-scanner that fails to run, is recorded as a high
+finding, never as a clean pass.
 
 ## Checks
 

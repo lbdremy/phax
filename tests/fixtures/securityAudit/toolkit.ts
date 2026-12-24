@@ -79,10 +79,11 @@ function git(repo: AuditRepo, ...args: readonly string[]): string {
 /**
  * Make the repository: a temp dir with a copy of the repository's scripts/security/*.sh (read at
  * call time, so a later change to a script is copied), `git init`, a local identity, and a commit
- * of one seed file. The copied scripts are not committed.
+ * of one seed file. The copied scripts are not committed. The temp dir is made under `parent` when
+ * one is given, and under the system temp dir otherwise.
  */
-export function makeAuditRepo(): AuditRepo {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "phax-audit-")));
+export function makeAuditRepo(parent: string = tmpdir()): AuditRepo {
+  const dir = realpathSync(mkdtempSync(join(parent, "phax-audit-")));
   const repo: AuditRepo = {
     dir,
     home: join(dir, "home"),
@@ -154,18 +155,19 @@ function linesOf(path: string): string[] {
 }
 
 /**
- * Run `bash <tmp>/scripts/security/run-audit.sh …args`. The environment is explicit: PATH is the
- * stub directory then /usr/bin:/bin, HOME is under the temp dir, AUDIT_OUT_DIR is `<tmp>/out`,
- * NO_COLOR=1, FAIL_ON=high, then `extraEnv`.
+ * Run `bash <tmp>/scripts/security/run-audit.sh …args` from `cwd`, the temp dir by default. The
+ * environment is explicit: PATH is the stub directory then /usr/bin:/bin, HOME is under the temp
+ * dir, AUDIT_OUT_DIR is `<tmp>/out`, NO_COLOR=1, FAIL_ON=high, then `extraEnv`.
  */
 export function runAudit(
   repo: AuditRepo,
   args: readonly string[],
   extraEnv: Readonly<Record<string, string>> = {},
+  cwd: string = repo.dir,
 ): AuditRun {
   const result = boundedSpawn(BASH, [join(repo.scriptsDir, "run-audit.sh"), ...args], {
     boundMs: SCRIPT_BOUND_MS,
-    cwd: repo.dir,
+    cwd,
     env: {
       PATH: `${repo.binDir}:/usr/bin:/bin`,
       HOME: repo.home,
