@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeArtifactDecideCommand } from "../../src/cli/definitions/artifactDecide.js";
@@ -16,6 +16,7 @@ import {
   WRITER_SESSION,
   useDecideRepo,
 } from "../helpers/decideVerdictsHarness.js";
+import { modeOf, privateModeOffenders, underUmask022 } from "../helpers/privateModes.js";
 import { inArtifact, runnerCall, type RunnerCallOptions } from "../helpers/runnerCall.js";
 import { ANSWER_FOLLOW, FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
 
@@ -227,6 +228,38 @@ describe("phax artifact decide --verdicts", { timeout: 30_000 }, () => {
     );
     expect(kept).toHaveLength(1);
     expect(readFileSync(join(world.stateRoot, kept[0]!), "utf8")).toBe(piped);
+  });
+
+  it("ac-modes: writes the decision folder 0700 and its files 0600 under umask 022", async () => {
+    seed("not read");
+    world.writeRepoFile(
+      "phax.json",
+      JSON.stringify({
+        $schema: currentSchemaUrl("phax-config"),
+        name: "made-up",
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
+        state: { root: world.stateRoot },
+      }),
+    );
+    world.commitAll("state root");
+    vi.spyOn(process, "cwd").mockReturnValue(world.repoDir);
+    const { deps: d } = deps({ answers: [JSON.stringify(ANSWER_FOLLOW)], terminal: false });
+
+    const called = await underUmask022(() =>
+      decide(d, ["--verdicts", "-", "--by", "operator"], "not read", { stdin: FILE_VALID }),
+    );
+
+    expect(called.code).toBe(0);
+    expect(existsSync(join(world.stateRoot, "decide"))).toBe(true);
+    expect(modeOf(world.stateRoot)).toBe(0o700);
+    expect(privateModeOffenders(join(world.stateRoot, "decide"))).toEqual([]);
   });
 
   it("--by machine:<grant> is refused before any session", async () => {

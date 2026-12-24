@@ -22,6 +22,7 @@ import {
 import { sidecarPathFor } from "../../domain/artifact/sidecar.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
+import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { defineCommand, reject, Written } from "../commandLibrary/contract/index.js";
 import {
   CommitFailedError,
@@ -224,9 +225,7 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
         nowIso: new Date().toISOString(),
         gateProfile,
       }).pipe(
-        Effect.provide(
-          Layer.mergeAll(makeRootedNodeFileSystemLayer(config.repoRoot), makeNodeGitLayer()),
-        ),
+        Effect.provide(Layer.mergeAll(makeRepoRootedFileSystemLayer(config), makeNodeGitLayer())),
         Effect.catchTag("ArtifactCommitFailedError", (failed) =>
           Effect.flatMap(writtenRecords(failed.paths, config.repoRoot), (files) =>
             Effect.fail(new CommitFailedError({ message: failed.message, written: files })),

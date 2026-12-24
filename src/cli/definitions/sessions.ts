@@ -19,7 +19,6 @@ import type { RunReviewInfo } from "../../app/resolveRunInfo.js";
 import { runKey } from "../../domain/runRef.js";
 import { getSessionAdapter } from "../../domain/session/index.js";
 import { makeNodeEditorLayer } from "../../infra/editor.js";
-import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { NodeGitLayer, makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { makeNodeSessionLayer } from "../../infra/session.js";
@@ -37,6 +36,7 @@ import {
   exitCodeForError,
   makeProviderBackendLayer,
   makeRepoRootedFileSystemLayer,
+  makeStateRootedFileSystemLayer,
 } from "../commands/runLayers.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { outputPortOf } from "./runOutcome.js";
@@ -330,11 +330,12 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
           );
         }
         // Every path the use case reads is absolute, so a run of another project needs no
-        // project config: the file system is then rooted at the cwd.
+        // project config: the file system is then rooted at the cwd, private under the run's
+        // state root.
         const fsLayer =
           config !== undefined
             ? makeRepoRootedFileSystemLayer(config)
-            : makeRootedNodeFileSystemLayer(process.cwd());
+            : makeStateRootedFileSystemLayer(process.cwd(), stateRoot);
         const providerConfig = yield* loadProviderConfig(home).pipe(
           Effect.provide(fsLayer),
           Effect.mapError((error) => failedFor(target, error.message)),

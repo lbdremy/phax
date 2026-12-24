@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeArtifactReviseCommand } from "../../src/cli/definitions/artifactRevise.js";
 import type { ClaudeSessionId } from "../../src/domain/branded.js";
@@ -5,6 +6,7 @@ import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeTerminal } from "../../src/infra/fakes/terminal.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import { modeOf, privateModeOffenders, underUmask022 } from "../helpers/privateModes.js";
 import { AMENDMENT, useReviseRepo } from "../helpers/reviseHarness.js";
 import { inArtifact, runnerCall, type RunnerCallOptions } from "../helpers/runnerCall.js";
 import {
@@ -169,6 +171,39 @@ describe("phax artifact revise", { timeout: 30_000 }, () => {
     expect(called.out).toContain(
       `status     Draft — read the diff above, then \`phax artifact decide ${REVISE_PLAN_PATH}\` (Q1, Q2 open), then \`phax artifact approve ${REVISE_PLAN_PATH}\``,
     );
+  });
+
+  it("ac-modes: writes the revision folder 0700 and its files 0600 under umask 022", async () => {
+    seedPlan();
+    // The state root beside the repository, so that the revision folder can be read back.
+    world.writeRepoFile(
+      "phax.json",
+      JSON.stringify({
+        $schema: currentSchemaUrl("phax-config"),
+        name: "made-up",
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
+        state: { root: world.stateRoot },
+      }),
+    );
+    world.commitAll("state root");
+    vi.spyOn(process, "cwd").mockReturnValue(world.repoDir);
+    const { deps: d } = deps([PLAN_ANSWER_REVISED]);
+
+    const called = await underUmask022(() =>
+      revise(d, ["--amendment", "amendment.md", "--by", "operator"]),
+    );
+
+    expect(called.code).toBe(0);
+    expect(world.hasReviseRoot()).toBe(true);
+    expect(modeOf(world.stateRoot)).toBe(0o700);
+    expect(privateModeOffenders(join(world.stateRoot, "revise"))).toEqual([]);
   });
 
   it("an Approved plan exits 12 naming phax artifact reopen", async () => {

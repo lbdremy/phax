@@ -1,21 +1,15 @@
-import {
-  chmodSync,
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readRunStatusForWrite } from "../../src/app/runStatusStore.js";
+import { makeStateRootedFileSystemLayer } from "../../src/cli/commands/runLayers.js";
 import { vibeExportDirOf } from "../../src/domain/records/usage.js";
 import { makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { writeAgentErrorLog } from "../../src/infra/providers/agentErrorLog.js";
 import { FileSystem } from "../../src/ports/fs.js";
+import { modeOf, privateModeOffenders } from "../helpers/privateModes.js";
 
 // Acceptance tests of the private state root: what phax writes under the state root is 0700
 // (directories) and 0600 (files) under umask 022, and opening an existing run tightens it.
@@ -32,25 +26,8 @@ afterEach(() => {
   process.umask(previousUmask);
 });
 
-function modeOf(path: string): number {
-  return lstatSync(path).mode & 0o777;
-}
-
 function octal(mode: number): string {
   return `0o${mode.toString(8)}`;
-}
-
-/** Every path at or under `path` whose mode is not the private one for its kind. */
-function offenders(path: string): string[] {
-  const stats = lstatSync(path);
-  const want = stats.isDirectory() ? 0o700 : 0o600;
-  const found: string[] = [];
-  const mode = stats.mode & 0o777;
-  if (!stats.isSymbolicLink() && mode !== want) found.push(`${path} ${octal(mode)}`);
-  if (stats.isDirectory()) {
-    for (const name of readdirSync(path)) found.push(...offenders(join(path, name)));
-  }
-  return found;
 }
 
 describe("private state root", () => {
@@ -70,7 +47,24 @@ describe("private state root", () => {
     );
     writeAgentErrorLog(phase, { argv: ["vibe"], stderr: "boom" });
 
-    expect(offenders(stateRoot)).toEqual([]);
+    expect(privateModeOffenders(stateRoot)).toEqual([]);
+  });
+
+  it("ac-modes: a command on a run of another project writes its state root private", async () => {
+    // Rooted at a cwd outside the state root, as `phax enter-phase` and `phax session-info` are
+    // when the run belongs to another project and no project config is loaded.
+    const cwd = realpathSync(tmpdir());
+    const layer = makeStateRootedFileSystemLayer(cwd, stateRoot);
+    const phase = join(stateRoot, "runs", "other", "r1", "phase-01");
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem;
+        yield* fs.writeAtomic(join(phase, "review-stop.json"), "{}");
+        yield* fs.appendLine(join(phase, "interactive-session.jsonl"), "{}");
+      }).pipe(Effect.provide(layer)),
+    );
+
+    expect(privateModeOffenders(stateRoot)).toEqual([]);
   });
 
   it("ac-modes-upgrade: opening an existing run tightens its folder", async () => {

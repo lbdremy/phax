@@ -18,7 +18,6 @@ import { canResume } from "../../app/resume.js";
 import { readStopInfo } from "../../app/stopInfo.js";
 import { runKey } from "../../domain/runRef.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
-import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import type { FileSystem } from "../../ports/fs.js";
 import {
   type PhaseAgentBinding,
@@ -27,7 +26,10 @@ import {
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
 import type { RunStatus } from "../../schemas/status.js";
 import { reject } from "../commandLibrary/contract/index.js";
-import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
+import {
+  makeRepoRootedFileSystemLayer,
+  makeStateRootedFileSystemLayer,
+} from "../commands/runLayers.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import {
   exposeMessage,
@@ -244,7 +246,7 @@ export const sessionInfoCommand = defineHomeCommand({
         fsLayer:
           config !== undefined
             ? makeRepoRootedFileSystemLayer(config)
-            : makeRootedNodeFileSystemLayer(process.cwd()),
+            : makeStateRootedFileSystemLayer(process.cwd(), stateRoot),
       };
 
       const currentPhase = findCurrentPhase(info.phaseStatuses);

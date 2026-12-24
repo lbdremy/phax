@@ -20,7 +20,6 @@ import { AgentInvocationError } from "../../domain/errors.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
-import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import { makeNodeSessionLayer } from "../../infra/session.js";
@@ -32,7 +31,11 @@ import type { Session } from "../../ports/session.js";
 import type { Terminal } from "../../ports/terminal.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { reject, type StdinDocument, strip, Written } from "../commandLibrary/contract/index.js";
-import { makeProviderBackendLayer, renderAgentInvocationError } from "../commands/runLayers.js";
+import {
+  makeProviderBackendLayer,
+  makeRepoRootedFileSystemLayer,
+  renderAgentInvocationError,
+} from "../commands/runLayers.js";
 import {
   isSessionFailureError,
   renderSessionFailure,
@@ -227,7 +230,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
     }
     const config = configResult.success;
     const repoRoot = config.repoRoot;
-    const fsLayer = makeRootedNodeFileSystemLayer(repoRoot);
+    const fsLayer = makeRepoRootedFileSystemLayer(config);
     const providerConfig = yield* Effect.result(
       loadProviderConfig(home).pipe(Effect.provide(fsLayer)),
     );

@@ -108,6 +108,18 @@ export function makeRepoRootedFileSystemLayer(config: ResolvedConfig): Layer.Lay
 }
 
 /**
+ * The `FileSystem` layer of a command that acts on a run of another project, which has no project
+ * config here. Relative paths resolve against `cwd`, and whatever it writes under `stateRoot`, the
+ * run's state root, is private (folders 0700, files 0600), as with a config.
+ */
+export function makeStateRootedFileSystemLayer(
+  cwd: string,
+  stateRoot: string,
+): Layer.Layer<FileSystem> {
+  return makeRootedNodeFileSystemLayer(cwd, { privateRoot: stateRoot });
+}
+
+/**
  * The global telemetry journal (or a no-op when telemetry is disabled), fully
  * provided with its own filesystem. The journal and its telemetry.json live in
  * the command's phax `home`; the path is absolute, so it is deliberately
