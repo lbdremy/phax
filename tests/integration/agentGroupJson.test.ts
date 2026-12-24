@@ -1,3 +1,4 @@
+import { unfilteredRouting } from "../../src/domain/routing/resolve.js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
@@ -137,6 +138,7 @@ describe("agent resolve --json", () => {
         { model, effort },
         DEFAULT_MODEL_ROUTING,
         DEFAULT_PROVIDER_CONFIG,
+        unfilteredRouting("catalog-preflight"),
       );
       const result = await call(["resolve", "--model", model, "--effort", effort, "--json"]);
       expect(result.code).toBe(0);
@@ -155,6 +157,7 @@ describe("agent resolve --json", () => {
       { model: "claude-sonnet-4-6", effort: "medium" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     const { thinking: _thinking, ...selected } = base.selected;
     const resolutions = [

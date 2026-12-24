@@ -1,3 +1,4 @@
+import { unfilteredRouting } from "../../../src/domain/routing/resolve.js";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer } from "effect";
@@ -360,6 +361,7 @@ describe("with PHAX_HOME set", () => {
       { model: "claude-sonnet-4-6", effort: "medium" },
       forced,
       config,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(resolution.selected.provider).not.toBe("mistral-vibe");
     expect(underUserPhax(fs)).toEqual([]);

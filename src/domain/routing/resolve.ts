@@ -555,6 +555,27 @@ function spokeRefusal(
 }
 
 /**
+ * Why a caller routes without a security filter. Each member is a documented
+ * reason.
+ *
+ * - `catalog-preflight`: the routing preflight reports how the catalog resolves
+ *   a model for lint and preflight messages. It starts no session, and the run
+ *   preflight applies the security filter before any phase runs.
+ */
+export type UnfilteredRoutingReason = "catalog-preflight";
+
+/**
+ * The named unfiltered choice: a filter that allows every provider. A caller
+ * that starts a session passes `securityFilterFor(<the session's policy>)`
+ * instead.
+ */
+export function unfilteredRouting(_reason: UnfilteredRoutingReason): SecurityFilter {
+  return (_provider) => {
+    return { allowed: true };
+  };
+}
+
+/**
  * Resolve a requested `(model, effort)` against the routing config and the
  * provider catalog, or refuse it. A disabled provider never serves.
  *
@@ -577,7 +598,7 @@ export function resolveModel(
   request: RoutingRequest,
   routing: ModelRouting,
   providerCfg: ProviderConfig,
-  securityFilter?: SecurityFilter,
+  securityFilter: SecurityFilter,
 ): RoutingOutcome {
   const familyResolution = resolveFamily(request.model, routing, providerCfg);
   if (familyResolution === "uncatalogued") {

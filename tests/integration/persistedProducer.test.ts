@@ -20,7 +20,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
-import { resolveModel } from "../../src/domain/routing/resolve.js";
+import { resolveModel, unfilteredRouting } from "../../src/domain/routing/resolve.js";
 import { Effect, Result, Layer } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CURRENT_SHAPES } from "../../packages/schemas/src/generated/index.js";
@@ -976,6 +976,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
     { model: phase.model, effort: phase.effort },
     DEFAULT_MODEL_ROUTING,
     DEFAULT_PROVIDER_CONFIG,
+    unfilteredRouting("catalog-preflight"),
   );
   if (routed.kind !== "resolved") throw new Error("the routing layer refused the phase");
   const resolutionWritten = await run(

@@ -1,3 +1,4 @@
+import { unfilteredRouting } from "../../../src/domain/routing/resolve.js";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MODEL_ROUTING,
@@ -36,6 +37,7 @@ describe("same-family passthrough preserves Sonnet for sonnet requests", () => {
       { model: "claude-sonnet-4-6", effort: "low" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -51,6 +53,7 @@ describe("same-family passthrough preserves Sonnet for sonnet requests", () => {
       { model: "claude-sonnet-4-6", effort: "low" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.family).toBe("claude-sonnet");
     expect(result.selected.family).not.toBe("claude-haiku");
@@ -63,6 +66,7 @@ describe("same-family passthrough preserves Opus for opus requests", () => {
       { model: "claude-opus-4-8", effort: "low" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.family).toBe("claude-opus");
     expect(result.selected.family).not.toBe("claude-sonnet");
@@ -78,6 +82,7 @@ describe("same-family passthrough preserves Opus for opus requests", () => {
         { model: "claude-opus-4-8", effort },
         claudeOnly,
         DEFAULT_PROVIDER_CONFIG,
+        unfilteredRouting("catalog-preflight"),
       );
       expect(result.selected.family).toBe("claude-opus");
       expect(result.selected.thinking).toBe(effort);
@@ -96,7 +101,12 @@ describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe
   ] as const) {
     it(`every effort up to max reaches gpt-6-luna with ${name} priority and all providers enabled`, () => {
       for (const effort of efforts) {
-        const result = resolvedModel({ model: "claude-haiku-5-5", effort }, routing, allEnabled);
+        const result = resolvedModel(
+          { model: "claude-haiku-5-5", effort },
+          routing,
+          allEnabled,
+          unfilteredRouting("catalog-preflight"),
+        );
         expect(result.selected.provider).toBe("codex-cli");
         expect(result.selected.family).toBe("openai-gpt");
         expect(result.selected.concreteModel).toBe("gpt-6-luna");
@@ -110,6 +120,7 @@ describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe
         { model: "claude-haiku-5-5", effort: "ultracode" },
         routing,
         allEnabled,
+        unfilteredRouting("catalog-preflight"),
       );
       expect(result.selected.provider).toBe("claude-code");
       expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
@@ -124,6 +135,7 @@ describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe
         { model: "claude-haiku-5-5", effort },
         { ...codexPriority, allowDowngrade: false },
         allEnabled,
+        unfilteredRouting("catalog-preflight"),
       );
       expect(result.selected.provider).toBe("claude-code");
       expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
@@ -136,6 +148,7 @@ describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe
       { model: "claude-haiku-4-5-20251001", effort: "none" },
       mistralPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.concreteModel).toBe("claude-haiku-4-5-20251001");
@@ -149,6 +162,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "claude-opus-4-8", effort: "ultracode" },
       mistralPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -162,6 +176,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "claude-opus-4-8", effort: "ultracode" },
       mistralPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).not.toBe("mistral-vibe");
     expect(result.selected.provider).not.toBe("codex-cli");
@@ -174,6 +189,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "claude-fable-5-1", effort: "ultracode" },
       mistralPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-fable");
@@ -185,6 +201,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "claude-sonnet-5-5", effort: "ultracode" },
       mistralPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -197,6 +214,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "claude-sonnet-5", effort: "ultracode" },
       mistralPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -208,6 +226,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "claude-fable-5-1", effort: "ultracode" },
       codexPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-fable");
@@ -219,6 +238,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "claude-sonnet-5-5", effort: "ultracode" },
       codexPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
@@ -231,6 +251,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "gpt-6-sol", effort: "ultra" },
       mistralPriority,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
@@ -244,6 +265,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "gpt-6.3-astra", effort: "ultra" },
       mistralPriority,
       DEFAULT_PROVIDER_CONFIG,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-fable");
@@ -256,7 +278,12 @@ describe("opus/ultracode has no default spoke equivalent", () => {
     "keeps %s/ultracode on claude-code with every provider enabled",
     (model) => {
       for (const priority of [mistralPriority, codexPriority]) {
-        const result = resolvedModel({ model, effort: "ultracode" }, priority, allEnabled);
+        const result = resolvedModel(
+          { model, effort: "ultracode" },
+          priority,
+          allEnabled,
+          unfilteredRouting("catalog-preflight"),
+        );
         expect(result.selected.provider).toBe("claude-code");
         expect(result.selected.concreteModel).toBe(model);
         expect(result.selected.thinking).toBe("ultracode");
@@ -269,6 +296,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
       { model: "claude-opus-5-5", effort: "ultracode" },
       mistralPriority,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");

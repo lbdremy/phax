@@ -10,7 +10,13 @@ import {
 } from "../../schemas/phaxConfig.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../routing/defaults.js";
 import { resolveModel } from "../routing/resolve.js";
-import type { ProviderId, Relationship, RoutingRefusal, ThinkingLevel } from "../routing/types.js";
+import type {
+  ProviderId,
+  Relationship,
+  RoutingRefusal,
+  SecurityFilter,
+  ThinkingLevel,
+} from "../routing/types.js";
 
 /** The model and effort a decide session runs with, and where each came from. */
 export interface DecideModel {
@@ -107,6 +113,7 @@ export function resolveVerdictsModel(
   flagEffort: string | undefined,
   routing: ModelRouting,
   providerConfig: ProviderConfig,
+  securityFilter: SecurityFilter,
 ): Result.Result<VerdictsModel, VerdictsModelFailure> {
   const model = flagModel ?? DEFAULT_VERDICTS_MODEL;
   const effort = flagEffort ?? DEFAULT_VERDICTS_EFFORT;
@@ -116,7 +123,7 @@ export function resolveVerdictsModel(
       message: `\`--effort\` \`${effort}\` is not an effort\nhelp: use ${EFFORTS.map((e) => `\`${e}\``).join(", ")}`,
     });
   }
-  const outcome = resolveModel({ model, effort }, routing, providerConfig);
+  const outcome = resolveModel({ model, effort }, routing, providerConfig, securityFilter);
   if (outcome.kind === "refused") {
     return Result.fail({ kind: "refused", refusal: outcome.refusal });
   }

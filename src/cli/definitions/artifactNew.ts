@@ -20,6 +20,8 @@ import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
 import { routingRefusedError } from "../../domain/errors.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
+import { securityFilterFor } from "../../domain/security/capabilities.js";
+import { resolveReviewSecurityPolicy } from "../../domain/security/resolveReviewPolicy.js";
 import { resolveModel } from "../../domain/routing/resolve.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
@@ -303,7 +305,13 @@ function author(context: NewContext) {
       { model: selection.model, effort: selection.effort },
       routing,
       providerConfig,
-      () => ({ allowed: true }),
+      securityFilterFor(
+        resolveReviewSecurityPolicy({
+          mode: config.security.profile,
+          worktreePath: repoRoot,
+          config: config.security,
+        }),
+      ),
     );
     // Refused before any session: nothing enabled serves the authoring model.
     if (outcome.kind === "refused") {

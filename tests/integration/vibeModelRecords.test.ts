@@ -1,3 +1,4 @@
+import { unfilteredRouting } from "../../src/domain/routing/resolve.js";
 import { mkdtempSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -90,6 +91,7 @@ describe("Vibe model ids in records and cost ledgers", () => {
       { model: "mistral-large-4-0", effort: "high" },
       { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe", "claude-code"] },
       providers,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(resolved.selected.provider).toBe("mistral-vibe");
 

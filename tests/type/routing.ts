@@ -9,8 +9,12 @@ import type {
   ModelFamily,
   ProviderId,
   Relationship,
+  RoutingRequest,
   ThinkingLevel,
 } from "../../src/domain/routing/types.js";
+import { resolveModel, unfilteredRouting } from "../../src/domain/routing/resolve.js";
+import type { ModelRouting } from "../../src/schemas/modelRouting.js";
+import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 
 // Compile-time guard: the literal domain unions in src/domain/routing/types.ts
 // and the schema literal members in src/schemas/modelRouting.ts must stay in
@@ -79,3 +83,22 @@ void exhaustPBack;
 void exhaustFBack;
 void exhaustTBack;
 void exhaustRelBack;
+
+// ac-routing-filter: resolveModel requires its security filter, and only a declared reason names
+// the unfiltered choice.
+export function routeWithoutFilter(
+  routingRequest: RoutingRequest,
+  modelRouting: ModelRouting,
+  providerConfig: ProviderConfig,
+): void {
+  // @ts-expect-error a three-argument call has no security filter
+  resolveModel(routingRequest, modelRouting, providerConfig);
+  resolveModel(
+    routingRequest,
+    modelRouting,
+    providerConfig,
+    unfilteredRouting("catalog-preflight"),
+  );
+  // @ts-expect-error an undeclared reason does not name the unfiltered choice
+  unfilteredRouting("anything");
+}

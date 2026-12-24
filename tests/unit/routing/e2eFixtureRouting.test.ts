@@ -1,3 +1,4 @@
+import { unfilteredRouting } from "../../../src/domain/routing/resolve.js";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
@@ -33,7 +34,12 @@ describe("the real e2e suites' phase models", () => {
         model: provider.phaseModel.model,
         effort: decodeEffort(provider.phaseModel.effort),
       };
-      const resolution = resolvedModel(request, routing, allEnabled);
+      const resolution = resolvedModel(
+        request,
+        routing,
+        allEnabled,
+        unfilteredRouting("catalog-preflight"),
+      );
       expect(resolution.selected.provider, resolution.reason).toBe(provider.id);
     });
   }
@@ -46,6 +52,7 @@ describe("the real e2e suites' phase models", () => {
       { model: codex?.phaseModel.model ?? "", effort: decodeEffort(codex?.phaseModel.effort) },
       routing,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(resolution.selected.concreteModel).toBe("gpt-6-luna");
     expect(resolution.selected.thinking).toBe("medium");
@@ -59,6 +66,7 @@ describe("the real e2e suites' phase models", () => {
       { model: vibe?.phaseModel.model ?? "", effort: decodeEffort(vibe?.phaseModel.effort) },
       routing,
       allEnabled,
+      unfilteredRouting("catalog-preflight"),
     );
     expect(resolution.selected.concreteModel).toBe("mistral-large-4-0");
     expect(resolution.selected.thinking).toBe("low");
