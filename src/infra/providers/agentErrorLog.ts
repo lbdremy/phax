@@ -21,6 +21,7 @@ import type { SessionEnd, SessionFailure, SessionOutcome } from "../../domain/se
 import { mkdirPrivateSync, writeFilePrivateSync } from "../privateFiles.js";
 
 export interface AgentErrorContext {
+  /** The command line as run. It must never carry prompt text: the log is kept on disk. */
   readonly argv: readonly string[];
   readonly exitCode?: number | undefined;
   readonly stderr?: string | undefined;

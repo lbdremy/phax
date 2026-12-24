@@ -400,13 +400,9 @@ async function runPhase(
   if (provider === "mistral-vibe") {
     const turns = vibe.traces();
     return {
-      argv: turns.map((turn) => {
-        // The prompt rides in argv after -p; it is recorded under `prompts`.
-        const at = turn.argv.indexOf("-p");
-        return turn.argv.map((arg, i) => (i === at + 1 ? "<prompt>" : arg));
-      }),
+      argv: turns.map((turn) => [...turn.argv]),
       addedEnv: turns.map((turn) => addedTo(baseline, turn.env)),
-      prompts: turns.map((turn) => turn.argv[turn.argv.indexOf("-p") + 1] ?? ""),
+      prompts: turns.map((turn) => turn.stdin),
       gateLogs,
       output,
       phaseFolder,

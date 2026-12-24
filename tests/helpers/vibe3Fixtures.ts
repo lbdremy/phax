@@ -242,6 +242,8 @@ interface FakeVibeOptions {
 interface FakeVibeTrace {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string>>;
+  /** The prompt, which Vibe reads from stdin. */
+  readonly stdin: string;
 }
 
 interface FakeVibe {
@@ -302,7 +304,13 @@ if (args[0] === "--version") {
 }
 const vibeEnv = Object.entries(process.env).filter(([key]) => key.startsWith("VIBE_"));
 writeFileSync(join(here, "turn-env.txt"), vibeEnv.map(([key, value]) => key + "=" + value + "\\n").join(""));
-appendFileSync(join(here, "trace.jsonl"), JSON.stringify({ argv: args, env: process.env }) + "\\n");
+let stdin = "";
+try {
+  stdin = readFileSync(0, "utf8");
+} catch {
+  stdin = "";
+}
+appendFileSync(join(here, "trace.jsonl"), JSON.stringify({ argv: args, env: process.env, stdin }) + "\\n");
 const valueOf = (flag) => { const at = args.indexOf(flag); return at === -1 ? undefined : args[at + 1]; };
 const resumeId = valueOf("--resume");
 const modelFlag = valueOf("--model");
@@ -457,7 +465,7 @@ export function writeFakeVibe(dir: string, options: FakeVibeOptions = {}): FakeV
     executable,
     invocations,
     versionReads: () => invocations().filter((line) => line === "--version").length,
-    turns: () => invocations().filter((line) => line.startsWith("-p ")).length,
+    turns: () => invocations().filter((line) => line.endsWith(" -p")).length,
     traces: () => {
       const file = join(dir, "trace.jsonl");
       if (!existsSync(file)) return [];
