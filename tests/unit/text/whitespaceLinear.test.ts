@@ -18,22 +18,28 @@ const time = (fn: Fn, text: string): number => {
   return performance.now() - start;
 };
 
-const best = (fn: Fn, text: string): number => {
-  let result = Infinity;
-  for (let i = 0; i < 7; i++) result = Math.min(result, time(fn, text));
-  return result;
+const bestOfPair = (fn: Fn, small: string, large: string): readonly [number, number] => {
+  let smallBest = Infinity;
+  let largeBest = Infinity;
+  for (let i = 0; i < 7; i++) {
+    smallBest = Math.min(smallBest, time(fn, small));
+    largeBest = Math.min(largeBest, time(fn, large));
+  }
+  return [smallBest, largeBest];
 };
 
-// The 200k ceiling is 400 ms, not the 100 ms of spec §8. A CI runner that runs the suite in parallel
-// is about four times slower than a developer machine: the finalize title parser took 106 ms at 200k
-// there, and 28 ms on a laptop. A quadratic shape already takes about 150 ms at 20k, so it takes
-// seconds at 200k and still fails this ceiling, and the ratio check fails it too.
+// A 20k call must take under 50 ms, which a quadratic shape already misses (about 150 ms on a
+// laptop). Then the 50k and 400k calls run in turns, seven times each, and the best of each is kept,
+// so that both sizes see the same load. Linear code takes about 8 times longer at 400k, and
+// quadratic code about 64 times, so the limit of 24 leaves room for a noisy runner on both sides.
+// The 400k call must also take under 800 ms. That ceiling is looser than spec §8's 100 ms at 200k,
+// because a CI runner that runs the suite in parallel is about four times slower than a laptop: the
+// finalize title parser took 106 ms at 200k there, and 28 ms on a laptop.
 const runsInLinearTime = (fn: Fn, shape: (n: number) => string): void => {
   expect(time(fn, shape(20000))).toBeLessThan(50);
-  const at100k = best(fn, shape(100000));
-  const at200k = best(fn, shape(200000));
-  expect(at200k).toBeLessThan(400);
-  expect(at200k).toBeLessThanOrEqual(3 * Math.max(at100k, 5));
+  const [at50k, at400k] = bestOfPair(fn, shape(50000), shape(400000));
+  expect(at400k).toBeLessThan(800);
+  expect(at400k).toBeLessThanOrEqual(24 * Math.max(at50k, 1));
 };
 
 // Quadratic on the regexes phax used before (`\s*[\r\n]+\s*`, `\s+$`): a long run of spaces that
