@@ -106,6 +106,7 @@ function nodeBackend(
           }
           return runVibeAgent(prompt, options, entry, {
             acceptEditsOverride: roots.vibeAcceptEditsOverride,
+            vibeConfig: roots.vibeConfig,
           });
         }
         if (options.provider === "codex-cli") {
@@ -181,7 +182,7 @@ function nodeBackend(
             prompt,
             options,
             entry,
-            { acceptEditsOverride: roots.vibeAcceptEditsOverride },
+            { acceptEditsOverride: roots.vibeAcceptEditsOverride, vibeConfig: roots.vibeConfig },
             sessionId,
           );
         }

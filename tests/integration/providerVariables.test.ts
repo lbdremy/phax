@@ -26,6 +26,7 @@ const rootsCommand = defineCommand({
       claude: Schema.NullOr(Schema.String),
       codex: Schema.NullOr(Schema.String),
       vibeAcceptEditsOverride: Schema.NullOr(Schema.String),
+      vibeConfig: Schema.NullOr(Schema.String),
     }),
   ),
   exits: {},
@@ -66,6 +67,7 @@ describe("ac-provider-vars: the provider store roots come from the runner's vari
       claude: join(home.home, ".claude"),
       codex: "/tmp/codex",
       vibeAcceptEditsOverride: "/tmp/vibe/agents/accept-edits.toml",
+      vibeConfig: "/tmp/vibe/config.toml",
     });
   });
 });

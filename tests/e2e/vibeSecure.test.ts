@@ -444,6 +444,7 @@ function modelAndLevelOf(
  */
 const DEFAULT_VIBE_SESSION = {
   acceptEditsOverride: resolveProviderStoreRoots({}, homedir()).vibeAcceptEditsOverride,
+  vibeConfig: resolveProviderStoreRoots({}, homedir()).vibeConfig,
 };
 
 /** Runs `body` with VIBE_HOME set for the real `vibe` that `runVibeAgent` spawns. */
@@ -1023,6 +1024,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
      */
     const sessionIn = (vibeHome: string) => ({
       acceptEditsOverride: join(vibeHome, "agents", "accept-edits.toml"),
+      vibeConfig: join(vibeHome, "config.toml"),
       killAfterMs: 240_000,
     });
 
