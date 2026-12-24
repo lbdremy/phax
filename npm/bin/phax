@@ -255,7 +255,10 @@ function removePrivateDir(privateDir) {
 // The cache path of the binary, downloading and verifying it on a first run.
 // The download happens in a private mkdtemp directory; only a verified,
 // executable binary reaches the cache path, by one rename. The private
-// directory is removed on success and on failure.
+// directory is removed on success and on failure. The checksum stops a single
+// asset that is corrupted, misdirected or swapped on its own. It does not stop
+// an attacker who replaces both the binary and its `.sha256` sidecar, because
+// both come from the same release.
 async function ensureBinary(config, name) {
   const dest = cachePath(config, name);
   if (fs.existsSync(dest)) return dest;

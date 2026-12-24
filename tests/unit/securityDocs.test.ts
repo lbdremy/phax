@@ -87,3 +87,39 @@ describe("docs/security.md", () => {
     expect(shown).toContain(banner);
   });
 });
+
+// ac-docs, ac-upgrading-doc: the trust statement, the narrowed checksum limit and the 0.52.0 entry.
+describe("security docs: phax.json trust, private state and the checksum limit", () => {
+  const root = join(import.meta.dirname, "../../");
+  const securityMd = readFileSync(join(root, "SECURITY.md"), "utf8");
+  const launcher = readFileSync(join(root, "npm/bin/phax"), "utf8");
+  const upgrading = readFileSync(join(root, "docs/upgrading.md"), "utf8");
+
+  it("states that phax.json commands run with the user's rights", () => {
+    for (const text of [page, securityMd]) {
+      expect(text).toContain("phax.json");
+      expect(text).toMatch(/your rights|user's rights/);
+    }
+  });
+
+  it("never claims a tampered asset can not run silently", () => {
+    expect(page).not.toContain("never be executed silently");
+    expect(securityMd).not.toContain("never be executed silently");
+  });
+
+  it("states that replacing both the binary and its .sha256 defeats the check", () => {
+    expect(page).toMatch(/replace both the binary and its `\.sha256`/);
+    expect(launcher).toMatch(/replaces both the binary and its `\.sha256`/);
+  });
+
+  it("tells the 0.52.0 reader how run state is tightened", () => {
+    const start = upgrading.indexOf("### 0.52.0");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const rest = upgrading.slice(start + 1);
+    const next = rest.indexOf("\n### ");
+    const section = next === -1 ? rest : rest.slice(0, next);
+    expect(section).toContain("0700");
+    expect(section).toContain("0600");
+    expect(section).toContain("chmod -R go-rwx .phax");
+  });
+});
