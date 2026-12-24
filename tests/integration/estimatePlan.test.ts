@@ -312,7 +312,12 @@ describe("estimatePlanCost", () => {
 
   it("backfills a kept run with no cost ledger before reading the history, skipping a locked one", async () => {
     const { fs, lock, layer } = setup({ unledgeredRuns: ["fresh", "busy"] });
-    lock.setStatus("demo.busy", { kind: "active", pid: 4242, updatedAt: iso(NOW_MS) });
+    lock.setStatus("demo.busy", {
+      kind: "active",
+      pid: 4242,
+      updatedAt: iso(NOW_MS),
+      holder: "verified",
+    });
 
     const exit = await estimate(layer, false);
 

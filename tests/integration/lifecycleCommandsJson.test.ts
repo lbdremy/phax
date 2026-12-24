@@ -11,6 +11,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Effect } from "effect";
+import { makeNodeLockLayer } from "../../src/infra/lock.js";
+import { Lock } from "../../src/ports/lock.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
@@ -290,9 +293,33 @@ describe("phax unlock", { timeout: 120_000 }, () => {
     );
   });
 
-  it("a held lock keeps today's sentence and exit 1, and is one error line under --json", () => {
+  it.each([
+    { name: "a lock with no recorded start time", identity: { pidStartedAt: null, owner: "o" } },
+    { name: "a lock from before process tracking", identity: {} },
+  ])("$name and a live pid is refused, naming why and --force", ({ identity }) => {
     seedRun("garden-sync", "review_open");
-    writeLock("garden-sync", process.pid, new Date().toISOString());
+    writeLock("garden-sync", process.pid, new Date().toISOString(), identity);
+    const sentence = [
+      `the lock of run \`acme.garden-sync\` is held by pid ${process.pid}, which is running, but phax cannot compare its start time with the lock's, so it cannot tell whether that process took the lock`,
+      "help: if that process is not phax, pass `--force` to remove the lock",
+    ].join("\n");
+
+    const text = runCli(["unlock", "garden-sync"]);
+
+    expect(text.status).toBe(1);
+    expect(text.stderr).toBe(`${sentence}\n`);
+    expect(existsSync(lockPath("garden-sync"))).toBe(true);
+  });
+
+  it("a held lock keeps today's sentence and exit 1, and is one error line under --json", async () => {
+    seedRun("garden-sync", "review_open");
+    // Taken by the lock adapter, so that it records this process and its real start time.
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const lock = yield* Lock;
+        yield* lock.acquire("acme.garden-sync");
+      }).pipe(Effect.provide(makeNodeLockLayer(roots.stateRoot))),
+    );
     const sentence = `the lock of run \`acme.garden-sync\` is held by pid ${process.pid}\nhelp: pass \`--force\` to remove it anyway`;
 
     const text = runCli(["unlock", "garden-sync"]);

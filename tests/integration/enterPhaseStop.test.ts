@@ -486,6 +486,7 @@ describe("phax enter-phase --new-session", () => {
       kind: "active",
       pid: 4242,
       updatedAt: "2026-10-22T10:00:00.000Z",
+      holder: "verified",
     });
     const backend = answering(SESSION_X2);
 

@@ -25,6 +25,7 @@ export class FakeLockImpl implements LockOps {
       kind: "active",
       pid: process.pid,
       updatedAt: new Date().toISOString(),
+      holder: "verified",
     });
     return Effect.void;
   }
