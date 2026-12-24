@@ -120,6 +120,9 @@ describe("security docs: phax.json trust, private state and the checksum limit",
     const section = next === -1 ? rest : rest.slice(0, next);
     expect(section).toContain("0700");
     expect(section).toContain("0600");
-    expect(section).toContain("chmod -R go-rwx .phax");
+    // The command names the state root itself, so it works from any folder.
+    expect(section).toContain("`chmod -R go-rwx ~/.phax`");
+    expect(section).not.toContain("go-rwx .phax");
+    expect(section).toContain("`state.root`");
   });
 });
