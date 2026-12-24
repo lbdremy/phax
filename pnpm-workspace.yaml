@@ -3,3 +3,10 @@ allowBuilds:
   esbuild: true
   msgpackr-extract: true
   workerd: false
+
+# parse5 before 8.1.1 crashes on two consecutive low surrogates (GHSA-wp8c-jm64-5g84), and no
+# 7.x release has the fix. unhead 2.1.18 and later still ask for parse5 ^7.3.0, so this override
+# gives it 8.1.1; the docs site, which reaches unhead through @rspress/core, builds with it.
+# Drop the override once unhead asks for parse5 8.1.1 or later.
+overrides:
+  "parse5@<8.1.1": "^8.1.1"
