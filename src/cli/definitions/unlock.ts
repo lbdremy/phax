@@ -1,8 +1,7 @@
 // `phax unlock <short-name>` as the runner reads it: remove a run's lock when its holder is gone
 // or its pid went to another process, or whatever its state with `--force`. The answer names the
 // run and what was removed (`stale`: the holder's process is gone or its pid was reused, `forced`,
-// or `none`: there was no lock; a lock never expires by age, so `expired` is no longer answered);
-// the text is a view of that answer. A lock held by a live process is a declared error, as is a
+// or `none`: there was no lock); the text is a view of that answer. A lock held by a live process is a declared error, as is a
 // configuration that does not load.
 import { configErrorText } from "../commands/reportConfigError.js";
 import { Data, Effect, Result, absurd } from "effect";
@@ -45,7 +44,7 @@ class LockHeldError extends Data.TaggedError("LockHeldError")<{
 
 const UnlockOutput = Schema.Struct({
   shortName: Schema.String,
-  removed: Schema.Literals(["stale", "expired", "forced", "none"]),
+  removed: Schema.Literals(["stale", "forced", "none"]),
   qualifiedName: Schema.String,
 });
 
@@ -60,8 +59,6 @@ function unlockSentence(value: UnlockOutput): string {
       return `Lock for "${value.qualifiedName}" forcibly removed.`;
     case "stale":
       return `Stale lock for "${value.qualifiedName}" removed (process no longer running).`;
-    case "expired":
-      return `Stale lock for "${value.qualifiedName}" removed (lock expired).`;
     default:
       return absurd(value.removed);
   }
