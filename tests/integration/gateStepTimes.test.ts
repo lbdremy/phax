@@ -1,5 +1,6 @@
 import { Effect, Layer, Result } from "effect";
 import { describe, expect, it } from "vitest";
+import { silentOutput } from "../helpers/silentOutput.js";
 import {
   ACCEPTANCE_PROVIDER_TIMEOUT_MS,
   runGates,
@@ -502,6 +503,7 @@ async function runLoop(
     Effect.result(
       clock.provide(
         runGatesWithFixLoop({
+          output: silentOutput,
           steps: loop.steps,
           cwd,
           phaseFolderPath,

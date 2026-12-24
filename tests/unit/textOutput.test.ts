@@ -24,7 +24,7 @@ const walk = (dir: string): ReadonlyArray<string> =>
 
 describe("text output", () => {
   // Acceptance test for phase-10 (ac-term-strip).
-  it.fails("keeps tab and newline and drops every other control character", async () => {
+  it("keeps tab and newline and drops every other control character", async () => {
     const todos = makeTodos({ render: () => message });
     const result = await call(todos.program, {
       argv: ["rename-todo", "t1", "--to", "one"],
@@ -40,7 +40,7 @@ describe("text output", () => {
   });
 
   // Acceptance test for phase-10 (ac-term-paths).
-  it.fails("writes to the process streams only in processIo and usage", () => {
+  it("writes to the process streams only in processIo and usage", () => {
     const allowed = new Set([
       join("src", "cli", "commandLibrary", "commander", "processIo.ts"),
       join("src", "cli", "commands", "usage.ts"),

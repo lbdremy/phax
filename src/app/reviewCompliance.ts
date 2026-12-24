@@ -275,6 +275,7 @@ export function reviewCompliance(
         runPath: info.runPath,
         provider,
         streamPath,
+        output: opts.output,
       }) as const;
 
     /**

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { silentOutput } from "./silentOutput.js";
 import { Effect, Layer } from "effect";
 import { readExecutedHandoffs } from "../../src/app/interactiveFiles.js";
 import { stopAtDeclaredPhase } from "../../src/app/interactiveStop.js";
@@ -278,6 +279,7 @@ export async function stopRun(world: World, options: StopRunOptions = {}): Promi
   );
   const report = await Effect.runPromise(
     stopAtDeclaredPhase({
+      output: silentOutput,
       runId: runId as RunId,
       shortName,
       runPath,

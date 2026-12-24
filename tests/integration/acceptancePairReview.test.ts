@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { silentOutput } from "../helpers/silentOutput.js";
 import {
   chmodSync,
   existsSync,
@@ -656,6 +657,7 @@ describe("an authored close interrupted after its review commit", { timeout: 60_
             },
           );
           return yield* closeStop({
+            output: silentOutput,
             runId: run.runId,
             shortName: SHORT,
             runPath: run.runPath,

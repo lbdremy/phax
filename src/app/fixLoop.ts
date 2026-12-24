@@ -27,6 +27,7 @@ import {
 import { Backend, type AgentRunOptions } from "../ports/backend.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
+import type { OutputPort } from "../ports/output.js";
 import { Shell, type ShellError } from "../ports/shell.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
 import {
@@ -190,6 +191,8 @@ export interface RunGatesWithFixLoopOptions {
   readonly sessionId: ClaudeSessionId;
   readonly agentOptions: AgentRunOptions;
   readonly maxFixAttempts: number;
+  /** Where the cost ledger's warning goes. */
+  readonly output: OutputPort;
   /** Run short name, for trace events. */
   readonly run: string;
   /** Current phase id, for trace events. */
@@ -916,6 +919,7 @@ export function runGatesWithFixLoop(
             runPath,
             provider: agentOptions.provider,
             streamPath: join(phaseFolderPath, fixTranscriptName(attempt)),
+            output: opts.output,
           },
         ).pipe(
           Effect.tapError((e) =>

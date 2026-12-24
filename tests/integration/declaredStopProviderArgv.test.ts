@@ -24,6 +24,7 @@ import { claudeSchemaArgs, codexSchemaArgs, codexSchemaFile } from "../helpers/a
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
 import { reviewStop } from "../helpers/phaseStatusFixture.js";
 import { createWorld, stopRun, type StoppedRun } from "../helpers/stoppedRunFixture.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
@@ -101,6 +102,7 @@ function providerConfig(): ProviderConfig {
 
 async function firstTurn(overrides: Partial<FirstTurnInput>) {
   const input: FirstTurnInput = {
+    output: silentOutput,
     runId: "invoice-export-1792667922832" as RunId,
     runPath,
     phaseFolder,
@@ -267,6 +269,7 @@ async function closeThroughCli(run: StoppedRun) {
       },
     );
     return yield* closeStop({
+      output: silentOutput,
       runId: run.runId as RunId,
       shortName: run.shortName,
       runPath: run.runPath,

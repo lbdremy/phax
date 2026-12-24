@@ -64,6 +64,7 @@ import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProvid
 import { KEPT_SESSION, SPEC_FRONTMATTER, useDecideRepo } from "../helpers/decideVerdictsHarness.js";
 import { createWorld, stopRun } from "../helpers/stoppedRunFixture.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 import { ANSWER_FOLLOW, FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
 
@@ -538,6 +539,7 @@ async function driveFirstTurn(provider: ProviderId, table?: StructuredCallsTable
   const program = Effect.gen(function* () {
     yield* writeSeed(seedPaths(worktree, phaseFolder), "# Interactive review: phase-03\n");
     return yield* runFirstTurn({
+      output: silentOutput,
       runId: "invoice-export-1792667922832" as RunId,
       runPath: join(root, "runs", "invoice-export"),
       phaseFolder,
@@ -826,6 +828,7 @@ async function driveClosingTurn(provider: ProviderId, table?: StructuredCallsTab
         },
       );
       return yield* closeStop({
+        output: silentOutput,
         runId: run.runId as RunId,
         shortName: run.shortName,
         runPath: run.runPath,

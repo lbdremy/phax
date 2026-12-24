@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Effect, Result, Layer } from "effect";
@@ -185,7 +186,15 @@ function seedEntry(
     // No ledger yet.
   }
   const next = nextLedger(
-    { role, phase, runId: runId as RunId, runPath, provider: "claude-code", streamPath: "" },
+    {
+      output: silentOutput,
+      role,
+      phase,
+      runId: runId as RunId,
+      runPath,
+      provider: "claude-code",
+      streamPath: "",
+    },
     streamText,
     ledger,
     1000,
@@ -255,6 +264,7 @@ describe("a declared stop closed after the person continued C1", { timeout: 30_0
         },
       );
       return yield* closeStop({
+        output: silentOutput,
         runId: run.runId as RunId,
         shortName: run.shortName,
         runPath: run.runPath,
@@ -409,6 +419,7 @@ describe("a held stop closed by a turn that resumes its builder", { timeout: 30_
       );
       return yield* Effect.result(
         closeStop({
+          output: silentOutput,
           runId: run.runId,
           shortName: SHORT,
           runPath: run.runPath,

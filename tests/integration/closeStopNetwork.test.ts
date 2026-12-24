@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
@@ -104,6 +105,7 @@ const passingShell = Layer.succeed(Shell, {
 });
 
 const closeInput = (run: StoppedRun) => ({
+  output: silentOutput,
   runId: run.runId as RunId,
   shortName: run.shortName,
   runPath: run.runPath,

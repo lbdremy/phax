@@ -31,6 +31,7 @@ import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
 // Claude Code prints a result's `structured_output` when it was given
@@ -96,6 +97,7 @@ describe("an interactive first turn answered through structured_output", () => {
 
   async function firstTurn() {
     const input: FirstTurnInput = {
+      output: silentOutput,
       runId: "invoice-export-1792667922832" as RunId,
       runPath: join(root, "runs", "invoice-export"),
       phaseFolder,

@@ -1,5 +1,6 @@
 import { Effect, Result, Layer } from "effect";
 import { describe, expect, it } from "vitest";
+import { silentOutput } from "../../helpers/silentOutput.js";
 import type { BranchName, PhaseId, RunId, WorktreePath } from "../../../src/domain/branded.js";
 import type { PhaxEventBase } from "../../../src/domain/events.js";
 import type { SecurityPolicy } from "../../../src/domain/security/types.js";
@@ -92,6 +93,7 @@ describe("shell adapter failure via runGatesWithFixLoop", () => {
     const result = await Effect.runPromise(
       Effect.result(
         runGatesWithFixLoop({
+          output: silentOutput,
           steps: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
           cwd: "/fake/worktrees/phase-01",
           phaseFolderPath,

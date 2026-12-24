@@ -50,6 +50,7 @@ import type {
 import { Backend, type AgentRunOptions, type AgentRunResult } from "../ports/backend.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
+import type { OutputPort } from "../ports/output.js";
 import type { Shell, ShellError } from "../ports/shell.js";
 import type { SystemTelemetry } from "../ports/systemTelemetry.js";
 import { answerJsonSchema } from "../schemas/answerSchemas.js";
@@ -102,6 +103,8 @@ export interface FirstTurnInput {
   /** The phase's policy. Every provider's turns run read-only, so none applies it. */
   readonly policy: SecurityPolicy;
   readonly origin: Origin;
+  /** Where the cost ledger's warning goes. */
+  readonly output: OutputPort;
 }
 
 export interface FirstTurnResult {
@@ -209,6 +212,7 @@ function attemptTurn(
         runPath: input.runPath,
         provider: input.provider,
         streamPath: join(input.phaseFolder, stream),
+        output: input.output,
       }),
     );
 
@@ -504,6 +508,8 @@ export function runFirstTurn(
 }
 
 export interface DeclaredStopInput {
+  /** Where the cost ledger's warning goes. */
+  readonly output: OutputPort;
   readonly runId: RunId;
   /** The run's name as phax commands take it. */
   readonly shortName: string;
@@ -724,6 +730,7 @@ export function stopAtDeclaredPhase(
       effort: input.effort,
       policy: input.policy,
       origin: "first-turn",
+      output: input.output,
     });
 
     const current = turn.session.current;

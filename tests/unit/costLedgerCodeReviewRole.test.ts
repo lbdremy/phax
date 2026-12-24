@@ -18,6 +18,7 @@ import {
   withSchemaUrl,
 } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 
 const SESSION = "eeeeeeee-0000-4000-8000-000000000007";
 const ENDED_AT = "2026-10-27T14:00:00.000Z";
@@ -138,6 +139,7 @@ describe("the code-review stream", () => {
 });
 
 const CODE_REVIEW_INVOCATION: InvocationCostOptions = {
+  output: silentOutput,
   role: "code-review",
   phase: null,
   runId: Result.getOrThrow(decodeRunId("run-1")),

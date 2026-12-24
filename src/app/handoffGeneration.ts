@@ -46,6 +46,7 @@ import type { PhaxEvent } from "../domain/events.js";
 import { Backend, type AgentRunOptions } from "../ports/backend.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
+import type { OutputPort } from "../ports/output.js";
 import { Shell, type ShellError } from "../ports/shell.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
 import { encodeHandoffFindingsFile } from "../schemas/handoffFindings.js";
@@ -118,6 +119,8 @@ export interface GenerateHandoffOptions {
   readonly agentOptions: AgentRunOptions;
   readonly phaseFolderPath: string;
   readonly worktreePath: string;
+  /** Where the cost ledger's warning goes. */
+  readonly output: OutputPort;
   /** Run folder; the dispatcher reads run-status.json from here. */
   readonly runPath: string;
   /** Run short name, for dispatch context and event base. */
@@ -197,6 +200,7 @@ export function generatePhaseHandoff(
           runPath,
           provider: agentOptions.provider,
           streamPath: outputJsonlPath,
+          output: opts.output,
         },
       );
       if (protectedPaths === null) return undefined;

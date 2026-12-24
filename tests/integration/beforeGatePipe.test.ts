@@ -30,6 +30,7 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
@@ -435,6 +436,7 @@ function runFixLoop(
   const outcome = Effect.runPromise(
     Effect.result(
       runGatesWithFixLoop({
+        output: silentOutput,
         steps: [{ command: gateCommand, surface: "local", firing: "every-phase", output: "log" }],
         beforeGate,
         cwd: repo,

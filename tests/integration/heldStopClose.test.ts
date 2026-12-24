@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Effect, Result, Layer } from "effect";
@@ -209,6 +210,7 @@ const resumeRequested = (r: HeldRun = run) =>
   );
 
 const closeInput = (r: HeldRun = run) => ({
+  output: silentOutput,
   runId: r.runId,
   shortName: SHORT,
   runPath: r.runPath,
@@ -1029,6 +1031,7 @@ describe("a held closing turn through the provider CLIs", () => {
     const ledgerPath = join(run.runPath, "cost-ledger.json");
     const seeded = nextLedger(
       {
+        output: silentOutput,
         role: "phase",
         phase: "phase-02",
         runId: run.runId,

@@ -2032,6 +2032,7 @@ export function executePlan(
             // resume to finish: it is never a RunFailed.
             closeInFlight = true;
             const report = yield* closeStop({
+              output,
               runId,
               shortName,
               runPath,
@@ -2150,6 +2151,7 @@ export function executePlan(
 
         const executedHandoffs = yield* readExecutedHandoffs(runPath, plan.phases, i);
         const report = yield* stopAtDeclaredPhase({
+          output,
           runId,
           shortName,
           runPath,
@@ -2297,6 +2299,7 @@ export function executePlan(
           // resume to finish: it is never a RunFailed.
           closeInFlight = true;
           const report = yield* closeStop({
+            output,
             runId,
             shortName,
             runPath,
@@ -2749,6 +2752,7 @@ export function executePlan(
             runPath,
             provider: resolvedProvider,
             streamPath: join(phaseFolderPath, "output.jsonl"),
+            output,
           }).pipe(
             Effect.tapError((e) =>
               isAgentFailure(e)
@@ -2850,6 +2854,7 @@ export function executePlan(
         // before the first writer, and each writer that changed anything gets
         // a step commit: `gateOutcome.beforeGate` carries their trees.
         const gateOutcome = yield* runGatesWithFixLoop({
+          output,
           protectedPaths:
             runProtectedList === undefined ? null : { list: runProtectedList, base: phaseBase },
           steps: phaseSteps,
@@ -3069,6 +3074,7 @@ export function executePlan(
           kept: phaseKept,
         });
         yield* generatePhaseHandoff({
+          output,
           sessionId,
           agentOptions: {
             ...agentOptions,

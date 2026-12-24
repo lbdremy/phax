@@ -32,6 +32,7 @@ import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { makeFakeSystemTelemetry } from "../../src/infra/fakes/systemTelemetry.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import type { AgentRunOptions } from "../../src/ports/backend.js";
+import type { OutputPort } from "../../src/ports/output.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { CostLedgerEntry } from "../../src/schemas/costLedger.js";
 import { readCostLedgerFile } from "../../src/schemas/persisted.js";
@@ -50,6 +51,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
@@ -578,8 +580,9 @@ describe("withInvocationCost", () => {
 
   const streamPath = () => join(runPath, "phase-01", "output.jsonl");
 
-  function wrapped<A, E>(invocation: Effect.Effect<A, E>) {
+  function wrapped<A, E>(invocation: Effect.Effect<A, E>, output: OutputPort = silentOutput) {
     return withInvocationCost(invocation, {
+      output,
       role: "phase",
       phase: "phase-01",
       runId: "example-run" as RunId,
@@ -616,18 +619,25 @@ describe("withInvocationCost", () => {
     const damaged =
       '{"$schema":"https://docs.phax.run/schemas/cost-ledger/0.25.0.json","entries":7}';
     await writeFile(join(runPath, COST_LEDGER_FILE), damaged);
-    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const warnings: string[] = [];
+    const output: OutputPort = {
+      log: () => {},
+      warn: (message) => {
+        warnings.push(message);
+      },
+      error: () => {},
+    };
     const telemetry = makeFakeSystemTelemetry();
 
     const value = await Effect.runPromise(
-      wrapped(Effect.succeed("phase done")).pipe(
+      wrapped(Effect.succeed("phase done"), output).pipe(
         Effect.provide(Layer.merge(NodeFileSystemLayer, telemetry.layer)),
       ),
     );
 
     expect(value).toBe("phase done");
     expect(await readFile(join(runPath, COST_LEDGER_FILE), "utf8")).toBe(damaged);
-    const warning = stderr.mock.calls.map(([text]) => String(text)).join("");
+    const warning = warnings.join("");
     expect(warning).toContain('[phax] Warning: run "example-run", phase "phase-01" — phase');
     expect(warning).toContain("cost ledger entry");
     const errors = telemetry.impl.errors();
@@ -641,6 +651,7 @@ describe("withInvocationCost", () => {
     writeStream(streamPath(), [init("session-codex"), result("session-codex", 0.2, 20)]);
     await Effect.runPromise(
       withInvocationCost(Effect.succeed(1), {
+        output: silentOutput,
         role: "fix",
         phase: "phase-01",
         runId: "example-run" as RunId,
