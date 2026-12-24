@@ -21,6 +21,7 @@ import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { runStatusFile } from "../helpers/runStatusFixture.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 
 /** In-memory telemetry that also keeps the name of every operation it wraps. */
 class OperationRecordingTelemetry extends InMemoryTelemetry {
@@ -88,6 +89,7 @@ const security: SecurityPolicy = {
 };
 
 const baseOpts = {
+  output: silentOutput,
   steps: [
     { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
   ] as const,

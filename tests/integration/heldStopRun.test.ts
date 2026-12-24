@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
@@ -309,6 +310,7 @@ describe("the record of a held phase", { timeout: 60_000 }, () => {
         },
       );
       return yield* closeStop({
+        output: silentOutput,
         runId: run.runId,
         shortName: SHORT,
         runPath: run.runPath,

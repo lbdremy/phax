@@ -698,6 +698,7 @@ export function reviewCodeHeadless(
         runPath: info.runPath,
         provider,
         streamPath,
+        output: opts.output,
       }) as const;
 
     const fail = (reason: string) =>

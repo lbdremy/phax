@@ -39,6 +39,7 @@ import {
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
 import type { UsableHome } from "../../app/phaxHome.js";
+import { outputPortOf } from "./runOutcome.js";
 import { exposeMessage, usableHomeOf, ShortNameArg, defineHomeCommand } from "./shared.js";
 
 // ── What the commands that hand over the terminal share ─────────────────────────
@@ -346,6 +347,7 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
           newSession: input.flags.newSession === true,
           stateRoot,
           providerConfig,
+          output: outputPortOf({ say, progress }),
         }).pipe(
           Effect.provide(
             Layer.mergeAll(

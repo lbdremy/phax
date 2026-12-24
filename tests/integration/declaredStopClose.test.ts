@@ -1,4 +1,5 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -202,6 +203,7 @@ const resumeRequested = (run: StoppedRun) =>
   );
 
 const closeInput = (run: StoppedRun) => ({
+  output: silentOutput,
   runId: run.runId as RunId,
   shortName: run.shortName,
   runPath: run.runPath,

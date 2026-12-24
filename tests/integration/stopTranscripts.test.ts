@@ -1,5 +1,6 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { createHash, randomUUID } from "node:crypto";
+import { silentOutput } from "../helpers/silentOutput.js";
 import {
   appendFileSync,
   chmodSync,
@@ -346,6 +347,7 @@ describe("transcripts at a declared stop's close", () => {
   const correct = (): void => write("src/invoiceRow.ts", CORRECTED_HEADER);
 
   const closeInput = () => ({
+    output: silentOutput,
     runId: run.runId as RunId,
     shortName: run.shortName,
     runPath: run.runPath,
@@ -703,6 +705,7 @@ describe("transcripts at a held stop's close", () => {
   };
 
   const closeInput = () => ({
+    output: silentOutput,
     runId: run.runId,
     shortName: SHORT,
     runPath: run.runPath,
@@ -922,6 +925,7 @@ describe("a Vibe session and its declared stop's close, with VIBE_HOME unreadabl
   }
 
   const closeInput = () => ({
+    output: silentOutput,
     runId: run.runId as RunId,
     shortName: run.shortName,
     runPath: run.runPath,

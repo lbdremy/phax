@@ -1,6 +1,7 @@
 import { Cause, Data, Effect, Result, Option } from "effect";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
+import { stripControlCharacters } from "../../../domain/text/controlCharacters.js";
 import { firstRefusal, refusalsOf } from "../../../schemas/refusal/adapter.js";
 import { refusalMessage, UNDESCRIBED_REFUSAL } from "../../../schemas/refusal/render.js";
 import {
@@ -1690,11 +1691,20 @@ function topicCall<R>(program: Program<R>, located: Located<R>): string | Refusa
   );
 }
 
-function runProgram<R>(program: Program<R>, io: Io): Effect.Effect<ExitCode, never, R> {
+/** The Io whose text writes drop control characters (`--json` keeps the Io as it is). */
+function strippedIo(io: Io): Io {
+  return {
+    ...io,
+    out: (text) => io.out(stripControlCharacters(text)),
+    err: (text) => io.err(stripControlCharacters(text)),
+  };
+}
+
+function runProgram<R>(program: Program<R>, rawIo: Io): Effect.Effect<ExitCode, never, R> {
   // Gain (options for every command): the program's options are taken out of the words first,
   // wherever they stand, so that what is left reads as a call without them.
   const read = takeProgramOptions(
-    io.argv,
+    rawIo.argv,
     program.options === undefined
       ? []
       : flagShapes(program.options.contract).map((flag) => ({
@@ -1710,6 +1720,7 @@ function runProgram<R>(program: Program<R>, io: Io): Effect.Effect<ExitCode, nev
   const named = called !== undefined && !isOption(called);
   const taken = named ? takeReserved(after) : { kept: after, json: false, schema: false };
   const json = taken.json;
+  const io = json ? rawIo : strippedIo(rawIo);
   const stopped = misdeclared(program);
   if (stopped !== undefined) return defectOut(io, program, json, stopped);
   if (called === JSON_SCHEMA_OPTION && after.length === 0) {

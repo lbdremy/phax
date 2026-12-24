@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -140,6 +141,7 @@ const resumeRequested = () =>
   );
 
 const closeInput = () => ({
+  output: silentOutput,
   runId: run.runId,
   shortName: SHORT,
   runPath: run.runPath,

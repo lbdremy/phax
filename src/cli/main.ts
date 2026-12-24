@@ -2,19 +2,10 @@ import { Effect } from "effect";
 import { setupInterruptHandlers } from "./interruptHandler.js";
 import { runUsageFlagAndExit } from "./commands/usage.js";
 import { processIo, runner } from "./commandLibrary/commander/index.js";
+import { exitAfterFlush, writeDefect } from "./commandLibrary/commander/processIo.js";
 import { phaxProgram } from "./definitions/program.js";
 
 setupInterruptHandlers();
-
-/** Exits once what was written to stdout and stderr is handed off: an exit right after a write
- *  to a pipe can cut it. */
-function exitAfterFlush(code: number): void {
-  process.stdout.write("", () => {
-    process.stderr.write("", () => {
-      process.exit(code);
-    });
-  });
-}
 
 // Check for --usage before the runner reads argv: it prints the committed phax.usage.kdl, or
 // its JSON through the `usage` CLI.
@@ -25,8 +16,11 @@ if (rawArgs.includes("--usage")) {
   void runUsageFlagAndExit(format ?? "kdl");
 } else {
   // The runner answers every other call: a refusal exits 64, a crash 70 with `defect: …`.
-  Effect.runPromise(runner.run(phaxProgram, processIo(process))).then(exitAfterFlush, (error) => {
-    process.stderr.write(`defect: ${error instanceof Error ? error.message : String(error)}\n`);
-    exitAfterFlush(phaxProgram.exits.defect);
-  });
+  Effect.runPromise(runner.run(phaxProgram, processIo(process))).then(
+    (code) => exitAfterFlush(process, code),
+    (error) => {
+      writeDefect(process, error);
+      exitAfterFlush(process, phaxProgram.exits.defect);
+    },
+  );
 }

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { Effect, Result, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { archive } from "../../src/app/archive.js";
@@ -301,6 +302,7 @@ function turnLayer(sessionId: string, during?: (cwd: string) => void) {
 function newSessionRequest() {
   const info = Result.getOrThrow(resolveRun(NAMESPACE, SHORT as ShortName, world.stateRoot));
   return {
+    output: silentOutput,
     namespace: NAMESPACE,
     shortName: SHORT,
     info,

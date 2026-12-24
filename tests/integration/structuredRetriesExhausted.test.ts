@@ -51,6 +51,7 @@ import {
   type StoppedRun,
   type World,
 } from "../helpers/stoppedRunFixture.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
 
@@ -326,6 +327,7 @@ describe("a resumed closing turn", () => {
       );
       return yield* Effect.result(
         closeStop({
+          output: silentOutput,
           runId: run.runId as RunId,
           shortName: run.shortName,
           runPath: run.runPath,

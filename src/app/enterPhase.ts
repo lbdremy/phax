@@ -42,6 +42,7 @@ import {
   refreshReviewStop,
   type PhaseModel,
 } from "./interactiveFiles.js";
+import type { OutputPort } from "../ports/output.js";
 import { asReviewStopCommand, runFirstTurn } from "./interactiveStop.js";
 import { withRunLock } from "./lock.js";
 import { resolveRun } from "./resolveRunInfo.js";
@@ -56,6 +57,11 @@ export interface EnterPhaseInput {
   readonly newSession: boolean;
   readonly stateRoot: string;
   readonly providerConfig: ProviderConfig;
+}
+
+/** What `enterPhase` takes: the plan's input, and where the first turn's cost ledger warning goes. */
+export interface EnterPhaseRunInput extends EnterPhaseInput {
+  readonly output: OutputPort;
 }
 
 /** A line for the person: `warning` ones go through the output's warn. */
@@ -365,7 +371,7 @@ const describeFirstTurn = (
 // The new turn, under the run lock the caller holds. Returns the turn's notice,
 // or a refusal when the run is no longer waiting at this phase.
 function runNewSessionTurn(
-  input: EnterPhaseInput,
+  input: EnterPhaseRunInput,
 ): Effect.Effect<
   { readonly notice: Notice } | { readonly refusal: EnterPhaseResult },
   FsError | GitError,
@@ -417,6 +423,7 @@ function runNewSessionTurn(
       effort: facts.effort,
       policy: facts.posture.policy,
       origin: "new-session",
+      output: input.output,
     }).pipe(
       Effect.catchTag("PhaxContextRefusedError", (e) =>
         Effect.succeed({ refusal: refused(e.message) } as const),
@@ -498,7 +505,7 @@ function runNewSessionTurn(
  * session's command is returned.
  */
 export function enterPhase(
-  input: EnterPhaseInput,
+  input: EnterPhaseRunInput,
 ): Effect.Effect<
   EnterPhaseResult,
   FsError | GitError | LockConflictError,

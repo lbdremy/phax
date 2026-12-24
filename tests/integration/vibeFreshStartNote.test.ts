@@ -19,6 +19,7 @@ import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js"
 import type { PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { runStatus } from "../helpers/runStatusFixture.js";
+import { silentOutput } from "../helpers/silentOutput.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
@@ -172,6 +173,7 @@ async function stopInput(): Promise<DeclaredStopInput> {
     readExecutedHandoffs(runPath, phases, 2).pipe(Effect.provide(NodeFileSystemLayer)),
   );
   return {
+    output: silentOutput,
     runId: "invoice-export-1792667922832" as RunId,
     shortName: "invoice-export",
     runPath,

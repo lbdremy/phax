@@ -11,6 +11,7 @@ import { join } from "node:path";
 import type { RunId } from "../domain/branded.js";
 import { appendEntry, ledgerEntryFor, type InvocationRole } from "../domain/cost/ledger.js";
 import { FileSystem } from "../ports/fs.js";
+import type { OutputPort } from "../ports/output.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
 import { parseClaudeStream } from "../schemas/claudeStream.js";
 import type { CostLedger } from "../schemas/costLedger.js";
@@ -27,6 +28,8 @@ export type InvocationCostOptions = InvocationRole & {
   readonly provider: ProviderId;
   /** The invocation's stream-json output. */
   readonly streamPath: string;
+  /** Where the ledger-write warning goes: the caller's output, not the process. */
+  readonly output: OutputPort;
 };
 
 class LedgerFailure {
@@ -159,8 +162,8 @@ export function withInvocationCost<A, E, R>(
                 }),
               );
               yield* Effect.sync(() => {
-                process.stderr.write(
-                  `[phax] Warning: ${describeInvocation(opts)} — failed to record its cost ledger entry (${message}).\n`,
+                opts.output.warn(
+                  `[phax] Warning: ${describeInvocation(opts)} — failed to record its cost ledger entry (${message}).`,
                 );
               });
             }),

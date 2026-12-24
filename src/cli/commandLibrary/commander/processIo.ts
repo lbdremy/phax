@@ -3,6 +3,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Effect } from "effect";
+import { stripControlCharacters } from "../../../domain/text/controlCharacters.js";
 import type { Io } from "../contract/index.js";
 
 const readAll = async (stream: NodeJS.ReadableStream): Promise<string> => {
@@ -61,4 +62,23 @@ export function processIo(process: NodeJS.Process): Io {
         process.stderr.write(text);
       }),
   };
+}
+
+/** Exits once what was written to stdout and stderr is handed off: an exit right after a write
+ *  to a pipe can cut it. */
+export function exitAfterFlush(process: NodeJS.Process, code: number): void {
+  process.stdout.write("", () => {
+    process.stderr.write("", () => {
+      process.exit(code);
+    });
+  });
+}
+
+/** The line a crash leaves on stderr, stripped of control characters like any text-mode write. */
+export function writeDefect(
+  process: { readonly stderr: { write(text: string): unknown } },
+  error: unknown,
+): void {
+  const message = error instanceof Error ? error.message : String(error);
+  process.stderr.write(stripControlCharacters(`defect: ${message}\n`));
 }
