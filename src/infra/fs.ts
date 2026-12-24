@@ -247,6 +247,10 @@ export const NodeFileSystemLayer = Layer.succeed(
  * `config.repoRoot` so its FileSystem side keeps git's work-from-anywhere
  * contract; see `makeRepoRootedFileSystemLayer` in the CLI layer.
  */
-export function makeRootedNodeFileSystemLayer(root: string): Layer.Layer<FileSystem> {
+export function makeRootedNodeFileSystemLayer(
+  root: string,
+  // Stub: the private-root behaviour lands with the state-modes fix; the option is ignored.
+  _options?: { readonly privateRoot?: string },
+): Layer.Layer<FileSystem> {
   return Layer.succeed(FileSystem, makeNodeFileSystemOps((path) => path).rootedAt(root));
 }
