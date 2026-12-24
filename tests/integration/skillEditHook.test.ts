@@ -75,7 +75,7 @@ describe("skill-edit hook: no allow for anything but the granted file", () => {
     ["empty stdin", ""],
   ];
   for (const [name, input] of rows) {
-    it.fails(`prints no allow decision for ${name}`, () => {
+    it(`prints no allow decision for ${name}`, () => {
       expectNoAllow(".claude/skills/x/SKILL.md", input);
     });
   }
@@ -97,12 +97,12 @@ describe("skill-edit hook: no allow for anything but the granted file", () => {
     ],
   ];
   for (const [name, input] of decoys) {
-    it.fails(`prints no allow decision for ${name}`, () => {
+    it(`prints no allow decision for ${name}`, () => {
       expectNoAllow(".claude/skills/x/SKILL.md", input);
     });
   }
 
-  it.fails("prints no allow decision for a file under a granted directory", () => {
+  it("prints no allow decision for a file under a granted directory", () => {
     expectNoAllow(".claude/skills/x", fileInput(granted));
   });
 });
