@@ -114,7 +114,6 @@ const seeded = (overrides: Partial<PullRequestCandidate>): PullRequestCandidate 
   url: seededUrl,
   state: "OPEN",
   isCrossRepository: false,
-  headRepositoryOwner: "owner",
   headRefOid: pushedCommit,
   ...overrides,
 });

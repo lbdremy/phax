@@ -1,16 +1,18 @@
 import { Result, Schema } from "effect";
 import type { PullRequestCandidate } from "../ports/github.js";
 
+/** The fields phax asks `gh pr list --json` for; the decoder below accepts exactly these. */
+export const GH_PULL_REQUEST_LIST_FIELDS = "url,state,isCrossRepository,headRefOid";
+
 /**
- * `gh pr list --json url,state,isCrossRepository,headRepositoryOwner,headRefOid`'s answer: an array
- * of pull requests, each with exactly those five fields.
+ * `gh pr list --json url,state,isCrossRepository,headRefOid`'s answer: an array of pull requests,
+ * each with exactly those four fields.
  */
 const GhPullRequestListSchema = Schema.Array(
   Schema.Struct({
     url: Schema.String,
     state: Schema.Literals(["OPEN", "CLOSED", "MERGED"]),
     isCrossRepository: Schema.Boolean,
-    headRepositoryOwner: Schema.Struct({ login: Schema.String }),
     headRefOid: Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/)),
   }),
 );
@@ -26,7 +28,6 @@ export const decodeGhPullRequestList = (input: unknown) =>
       url: pr.url,
       state: pr.state,
       isCrossRepository: pr.isCrossRepository,
-      headRepositoryOwner: pr.headRepositoryOwner.login,
       headRefOid: pr.headRefOid,
     })),
   );

@@ -15,13 +15,12 @@ export type PullRequestState = "open" | "merged" | "closed";
 
 /**
  * One pull request whose head branch carries the name asked about, as the host reports it:
- * its state, whether its head lives in a fork, the head repository's owner and the head commit.
+ * its state, whether its head lives in a fork and the head commit.
  */
 export interface PullRequestCandidate {
   readonly url: string;
   readonly state: "OPEN" | "CLOSED" | "MERGED";
   readonly isCrossRepository: boolean;
-  readonly headRepositoryOwner: string;
   readonly headRefOid: string;
 }
 

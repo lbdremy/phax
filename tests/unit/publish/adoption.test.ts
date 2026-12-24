@@ -9,7 +9,6 @@ const candidate = (over: Partial<PullRequestCandidate>): PullRequestCandidate =>
   url: "https://github.com/o/r/pull/1",
   state: "OPEN",
   isCrossRepository: false,
-  headRepositoryOwner: "o",
   headRefOid: pushed,
   ...over,
 });
