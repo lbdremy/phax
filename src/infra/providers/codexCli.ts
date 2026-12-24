@@ -1,9 +1,9 @@
 import { Effect, Result } from "effect";
 import { spawn } from "node:child_process";
-import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import type { WriteStream } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type {
   AgentRunOptions,
   AgentRunResult,
@@ -38,6 +38,7 @@ import {
 import type { AnswerSchemaRequest } from "../../domain/session/structuredCalls.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
 import { codexModelsCachePath } from "../providerStoreRoots.js";
+import { createPrivateWriteStream } from "../privateFiles.js";
 import { readCodexServedModels } from "./codexModelsCache.js";
 import { persistSessionId } from "./sessionWriter.js";
 import { answerSessionId, failSession, sessionEndOf, writeAgentErrorLog } from "./agentErrorLog.js";
@@ -224,11 +225,8 @@ function spawnCodex(
     const lines: string[] = [];
     let stderrBuf = "";
 
-    let writeStream: ReturnType<typeof createWriteStream> | undefined;
-    if (outputJsonlPath) {
-      mkdir(dirname(outputJsonlPath), { recursive: true }).catch(() => undefined);
-      writeStream = createWriteStream(outputJsonlPath, { flags: "w" });
-    }
+    let writeStream: WriteStream | undefined;
+    if (outputJsonlPath) writeStream = createPrivateWriteStream(outputJsonlPath);
 
     const proc = spawn(entry.executable, [...args], {
       stdio: ["pipe", "pipe", "pipe"],

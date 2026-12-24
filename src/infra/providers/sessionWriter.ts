@@ -1,17 +1,19 @@
 import { Result } from "effect";
-import { mkdir, open, readFile, rename } from "node:fs/promises";
+import { open, readFile, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { ClaudeSessionId } from "../../domain/branded.js";
 import { readPhaseStatusFile, withSchemaUrl } from "../../schemas/persisted.js";
 import { encodePhaseStatus } from "../../schemas/status.js";
+import { PRIVATE_FILE_MODE, mkdirPrivate } from "../privateFiles.js";
 
 async function writeAtomic(filePath: string, content: string): Promise<void> {
-  await mkdir(dirname(filePath), { recursive: true });
+  await mkdirPrivate(dirname(filePath));
   const rand = randomBytes(6).toString("hex");
   const tmpPath = `${filePath}.tmp.${rand}`;
-  const handle = await open(tmpPath, "w");
+  const handle = await open(tmpPath, "w", PRIVATE_FILE_MODE);
   try {
+    await handle.chmod(PRIVATE_FILE_MODE);
     await handle.writeFile(content, "utf8");
     await handle.sync();
   } finally {

@@ -73,6 +73,13 @@ export interface FileSystemOps {
   /** The ISO-8601 instant of the last modification of the file at `path`. */
   modifiedAt(path: string): Effect.Effect<string, FsError>;
   /**
+   * Tightens the folder at `path` and every entry beneath it, and the filesystem's private root
+   * itself, when the folder grants group or other access: folders to 0700, regular files to 0600,
+   * symbolic links never followed. Answers whether it changed anything: false when the folder is
+   * absent, is not a folder, or already grants no group or other access.
+   */
+  tightenPrivate(path: string): Effect.Effect<boolean, FsError>;
+  /**
    * Returns a view of the same filesystem whose relative paths resolve
    * against `root` instead of the process cwd. Absolute paths passed to the
    * returned ops pass through unchanged. Rooting a rooted view composes.

@@ -1,9 +1,9 @@
 import { Effect, Result } from "effect";
 import { spawn } from "node:child_process";
-import { createWriteStream, realpathSync } from "node:fs";
-import { mkdir, realpath } from "node:fs/promises";
+import { realpathSync, type WriteStream } from "node:fs";
+import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type {
   AgentRunOptions,
   AgentRunResult,
@@ -46,6 +46,7 @@ import {
   type StructuredValue,
 } from "../../domain/session/outcome.js";
 import { claudeProtectedDenyRules } from "../../domain/security/protectedPaths.js";
+import { createPrivateWriteStream } from "../privateFiles.js";
 import { buildClaudeSessionSettings } from "./claudeSkillEditSettings.js";
 import { persistSessionId } from "./sessionWriter.js";
 import { answerSessionId, failSession, sessionEndOf, writeAgentErrorLog } from "./agentErrorLog.js";
@@ -104,11 +105,8 @@ function spawnClaude(
     const lines: string[] = [];
     let stderrBuf = "";
 
-    let writeStream: ReturnType<typeof createWriteStream> | undefined;
-    if (outputJsonlPath) {
-      mkdir(dirname(outputJsonlPath), { recursive: true }).catch(() => undefined);
-      writeStream = createWriteStream(outputJsonlPath, { flags: "w" });
-    }
+    let writeStream: WriteStream | undefined;
+    if (outputJsonlPath) writeStream = createPrivateWriteStream(outputJsonlPath);
 
     const proc = spawn("claude", [...args], {
       stdio: ["pipe", "pipe", "pipe"],

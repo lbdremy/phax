@@ -202,6 +202,14 @@ export class FakeFileSystemImpl implements FileSystemOps {
     return Effect.void;
   }
 
+  /** The folders `tightenPrivate` was asked to tighten, in call order. */
+  readonly tightened: string[] = [];
+
+  tightenPrivate(path: string): Effect.Effect<boolean, FsError> {
+    this.tightened.push(path);
+    return Effect.succeed(false);
+  }
+
   exists(path: string): Effect.Effect<boolean, FsError> {
     return Effect.succeed(this.files.has(path) || this.dirs.has(path));
   }
@@ -372,6 +380,7 @@ function makeRootedFakeFileSystemOps(base: FakeFileSystemImpl, root: string): Fi
     apparentSize: (path) => base.apparentSize(resolveKey(path)),
     fileSize: (path) => base.fileSize(resolveKey(path)),
     modifiedAt: (path) => base.modifiedAt(resolveKey(path)),
+    tightenPrivate: (path) => base.tightenPrivate(resolveKey(path)),
     rootedAt: (nestedRoot) => makeRootedFakeFileSystemOps(base, resolveKey(nestedRoot)),
   };
 }

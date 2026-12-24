@@ -1,13 +1,5 @@
 import { Result } from "effect";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync, unlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { decodeClaudeSessionId, type ClaudeSessionId } from "../../domain/branded.js";
 import type {
@@ -26,6 +18,7 @@ import {
 } from "../../domain/session/failureArchive.js";
 import { sessionFailureError } from "../../domain/session/failureError.js";
 import type { SessionEnd, SessionFailure, SessionOutcome } from "../../domain/session/outcome.js";
+import { mkdirPrivateSync, writeFilePrivateSync } from "../privateFiles.js";
 
 export interface AgentErrorContext {
   readonly argv: readonly string[];
@@ -78,7 +71,7 @@ export function archivePreviousFailure(
       }
       log = withTranscriptLine(log, archived);
     }
-    writeFileSync(join(phaseFolderPath, archivedLogName(n)), log, "utf8");
+    writeFilePrivateSync(join(phaseFolderPath, archivedLogName(n)), log);
     unlinkSync(logPath);
   } catch {
     // never throw — a failed archive must not stop the session
@@ -120,8 +113,8 @@ export function writeAgentErrorLog(
       "",
       ctx.stderr ?? "",
     ].join("\n");
-    mkdirSync(dirname(filePath), { recursive: true });
-    writeFileSync(filePath, content, "utf8");
+    mkdirPrivateSync(dirname(filePath));
+    writeFilePrivateSync(filePath, content);
   } catch {
     // never throw — logging failure must not mask the underlying agent failure
   }

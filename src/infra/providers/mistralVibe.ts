@@ -1,8 +1,8 @@
 import { Effect, Result } from "effect";
 import { execFile, spawn } from "node:child_process";
-import { createWriteStream, realpathSync } from "node:fs";
-import { access, mkdir, readdir, readFile, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { realpathSync, type WriteStream } from "node:fs";
+import { access, readdir, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
 import type {
   AgentRunOptions,
   AgentRunResult,
@@ -39,6 +39,7 @@ import {
   type VibeFlagsInput,
 } from "../../domain/session/vibeFlags.js";
 import { decodeVibeOutcomeText } from "../../schemas/vibeExport.js";
+import { createPrivateWriteStream, mkdirPrivate } from "../privateFiles.js";
 import {
   findVibeStreamHead,
   parseVibeVersion,
@@ -227,11 +228,8 @@ function spawnVibe(
     let stderrBuf = "";
     let timedOut = false;
 
-    let writeStream: ReturnType<typeof createWriteStream> | undefined;
-    if (outputJsonlPath) {
-      mkdir(dirname(outputJsonlPath), { recursive: true }).catch(() => undefined);
-      writeStream = createWriteStream(outputJsonlPath, { flags: "w" });
-    }
+    let writeStream: WriteStream | undefined;
+    if (outputJsonlPath) writeStream = createPrivateWriteStream(outputJsonlPath);
 
     // An inherited VIBE_ACTIVE_MODEL is dropped so that only `--model` chooses
     // the model.
@@ -565,7 +563,7 @@ export function runVibeAgent(
     const exportPath = vibeExportFileOf(transcriptPath);
     yield* Effect.tryPromise({
       try: async () => {
-        await mkdir(vibeExportDirOf(transcriptPath), { recursive: true });
+        await mkdirPrivate(vibeExportDirOf(transcriptPath));
         await rm(exportPath, { force: true });
       },
       catch: wrapFsError,

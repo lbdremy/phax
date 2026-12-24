@@ -1,6 +1,6 @@
 import { Effect, Predicate, Result, Layer } from "effect";
 import { randomUUID } from "node:crypto";
-import { open as nodeOpen, readFile, rm, mkdir } from "node:fs/promises";
+import { open as nodeOpen, readFile, rm } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import {
   Lock,
@@ -12,6 +12,7 @@ import {
 } from "../ports/lock.js";
 import { LockConflictError, legacyLockHeldMessage, lockHeldMessage } from "../domain/errors.js";
 import { FsError } from "../ports/fs.js";
+import { PRIVATE_FILE_MODE, mkdirPrivate } from "./privateFiles.js";
 import { nodeProcessProbe } from "./processProbe.js";
 
 function lockFilePath(stateRoot: string, key: string): string {
@@ -53,10 +54,11 @@ async function readLockFile(path: string): Promise<ReadLock> {
   }
 }
 
-async function writeLockFile(path: string, data: LockFile): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const handle = await nodeOpen(path, "wx");
+async function writeLockFile(path: string, data: LockFile, stateRoot: string): Promise<void> {
+  await mkdirPrivate(dirname(path), stateRoot);
+  const handle = await nodeOpen(path, "wx", PRIVATE_FILE_MODE);
   try {
+    await handle.chmod(PRIVATE_FILE_MODE);
     await handle.writeFile(JSON.stringify(data, null, 2), "utf8");
     await handle.sync();
   } finally {
@@ -114,7 +116,7 @@ export function makeNodeLockLayer(
           updatedAt: nowIso(),
         };
         const create = Effect.tryPromise({
-          try: () => writeLockFile(path, newLock),
+          try: () => writeLockFile(path, newLock, stateRoot),
           catch: (err) => err,
         });
 

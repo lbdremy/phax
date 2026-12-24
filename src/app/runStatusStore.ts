@@ -85,6 +85,9 @@ export function readRunStatusForWrite(
 ): Effect.Effect<RunStatus, LegacyRunRefusedError | FsError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
+    // A run an earlier phax made may be readable by others: the first writing command that opens it
+    // tightens its folder before reading. Whether it changed anything does not matter here.
+    yield* fs.tightenPrivate(runPath).pipe(Effect.ignore);
     const path = runStatusPathOf(runPath);
     const text = yield* fs.readText(path);
     const input = yield* Effect.try({
