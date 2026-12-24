@@ -493,6 +493,8 @@ export function runVibeCompletion(
  */
 interface VibeSession {
   readonly acceptEditsOverride: string | null;
+  /** The path of Vibe's config.toml, null when none is known. */
+  readonly vibeConfig: string | null;
   readonly killAfterMs?: number | undefined;
 }
 

@@ -443,7 +443,7 @@ describe("runVibeAgent against a fake vibe", () => {
     executable: string,
     options: AgentRunOptions = optionsFor(),
     resumeSessionId?: string,
-    session: Parameters<typeof runVibeAgent>[3] = { acceptEditsOverride: null },
+    session: Parameters<typeof runVibeAgent>[3] = { acceptEditsOverride: null, vibeConfig: null },
   ) =>
     Effect.runPromise(
       Effect.result(
@@ -568,7 +568,10 @@ describe("runVibeAgent against a fake vibe", () => {
       options: AgentRunOptions,
       override: string | null = null,
     ) => {
-      const result = await run(executable, options, undefined, { acceptEditsOverride: override });
+      const result = await run(executable, options, undefined, {
+        acceptEditsOverride: override,
+        vibeConfig: null,
+      });
       if (Result.isSuccess(result)) throw new Error("expected the turn to be refused");
       expect(result.failure).toBeInstanceOf(SecurityEnforcementError);
       return result.failure as SecurityEnforcementError;
@@ -608,6 +611,7 @@ describe("runVibeAgent against a fake vibe", () => {
 
       const result = await run(fake.executable, secureOptions(), undefined, {
         acceptEditsOverride: join(root, "elsewhere", "agents", "accept-edits.toml"),
+        vibeConfig: null,
       });
 
       expect(Result.isSuccess(result)).toBe(true);
@@ -620,6 +624,7 @@ describe("runVibeAgent against a fake vibe", () => {
 
       const result = await run(fake.executable, optionsFor(), undefined, {
         acceptEditsOverride: profile,
+        vibeConfig: null,
       });
 
       expect(Result.isSuccess(result)).toBe(true);
@@ -1065,6 +1070,7 @@ describe("runVibeAgent's spawn timeout", () => {
     };
     const session = {
       acceptEditsOverride: null,
+      vibeConfig: null,
       ...(killAfterMs === undefined ? {} : { killAfterMs }),
     };
     return Effect.runPromise(

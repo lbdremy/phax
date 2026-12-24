@@ -18,6 +18,7 @@ describe("resolveProviderStoreRoots", () => {
         claude: "/home/ada/.claude",
         codex: "/home/ada/.codex",
         vibeAcceptEditsOverride: OVERRIDE_UNDER_HOME,
+        vibeConfig: "/home/ada/.vibe/config.toml",
       },
     },
     {
@@ -31,6 +32,7 @@ describe("resolveProviderStoreRoots", () => {
         claude: "/stores/claude",
         codex: "/stores/codex",
         vibeAcceptEditsOverride: "/stores/vibe/agents/accept-edits.toml",
+        vibeConfig: "/stores/vibe/config.toml",
       },
     },
     {
@@ -40,6 +42,7 @@ describe("resolveProviderStoreRoots", () => {
         claude: "/home/ada/.claude",
         codex: "/home/ada/.codex",
         vibeAcceptEditsOverride: OVERRIDE_UNDER_HOME,
+        vibeConfig: "/home/ada/.vibe/config.toml",
       },
     },
     {
@@ -49,6 +52,7 @@ describe("resolveProviderStoreRoots", () => {
         claude: "/home/ada/.claude",
         codex: "/stores/codex",
         vibeAcceptEditsOverride: OVERRIDE_UNDER_HOME,
+        vibeConfig: "/home/ada/.vibe/config.toml",
       },
     },
   ])("$name", ({ variables, expected }) => {
@@ -60,11 +64,13 @@ describe("resolveProviderStoreRoots", () => {
       claude: null,
       codex: "/c",
       vibeAcceptEditsOverride: null,
+      vibeConfig: null,
     });
     expect(resolveProviderStoreRoots({ VIBE_HOME: "/v" }, "")).toEqual({
       claude: null,
       codex: null,
       vibeAcceptEditsOverride: "/v/agents/accept-edits.toml",
+      vibeConfig: "/v/config.toml",
     });
   });
 
@@ -73,6 +79,7 @@ describe("resolveProviderStoreRoots", () => {
       "claude",
       "codex",
       "vibeAcceptEditsOverride",
+      "vibeConfig",
     ]);
   });
 });

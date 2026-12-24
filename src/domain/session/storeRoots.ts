@@ -11,11 +11,16 @@ import type { ProviderVariablesValue } from "../../schemas/providerVariables.js"
  * would replace Vibe's built-in `accept-edits`, which every confined Vibe
  * session runs under, and which the Vibe adapter refuses to start beside.
  * Null when no path is known.
+ *
+ * `vibeConfig` is Vibe's own `config.toml` (`<vibe home>/config.toml`), which the Vibe
+ * adapter reads for `agent_paths` before it starts a confined session. Null without a
+ * Vibe home.
  */
 export interface ProviderStoreRootsValue {
   readonly claude: string | null;
   readonly codex: string | null;
   readonly vibeAcceptEditsOverride: string | null;
+  readonly vibeConfig: string | null;
 }
 
 /**
@@ -39,5 +44,6 @@ export function resolveProviderStoreRoots(
     codex: root(variables.CODEX_HOME, ".codex"),
     vibeAcceptEditsOverride:
       vibeHome === null ? null : join(vibeHome, "agents", "accept-edits.toml"),
+    vibeConfig: vibeHome === null ? null : join(vibeHome, "config.toml"),
   };
 }

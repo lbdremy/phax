@@ -218,6 +218,7 @@ describe("what follows the phax home", () => {
       claude: join(isolation.home, ".claude"),
       codex: join(isolation.home, ".codex"),
       vibeAcceptEditsOverride: join(isolation.home, ".vibe", "agents", "accept-edits.toml"),
+      vibeConfig: join(isolation.home, ".vibe", "config.toml"),
     });
   });
 });

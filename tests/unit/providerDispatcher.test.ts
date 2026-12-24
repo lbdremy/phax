@@ -165,7 +165,7 @@ describe("provider dispatcher", () => {
       "test prompt",
       options,
       DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"],
-      { acceptEditsOverride: null },
+      { acceptEditsOverride: null, vibeConfig: null },
     );
     expect(claude.runClaudeAgent).not.toHaveBeenCalled();
     expect(codex.runCodexAgent).not.toHaveBeenCalled();
@@ -191,6 +191,7 @@ describe("provider dispatcher", () => {
           claude: "/h/.claude",
           codex: "/h/.codex",
           vibeAcceptEditsOverride: override,
+          vibeConfig: null,
         }),
       ),
       Effect.runPromise,
@@ -199,13 +200,14 @@ describe("provider dispatcher", () => {
     const entry = DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"];
     expect(vibe.runVibeAgent).toHaveBeenNthCalledWith(1, "test prompt", options, entry, {
       acceptEditsOverride: override,
+      vibeConfig: null,
     });
     expect(vibe.runVibeAgent).toHaveBeenNthCalledWith(
       2,
       "test prompt",
       options,
       entry,
-      { acceptEditsOverride: override },
+      { acceptEditsOverride: override, vibeConfig: null },
       "X1",
     );
   });
@@ -227,6 +229,7 @@ describe("provider dispatcher", () => {
           claude: "/h/.claude",
           codex: "/h/.codex",
           vibeAcceptEditsOverride: null,
+          vibeConfig: null,
         }),
       ),
       Effect.runPromise,
@@ -257,7 +260,12 @@ describe("provider dispatcher", () => {
 
   it("routes captureTranscript by provider, with the store root of Claude Code and codex and none for vibe", async () => {
     const { claude, codex, vibe } = await adapters();
-    const roots = { claude: "/h/.claude", codex: "/h/.codex", vibeAcceptEditsOverride: null };
+    const roots = {
+      claude: "/h/.claude",
+      codex: "/h/.codex",
+      vibeAcceptEditsOverride: null,
+      vibeConfig: null,
+    };
     const capture = (provider: ProviderId) =>
       Effect.flatMap(Backend, (backend) => backend.captureTranscript(request(provider))).pipe(
         Effect.provide(makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),

@@ -91,7 +91,10 @@ describe("Vibe model and thinking flags against a fake vibe", () => {
           entryOf(executable),
           // The override under the suite's own Vibe home, which holds no profile: no real
           // ~/.vibe is checked.
-          { acceptEditsOverride: join(root, "vibe-home", "agents", "accept-edits.toml") },
+          {
+            acceptEditsOverride: join(root, "vibe-home", "agents", "accept-edits.toml"),
+            vibeConfig: null,
+          },
           resumeSessionId,
         ),
       ),

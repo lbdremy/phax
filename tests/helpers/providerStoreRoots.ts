@@ -19,6 +19,7 @@ export const NO_PROVIDER_STORE_ROOTS: ProviderStoreRootsValue = {
   claude: null,
   codex: null,
   vibeAcceptEditsOverride: null,
+  vibeConfig: null,
 };
 
 /** The real node backend over no provider store, for a suite that reads none. The backend
