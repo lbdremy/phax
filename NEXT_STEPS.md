@@ -312,12 +312,35 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         same files passed alone.
       - The review found that a reset skipped phase kept its old worktree path, so the resume
         refused it; the acceptance test had assumed the worktree was still there. Fixed in review.
-- [ ] **`security-small-fixes`** — `docs/briefs/security-small-fixes.md`: security phase 6
-      (SEC-12, SEC-15, SEC-16, SEC-17, SEC-19, SEC-24), SEC-10's adoption checks, `finding post`'s
-      unrooted git layer, relative `mcp.allow` paths, `withoutMentions` next to a backtick, the
-      security filter in every routing call, sealed Codex completions' MCP mode, Vibe's
-      `agent_paths`, the submodules a `**/` glob skips, and two documentation statements. Widened
-      on 2026-12-22 from the review of 2026-12-21 (Security roadmap below).
+- [x] **`security-small-fixes`** — merged 2026-12-24 (#352; briefs archived). Security phase 6
+      landed: SEC-12, SEC-15, SEC-16, SEC-17, SEC-19 and SEC-24. So did SEC-10's adoption checks,
+      the rooted git layer for `finding post` and `records`, relative `mcp.allow` paths resolved
+      against the main checkout, mentions next to a backtick, the security filter in every routing
+      call, sealed Codex completions without the user's MCP servers, Vibe's `agent_paths`, the
+      submodules a `**/` glob skips, and the documentation. The costLedger guard was lifted for the
+      run, so its restore is a pull request of its own. Left over:
+      - Five phases paused on errors their fix attempt did not catch, and the operator fixed each
+        one by hand before resuming. Phase-07 left dispatcher test expectations stale. Phase-09
+        spread a string, which oxlint refuses. Phases 11 and 15 added stubs or a port type that only
+        tests reached, so knip in production mode reported them. Phase-18 changed a refusal
+        message and left three golden tests on the old text. In phase 11 the stubs threw, so its
+        acceptance tests failed for that reason and not for the one their criterion named. The
+        remedy is to write an acceptance phase's stub with today's behaviour, reachable from
+        production code.
+      - The dev binary's `plans lint` gave 43 warnings on this plan, most of them inline code spans
+        such as `your rights` that its new check took for commands.
+      - The review found nine problems, all fixed in review: the `gh pr list` decoder refused gh's
+        real owner object, `run-audit.sh` could empty the repository through a relative
+        `AUDIT_OUT_DIR`, a backslash escape let a mention through, four commands wrote under the
+        state root without the private modes, an audit check that crashed with exit 1 or 2 counted
+        as clean, a multi-line value hid Vibe's `agent_paths`, a lock phax cannot verify was
+        refused without the delete remedy, `unlock --json` still listed `expired`, and the
+        upgrade note's `chmod` named the wrong path.
+      - CI failed twice on the linear-time tests while the runner was loaded. They now time 50k
+        and 400k calls in turns and allow a ratio of 24, with an 800 ms ceiling at 400k instead of
+        spec §8's 100 ms at 200k.
+      - `agent setup providers`, `schema upgrade` and `init` still write their config files into
+        the phax home with default modes. The next write of run state tightens the root.
 - [ ] **`brief-config-root`** — `docs/briefs/brief-config-root.md`: SEC-03. `phax brief` and
       `phax architecture` take their config only from the run's main checkout, and the acceptance
       test replays the audit's proof. Chosen on 2026-12-22 for the holidays; SEC-01 waits for
@@ -360,16 +383,16 @@ recorded decision, safe publishing, a compliance file per release.
       `main` for `plan-gate-profile`, and again for `finding-fix-identity` (#274). The brief weighs
       a narrower answer for baselines.
       It would replace the lift and restore pull requests (`CLOSURE_SRC_PENDING`).
-- [ ] **Security phase 3, the rest** — to brief. SEC-10 (PR adoption checks owner and head SHA),
-      SEC-11 (model text as plain text in PR bodies and comments), SEC-21 (`phax report` previews
-      and redacts); `publishRun.ts`, `src/infra/github.ts`, `src/domain/publish/`.
-- [ ] **Security phase 6, the small fixes** — briefed 2026-12-22 as `security-small-fixes`, in the
-      holiday queue above. SEC-12 (a lock is never
-      stale while its pid lives, owner token checked before unlink, `src/infra/lock.ts`), SEC-15
-      (the skill-edit hook fails closed), SEC-17 (strip terminal escapes), SEC-24 (the ReDoS
-      patterns, domain only), SEC-16 (`0600` state files), SEC-19 (the security toolkit's
-      fail-opens, scripts only). SEC-16 meets the provider adapters with SEC-25 and the retry
-      line; SEC-25 and report A L1 are larger.
+- [ ] **Security phase 3, the rest** — to brief. SEC-11 (model text as plain text in PR bodies
+      and comments) and SEC-21 (`phax report` previews and redacts), in `publishRun.ts`,
+      `src/infra/github.ts` and `src/domain/publish/`. SEC-10, the adoption checks, landed with
+      `security-small-fixes` (#352).
+- [x] **Security phase 6, the small fixes** — landed 2026-12-24 as `security-small-fixes` (#352):
+      SEC-12 (a lock is never stale while its pid lives, owner token checked before unlink),
+      SEC-15 (the skill-edit hook fails closed), SEC-16 (private state files), SEC-17 (terminal
+      escapes stripped), SEC-19 (the security toolkit fails closed) and SEC-24 (the ReDoS
+      patterns). SEC-18, SEC-25 and report A L1, L4 and L5 are larger, so they stay in phase 6 of
+      the Security roadmap.
 - [ ] **A compliance file per release** — to brief. From the vision document (2026-12-07): the
       records of a release's runs gathered into one file an auditor reads (Cyber Resilience Act,
       DORA). Builds on `phax report` (SEC-21) and the release notes from specs.
@@ -428,10 +451,10 @@ An orchestrator calls phax and reads documents, not text.
 - [ ] **Security, the larger phases** — see §"Security roadmap": phase 1's rest (SEC-01 the
       implicit protected set, SEC-03 the brief's config root), phase 4's release split, and phase
       5's trust gate for repo-supplied security config (its confinement of gate and setup commands
-      moved to `secure-mode-sandbox`, now in Later). The protected-path Small follow-ups (a
-      `**/` glob blind
-      inside a submodule, `failedStep: "protected-paths"` missing from the records, `plans lint`
-      silent on a planned edit of a protected path) and the Vibe `agent_paths` one go with SEC-01.
+      moved to `secure-mode-sandbox`, now in Later). Two protected-path Small follow-ups go with
+      SEC-01: `failedStep: "protected-paths"` missing from the records, and `plans lint` silent on a
+      planned edit of a protected path. The submodule and Vibe `agent_paths` ones landed with
+      `security-small-fixes`.
 - [ ] **`gate-every-red`, a gate runs every step and sends back every red** —
       `docs/briefs/gate-every-red.md` (2026-12-03), spec to author later. Today a gate stops at its
       first failing step and the fix turn sees that one. Fewer fix rounds against the time of steps
@@ -555,7 +578,8 @@ above places their slices. This section is managed from the roadmap session sinc
 
 Landed so far: SEC-26, SEC-28, SEC-29 (`launcher-release-fixes`, #261, #262); SEC-02, SEC-06/07,
 SEC-08, SEC-09 and SEC-23 (`security-high-fixes`, #265); SEC-30 (`small-fixes-wave-2`, #277);
-SEC-04, SEC-05 and SEC-36 (`run-state-truth`, #307).
+SEC-04, SEC-05 and SEC-36 (`run-state-truth`, #307); SEC-10, SEC-12, SEC-15, SEC-16, SEC-17,
+SEC-19 and SEC-24 (`security-small-fixes`, #352).
 
 A third review, a static one of main at `a7271e26` by Mistral Nano 5 (2026-12-21, 34 findings, its
 report kept outside the repository), was triaged against `7c6c59b7` on 2026-12-22. It found nothing
@@ -601,12 +625,12 @@ is SEC-31.
   `run-status.json` and rebuild it on resume (warn on drift, unsafe banner on resume too); enforce
   or honestly mark Codex MCP (`-c mcp_servers={}` or `mcp-unenforced`); record enforcement
   assumptions in `security.json`. (SEC-04, SEC-05, SEC-36.) Landed (#307): Codex enforced with
-  `--ignore-user-config` (the probe refuted `-c mcp_servers={}`); residual: sealed Codex
-  completions (plan extraction) do not carry the MCP mode yet (Small follow-ups).
+  `--ignore-user-config` (the probe refuted `-c mcp_servers={}`). Its residual, sealed Codex
+  completions without the MCP mode, landed with `security-small-fixes` (#352).
 - **Phase 3 — records privacy and publish hardening.** Record allowlist with transcript-class
   files; PR adoption checks owner and head SHA; model text rendered as plain text in PR bodies and
   comments; `phax report` previews and redacts. (SEC-02, SEC-10, SEC-11, SEC-21.) SEC-02 landed
-  (#265); the rest in wave 3.
+  (#265) and SEC-10 landed (#352); SEC-11 and SEC-21 are in wave 3.
 - **Phase 4 — supply chain and release pipeline.** The npm package embeds the binary digests and
   the launcher re-verifies the cache on every run (`mkdtemp`, bounded redirects, timeouts,
   immutable releases); release split into a read-only build job and a minimal attest/publish job,
@@ -622,8 +646,9 @@ is SEC-31.
   token checked before unlink; the skill-edit hook fails closed on `tool_input.file_path`; strip
   terminal escape sequences; fix the ReDoS and unbounded buffering; `0600` state files; fix the
   security toolkit's fail-opens so CI can be trusted; route the four direct `child_process` uses
-  behind ports. (SEC-12, SEC-15 to SEC-19, SEC-24, SEC-25; report A L1, L4, L5.) Small fixes in
-  wave 3.
+  behind ports. (SEC-12, SEC-15 to SEC-19, SEC-24, SEC-25; report A L1, L4, L5.) SEC-12,
+  SEC-15, SEC-16, SEC-17, SEC-19 and SEC-24 landed (#352). SEC-18, SEC-25, L1, L4 and L5 are
+  left, and the security audit still lists the four direct `child_process` imports.
 
 ## Model policy tracking
 
@@ -730,6 +755,21 @@ desktop — none is promised by the announcement.
 
 ## Small follow-ups
 
+- [ ] **oxlint 1.98, oxlint-tsgolint 7.0.2009 and knip 6.56 are held back.** #356 took the rest
+      of Dependabot's group of 2026-12-24 but left these three where they were, because they fail
+      the gate. The new oxlint adds rules to the `correctness` and `suspicious` categories, and
+      `typescript/no-meaningless-void-operator` alone reports about 350 places. Most of them are
+      `void x;` lines that the type tests use on purpose, 268 of them in
+      `tests/type/schemasPackage.ts`, and one is in a protected guard file. The new knip raises the
+      configuration hint `project-extension-excluded .mdx`, which `treatConfigHintsAsErrors` turns
+      into a failure. Both need the operator's decision on `.oxlintrc.json`, `knip.json` or the
+      baselines. `@lbdremy/holdline` 0.3.0 waits too. Dependabot will propose them again, so close
+      its group or upgrade them first.
+- [ ] **Drop the parse5 override once unhead asks for a patched parse5.** #353 overrides parse5
+      below 8.1.1 (GHSA-wp8c-jm64-5g84), because `unhead` 2.1.19, which the docs site reaches
+      through `@rspress/core` 2.2, still asks for parse5 ^7.3.0. `deno.lock` ignores pnpm
+      overrides, so it still lists parse5 7.3.0 for unhead, but the release binary never loads the
+      site's packages.
 - [ ] **The usage spec shows a group's subcommand as optional.** Found 2026-11-30 when usage
       went to 7.4.1 (#283): the generated reference and the README write `phax agent
       [SUBCOMMAND]`, while phax refuses a group called alone. usage 7 has
@@ -885,7 +925,8 @@ desktop — none is promised by the announcement.
       using Codex with a ChatGPT account". phax's routing catalog offers both for Codex, so a phase routed
       there fails as a provider error. Read the login kind and restrict the Codex models it can route to,
       or refuse at preflight naming the supported model.
-- [ ] **A `**/` protected glob does not see inside a submodule, and nothing says so.** With a
+- [x] **A `**/` protected glob does not see inside a submodule, and nothing says so.** Closed by
+      `security-small-fixes` (#352): `phax validate` names the submodules a `**/` glob skips. With a
       submodule declared, `phax validate` refuses `vendor/lint-rules/allow.json` but accepts
       `**/allow.json` and `vendor/**/allow.json`, which never match the submodule's files (spec
       `protected-paths` §5.4, on purpose). Found in the #174 e2e. An operator may think the
@@ -906,8 +947,9 @@ desktop — none is promised by the announcement.
       on 2026-10-28. Run it once with a key. Asked upstream on 2026-10-29 for an isolated mode that
       ignores user and project config but keeps the sign-in, which would let this case run without a
       key: https://github.com/mistralai/mistral-vibe/discussions/1364
-- [ ] **A Vibe `accept-edits` profile reached through `agent_paths` is caught only after the
-      turn.** #170 refuses `$VIBE_HOME/agents/accept-edits.toml` before spawning, but a profile in a
+- [x] **A Vibe `accept-edits` profile reached through `agent_paths` is caught only after the
+      turn.** Closed by `security-small-fixes` (#352): phax reads `agent_paths` before the turn and
+      refuses the profile, or refuses a config it cannot read. #170 refuses `$VIBE_HOME/agents/accept-edits.toml` before spawning, but a profile in a
       directory named by Vibe's `agent_paths` setting is caught only by the post-turn config check,
       once the turn has run. Read `agent_paths` from the config phax already decodes and refuse
       the same way.
@@ -945,7 +987,8 @@ desktop — none is promised by the announcement.
       as the turn's and moves it to `refused-turn-NN/`. Nothing is lost, but the person must copy
       it back. Compare against the fingerprint only for a turn that could write, or name the file
       in the resume output.
-- [ ] **Codex completions carry no MCP mode.** `buildCodexCompletionArgs` (plan extraction and
+- [x] **Codex completions carry no MCP mode.** Closed by `security-small-fixes` (#352): a sealed
+      completion always runs with `--ignore-user-config` and no MCP server. `buildCodexCompletionArgs` (plan extraction and
       the other sealed structured calls) has no security policy, so a sealed Codex completion still
       loads the user's MCP servers. Residual of `run-state-truth`, beside SEC-01: give completions
       the policy's MCP mode and `--ignore-user-config`.
