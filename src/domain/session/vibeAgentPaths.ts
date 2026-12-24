@@ -99,10 +99,83 @@ function endsLine(text: string, from: number): boolean {
   return rest === "" || rest.startsWith("#");
 }
 
+/** The index just past the multi-line string whose opening `"""` or `'''` is at `start`. */
+function skipMultiline(text: string, start: number, quote: string): number | null {
+  const fence = quote.repeat(3);
+  let i = start + 3;
+  while (i < text.length) {
+    if (quote === '"' && text.charAt(i) === "\\") {
+      i += 2;
+      continue;
+    }
+    if (text.startsWith(fence, i)) {
+      // One or two quotes right before the closing fence belong to the string.
+      let end = i + 3;
+      while (end < i + 5 && text.charAt(end) === quote) end += 1;
+      return end;
+    }
+    i += 1;
+  }
+  return null;
+}
+
+/** The index just past the string whose opening quote is at `start`, on one line or several. */
+function skipString(text: string, start: number): number | null {
+  const quote = text.charAt(start);
+  if (text.startsWith(quote.repeat(3), start)) return skipMultiline(text, start, quote);
+  const read = quote === '"' ? readBasic(text, start) : readLiteral(text, start);
+  return read === null ? null : read.end;
+}
+
+/**
+ * The index just past the value at `start`, which an array, an inline table or a multi-line string
+ * may carry over several lines. A scalar runs to a comment or the end of its line. Null when a
+ * string, array or table is not closed or closes with the wrong bracket.
+ */
+function skipValue(text: string, start: number): number | null {
+  const first = text.charAt(start);
+  if (first === '"' || first === "'") return skipString(text, start);
+  if (first !== "[" && first !== "{") {
+    let i = start;
+    while (i < text.length && text.charAt(i) !== "\n" && text.charAt(i) !== "#") i += 1;
+    return i;
+  }
+  const closers: string[] = [];
+  let i = start;
+  while (i < text.length) {
+    const ch = text.charAt(i);
+    if (ch === "[" || ch === "{") {
+      closers.push(ch === "[" ? "]" : "}");
+      i += 1;
+    } else if (ch === "]" || ch === "}") {
+      if (closers.pop() !== ch) return null;
+      i += 1;
+      if (closers.length === 0) return i;
+    } else if (ch === "#") {
+      while (i < text.length && text.charAt(i) !== "\n") i += 1;
+    } else if (ch === '"' || ch === "'") {
+      const end = skipString(text, i);
+      if (end === null) return null;
+      i = end;
+    } else {
+      i += 1;
+    }
+  }
+  return null;
+}
+
+const AGENT_PATHS_KEY = /^(agent_paths|"agent_paths"|'agent_paths')[ \t]*=/;
+const KEY_PART = `(?:[A-Za-z0-9_-]+|"(?:[^"\\\\\\n]|\\\\.)*"|'[^'\\n]*')`;
+/** A top-level key, bare, quoted or dotted, up to its `=`. */
+const ANY_KEY = new RegExp(`^${KEY_PART}(?:[ \\t]*\\.[ \\t]*${KEY_PART})*[ \\t]*=`);
+
 /**
  * The top-level `agent_paths` of a Vibe config.toml. Read: a single-line or multi-line array of
  * basic or literal strings, with comments after elements and a trailing comma. Any other value
  * form is `unreadable`; an absent key is `none`. A key inside a `[table]` is not the top-level one.
+ * The scan walks the top level key by key and skips each other key's value whole, so that a line
+ * of a multi-line array, inline table or string that starts with `[` is not taken for a table
+ * header. A line it cannot place, or a value it cannot skip, makes the answer `unreadable`.
  */
 export function vibeAgentPathsOf(configText: string): VibeAgentPaths {
   let offset = 0;
@@ -112,11 +185,15 @@ export function vibeAgentPathsOf(configText: string): VibeAgentPaths {
     const lineEnd = newline === -1 ? configText.length : newline;
     const line = configText.slice(offset, lineEnd);
     const trimmed = line.trim();
+    if (trimmed === "" || trimmed.startsWith("#")) {
+      offset = lineEnd + 1;
+      continue;
+    }
     if (trimmed.startsWith("[")) break;
-    const key = /^(agent_paths|"agent_paths"|'agent_paths')[ \t]*=/.exec(trimmed);
+    const lineStart = offset + line.length - line.trimStart().length;
+    const key = AGENT_PATHS_KEY.exec(trimmed);
     if (key !== null) {
-      const valueAt = offset + line.indexOf(key[0]) + key[0].length;
-      let at = valueAt;
+      let at = lineStart + key[0].length;
       while (configText.charAt(at) === " " || configText.charAt(at) === "\t") at += 1;
       if (configText.charAt(at) !== "[") return UNREADABLE;
       const paths = readArray(configText, at);
@@ -129,7 +206,15 @@ export function vibeAgentPathsOf(configText: string): VibeAgentPaths {
       offset += 1;
       continue;
     }
-    offset = lineEnd + 1;
+    const other = ANY_KEY.exec(trimmed);
+    if (other === null) return UNREADABLE;
+    let at = lineStart + other[0].length;
+    while (configText.charAt(at) === " " || configText.charAt(at) === "\t") at += 1;
+    const end = skipValue(configText, at);
+    if (end === null || end === at || !endsLine(configText, end)) return UNREADABLE;
+    const next = configText.indexOf("\n", end);
+    if (next === -1) break;
+    offset = next + 1;
   }
   return found;
 }
