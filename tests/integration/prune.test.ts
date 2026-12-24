@@ -236,6 +236,7 @@ describe("prune: whole-command refusals delete nothing", () => {
       kind: "active",
       pid: 4242,
       updatedAt: "2026-10-03T00:00:00.000Z",
+      holder: "verified",
     });
     const registryBefore = env.fs.impl.getFile(registryPath);
 

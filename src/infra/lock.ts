@@ -10,7 +10,12 @@ import {
   type LockStatus,
   type ProcessProbe,
 } from "../ports/lock.js";
-import { LockConflictError, legacyLockHeldMessage, lockHeldMessage } from "../domain/errors.js";
+import {
+  LockConflictError,
+  legacyLockHeldMessage,
+  lockHeldMessage,
+  unverifiedLockHeldMessage,
+} from "../domain/errors.js";
 import { FsError } from "../ports/fs.js";
 import { PRIVATE_FILE_MODE, mkdirPrivate } from "./privateFiles.js";
 import { nodeProcessProbe } from "./processProbe.js";
@@ -69,7 +74,8 @@ async function writeLockFile(path: string, data: LockFile, stateRoot: string): P
 /**
  * Whether a lock is still held, decided from its holder's process alone, never from its age: a pid
  * that is gone is stale; a pid that answers with a different start time than the lock recorded was
- * reused; any other case, including a start time that could not be read on either side, is active.
+ * reused; any other case is active. An active lock whose start time could not be read on either
+ * side, or that recorded none, is `unverified`: phax cannot tell its holder from a reused pid.
  */
 function classifyLock(probe: ProcessProbe, held: ReadLock & { format: "current" | "legacy" }) {
   const pid = held.format === "current" ? held.lock.pid : held.pid;
@@ -83,9 +89,10 @@ function classifyLock(probe: ProcessProbe, held: ReadLock & { format: "current" 
       if (recorded !== null && current !== null && recorded !== current) {
         return { kind: "stale", pid, reason: "pid_reused" };
       }
-      return { kind: "active", pid, updatedAt: held.lock.updatedAt };
+      const holder = recorded !== null && current !== null ? "verified" : "unverified";
+      return { kind: "active", pid, updatedAt: held.lock.updatedAt, holder };
     }
-    return { kind: "active", pid, updatedAt: "" };
+    return { kind: "active", pid, updatedAt: "", holder: "unverified" };
   });
 }
 
@@ -135,7 +142,9 @@ export function makeNodeLockLayer(
             const message =
               existing.format === "legacy"
                 ? legacyLockHeldMessage(key, classified.pid, path)
-                : lockHeldMessage(key, classified.pid);
+                : classified.holder === "unverified"
+                  ? unverifiedLockHeldMessage(key, classified.pid, path)
+                  : lockHeldMessage(key, classified.pid);
             return yield* Effect.fail(refuse(message, key, path, classified.pid));
           }
 

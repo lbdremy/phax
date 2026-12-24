@@ -32,9 +32,22 @@ export const decodeLegacyLockFile = Schema.decodeUnknownResult(LegacyLockFileSch
   reportInput: true,
 });
 
+/**
+ * Whether phax could tell that the live process holding a lock is the one that took it: `verified`
+ * when the start time the lock recorded matches the process's, `unverified` when either reading is
+ * missing, as with a lock written before process tracking. Only an operator clears an unverified
+ * lock.
+ */
+type LockHolder = "verified" | "unverified";
+
 export type LockStatus =
   | { readonly kind: "none" }
-  | { readonly kind: "active"; readonly pid: number; readonly updatedAt: string }
+  | {
+      readonly kind: "active";
+      readonly pid: number;
+      readonly updatedAt: string;
+      readonly holder: LockHolder;
+    }
   | { readonly kind: "stale"; readonly pid: number; readonly reason: "pid_dead" | "pid_reused" };
 
 /** The answer to signal 0 for a pid. `denied` (EPERM) means the process exists, so it counts as alive. */

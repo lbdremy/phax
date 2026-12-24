@@ -139,6 +139,37 @@ describe("run lock process identity", () => {
     expect(readFileSync(path, "utf8")).toBe(before);
   });
 
+  it.each([
+    { name: "no recorded start time", recorded: null, current: "start-A" },
+    { name: "no current start time", recorded: "start-A", current: null },
+    { name: "no start time on either side", recorded: null, current: null },
+  ])(
+    "ac-lock-live-old: a lock with $name and a live pid is refused naming the lock file",
+    async ({ recorded, current }) => {
+      const root = freshRoot();
+      const path = writeLock(root, newFormat({ pidStartedAt: recorded }));
+      const before = readFileSync(path, "utf8");
+      const probe = fakeProbe(
+        new Map([[process.pid, "running"]]),
+        new Map([[process.pid, current]]),
+      );
+      const result = await Effect.runPromise(
+        Effect.gen(function* () {
+          const lock = yield* Lock;
+          yield* lock.acquire(KEY);
+        }).pipe(Effect.provide(makeNodeLockLayer(root, { probe })), Effect.result),
+      );
+      if (!Result.isFailure(result)) throw new Error("expected the acquire to fail");
+      expect(conflictMessage(result.failure)).toBe(
+        [
+          `run \`${KEY}\` is locked by process ${process.pid}, which is running, but phax cannot compare its start time with the lock's, so it cannot tell whether that process took the lock.`,
+          `If that process is not phax, delete ${path} and retry.`,
+        ].join("\n"),
+      );
+      expect(readFileSync(path, "utf8")).toBe(before);
+    },
+  );
+
   it("ac-lock-legacy: an old-format lock with a running pid is refused", async () => {
     const root = freshRoot();
     const old = minutesAgo(31);

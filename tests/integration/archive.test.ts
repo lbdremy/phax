@@ -439,6 +439,7 @@ describe("archive — unfinished runs", () => {
       kind: "active",
       pid: 12345,
       updatedAt: new Date().toISOString(),
+      holder: "verified",
     });
 
     const result = await Effect.runPromise(

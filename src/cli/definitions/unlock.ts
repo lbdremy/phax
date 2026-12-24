@@ -107,13 +107,11 @@ export const unlockCommand = defineHomeCommand({
         const status = yield* lock.status(qualifiedName);
         if (status.kind === "none") return removing("none");
         if (status.kind === "active") {
-          return yield* Effect.fail(
-            new LockHeldError({
-              message: `the lock of run \`${qualifiedName}\` is held by pid ${status.pid}\nhelp: pass \`--force\` to remove it anyway`,
-              qualifiedName,
-              pid: status.pid,
-            }),
-          );
+          const message =
+            status.holder === "verified"
+              ? `the lock of run \`${qualifiedName}\` is held by pid ${status.pid}\nhelp: pass \`--force\` to remove it anyway`
+              : `the lock of run \`${qualifiedName}\` is held by pid ${status.pid}, which is running, but phax cannot compare its start time with the lock's, so it cannot tell whether that process took the lock\nhelp: if that process is not phax, pass \`--force\` to remove the lock`;
+          return yield* Effect.fail(new LockHeldError({ message, qualifiedName, pid: status.pid }));
         }
         yield* lock.remove(qualifiedName);
         return removing("stale");

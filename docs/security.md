@@ -444,7 +444,7 @@ Run state under the state root, `~/.phax` by default, is private. Its folders ha
 
 Two more rules protect that state:
 
-- **A live process keeps its run lock.** A run lock records the process that holds it and a start-time reading of that process. The lock is stale only when the process is gone, or when its start time differs from the recorded one, which means the pid was reused. Its age never makes it stale. When no start time can be read, the lock stays held until you delete the file.
+- **A live process keeps its run lock.** A run lock records the process that holds it and a start-time reading of that process. The lock is stale only when the process is gone, or when its start time differs from the recorded one, because that means the pid was reused. Its age never makes it stale. Sometimes phax cannot compare the two start times, because the lock recorded none or the process's start time cannot be read now. The lock then stays held, since phax cannot tell the process that took it from another one that reused its pid. A run refuses it with the path of the lock file, and `phax unlock` refuses it too. If that process is not phax, you clear the lock yourself, either by deleting the file or with `phax unlock --force`.
 - **The skill-edit hook checks the edited path.** The hook of a skill edit grant allows an edit only when the path of the edit is exactly the granted file. A granted directory never allows a file beneath it.
 
 ## Supply-chain and distribution security

@@ -65,6 +65,7 @@ describe("run lock classification", () => {
     readonly current: string | null;
     readonly expected: LockStatus["kind"];
     readonly reason?: "pid_dead" | "pid_reused";
+    readonly holder?: "verified" | "unverified";
   };
   const rows: ReadonlyArray<Row> = [
     {
@@ -81,6 +82,7 @@ describe("run lock classification", () => {
       signal: "running",
       current: "t1",
       expected: "active",
+      holder: "verified",
     },
     {
       name: "current format, running, different start time",
@@ -104,6 +106,7 @@ describe("run lock classification", () => {
       signal: "running",
       current: null,
       expected: "active",
+      holder: "unverified",
     },
     {
       name: "current format, running, recorded reading null",
@@ -111,6 +114,7 @@ describe("run lock classification", () => {
       signal: "running",
       current: "t2",
       expected: "active",
+      holder: "unverified",
     },
     {
       name: "current format, running, both readings null",
@@ -118,6 +122,7 @@ describe("run lock classification", () => {
       signal: "running",
       current: null,
       expected: "active",
+      holder: "unverified",
     },
     {
       name: "legacy format, pid absent",
@@ -133,6 +138,7 @@ describe("run lock classification", () => {
       signal: "running",
       current: "t2",
       expected: "active",
+      holder: "unverified",
     },
     {
       name: "legacy format, denied",
@@ -140,6 +146,7 @@ describe("run lock classification", () => {
       signal: "denied",
       current: "t2",
       expected: "active",
+      holder: "unverified",
     },
   ];
 
@@ -149,6 +156,7 @@ describe("run lock classification", () => {
     const status = await statusOf(root, probeOf(row.signal, row.current));
     expect(status.kind).toBe(row.expected);
     if (status.kind === "stale") expect(status.reason).toBe(row.reason);
+    if (status.kind === "active") expect(status.holder).toBe(row.holder);
   });
 
   it("answers none when there is no lock file", async () => {

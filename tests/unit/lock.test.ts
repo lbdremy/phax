@@ -69,6 +69,7 @@ describe("Lock – qualified-key scoping", () => {
       kind: "active",
       pid: 1234,
       updatedAt: "2024-01-01T00:00:00.000Z",
+      holder: "verified",
     });
 
     const status = await Effect.runPromise(fakeLock.impl.status(key));

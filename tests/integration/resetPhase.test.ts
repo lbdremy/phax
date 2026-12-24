@@ -940,6 +940,7 @@ describe("resetPhase", () => {
         kind: "active",
         pid: 4242,
         updatedAt: nowIso(),
+        holder: "verified",
       });
       const before = await snapshot(runPath);
 

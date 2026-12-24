@@ -589,6 +589,17 @@ export function legacyLockHeldMessage(key: string, pid: number, lockPath: string
   ].join("\n");
 }
 
+/**
+ * The refusal of a run lock whose pid still answers, when phax cannot compare that process's start
+ * time with the one the lock recorded, because either reading is missing.
+ */
+export function unverifiedLockHeldMessage(key: string, pid: number, lockPath: string): string {
+  return [
+    `run \`${key}\` is locked by process ${pid}, which is running, but phax cannot compare its start time with the lock's, so it cannot tell whether that process took the lock.`,
+    `If that process is not phax, delete ${lockPath} and retry.`,
+  ].join("\n");
+}
+
 export class LockConflictError extends Data.TaggedError("LockConflictError")<{
   message: string;
   shortName: string;
