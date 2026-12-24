@@ -20,7 +20,6 @@ npm_dir="$REPO_ROOT/npm"
 if [[ -f "$npm_dir/package.json" ]] && have npm; then
   info "npm pack --dry-run (published tarball contents)"
   packlist="$AUDIT_OUT_DIR/npm-pack-files.txt"
-  ( cd "$npm_dir" && npm pack --dry-run --json 2>/dev/null ) >"$AUDIT_OUT_DIR/npm-pack.json" || true
   ( cd "$npm_dir" && npm pack --dry-run 2>&1 ) | sed -n 's/^npm notice[[:space:]]*//p' >"$packlist" || true
   # Flag anything sensitive that would be published.
   if grep -qiE '(\.env|\.pem|\.key|\.local\.|id_rsa|\.npmrc|node_modules)' "$packlist" 2>/dev/null; then
@@ -55,7 +54,7 @@ if [[ -f "$installer" ]]; then
     info "npm installer does not download a binary (nothing to verify)"
   fi
   # Redirect handling: following res.headers.location to an arbitrary host.
-  if grep -qE 'headers\.location' "$installer" && ! grep -qiE 'github\.com|hostname|URL\(' "$installer"; then
+  if grep -qE 'headers\.location' "$installer" && ! grep -qiE 'hostname|URL\(' "$installer"; then
     finding low "Installer follows HTTP redirects without host validation" \
       "$installer follows 30x Location to any host. Pin/validate the redirect target to the GitHub releases domain."
   fi
@@ -71,6 +70,12 @@ if compgen -G "$rel_dir/*.sha256" >/dev/null; then
   for sidecar in "$rel_dir"/*.sha256; do
     name=$(awk '{print $2}' "$sidecar")
     want=$(awk '{print $1}' "$sidecar")
+    if [[ "$name" != "$(basename "$sidecar" .sha256)" ]]; then
+      finding high "Sidecar names another file: $(basename "$sidecar")" \
+        "$sidecar names '${name}', not the binary it sits beside; it was not hashed."
+      bad=1
+      continue
+    fi
     bin="$rel_dir/$name"
     [[ -f "$bin" ]] || { finding med "Checksum sidecar without binary: $name"; continue; }
     if have shasum; then got=$(shasum -a 256 "$bin" | awk '{print $1}')

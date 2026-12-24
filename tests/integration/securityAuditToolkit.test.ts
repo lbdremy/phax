@@ -53,7 +53,7 @@ function text(finding: AuditFinding): string {
 }
 
 describe("security audit toolkit: a failure is a finding (ac-audit-crash)", () => {
-  it.fails("a check that exits 3 and a semgrep that errors are high findings; the audit exits 1", () => {
+  it("a check that exits 3 and a semgrep that errors are high findings; the audit exits 1", () => {
     const r = fresh();
     writeFileSync(join(r.scriptsDir, "deps-audit.sh"), "exit 3\n");
     installStub(r, "semgrep", SEMGREP_ERRORS);
@@ -75,7 +75,7 @@ describe("security audit toolkit: a failure is a finding (ac-audit-crash)", () =
 });
 
 describe("security audit toolkit: an unknown check (ac-audit-unknown)", () => {
-  it.fails("exits non-zero before running any check", () => {
+  it("exits non-zero before running any check", () => {
     const r = fresh();
     for (const tool of ["pnpm", "npm", "semgrep", "gitleaks", "osv-scanner"]) {
       installStub(r, tool, "exit 0");
@@ -89,7 +89,7 @@ describe("security audit toolkit: an unknown check (ac-audit-unknown)", () => {
 });
 
 describe("security audit toolkit: a fresh output directory (ac-audit-fresh)", () => {
-  it.fails("removes a stale semgrep.json, and a failing semgrep is a high finding", () => {
+  it("removes a stale semgrep.json, and a failing semgrep is a high finding", () => {
     const r = fresh();
     mkdirSync(r.outDir, { recursive: true });
     const stale = join(r.outDir, "semgrep.json");
@@ -108,7 +108,7 @@ describe("security audit toolkit: a fresh output directory (ac-audit-fresh)", ()
 });
 
 describe("security audit toolkit: each check covers what it claims (ac-audit-coverage)", () => {
-  it.fails("(1) the built-in secret scan finds a committed private key header", () => {
+  it("(1) the built-in secret scan finds a committed private key header", () => {
     const r = fresh();
     writeRepoFile(
       r,
@@ -126,7 +126,7 @@ describe("security audit toolkit: each check covers what it claims (ac-audit-cov
     ).toBe(true);
   });
 
-  it.fails("(2) gitleaks also scans uncommitted files (--no-git)", () => {
+  it("(2) gitleaks also scans uncommitted files (--no-git)", () => {
     const r = fresh();
     installStub(r, "gitleaks", GITLEAKS_NO_GIT);
     writeRepoFile(r, "notes/leak.txt", "not committed\n");
@@ -139,7 +139,7 @@ describe("security audit toolkit: each check covers what it claims (ac-audit-cov
     expect(run.findings.some((f) => f.check === "secrets" && f.severity === "high")).toBe(true);
   });
 
-  it.fails("(3) the code scan reads npm/bin/phax, a file with no extension", () => {
+  it("(3) the code scan reads npm/bin/phax, a file with no extension", () => {
     const r = fresh();
     writeRepoFile(r, "npm/bin/phax", '#!/usr/bin/env node\neval("1 + 1");\n');
     commitFiles(r, ["npm/bin/phax"], "add launcher");
@@ -151,7 +151,7 @@ describe("security audit toolkit: each check covers what it claims (ac-audit-cov
     );
   });
 
-  it.fails("(4) the code scan reads a .mts source file", () => {
+  it("(4) the code scan reads a .mts source file", () => {
     const r = fresh();
     writeRepoFile(r, "src/x.mts", 'export const v = eval("1 + 1");\n');
     commitFiles(r, ["src/x.mts"], "add module");
@@ -163,7 +163,7 @@ describe("security audit toolkit: each check covers what it claims (ac-audit-cov
     );
   });
 
-  it.fails("(5) an installer that follows a redirect and names github.com gets a redirect finding", () => {
+  it("(5) an installer that follows a redirect and names github.com gets a redirect finding", () => {
     const r = fresh();
     writeRepoFile(
       r,
@@ -186,7 +186,7 @@ describe("security audit toolkit: each check covers what it claims (ac-audit-cov
     expect(run.findings.some((f) => f.check === "release" && /redirect/i.test(f.title))).toBe(true);
   });
 
-  it.fails("(6) a checksum sidecar naming a file outside dist/release is a high finding and is not hashed", () => {
+  it("(6) a checksum sidecar naming a file outside dist/release is a high finding and is not hashed", () => {
     const r = fresh();
     const payload = "binary\n";
     writeRepoFile(r, "dist/x", payload);
@@ -203,7 +203,7 @@ describe("security audit toolkit: each check covers what it claims (ac-audit-cov
     expect(run.stderr).not.toMatch(/checksum (OK|MISMATCH)[^\n]*\.\.\/x/i);
   });
 
-  it.fails("(7) pnpm audit is not limited to production dependencies", () => {
+  it("(7) pnpm audit is not limited to production dependencies", () => {
     const r = fresh();
     installStub(r, "pnpm", `printf '%s\\n' '${AUDIT_JSON}'`);
 
@@ -214,7 +214,7 @@ describe("security audit toolkit: each check covers what it claims (ac-audit-cov
     expect(line).not.toContain("--prod");
   });
 
-  it.fails("(8) the release check no longer writes npm-pack.json", () => {
+  it("(8) the release check no longer writes npm-pack.json", () => {
     const r = fresh();
     writeRepoFile(r, "npm/package.json", '{"name":"phax","version":"0.0.0"}\n');
     installStub(r, "npm", 'echo "npm notice package.json"');

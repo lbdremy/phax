@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # phax security-audit orchestrator.
 # Runs every check under scripts/security/, aggregates findings into a single
-# JSONL + Markdown report, and exits non-zero when high-severity issues remain.
+# JSONL + Markdown report, and fails closed: a check that crashes is a high finding.
 #
 # Usage:
 #   scripts/security/run-audit.sh [check ...]
@@ -12,16 +12,23 @@
 #     release     release/distribution & CI hardening
 #
 # Env:
-#   AUDIT_OUT_DIR   report directory (default dist/security-audit)
+#   AUDIT_OUT_DIR   report directory (default dist/security-audit); emptied first
 #   FAIL_ON=high|med|none   exit-code gate (default high)
+#
+# Exit codes:
+#   0  no finding at or above FAIL_ON
+#   1  a finding at or above FAIL_ON
+#   2  usage error: an unknown check name or an unsafe AUDIT_OUT_DIR; nothing
+#      was run or deleted
+# A check's own exit of 0, 1 or 2 means clean, med or high; any other exit is
+# recorded as a high finding.
 set -uo pipefail
 SEC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OUT_DIR_EMPTY=0
+[[ -n "${AUDIT_OUT_DIR+x}" && -z "$AUDIT_OUT_DIR" ]] && OUT_DIR_EMPTY=1
 source "$SEC_DIR/lib.sh"
 
 : "${FAIL_ON:=high}"
-mkdir -p "$AUDIT_OUT_DIR"
-export AUDIT_JSONL="$AUDIT_OUT_DIR/findings.jsonl"
-: >"$AUDIT_JSONL"
 
 ALL_CHECKS=(deps secrets code release)
 CHECKS=("$@")
@@ -38,16 +45,39 @@ script_for() {
   esac
 }
 
+# Every requested name is checked before anything runs.
+for c in "${CHECKS[@]}"; do
+  if [[ -z "$(script_for "$c")" ]]; then
+    log "unknown check: $c (valid: ${ALL_CHECKS[*]})"
+    exit 2
+  fi
+done
+
+# The output directory is emptied, so refuse one that could be something else.
+out_norm="$AUDIT_OUT_DIR"
+while [[ "$out_norm" == */ && "$out_norm" != "/" ]]; do out_norm="${out_norm%/}"; done
+if (( OUT_DIR_EMPTY == 1 )) || [[ -z "$out_norm" || "$out_norm" == "/" \
+     || "$out_norm" == "${HOME:-}" || "$out_norm" == "$REPO_ROOT" ]]; then
+  log "refusing to clear unsafe AUDIT_OUT_DIR: '${out_norm}'"
+  exit 2
+fi
+mkdir -p "$AUDIT_OUT_DIR"
+find "$AUDIT_OUT_DIR" -mindepth 1 -delete
+export AUDIT_JSONL="$AUDIT_OUT_DIR/findings.jsonl"
+: >"$AUDIT_JSONL"
+
 printf '%s\n' "${C_BOLD}phax security audit${C_RESET} — $(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo 'no-git')" >&2
 info "Output: $AUDIT_OUT_DIR"
 
-worst=0
 for c in "${CHECKS[@]}"; do
   s="$(script_for "$c")"
-  if [[ -z "$s" ]]; then log "unknown check: $c (valid: ${ALL_CHECKS[*]})"; continue; fi
   AUDIT_JSONL="$AUDIT_JSONL" bash "$SEC_DIR/$s"
   rc=$?
-  (( rc > worst )) && worst=$rc
+  case "$rc" in
+    0|1|2) ;;
+    *) CHECK_NAME="$c" finding high "check exited ${rc} — treated as high" \
+         "$s exited with status ${rc}, so its result cannot be trusted.";;
+  esac
 done
 
 # --- aggregate report --------------------------------------------------------
