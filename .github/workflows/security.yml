@@ -36,7 +36,7 @@ jobs:
 
       # Node, Deno, usage, gitleaks and osv-scanner at the versions mise.toml
       # pins, each checked against its mise.lock checksum (install --locked).
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
         with:
           version: "2026.11.1"
           cache: false
@@ -98,7 +98,7 @@ jobs:
           always() && hashFiles('semgrep.sarif') != '' &&
           (github.event_name != 'pull_request' ||
           github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: semgrep.sarif
           category: semgrep
@@ -121,7 +121,7 @@ jobs:
 
       # Node, Deno, usage, gitleaks and osv-scanner at the versions mise.toml
       # pins, each checked against its mise.lock checksum (install --locked).
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
         with:
           version: "2026.11.1"
           cache: false
