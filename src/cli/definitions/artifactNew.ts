@@ -33,7 +33,7 @@ import type { GitHub } from "../../ports/github.js";
 import { type Effort, resolveAuthoringSelection } from "../../schemas/phaxConfig.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { reject, type StdinDocument, strip, Written } from "../commandLibrary/contract/index.js";
-import { makeProviderBackendLayer } from "../commands/runLayers.js";
+import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   isSessionFailureError,
   renderSessionFailure,
@@ -285,7 +285,7 @@ function author(context: NewContext) {
     yield* context.say(`authoring ${kind} ${slug} — ${selection.model} / ${selection.effort}`);
 
     const fsGitLayer = Layer.mergeAll(
-      makeRootedNodeFileSystemLayer(repoRoot),
+      makeRepoRootedFileSystemLayer(config),
       makeNodeGitLayer(),
       NodeTerminalLayer,
     );

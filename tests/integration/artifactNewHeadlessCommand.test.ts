@@ -21,6 +21,7 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { inArtifactNew, runnerCall, type RunnerCallOptions } from "../helpers/runnerCall.js";
+import { privateModeOffenders, underUmask022 } from "../helpers/privateModes.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
@@ -290,6 +291,47 @@ describe("artifact new spec --headless (command)", () => {
     // The artifact commit's Authoring-Id trailer names the record's key.
     const body = git("log", "-1", "--format=%B", "HEAD");
     expect(body).toContain(`Authoring-Id: ${key.slice("authoring/".length)}`);
+  });
+
+  it("ac-modes: writes its state-root folders 0700 and files 0600 under umask 022", async () => {
+    // A state root that does not exist yet, so that the command creates it.
+    const stateParent = realpathSync(mkdtempSync(join(tmpdir(), "phax-new-modes-")));
+    const stateRoot = join(stateParent, "state");
+    try {
+      writeFileSync(
+        join(repoDir, "phax.json"),
+        JSON.stringify({
+          $schema: currentSchemaUrl("phax-config"),
+          name: "test",
+          beforeGate: [],
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+            },
+          },
+          state: { root: stateRoot },
+        }),
+      );
+      const backend = makeFakeBackend();
+      backend.impl.addRunResponse({
+        sessionId: SESSION_ID,
+        outputPath: "output.jsonl",
+        finalText: JSON.stringify(SPEC_DOCUMENT),
+      });
+
+      const { code, errors } = await underUmask022(() =>
+        artifactNew("spec", ["plan-prune", "--headless", "--brief", "brief.md"], backend.layer),
+      );
+
+      expect(errors).toEqual([]);
+      expect(code).toBe(0);
+      expect(existsSync(join(stateRoot, "authoring"))).toBe(true);
+      expect(privateModeOffenders(stateRoot)).toEqual([]);
+    } finally {
+      removeTempDir(stateParent);
+    }
   });
 
   it("--headless without --brief: refuses before spawning, exits 12", async () => {

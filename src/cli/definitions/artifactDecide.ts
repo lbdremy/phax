@@ -51,7 +51,11 @@ import {
   strip,
   Written,
 } from "../commandLibrary/contract/index.js";
-import { makeProviderBackendLayer, renderAgentInvocationError } from "../commands/runLayers.js";
+import {
+  makeProviderBackendLayer,
+  makeRepoRootedFileSystemLayer,
+  renderAgentInvocationError,
+} from "../commands/runLayers.js";
 import {
   isSessionFailureError,
   renderSessionFailure,
@@ -354,7 +358,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
     }
     const config = configResult.success;
     const repoRoot = config.repoRoot;
-    const fsLayer = makeRootedNodeFileSystemLayer(repoRoot);
+    const fsLayer = makeRepoRootedFileSystemLayer(config);
     const providerConfig = yield* Effect.result(
       loadProviderConfig(home).pipe(Effect.provide(fsLayer)),
     );
