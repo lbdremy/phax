@@ -89,8 +89,9 @@ that only lowers counts is let through and shown at review) beside the exception
   included), its level, and its wording, which names the two routes (an exception at that phase's resume, or the
   change on the base branch first).
 - **The documentation to touch when it ships**: `docs/security.md`, "Protected paths"; and
-  `docs/comparisons/agentic-practices.md`, whose row "Files only a person may change" gains the exception and the lint
-  finding, and whose row "The agent never edits what judges its work" says what the finding covers (a phase planning
+  https://phax.run/compare/agentic-practices/, a page of the marketing site that is edited outside this repository,
+  whose row "Files only a person may change" gains the exception and the lint finding, and whose
+  row "The agent never edits what judges its work" says what the finding covers (a phase planning
   a protected file) and what stays an idea (a phase planning both a file and its own test), with its "last checked"
   line moved to the version that ships it.
 - **The lint finding's level, to weigh in §9**: an error refuses a plan whose change the operator wants, so the plan

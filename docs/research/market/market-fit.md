@@ -239,7 +239,7 @@ What separates phax from that case, on the evidence, is one unverified fork.
    phax's `phax-do` brief exists because of it [E-PHAX-95].
 7. **The record becomes a commodity.** Entire stores sessions in the user's Git for eight or more agents with
    $60 million behind it [E-VER-31] [E-VER-30]. Its hosted layer also gates merges (corrected 2026-11-25, see the
-   [comparison page](../../comparisons/entire-vs-phax.md)). phax's own spike chose "build, not adopt" and accepted that phax
+   [comparison page](https://phax.run/compare/entire-vs-phax/)). phax's own spike chose "build, not adopt" and accepted that phax
    records only its own runs [E-PHAX-108].
 8. **A security incident at the delegation boundary.** A tool that launches agents on another agent's request is an
    injection boundary [E-AGT-69] [E-AGT-70]. phax's own public roadmap lists an open audit programme [E-PHAX-60].

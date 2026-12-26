@@ -1,7 +1,7 @@
 # Idea: living specs, requirement-level deltas, and an explore step
 
 > Status: **brainstorm**. Captured from the OpenSpec comparison
-> ([`../comparisons/openspec-vs-phax.md`](../comparisons/openspec-vs-phax.md)) — not a
+> ([OpenSpec vs. phax](https://phax.run/compare/openspec-vs-phax/)) — not a
 > spec, not a plan. Nothing below is committed.
 >
 > OpenSpec's execution philosophy ("fluid not rigid", no gates) is the deliberate

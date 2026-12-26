@@ -56,8 +56,9 @@ could switch a check off reaches the review as one line in a list, or not at all
   order.
 - **The records**: whether the list is recorded with the run (a key of the global reconciliation) or computed when
   the pull request is written.
-- **The documentation to touch when it ships**: `docs/security.md` or the review guide; `docs/comparisons/agentic-practices.md`
-  and its "last checked" line.
+- **The documentation to touch when it ships**: `docs/security.md` or the review guide; and
+  https://phax.run/compare/agentic-practices/, a page of the marketing site that is edited outside this repository, with
+  its "last checked" line.
 
 ## Open questions
 

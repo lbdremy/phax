@@ -998,7 +998,7 @@ same list into the schema (`x-phax-checks`) — for non-TypeScript readers only.
       tests; and that property tests run on a fixed seed. No brief yet.
 - [ ] **OpenSpec-inspired ideas — brainstorm before speccing.** Captured 2026-09-01 in
       `docs/ideas/openspec-inspired-ideas.md` from the OpenSpec comparison
-      (`docs/comparisons/openspec-vs-phax.md`). Three pistes: living specs describing current
+      (https://phax.run/compare/openspec-vs-phax/). Three pistes: living specs describing current
       system behavior with requirement deltas folded back at `phax artifact complete`;
       requirement-level traceability on top of the file-level reconciliation; an explicit
       explore step before `phax-spec`. Brainstorm the first piste before writing anything, and
