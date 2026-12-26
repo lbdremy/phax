@@ -9,7 +9,7 @@ import {
   type ProtectedEntry,
   type ProtectedList,
 } from "../security/protectedPaths.js";
-import type { PhaseCommandSpans } from "./instructionCommands.js";
+import { namesKnownProgram, type PhaseCommandSpans } from "./instructionCommands.js";
 import { preflightPhaseModels, type PreflightPhase } from "../routing/preflight.js";
 import type { ModelRouting } from "../../schemas/modelRouting.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
@@ -240,8 +240,8 @@ export function commandFindings(
 }
 
 /**
- * One `commands` warning per phase and command span of its Detailed instructions that no
- * allowance covers (spec run-robustness §5.8): the Required commands, then `security.agentCommands`,
+ * One `commands` warning per phase and span of its Detailed instructions that names a known
+ * program (`namesKnownProgram`) and that no allowance covers (spec run-robustness §5.8): the Required commands, then `security.agentCommands`,
  * then the gate profile's commands, by `uncoveredInvocations`. A warning: the lint grants nothing
  * and never fails on it.
  */
@@ -253,7 +253,10 @@ export function instructionCommandFindings(input: {
 }): readonly LintFinding[] {
   const allowances = [...input.requiredCommands, ...input.configCommands, ...input.gateCommands];
   return input.spans.flatMap(({ phase, spans }) =>
-    uncoveredInvocations({ invocations: spans, allowances }).map((span): LintFinding => ({
+    uncoveredInvocations({
+      invocations: spans.filter((span) => namesKnownProgram(span, allowances)),
+      allowances,
+    }).map((span): LintFinding => ({
       severity: "warning",
       check: "commands",
       phase,

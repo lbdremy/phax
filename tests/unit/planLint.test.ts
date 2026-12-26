@@ -694,6 +694,37 @@ describe("instructionCommandFindings", () => {
     ]);
   });
 
+  it.each([
+    "your rights",
+    "bare = false",
+    "repositoryformatversion = 0",
+    "is a phase worktree of no run phax knows",
+    "if (x === undefined) throw",
+    "phax run now",
+  ])("does not warn about the prose span %s", (span) => {
+    expect(
+      instructionCommandFindings({
+        spans: [{ phase: "phase-01", spans: [span] }],
+        requiredCommands: ["pnpm exec tsx"],
+        configCommands: ["deno"],
+        gateCommands: ["pnpm test"],
+      }),
+    ).toEqual([]);
+  });
+
+  it("still warns about git rm and git mv when nothing allows them", () => {
+    const findings = instructionCommandFindings({
+      spans: [{ phase: "phase-01", spans: ["git rm -r old/", "git mv a b"] }],
+      requiredCommands: [],
+      configCommands: [],
+      gateCommands: [],
+    });
+    expect(findings.map((f) => f.message)).toEqual([
+      `the instructions name \`git rm -r old/\`, ${NOT_ALLOWED}`,
+      `the instructions name \`git mv a b\`, ${NOT_ALLOWED}`,
+    ]);
+  });
+
   it("takes the config commands as an allowance", () => {
     expect(
       instructionCommandFindings({
