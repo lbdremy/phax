@@ -369,7 +369,15 @@ describe("the provider store roots of a command's layers", () => {
     const config = { repoRoot: tree, stateRoot: join(root, "state") } as ResolvedConfig;
 
     const { roots, read } = await Effect.runPromise(
-      provideRunLayers(probe, config, NoopSystemTelemetryLayer, DEFAULT_PROVIDER_CONFIG, {}),
+      provideRunLayers(
+        probe,
+        config,
+        NoopSystemTelemetryLayer,
+        DEFAULT_PROVIDER_CONFIG,
+        {},
+        {},
+        () => {},
+      ),
     );
 
     expect(roots).toEqual(rootsUnder(home));

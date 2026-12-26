@@ -931,12 +931,15 @@ describe("runClaudeAgent and runClaudeCompletion — the progress callback", () 
     ]);
   });
 
-  it("fails a stream that ends on retries the same whether a callback is given or not", async () => {
+  it.each([
+    ["ends on retries, with no event after them", []],
+    ["gives up after its retries", [apiError, failedResult]],
+  ])("fails a stream that %s the same whether a callback is given or not", async (_, ending) => {
     cli.setScript({
       sessionId: SESSION,
       finalText: "",
       exitCode: 1,
-      stream: [init, retry(1, null, "unknown"), retry(2, null, "unknown"), apiError, failedResult],
+      stream: [init, retry(1, null, "unknown"), retry(2, null, "unknown"), ...ending],
     });
     const lines: string[] = [];
     const withCallback = await Effect.runPromise(

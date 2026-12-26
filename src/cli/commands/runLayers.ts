@@ -180,6 +180,11 @@ export interface RunLayerSwaps {
   readonly shellLayer?: Layer.Layer<Shell> | undefined;
 }
 
+/**
+ * Provides everything a run's effect needs. `progress` takes the lines the real backend prints
+ * while a session runs, such as Claude Code's retries; it is required so that no command that
+ * runs phases can leave it out unseen. A swapped backend prints none.
+ */
 export function provideRunLayers<A, E>(
   effect: Effect.Effect<
     A,
@@ -190,8 +195,8 @@ export function provideRunLayers<A, E>(
   systemTelemetryLayer: Layer.Layer<SystemTelemetry>,
   providerConfig: ProviderConfig,
   variables: ProviderVariablesValue,
-  swaps: RunLayerSwaps = {},
-  progress?: (line: string) => void,
+  swaps: RunLayerSwaps,
+  progress: (line: string) => void,
 ): Effect.Effect<A, E, never> {
   const backendLayer: Layer.Layer<Backend> =
     swaps.backendLayer ?? makeProviderBackendLayer(providerConfig, variables, progress);
