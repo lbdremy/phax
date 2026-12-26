@@ -341,6 +341,12 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         spec §8's 100 ms at 200k.
       - `agent setup providers`, `schema upgrade` and `init` still write their config files into
         the phax home with default modes. The next write of run state tightens the root.
+- [ ] **`small-fixes-light`** — `docs/briefs/small-fixes-light-plan.md`, straight to a plan with no
+      spec: `plans lint` stops taking quoted code for commands, `deno:check` passes, a line shows
+      while Claude Code retries, a resumed code review says it keeps its skill, two missing tests,
+      and the Vibe e2e at `medium`. Placed ahead of `brief-config-root` on 2026-12-26 (operator),
+      whose draft plan needs corrections first. After the merge: the CI step for `deno:check`, and a
+      real run of the Vibe suite.
 - [ ] **`brief-config-root`** — `docs/briefs/brief-config-root.md`: SEC-03. `phax brief` and
       `phax architecture` take their config only from the run's main checkout, and the acceptance
       test replays the audit's proof. Chosen on 2026-12-22 for the holidays; SEC-01 waits for
@@ -770,11 +776,8 @@ desktop — none is promised by the announcement.
       through `@rspress/core` 2.2, still asks for parse5 ^7.3.0. `deno.lock` ignores pnpm
       overrides, so it still lists parse5 7.3.0 for unhead, but the release binary never loads the
       site's packages.
-- [ ] **The usage spec shows a group's subcommand as optional.** Found 2026-11-30 when usage
-      went to 7.4.1 (#283): the generated reference and the README write `phax agent
-      [SUBCOMMAND]`, while phax refuses a group called alone. usage 7 has
-      `subcommand_required=#true` on `cmd`; the usage-spec generator should write it on every
-      group.
+- [x] **The usage spec shows a group's subcommand as optional.** Closed by `small-fixes-0-52` (#347): every group
+      carries `subcommand_required`.
 - [ ] **Pin that every provider command hands its decoded variables to the backend
       (env-at-the-boundary F7).** `tests/integration/providerVariables.test.ts` checks a synthetic
       command; the 13 real definitions each pass `input.env` to `makeProviderBackendLayer`, checked
@@ -831,21 +834,10 @@ desktop — none is promised by the announcement.
       release, bump usage and move env-at-the-boundary's `after_long_help` notes (CLAUDE_CONFIG_DIR,
       CODEX_HOME, VIBE_HOME on the session commands) to `env` nodes; SHELL stays the backing of
       `phax shell --shell`.
-- [ ] **A format move's corpus cases, planned with it.** Twice in a row (`plan-gate-profile` #271,
-      `finding-fix-identity` #275) the run PR's CI failed only at the release rehearsal: it reads
-      the moved format's new stamp as its latest release, and no accepted next-shaped case set
-      every path (a nested `by.grant`, `acceptance`, `stop`), no encode case set every variant,
-      and no refused case named the new field's constraints. The local gate cannot see it (the
-      latest release is still the old stamp). Either the planning skill's format-move guidance
-      asks for those cases in the phase that moves the format, or the coverage test also checks
-      the `next` snapshot, so the phase's own gate catches it.
-- [ ] **A nullable identifier leaf refuses as `Expected null`.** Found by `small-fixes-wave-2`'s
-      review (F4, #277): a current cost ledger with a bad `entries[].phase` renders
-      `entries.0.phase: Expected null, actual ""`, because the refusal adapter labels a failed
-      nullable union by its null member, so the leaf's `refusalLabel("PhaseId")` never shows.
-      The adapter should name the non-null member's label when the value is not null
-      (`Expected PhaseId | null`, or `Expected PhaseId`); the corpus cases at
-      `tests/behaviourCorpus/cases/formats/cost-ledger.json` change with it.
+- [x] **A format move's corpus cases, planned with it.** Closed by `small-fixes-0-52` (#347): the coverage test also
+      checks a moved format's `next` snapshot.
+- [x] **A nullable identifier leaf refuses as `Expected null`.** Closed by `small-fixes-0-52` (#347): it reads
+      `Expected PhaseId | null`.
 - [x] **`phax finding fix` after a merge done on GitHub.** Done (#245, 2026-11-19): `fix` asks
       the pull request's state (`gh pr view --json state`) before pushing; merged or closed, it
       pushes and posts nothing and answers `not-posted` (`pull-request-merged` /
@@ -884,18 +876,10 @@ desktop — none is promised by the announcement.
       manifest fix shipped unannounced. Folding stays right for a feature run's review fixes of
       its own new code; what is missing is a way for a fix of code that predates the run to reach
       "Fixes". Decide the rule first (a trailer, or a fix outside the run's planned files).
-- [ ] **A phase whose agent is blocked commits nothing and is then skipped.** Found 2026-11-10 on
-      `remove-the-effect-4-migration-tooling`. The phase-02 agent could not run `git rm` (not a
-      granted command), stopped and asked for approval. phax paused the run as "produced no
-      changes", `phax resume --yes` then skipped the phase and started the next one, and
-      `phax reset-phase` refuses a skipped phase, so the only way back was to archive, prune and
-      start the run again. A phase that planned file changes and made none should fail, not be
-      skipped, and `reset-phase` should take a skipped phase.
-- [ ] **`plans lint` misses commands named only in a phase's instructions.** Same run: the plan
-      told phase-02 to `git rm -r` and phase-03 to `git mv`, but listed only `pnpm exec tsx` under
-      Required commands, and the commands check reads that section alone. Flag a backticked
-      command in Detailed instructions that neither Required commands, the agent commands nor the
-      gate profile allows.
+- [x] **A phase whose agent is blocked commits nothing and is then skipped.** Closed by
+      `run-robustness` (#349): the phase fails, and `reset-phase` takes a skipped phase.
+- [x] **`plans lint` misses commands named only in a phase's instructions.** Closed by
+      `run-robustness` (#349); `small-fixes-light` makes the new check quieter.
 - [ ] **Behaviour corpus: refused `"NaN"` and `null` documents.** From #198's review: the schemas
       check's judge called Effect 4's looser JSON Schemas equivalent because no corpus document
       had a non-finite string in a `Schema.Number` field or `null` in an optional key. #198 fixed
@@ -935,10 +919,8 @@ desktop — none is promised by the announcement.
       event and the error; the records keep the gate-attribution `protectedPaths` block and the
       resume instructions. A records reader asking "why did this attempt fail" must infer it from
       the block. Found in the #174 e2e.
-- [ ] **`phax plans lint` does not warn about a planned edit of a protected path.** A plan that
-      lists a protected file under "Planned files to edit" is found only at the gate or through
-      the native refusal, after the agent has spent the turn. A lint warning matching the planned
-      lists against `protectedPaths` (left out of spec `protected-paths` on purpose).
+- [x] **`phax plans lint` does not warn about a planned edit of a protected path.** Closed by
+      `run-robustness` (#349).
 
 - [ ] **The Vibe "loose config" e2e case has never run.** `tests/e2e/vibeSecure.test.ts` checks
       that a hostile `VIBE_HOME` config cannot widen a secure session. A temporary `VIBE_HOME` has no
@@ -953,34 +935,23 @@ desktop — none is promised by the announcement.
       directory named by Vibe's `agent_paths` setting is caught only by the post-turn config check,
       once the turn has run. Read `agent_paths` from the config phax already decodes and refuse
       the same way.
-- [ ] **Phase agents on macOS leave `-E` backups from `sed -i -E`.** BSD `sed` reads `-E` as the
-      backup suffix, so `sed -i -E …` writes `<file>-E` beside each edited file. One was committed
-      in `headless-code-review` phase-01. Tell phase agents to edit with their file tools, or refuse
-      `*-E` files at reconciliation.
-- [ ] **A worktree left dirty after the phase commit blocks cleanup.** In the same run phase-01's
-      agent deleted the committed `-E` file after its commit, without committing the deletion, and
-      the cleanup refused the dirty worktree, failing the phase. Say which paths are dirty and how to
-      recover (`git checkout` then `phax resume`), or commit-or-restore after the handoff turn.
+- [x] **Phase agents on macOS leave `-E` backups from `sed -i -E`.** Closed by `run-robustness` (#349):
+      the phase prompt forbids in-place stream editors.
+- [x] **A worktree left dirty after the phase commit blocks cleanup.** Closed by `run-robustness` (#349): the
+      refusal names the paths and how to restore them.
 - [ ] **`deno check` fails on main, and nothing runs it.** Found 2026-11-25 reviewing
       `launcher-release-fixes` (#262, F13): `deno check src/cli/main.ts` reports the same 5 type
       errors on main (`nodeModulesDir: "auto"`) and on the run branch (`"manual"`), so the run did
       not cause them. No gate step, CI job or test runs `pnpm deno:check`, which is how they went
       unnoticed. Fix the 5 errors, then add `deno:check` to CI or a gate profile.
-- [ ] **`phax artifact approve` approves a plan whose slug differs from its spec's.** Found
-      2026-10-25 while verifying #163: `artifact new plan tally --spec …-tally-counter.md` makes a
-      plan that `phax plans lint` refuses (`slug "tally" differs from source spec slug
-      "tally-counter"`), and `approve` still approves it. Approve should refuse what lint
-      reports as an error, or at least this one. Since #164 the same holds for a plan with a
-      test line that departs from the format: `approve` accepts it, and `phax run` and
-      `phax plans status` then refuse it.
+- [x] **`phax artifact approve` approves a plan whose slug differs from its spec's.** Closed by
+      `run-robustness` (#349): `approve` refuses plan-intrinsic lint errors.
 - [ ] **The cost ledger drops interrupted provider calls.** Found 2026-10-25 while verifying #163:
       a run SIGINT-ed twice (once in each of two handoff turns) has 4 ledger entries for 6
       provider invocations. Check whether an interrupted turn's usage is ever written, and write
       it as `partial` where it is known.
-- [ ] **A phase agent commits phax's own `.gitignore` line.** In a fresh repository phax appends
-      `.phax-context/` to the worktree's `.gitignore`, and the phase-01 agent committed that edit,
-      so the PR body counts an unplanned deviation. Write the ignore rule where it is not part of
-      the phase's diff (`.git/info/exclude` of the worktree), or exclude it from reconciliation.
+- [x] **A phase agent commits phax's own `.gitignore` line.** Closed: the rule is a line in the
+      repository's `info/exclude`, outside every phase's diff.
 - [ ] **A person's handoff written after a crashed turn is set aside.** When a closing or first
       turn is left in progress by a crash and the person then writes
       `.phax-context/correction-handoff.md` before resuming, the settle step reads the changed file
@@ -1000,12 +971,8 @@ desktop — none is promised by the announcement.
       provider, plan sections, and since PR #151 the interactive, oracle and Model-reason
       refusals. Run the preflight before the transition, or treat its refusals as a pause, and
       assert the state and last error are unchanged.
-- [ ] **The plan auditor's answer carries `$schema`.** Decided 2026-10-06 by the author: every
-      JSON document crossing a provider boundary is versioned, requests and answers alike. The
-      plan auditor (`planAuditor`, `phax plans lint`'s advisory check) still receives `{phases}`
-      and answers without one. Version its request and its answer the same way, with an answer
-      that has no `$schema` refused and no fallback. A small spec of its own, before the 1.0
-      freeze.
+- [x] **The plan auditor's answer carries `$schema`.** Closed by `small-fixes-0-52` (#347)
+      (`plan-audit-request`, `plan-audit-report`).
 - [ ] **The brief at plan authoring** — still unspecced: the same verb as the phase brief, at an
       earlier moment.
 
