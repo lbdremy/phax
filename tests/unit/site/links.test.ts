@@ -56,8 +56,8 @@ const SOURCES: ReadonlyMap<string, string> = new Map([
     "docs/security.md",
     "# Security\n\n## Shell command execution\n\nSee [above](#shell-command-execution).\n",
   ],
-  ["docs/comparisons/openspec-vs-tool.md", OPENSPEC],
-  ["docs/comparisons/spec-kit-vs-tool.md", SPEC_KIT],
+  ["docs/pages/openspec-vs-tool.md", OPENSPEC],
+  ["docs/pages/spec-kit-vs-tool.md", SPEC_KIT],
   ["docs/blog/announcing.md", "# Announcing tool 1.0\n\nIt shipped.\n"],
 ]);
 
@@ -93,15 +93,15 @@ const MAP = definePageMap({
     },
     { route: "/security", title: "Security", source: "docs/security.md", description: DESCRIBED },
     {
-      route: "/compare/openspec-vs-tool",
+      route: "/pages/openspec-vs-tool",
       title: "OpenSpec",
-      source: "docs/comparisons/openspec-vs-tool.md",
+      source: "docs/pages/openspec-vs-tool.md",
       description: DESCRIBED,
     },
     {
-      route: "/compare/spec-kit-vs-tool",
+      route: "/pages/spec-kit-vs-tool",
       title: "Spec Kit",
-      source: "docs/comparisons/spec-kit-vs-tool.md",
+      source: "docs/pages/spec-kit-vs-tool.md",
       description: DESCRIBED,
     },
     {
@@ -153,8 +153,8 @@ describe("link rewriting", () => {
   });
 
   it("points links between files at their routes", () => {
-    const openspec = page("0.17.0", "docs/compare/openspec-vs-tool.md");
-    expect(openspec).toContain("[Spec Kit](/compare/spec-kit-vs-tool)");
+    const openspec = page("0.17.0", "docs/pages/openspec-vs-tool.md");
+    expect(openspec).toContain("[Spec Kit](/pages/spec-kit-vs-tool)");
     expect(openspec).toContain("[running](/guide/run#run)");
   });
 
@@ -164,7 +164,7 @@ describe("link rewriting", () => {
       "[routing](https://github.com/example/tool/blob/v0.17.0/docs/model-routing.md)",
     );
     expect(index).toContain("[examples](https://github.com/example/tool/tree/v0.17.0/examples)");
-    expect(page("0.17.0", "docs/compare/openspec-vs-tool.md")).toContain(
+    expect(page("0.17.0", "docs/pages/openspec-vs-tool.md")).toContain(
       "[the idea](https://github.com/example/tool/blob/v0.17.0/docs/ideas/desktop-app.md)",
     );
   });
@@ -182,17 +182,17 @@ describe("link rewriting", () => {
   });
 
   it("rewrites reference definitions", () => {
-    expect(page("0.17.0", "docs/compare/spec-kit-vs-tool.md")).toContain("[cli]: /reference/cli");
+    expect(page("0.17.0", "docs/pages/spec-kit-vs-tool.md")).toContain("[cli]: /reference/cli");
   });
 
   it("unlinks a held source before its release and links it from then on", () => {
     const before = generate("0.17.0");
-    const held = before.files.get("docs/compare/spec-kit-vs-tool.md") ?? "";
+    const held = before.files.get("docs/pages/spec-kit-vs-tool.md") ?? "";
     expect(held).toContain("Read the announcement and the [CLI][cli].");
     expect(held).toContain("See also the post.");
     expect(held).not.toContain("announcing");
     expect(before.summary.links.held).toBe(2);
-    const after = page("1.0.0", "docs/compare/spec-kit-vs-tool.md");
+    const after = page("1.0.0", "docs/pages/spec-kit-vs-tool.md");
     expect(after).toContain("[announcement](/blog/announcing-tool-1-0)");
     expect(after).toContain("[post]: /blog/announcing-tool-1-0");
   });
@@ -207,10 +207,10 @@ describe("link rewriting", () => {
       anchor: "phax-validate",
     });
     expect(links).toContainEqual({
-      source: "docs/comparisons/openspec-vs-tool.md",
+      source: "docs/pages/openspec-vs-tool.md",
       line: 3,
       link: "./spec-kit-vs-tool.md",
-      route: "/compare/spec-kit-vs-tool",
+      route: "/pages/spec-kit-vs-tool",
       anchor: null,
     });
     expect(links.some((link) => link.route.startsWith("https:"))).toBe(false);

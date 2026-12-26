@@ -3,8 +3,7 @@
 // make with the docs route or phax command that proves it, and the names phax
 // is never given. `site/pages.ts` and `site/build/llms.ts` read from it; every
 // other place (README.md, both package.json files, the CLI's summary and its
-// usage spec, context7.json, the phax-cli skill, the agent page and the
-// comparison pages) is
+// usage spec, context7.json, the phax-cli skill and the agent page) is
 // compared with it word for word by the checks below. The module is pure:
 // callers read the files and hand their text to the readers and the checks.
 import type { Nodes } from "mdast";

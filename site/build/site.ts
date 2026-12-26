@@ -20,6 +20,7 @@ import {
 } from "./generate.js";
 import type { RepositoryIndex, SiteLink } from "./links.js";
 import { isFilePage, releaseNotePages } from "./pageMap.js";
+import { REDIRECTS_PATH, redirectsFile } from "./redirects.js";
 import {
   checkBuiltLlmsTxt,
   checkBuiltSite,
@@ -119,7 +120,11 @@ function generate(): ReadonlyMap<string, Uint8Array> {
     version: rootVersion(),
     repository: diskRepository(REPO_ROOT),
     schemas: readSchemaSources(REPO_ROOT),
-    assets: readPublicAssets(resolve(SITE_DIR, "public")),
+    // The moved comparison pages' redirects go in beside site/public's files.
+    assets: new Map([
+      ...readPublicAssets(resolve(SITE_DIR, "public")),
+      [REDIRECTS_PATH, new TextEncoder().encode(redirectsFile())],
+    ]),
     lastModified: lastModified(),
   });
   if (result.findings.length > 0) {

@@ -479,12 +479,6 @@ export const ALLOWLIST: readonly AllowEntry[] = [
     lines: [/is the oracle/],
   },
   {
-    id: "prose-agentic-practices",
-    reason: "prose about what judges a test",
-    file: "docs/comparisons/agentic-practices.md",
-    lines: [/The task verifier, or oracle/],
-  },
-  {
     id: "prose-idea-artifact-decide",
     reason: "prose about what judges a test",
     file: "docs/ideas/artifact-decide.md",
@@ -695,7 +689,6 @@ describe("acceptance words in the sources (ac-oracle-kept, source half)", () => 
     expect(files).toContain(".claude/skills/phax-review/SKILL.md");
     expect(files).toContain("docs/upgrading.md");
     expect(files).toContain("docs/plan-overview.md");
-    expect(files).toContain("docs/comparisons/agentic-practices.md");
     expect(files).toContain("site/pages.ts");
     expect(files).toContain("site/build/sources.ts");
     expect(

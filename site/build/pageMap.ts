@@ -297,7 +297,6 @@ const GROUPS: ReadonlyArray<{
   { segment: "guide", text: "Guide", nav: true },
   { segment: "reference", text: "Reference", nav: true },
   { segment: "security", text: "Security", nav: true },
-  { segment: "compare", text: "Compare", nav: true },
   { segment: "blog", text: "Blog", nav: true },
   { segment: "releases", text: "Releases", nav: true },
   { segment: "contributing", text: "Contributing", nav: false },

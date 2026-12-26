@@ -2,15 +2,17 @@
 // `wrangler versions upload` and `wrangler versions deploy`. It reads the
 // uploaded version's id and preview alias URL from wrangler's ND-JSON output
 // file (WRANGLER_OUTPUT_FILE_PATH), requires that preview to serve the
-// release's registry schema as CORS-readable JSON and a home page labelled
-// with the release, then hands the version id to the promote step as the
-// step output `version-id`. It reads no credential. Exits 1 on failure.
+// release's registry schema as CORS-readable JSON, a home page labelled with
+// the release and every redirect of site/build/redirects.ts as a 301 to its
+// target, then hands the version id to the promote step as the step output
+// `version-id`. It reads no credential. Exits 1 on failure.
 //   tsx site/build/preview-check.ts --upload-output <file> --tag vX.Y.Z
 import { appendFileSync, readFileSync } from "node:fs";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { Fetch } from "./deploy-guard.js";
+import { REDIRECTS, type Redirect } from "./redirects.js";
 
 const ATTEMPTS = 12;
 const RETRY_DELAY_MS = 5_000;
@@ -64,6 +66,24 @@ export function readUpload(ndjson: string): Upload {
   return { versionId, previewUrl };
 }
 
+/** What the preview answered to an old address, when it is not a 301 to its target. */
+async function probeRedirect(
+  fetch: Fetch,
+  base: string,
+  { from, to }: Redirect,
+): Promise<string | undefined> {
+  // Not followed: the answer itself is checked, whatever its target serves.
+  const response = await fetch(`${base}${from}`, {
+    redirect: "manual",
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  await response.body?.cancel();
+  const location = response.headers.get("location") ?? "(none)";
+  return response.status === 301 && location === to
+    ? undefined
+    : `${base}${from} answered ${response.status} with Location ${location}, not 301 to ${to}`;
+}
+
 /** What one probe of the preview saw that fails the check, or undefined when it passes. */
 async function probe(
   fetch: Fetch,
@@ -87,7 +107,10 @@ async function probe(
     const body = await home.text();
     if (home.status !== 200) return `${homeUrl} answered ${home.status}`;
     if (!body.includes(`v${release}`)) return `${homeUrl} does not show v${release}`;
-    return undefined;
+    const redirects = await Promise.all(
+      REDIRECTS.map((redirect) => probeRedirect(fetch, base, redirect)),
+    );
+    return redirects.find((failure) => failure !== undefined);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return `could not fetch the preview at ${base}: ${reason}`;

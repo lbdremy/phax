@@ -53,7 +53,7 @@ describe("checkPitches", () => {
     const places: ReadonlyArray<Place> = [
       { label: "phax --help", reader: "agent", text: PERSON_PITCH },
       { label: "llms.txt", reader: "agent", text: AGENT_PITCH },
-      { label: "docs/comparisons/spec-kit-vs-phax.md", reader: "name", text: "anything" },
+      { label: "docs/plan-overview.md", reader: "name", text: "anything" },
     ];
     expect(checkPitches(places)).toEqual([
       "✗ phax --help: does not carry the agent pitch word for word",
@@ -64,15 +64,13 @@ describe("checkPitches", () => {
 describe("checkName", () => {
   it("reports a place without the words verified delegation", () => {
     expect(
-      checkName([{ label: "/compare/x description", reader: "name", text: "phax runs plans." }]),
-    ).toEqual(["✗ /compare/x description: does not name verified delegation"]);
+      checkName([{ label: "/guide/x description", reader: "name", text: "phax runs plans." }]),
+    ).toEqual(["✗ /guide/x description: does not name verified delegation"]);
   });
 
   it("accepts a place with the words verified delegation", () => {
     expect(
-      checkName([
-        { label: "docs/comparisons/x.md", reader: "name", text: "phax is verified delegation." },
-      ]),
+      checkName([{ label: "docs/x.md", reader: "name", text: "phax is verified delegation." }]),
     ).toEqual([]);
   });
 });
