@@ -1,6 +1,9 @@
 ---
-status: Draft
+status: Approved
 source-spec: null
+approved:
+  date: 2026-12-26
+  baseline: 5550a5a
 ---
 # Small fixes light
 
