@@ -27,9 +27,9 @@ const MAP = definePageMap({
     },
     { route: "/security", title: "Security", source: "docs/security.md", description: DESCRIBED },
     {
-      route: "/compare/other-vs-tool",
-      title: "Other vs. tool",
-      source: "docs/comparisons/other.md",
+      route: "/guide/other",
+      title: "Other",
+      source: "docs/other.md",
       description: DESCRIBED,
     },
     {
@@ -44,12 +44,7 @@ const MAP = definePageMap({
 
 const SOURCES: SourceInventory = {
   readmeSections: [INTRO, "Quickstart", "Run", "Locks", "Generated reference"],
-  files: [
-    "docs/blog/announcing.md",
-    "docs/cli/reference.md",
-    "docs/comparisons/other.md",
-    "docs/security.md",
-  ],
+  files: ["docs/blog/announcing.md", "docs/cli/reference.md", "docs/other.md", "docs/security.md"],
 };
 
 describe("checkPageMap", () => {
@@ -212,7 +207,6 @@ describe("siteNavigation", () => {
       "Guide",
       "Reference",
       "Security",
-      "Compare",
       "v0.17.0",
     ]);
     expect(navigation.nav.at(-1)).toEqual({
@@ -232,7 +226,6 @@ describe("siteNavigation", () => {
       "Guide",
       "Reference",
       "Security",
-      "Compare",
       "Blog",
       "v1.0.0",
     ]);

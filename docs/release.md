@@ -141,7 +141,7 @@ The `release.yml` workflow starts on its own when the tag is pushed. It does the
 7. It deploys docs.phax.run, after the version check and before any npm stage publish, in four steps:
    - **guard**: it refuses the build if the build would stop serving a schema URL that the live index lists at `https://docs.phax.run/schemas/index.json`;
    - **upload**: it uploads the built site as a version with the preview alias `vX-Y-Z`, so that the version's preview URL names the release;
-   - **check**: it fetches the preview URL and requires the release's schema and a page that shows `vX.Y.Z`;
+   - **check**: it fetches the preview URL and requires the release's schema, a page that shows `vX.Y.Z`, and a 301 to phax.run from every old address of the comparison pages, which moved there;
    - **promote**: it makes that version the live site at docs.phax.run.
 
    When the guard, the upload or the check fails, the workflow stages nothing and creates no GitHub Release, and the previous site keeps serving. At most, it leaves a version that was not promoted, with its preview URL. The remedy is the same as for any failed release: fix the cause, and then delete and re-push the tag, as described below.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Fetch } from "../../../site/build/deploy-guard.js";
 import { checkPreview, previewAlias, readUpload } from "../../../site/build/preview-check.js";
+import { REDIRECTS } from "../../../site/build/redirects.js";
 
 const PREVIEW = "https://v0-18-0-phax-docs.example.workers.dev";
 
@@ -75,12 +76,18 @@ interface Site {
   readonly cors?: string | undefined;
   readonly homeStatus?: number;
   readonly home?: string;
+  /** What the old address `path` answers instead of its redirect. */
+  readonly moved?: { readonly path: string; readonly status: number; readonly location?: string };
 }
 
-/** A fake preview answering the registry schema and the home page as `site` says. */
+/**
+ * A fake preview answering the registry schema, the home page and the old
+ * addresses as `site` says. An old address answers its redirect only to a
+ * request that does not follow redirects; a following one sees the target's page.
+ */
 function previewSite(site: Site): { readonly fetch: Fetch; readonly urls: Array<string> } {
   const urls: Array<string> = [];
-  const fetch: Fetch = async (url) => {
+  const fetch: Fetch = async (url, init) => {
     urls.push(url);
     if (url === `${PREVIEW}/schemas/registry/0.18.0.json`) {
       const headers = new Headers({ "content-type": site.contentType ?? "application/json" });
@@ -92,6 +99,16 @@ function previewSite(site: Site): { readonly fetch: Fetch; readonly urls: Array<
       return new Response(site.home ?? '<nav><a href="…/v0.18.0">v0.18.0</a></nav>', {
         status: site.homeStatus ?? 200,
         headers: { "content-type": "text/html" },
+      });
+    }
+    const redirect = REDIRECTS.find(({ from }) => url === `${PREVIEW}${from}`);
+    if (redirect !== undefined) {
+      if (init?.redirect !== "manual") return new Response("<h1>moved</h1>");
+      const answer =
+        site.moved?.path === redirect.from ? site.moved : { status: 301, location: redirect.to };
+      return new Response(null, {
+        status: answer.status,
+        headers: answer.location === undefined ? {} : { location: answer.location },
       });
     }
     return new Response("not found", { status: 404 });
@@ -112,13 +129,17 @@ function counter(): {
 }
 
 describe("checkPreview", () => {
-  it("passes a preview serving the JSON schema with CORS and a page showing the version", async () => {
+  it("passes a preview serving the JSON schema with CORS, a page showing the version and every redirect", async () => {
     const { fetch, urls } = previewSite({});
     const { sleep, sleeps } = counter();
     expect(
       await checkPreview({ fetch, sleep, previewUrl: PREVIEW, release: "0.18.0" }),
     ).toBeUndefined();
-    expect(urls).toEqual([`${PREVIEW}/schemas/registry/0.18.0.json`, `${PREVIEW}/`]);
+    expect(urls).toEqual([
+      `${PREVIEW}/schemas/registry/0.18.0.json`,
+      `${PREVIEW}/`,
+      ...REDIRECTS.map(({ from }) => `${PREVIEW}${from}`),
+    ]);
     expect(sleeps).toEqual([]);
   });
 
@@ -148,6 +169,27 @@ describe("checkPreview", () => {
     ["no CORS header", { cors: undefined }, "answered Access-Control-Allow-Origin (none)"],
     ["a home page that fails", { homeStatus: 500 }, `${PREVIEW}/ answered 500`],
     ["a page with another version", { home: "<nav>v0.17.0</nav>" }, "does not show v0.18.0"],
+    [
+      "an old address with no redirect",
+      { moved: { path: "/compare/goose-vs-phax.md", status: 404 } },
+      `${PREVIEW}/compare/goose-vs-phax.md answered 404 with Location (none), not 301 to https://phax.run/compare/goose-vs-phax/`,
+    ],
+    [
+      "an old address redirected temporarily",
+      { moved: { path: "/compare", status: 302, location: "https://phax.run/compare/" } },
+      `${PREVIEW}/compare answered 302 with Location https://phax.run/compare/, not 301`,
+    ],
+    [
+      "an old address redirected elsewhere",
+      {
+        moved: {
+          path: "/compare/agentic-practices",
+          status: 301,
+          location: "https://phax.run/",
+        },
+      },
+      `${PREVIEW}/compare/agentic-practices answered 301 with Location https://phax.run/, not 301 to https://phax.run/compare/agentic-practices/`,
+    ],
   ])("fails %s after the bounded retries, naming what it saw", async (_name, site, seen) => {
     const { fetch } = previewSite(site);
     const { sleep, sleeps } = counter();
