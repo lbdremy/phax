@@ -88,9 +88,10 @@ did not search for it. The reports name it.
 
 ## Corrections after re-reading the primary sources
 
-The comparison pages under [`docs/comparisons/`](../../comparisons/) were written the same day, each after
-re-reading the tool's own repository and docs. Where they differ from the evidence notes, the pages are right and the
-reports here were corrected; the notes are left as the record of what was read first.
+The comparison pages, now on [phax.run/compare](https://phax.run/compare/), were written the same day, each after
+re-reading the tool's own repository and docs. The evidence notes cite them under `docs/comparisons/`, where they were
+then. Where they differ from the evidence notes, the pages are right and the reports here were corrected; the notes
+are left as the record of what was read first.
 
 - **Entire** does more than record. Its hosted Trails gate merges on review findings, approvals and CI checks. Its
   CLI still runs no agent and gates no commit. Affects C-07, C-20 and the Entire rows of `competitors.md`.
