@@ -41,7 +41,7 @@ export const E2E_PROVIDERS: readonly E2EProvider[] = [
     securityMode: "secure",
     // Named directly: mistral-large-4-0 is `by-name`, so no Claude pair routes to it, and
     // mistral-medium-3.5, which Haiku 4.5 at none used to reach, is deprecated.
-    phaseModel: { model: "mistral-large-4-0", effort: "low" },
+    phaseModel: { model: "mistral-large-4-0", effort: "medium" },
   },
   {
     id: "codex-cli",
