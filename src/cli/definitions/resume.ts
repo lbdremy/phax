@@ -530,6 +530,7 @@ function runResumeCommand(
         cleared.providerConfig,
         call.providerVariables,
         deps,
+        (line) => Effect.runSync(call.progress(line)),
       ),
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
 

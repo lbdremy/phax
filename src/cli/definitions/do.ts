@@ -273,6 +273,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
       prepared.clearance.cleared.providerConfig,
       call.providerVariables,
       deps,
+      (line) => Effect.runSync(call.progress(line)),
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
     const { qualifiedName, shortName, runFolder } = named;
 

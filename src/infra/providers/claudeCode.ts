@@ -30,6 +30,8 @@ import {
   CLAUDE_PROJECT_ONLY_FLAGS,
   projectOnlyEnvironment,
 } from "../../domain/session/claudeProjectOnly.js";
+import { apiRetryNotice } from "../../domain/session/apiRetryNotice.js";
+import { readClaudeApiRetryLine } from "../../schemas/claudeOutput.js";
 import { sessionFailureError } from "../../domain/session/failureError.js";
 import {
   CLAUDE_STAMP_PROMPT_LINE,
@@ -84,6 +86,8 @@ function spawnClaude(
   outputJsonlPath: string | undefined,
   cwd: string | undefined,
   env: Readonly<Record<string, string>> | undefined,
+  timeoutMs?: undefined,
+  progress?: (line: string) => void,
 ): Promise<SpawnResult>;
 function spawnClaude(
   args: readonly string[],
@@ -92,6 +96,7 @@ function spawnClaude(
   cwd: string | undefined,
   env: Readonly<Record<string, string>> | undefined,
   timeoutMs: number,
+  progress?: (line: string) => void,
 ): Promise<SpawnResult | "timed-out">;
 function spawnClaude(
   args: readonly string[],
@@ -100,6 +105,7 @@ function spawnClaude(
   cwd: string | undefined,
   env: Readonly<Record<string, string>> | undefined,
   timeoutMs?: number,
+  progress?: (line: string) => void,
 ): Promise<SpawnResult | "timed-out"> {
   return new Promise((resolve, reject) => {
     const lines: string[] = [];
@@ -125,7 +131,12 @@ function spawnClaude(
       const parts = stdoutBuf.split("\n");
       stdoutBuf = parts.pop() ?? "";
       for (const line of parts) {
-        if (line.trim()) lines.push(line);
+        if (!line.trim()) continue;
+        lines.push(line);
+        if (progress !== undefined) {
+          const retry = readClaudeApiRetryLine(line);
+          if (retry !== undefined) progress(apiRetryNotice(retry));
+        }
       }
     });
 
@@ -346,6 +357,7 @@ export function runClaudeCompletion(
   prompt: string,
   options: CompletionOptions,
   table: StructuredCallsTable = STRUCTURED_CALLS,
+  progress?: (line: string) => void,
 ): Effect.Effect<
   CompletionResult,
   AgentInvocationError | AgentSessionFailedError | RateLimitError | UsageLimitError | FsError
@@ -361,6 +373,8 @@ export function runClaudeCompletion(
           undefined,
           options.cwd,
           projectOnlyEnvironment(process.env),
+          undefined,
+          progress,
         ),
       catch: (err): AgentInvocationError =>
         new AgentInvocationError({
@@ -472,6 +486,7 @@ export function runClaudeAgent(
   options: AgentRunOptions,
   resumeSessionId?: string,
   table: StructuredCallsTable = STRUCTURED_CALLS,
+  progress?: (line: string) => void,
 ): Effect.Effect<
   AgentRunResult,
   | AgentInvocationError
@@ -501,6 +516,8 @@ export function runClaudeAgent(
           options.outputJsonlPath,
           options.cwd,
           projectOnlyEnvironment(process.env),
+          undefined,
+          progress,
         ),
       catch: (err): AgentInvocationError => {
         writeAgentErrorLog(options.phaseFolderPath, {
