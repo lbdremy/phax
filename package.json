@@ -46,7 +46,7 @@
     "check:full": "npm run typecheck && npm run test:unit && npm run test:integration && npm run test:type && npm run lint && npm run format:check && npm run audit:architecture && npm run knip && npm run gen:model-catalog -- --check",
     "test:e2e:real": "vitest run --config vitest.e2e.config.ts",
     "deno:smoke": "deno run --sloppy-imports --allow-read --allow-env --allow-sys --allow-run src/cli/main.ts --version",
-    "deno:check": "deno check src/cli/main.ts",
+    "deno:check": "deno check --sloppy-imports src/cli/main.ts",
     "deno:compile": "deno task compile",
     "deno:build-binaries": "deno run --allow-read --allow-write --allow-run --allow-env scripts/build-binaries.ts",
     "deno:smoke-binary": "sh scripts/smoke-binary.sh",
