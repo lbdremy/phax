@@ -164,10 +164,12 @@ export function makePhaxHomeFileSystemLayer(): Layer.Layer<FileSystem> {
 export function makeProviderBackendLayer(
   providerConfig: ProviderConfig,
   variables: ProviderVariablesValue,
+  progress?: (line: string) => void,
 ): Layer.Layer<Backend | ProviderStoreRoots> {
-  return makeNodeBackendLayer(providerConfig).pipe(
-    Layer.provideMerge(makeProviderStoreRootsLayer(variables)),
-  );
+  return makeNodeBackendLayer(
+    providerConfig,
+    progress === undefined ? undefined : { progress },
+  ).pipe(Layer.provideMerge(makeProviderStoreRootsLayer(variables)));
 }
 
 /** The layers a test of `phax run` or `phax resume` swaps for fakes; each defaults to the real
@@ -189,9 +191,10 @@ export function provideRunLayers<A, E>(
   providerConfig: ProviderConfig,
   variables: ProviderVariablesValue,
   swaps: RunLayerSwaps = {},
+  progress?: (line: string) => void,
 ): Effect.Effect<A, E, never> {
   const backendLayer: Layer.Layer<Backend> =
-    swaps.backendLayer ?? makeProviderBackendLayer(providerConfig, variables);
+    swaps.backendLayer ?? makeProviderBackendLayer(providerConfig, variables, progress);
   return effect.pipe(
     Effect.provide(backendLayer),
     Effect.provide(makeProviderStoreRootsLayer(variables)),

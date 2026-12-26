@@ -409,6 +409,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         DEFAULT_PROVIDER_CONFIG,
         call.providerVariables,
         deps,
+        (line) => Effect.runSync(call.progress(line)),
       ),
     );
     if (Result.isFailure(extracted)) {
@@ -590,6 +591,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         cleared.providerConfig,
         call.providerVariables,
         deps,
+        (line) => Effect.runSync(call.progress(line)),
       ),
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
 

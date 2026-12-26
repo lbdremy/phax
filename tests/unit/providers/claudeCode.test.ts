@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -819,5 +819,139 @@ describe("runClaudeAgent — the prompt and the structured value", () => {
     expect(result.structured).toEqual({
       value: { $schema: stampOf(extraction), kind: "complete" },
     });
+  });
+});
+
+describe("runClaudeAgent and runClaudeCompletion — the progress callback", () => {
+  let root: string;
+  let cli: FakeProviderCli;
+  const SESSION = "019a2f6e-0000-4000-8000-0000000000bb";
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "phax-claude-retry-")));
+    cli = makeFakeProviderCli(join(root, "cli"));
+    for (const [name, value] of Object.entries(cli.env)) vi.stubEnv(name, value);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const retry = (attempt: number, errorStatus: number | null, error: string) => ({
+    type: "system",
+    subtype: "api_retry",
+    attempt,
+    max_retries: 10,
+    retry_delay_ms: 500,
+    error_status: errorStatus,
+    error,
+    session_id: SESSION,
+  });
+  const init = { type: "system", subtype: "init", session_id: SESSION };
+  const success = {
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    result: "done",
+    session_id: SESSION,
+  };
+  const apiError = {
+    type: "assistant",
+    message: { model: "<synthetic>", role: "assistant", content: [{ type: "text", text: "x" }] },
+    error: "server_error",
+    is_api_error_message: true,
+    session_id: SESSION,
+  };
+  const failedResult = {
+    type: "result",
+    subtype: "success",
+    is_error: true,
+    terminal_reason: "api_error",
+    api_error_status: null,
+    result: "API Error: Can't reach the API server",
+    session_id: SESSION,
+  };
+
+  const options = (outputJsonlPath: string): AgentRunOptions => ({
+    ...baseOptions(securePolicy),
+    cwd: root,
+    readOnly: true,
+    outputJsonlPath,
+  });
+
+  it("calls it once per api_retry, in order, and leaves the stream file and the answer as without it", async () => {
+    cli.setScript({
+      sessionId: SESSION,
+      finalText: "done",
+      stream: [init, retry(1, null, "unknown"), retry(2, 529, "overloaded"), success],
+    });
+    const lines: string[] = [];
+    const withPath = join(root, "with.jsonl");
+    const withoutPath = join(root, "without.jsonl");
+
+    const withCallback = await Effect.runPromise(
+      runClaudeAgent("ask", options(withPath), undefined, STRUCTURED_CALLS, (line) =>
+        lines.push(line),
+      ),
+    );
+    const without = await Effect.runPromise(runClaudeAgent("ask", options(withoutPath)));
+
+    expect(lines).toEqual([
+      "provider unreachable, retrying (1/10)",
+      "provider overloaded, retrying (2/10)",
+    ]);
+    expect(readFileSync(withPath, "utf8")).toBe(readFileSync(withoutPath, "utf8"));
+    expect({ ...withCallback, outputPath: "" }).toEqual({ ...without, outputPath: "" });
+  });
+
+  it("calls it for a completion too, and for a resume", async () => {
+    cli.setScript({
+      sessionId: SESSION,
+      finalText: "done",
+      stream: [init, retry(3, 429, "rate_limit"), success],
+    });
+    const lines: string[] = [];
+    await Effect.runPromise(
+      runClaudeCompletion(
+        "ask",
+        { provider: "claude-code", model: "claude-sonnet-4-6", effort: "high", cwd: root },
+        STRUCTURED_CALLS,
+        (line) => lines.push(line),
+      ),
+    );
+    await Effect.runPromise(
+      runClaudeAgent("ask", options(join(root, "r.jsonl")), SESSION, STRUCTURED_CALLS, (line) =>
+        lines.push(line),
+      ),
+    );
+    expect(lines).toEqual([
+      "provider rate-limited, retrying (3/10)",
+      "provider rate-limited, retrying (3/10)",
+    ]);
+  });
+
+  it("fails a stream that ends on retries the same whether a callback is given or not", async () => {
+    cli.setScript({
+      sessionId: SESSION,
+      finalText: "",
+      exitCode: 1,
+      stream: [init, retry(1, null, "unknown"), retry(2, null, "unknown"), apiError, failedResult],
+    });
+    const lines: string[] = [];
+    const withCallback = await Effect.runPromise(
+      Effect.flip(
+        runClaudeAgent("ask", options(join(root, "a.jsonl")), undefined, STRUCTURED_CALLS, (line) =>
+          lines.push(line),
+        ),
+      ),
+    );
+    const without = await Effect.runPromise(
+      Effect.flip(runClaudeAgent("ask", options(join(root, "b.jsonl")))),
+    );
+
+    expect(lines).toHaveLength(2);
+    expect(withCallback.constructor).toBe(without.constructor);
+    expect(withCallback.message).toBe(without.message);
   });
 });

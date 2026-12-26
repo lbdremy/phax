@@ -85,6 +85,23 @@ const decodeClaudeRateLimitEvent = Schema.decodeUnknownResult(ClaudeRateLimitEve
   reportInput: true,
 });
 
+/**
+ * The `system`/`api_retry` event one stream line holds, or undefined when the line is not JSON,
+ * not an object, or not that event: read as the line arrives, to tell the person a retry is
+ * under way.
+ */
+export function readClaudeApiRetryLine(line: string): ClaudeApiRetryEvent | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line) as unknown;
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+  const decoded = decodeClaudeApiRetryEvent(parsed);
+  return Result.isSuccess(decoded) ? decoded.success : undefined;
+}
+
 /** The events of one Claude Code stream that decide how its session ended. */
 interface ClaudeOutcomeEvents {
   /** The last `result` event that decodes. */

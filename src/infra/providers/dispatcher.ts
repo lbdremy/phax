@@ -50,16 +50,22 @@ function afterArchivingPreviousFailure<A, E>(
  * `makeProviderStoreRootsLayer(variables)`, and the layer requires it.
  * `options.structuredCalls` says, per structured call, whether Claude Code is
  * handed the answer schema natively; it defaults to `STRUCTURED_CALLS`, and
- * tests inject a flipped table.
+ * tests inject a flipped table. `options.progress` receives one line per API retry of a Claude
+ * Code session or completion (the other providers never call it); it must not throw.
  */
 export function makeNodeBackendLayer(
   providerConfig: ProviderConfig,
-  options?: { readonly structuredCalls?: StructuredCallsTable },
+  options?: {
+    readonly structuredCalls?: StructuredCallsTable;
+    readonly progress?: (line: string) => void;
+  },
 ): Layer.Layer<Backend, never, ProviderStoreRoots> {
   const table = options?.structuredCalls ?? STRUCTURED_CALLS;
   return Layer.effect(
     Backend,
-    Effect.map(ProviderStoreRoots, (roots) => nodeBackend(providerConfig, roots, table)),
+    Effect.map(ProviderStoreRoots, (roots) =>
+      nodeBackend(providerConfig, roots, table, options?.progress),
+    ),
   );
 }
 
@@ -90,12 +96,13 @@ function nodeBackend(
   providerConfig: ProviderConfig,
   roots: ProviderStoreRootsValue,
   table: StructuredCallsTable,
+  progress: ((line: string) => void) | undefined,
 ): BackendOps {
   return {
     runAgent: (prompt, options) =>
       afterArchivingPreviousFailure(options, () => {
         if (options.provider === "claude-code") {
-          return runClaudeAgent(prompt, options, undefined, table);
+          return runClaudeAgent(prompt, options, undefined, table, progress);
         }
         if (options.provider === "mistral-vibe") {
           const entry = providerConfig.providers["mistral-vibe"];
@@ -142,7 +149,7 @@ function nodeBackend(
 
     complete: (prompt, options) => {
       if (options.provider === "claude-code") {
-        return runClaudeCompletion(prompt, options, table);
+        return runClaudeCompletion(prompt, options, table, progress);
       }
       if (options.provider === "codex-cli") {
         const entry = providerConfig.providers["codex-cli"];
@@ -170,7 +177,7 @@ function nodeBackend(
     resumeAgentSession: (sessionId, prompt, options) =>
       afterArchivingPreviousFailure(options, () => {
         if (options.provider === "claude-code") {
-          return runClaudeAgent(prompt, options, sessionId, table);
+          return runClaudeAgent(prompt, options, sessionId, table, progress);
         }
         if (options.provider === "mistral-vibe") {
           const entry = providerConfig.providers["mistral-vibe"];
