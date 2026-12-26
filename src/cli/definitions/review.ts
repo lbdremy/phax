@@ -796,6 +796,8 @@ function runInteractive(
     if (result.skill !== null) {
       yield* call.say(reviewSkillLine(result.skill));
       for (const line of reviewSkillWarnings(result.skill)) yield* call.say(line);
+    } else {
+      yield* call.say("review skill: the one this session started with");
     }
     yield* call.say(
       mode === "new"

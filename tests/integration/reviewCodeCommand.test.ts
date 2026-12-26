@@ -309,6 +309,8 @@ describe("runReviewCode", () => {
     expect(call[1]).not.toContain("--model");
     expect(call[1]).not.toContain("--effort");
     expect(logs.some((l) => l.toLowerCase().includes("resuming"))).toBe(true);
+    expect(logs).toContain("review skill: the one this session started with");
+    expect(logs.some((l) => l.includes("review skill: bundled"))).toBe(false);
   });
 
   it("resume with --model: spawned argv contains --resume plus --model", async () => {
