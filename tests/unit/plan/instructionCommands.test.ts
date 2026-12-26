@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { readInstructionCommandSpans } from "../../../src/domain/plan/instructionCommands.js";
+import {
+  namesKnownProgram,
+  readInstructionCommandSpans,
+} from "../../../src/domain/plan/instructionCommands.js";
 
 function phase(id: string, instructions: readonly string[] | null): string {
   return [
@@ -110,5 +113,17 @@ describe("readInstructionCommandSpans", () => {
     expect(readInstructionCommandSpans(plan)).toEqual([
       { phase: "phase-01", spans: ["git rm -r", "git mv a b"] },
     ]);
+  });
+});
+
+describe("namesKnownProgram", () => {
+  it.each([
+    ["git rm -r old/", [], true],
+    ["foo run x", ["foo run"], true],
+    ["phax plans lint", ["phax plans"], false],
+    ["your rights", [], false],
+    ["Git rm", [], false],
+  ] as const)("%s with %j is %s", (span, allowances, expected) => {
+    expect(namesKnownProgram(span, allowances)).toBe(expected);
   });
 });

@@ -101,6 +101,7 @@ describe("provider dispatcher", () => {
       baseOptions,
       undefined,
       STRUCTURED_CALLS,
+      undefined,
     );
     expect(codex.runCodexAgent).not.toHaveBeenCalled();
     expect(vibe.runVibeAgent).not.toHaveBeenCalled();
@@ -134,6 +135,7 @@ describe("provider dispatcher", () => {
       baseOptions,
       undefined,
       table,
+      undefined,
     );
     expect(claude.runClaudeAgent).toHaveBeenNthCalledWith(
       2,
@@ -141,11 +143,56 @@ describe("provider dispatcher", () => {
       baseOptions,
       "X1",
       table,
+      undefined,
     );
     expect(claude.runClaudeCompletion).toHaveBeenCalledWith(
       "test prompt",
       expect.anything(),
       table,
+      undefined,
+    );
+  });
+
+  it("hands the Claude adapter the progress callback, for a session, a resume and a completion", async () => {
+    const { claude } = await adapters();
+    const progress = vi.fn();
+    await Effect.flatMap(Backend, (backend) =>
+      Effect.all([
+        backend.runAgent("test prompt", baseOptions),
+        backend.resumeAgentSession(SESSION_X1, "test prompt", baseOptions),
+        backend.complete("test prompt", {
+          provider: "claude-code",
+          model: "claude-sonnet-4-6",
+          effort: "medium",
+          cwd: "/tmp",
+        }),
+      ]),
+    ).pipe(
+      Effect.provide(storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG, { progress })),
+      Effect.runPromise,
+    );
+
+    expect(claude.runClaudeAgent).toHaveBeenNthCalledWith(
+      1,
+      "test prompt",
+      baseOptions,
+      undefined,
+      STRUCTURED_CALLS,
+      progress,
+    );
+    expect(claude.runClaudeAgent).toHaveBeenNthCalledWith(
+      2,
+      "test prompt",
+      baseOptions,
+      "X1",
+      STRUCTURED_CALLS,
+      progress,
+    );
+    expect(claude.runClaudeCompletion).toHaveBeenCalledWith(
+      "test prompt",
+      expect.anything(),
+      STRUCTURED_CALLS,
+      progress,
     );
   });
 

@@ -451,8 +451,8 @@ describe("ac-e2e-pairs: the real e2e pairs carry their reason", () => {
     expect(source).toMatch(/Any ChatGPT account\s+\/\/\s+tier serves Luna/);
   });
 
-  it("the Vibe pair names Large 4 at low and says no Claude pair routes to it", () => {
-    expect(source).toContain('phaseModel: { model: "mistral-large-4-0", effort: "low" }');
+  it("the Vibe pair names Large 4 at medium and says no Claude pair routes to it", () => {
+    expect(source).toContain('phaseModel: { model: "mistral-large-4-0", effort: "medium" }');
     expect(source).toContain("no Claude pair routes to it");
   });
 });

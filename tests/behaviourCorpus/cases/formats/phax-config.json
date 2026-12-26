@@ -62841,6 +62841,34 @@
         "ok": false,
         "refusal": "do: is unexpected, expected: \"$schema\" | \"name\" | \"state\" | \"agent\" | \"commands\" | \"fileReconciliation\" | \"security\" | \"publish\" | \"brief\" | \"planAuditor\" | \"architecture\" | \"acceptance\" | \"review\" | \"authoring\" | \"beforeGate\" | \"gateProfiles\" | \"workspaces\" | \"records\" | \"assignments\" | \"code\" | \"protectedPaths\""
       }
+    },
+    {
+      "name": "refuses null in the optional key do.maxFiles",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
+        "name": "garden",
+        "beforeGate": [],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        },
+        "do": {
+          "maxFiles": null
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "do.maxFiles: Expected number, actual null"
+      }
     }
   ],
   "shapes": {

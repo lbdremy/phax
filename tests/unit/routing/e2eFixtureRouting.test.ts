@@ -58,9 +58,9 @@ describe("the real e2e suites' phase models", () => {
     expect(resolution.selected.thinking).toBe("medium");
   });
 
-  it("vibe runs mistral-large-4-0 at low, named directly", () => {
+  it("vibe runs mistral-large-4-0 at medium, named directly", () => {
     const vibe = E2E_PROVIDERS.find((p) => p.id === "mistral-vibe");
-    expect(vibe?.phaseModel).toEqual({ model: "mistral-large-4-0", effort: "low" });
+    expect(vibe?.phaseModel).toEqual({ model: "mistral-large-4-0", effort: "medium" });
     const routing = { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe"] as const };
     const resolution = resolvedModel(
       { model: vibe?.phaseModel.model ?? "", effort: decodeEffort(vibe?.phaseModel.effort) },
@@ -69,7 +69,7 @@ describe("the real e2e suites' phase models", () => {
       unfilteredRouting("catalog-preflight"),
     );
     expect(resolution.selected.concreteModel).toBe("mistral-large-4-0");
-    expect(resolution.selected.thinking).toBe("low");
+    expect(resolution.selected.thinking).toBe("medium");
     expect(resolution.relationship).toBe("exact");
   });
 });

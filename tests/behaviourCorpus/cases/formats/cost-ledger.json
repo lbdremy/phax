@@ -2802,6 +2802,69 @@
         "ok": false,
         "refusal": "entries.0.sessionId: is missing"
       }
+    },
+    {
+      "name": "refuses a costUsd of \"NaN\" in a number field",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/cost-ledger/0.29.0.json",
+        "entries": [
+          {
+            "role": "phase",
+            "phase": "phase-01",
+            "completeness": "complete",
+            "provider": "claude-code",
+            "sessionId": "00000000-0000-4000-8000-000000000001",
+            "models": {
+              "example-model": {
+                "inputTokens": 12,
+                "outputTokens": 340,
+                "cacheReadTokens": 5600,
+                "cacheWriteTokens": 780,
+                "costUsd": 0.125
+              }
+            },
+            "costUsd": "NaN",
+            "agentMs": 4200,
+            "endedAt": "2026-10-16T09:30:00Z",
+            "rateLimitSamples": [
+              {
+                "window": "five-hour",
+                "utilization": 12.5,
+                "resetsAt": "2026-10-16T12:00:00Z",
+                "runCostUsd": 0.1
+              }
+            ]
+          },
+          {
+            "role": "compliance",
+            "phase": null,
+            "completeness": "partial",
+            "provider": "claude-code",
+            "sessionId": "00000000-0000-4000-8000-000000000002",
+            "models": {},
+            "costUsd": 0,
+            "agentMs": 0,
+            "endedAt": "2026-10-16T09:45:00Z",
+            "rateLimitSamples": []
+          },
+          {
+            "role": "code-review",
+            "phase": null,
+            "completeness": "partial",
+            "provider": "claude-code",
+            "sessionId": "00000000-0000-4000-8000-000000000003",
+            "models": {},
+            "costUsd": 0,
+            "agentMs": 0,
+            "endedAt": "2026-10-16T09:50:00Z",
+            "rateLimitSamples": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "entries.0.costUsd: Expected number, actual \"NaN\""
+      }
     }
   ],
   "shapes": {
