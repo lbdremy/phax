@@ -241,9 +241,9 @@ export function commandFindings(
 
 /**
  * One `commands` warning per phase and span of its Detailed instructions that names a known
- * program (`namesKnownProgram`) and that no allowance covers (spec run-robustness §5.8): the Required commands, then `security.agentCommands`,
- * then the gate profile's commands, by `uncoveredInvocations`. A warning: the lint grants nothing
- * and never fails on it.
+ * program (`namesKnownProgram`) and that no allowance covers (spec run-robustness §5.8): the
+ * Required commands, then `security.agentCommands`, then the gate profile's commands, by
+ * `uncoveredInvocations`. A warning: the lint grants nothing and never fails on it.
  */
 export function instructionCommandFindings(input: {
   readonly spans: readonly PhaseCommandSpans[];

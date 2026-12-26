@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { Result } from "effect";
 import { describe, it, expect } from "vitest";
+import { stepCommandStrings } from "../../src/domain/gate/stepCommand.js";
+import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
 import {
   structureFindings,
   plannedPaths,
@@ -694,6 +698,22 @@ describe("instructionCommandFindings", () => {
     ]);
   });
 
+  // The allowances of phax's own phax.json, which the noisy plans were linted against.
+  const ownPath = new URL("../../phax.json", import.meta.url).pathname;
+  const ownRead = Result.getOrThrow(
+    readPhaxConfigFile(ownPath, JSON.parse(readFileSync(ownPath, "utf8"))),
+  );
+  if (ownRead.shape !== "current") throw new Error("phax.json is not in the current shape");
+  const ownConfig = ownRead.value;
+  const ownGateCommands = (ownConfig.gateProfiles["standard"]?.steps ?? []).flatMap((step) =>
+    stepCommandStrings(step.command),
+  );
+
+  it("reads its allowances from phax's own configuration", () => {
+    expect(ownConfig.security?.agentCommands).toContain("usage");
+    expect(ownGateCommands).toContain("pnpm test");
+  });
+
   it.each([
     "your rights",
     "bare = false",
@@ -705,9 +725,9 @@ describe("instructionCommandFindings", () => {
     expect(
       instructionCommandFindings({
         spans: [{ phase: "phase-01", spans: [span] }],
-        requiredCommands: ["pnpm exec tsx"],
-        configCommands: ["deno"],
-        gateCommands: ["pnpm test"],
+        requiredCommands: [],
+        configCommands: ownConfig.security?.agentCommands ?? [],
+        gateCommands: ownGateCommands,
       }),
     ).toEqual([]);
   });
