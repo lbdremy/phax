@@ -203,7 +203,7 @@ A probe for Mistral Vibe in secure mode.
 ## phase-01 — Probe {#phase-01-probe}
 
 **Recommended model:** mistral-large-4-0
-**Recommended effort:** low
+**Recommended effort:** medium
 
 ### Objective
 
@@ -668,7 +668,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
       const base: AgentRunOptions = {
         provider: "mistral-vibe",
         model: PHAX_VIBE_MODEL,
-        effort: "low",
+        effort: "medium",
         cwd,
         security,
         phaseFolderPath: phaseFolder,
@@ -864,7 +864,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
           {
             provider: "mistral-vibe",
             model: PHAX_VIBE_MODEL,
-            effort: "low",
+            effort: "medium",
             cwd,
             security,
             agentCommands: prefixes,
@@ -936,7 +936,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
           {
             provider: "mistral-vibe",
             model: PHAX_VIBE_MODEL,
-            effort: "low",
+            effort: "medium",
             cwd,
             security,
             agentCommands: prefixes,
@@ -1080,7 +1080,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
         options: {
           provider: "mistral-vibe",
           model: PHAX_VIBE_MODEL,
-          effort: "low",
+          effort: "medium",
           cwd,
           security,
           agentCommands: [],
