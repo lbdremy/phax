@@ -4,7 +4,8 @@
 // the command does not know is refused by `run` with today's sentence and exit 2, so the inputs
 // are strings; an install that fails part way is an error naming the lines already reached and
 // the files already installed.
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { Data, Effect } from "effect";
 import * as Schema from "effect/Schema";
@@ -38,7 +39,7 @@ export interface SkillsInstallRoots {
 
 /** The bundled `.claude/skills` tree shipped with this phax install. */
 export function defaultBundleRoot(): string {
-  return join(import.meta.dirname, "../../..", ".claude", "skills");
+  return join(dirname(fileURLToPath(import.meta.url)), "../../..", ".claude", "skills");
 }
 
 /** The real roots, read when the command runs. */

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -6,6 +6,7 @@ import {
   END_POLICY_MARKER,
   renderPhaseModelPolicy,
 } from "../../scripts/generate-model-catalog.js";
+import { defaultBundleRoot } from "../../src/cli/definitions/skills.js";
 import { readTestStrategyText } from "../../src/domain/plan/testLineGrammar.js";
 import { PHASE_MODEL_POLICY } from "../../src/domain/routing/phaseModelPolicy.js";
 
@@ -305,3 +306,9 @@ function sectionOf(content: string, heading: string): string {
   const next = rest.search(new RegExp(`\\n#{1,${level}} `));
   return next === -1 ? rest : rest.slice(0, next);
 }
+
+describe("defaultBundleRoot", () => {
+  it("names the bundled skills tree, which holds phax-review/SKILL.md", () => {
+    expect(existsSync(join(defaultBundleRoot(), "phax-review", "SKILL.md"))).toBe(true);
+  });
+});
