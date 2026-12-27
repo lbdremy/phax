@@ -1,0 +1,13 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612271356-init-gate-commands-plan.md",
+  "planFingerprint": "b686fbba26c48daae63ebb31a52463c09eff07082224651222c6622afe06b50a",
+  "approvedAt": "2026-12-27T15:32:26.647Z",
+  "baseline": "70aa739506b47eac1888d1032c9237311a739812",
+  "code": null,
+  "sourceSpec": null,
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}

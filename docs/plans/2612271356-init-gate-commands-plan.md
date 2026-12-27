@@ -1,6 +1,9 @@
 ---
-status: Draft
+status: Approved
 source-spec: null
+approved:
+  date: 2026-12-27
+  baseline: 70aa739
 ---
 # Init gate commands
 
