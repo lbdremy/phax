@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
+import { snapshotPath } from "../../../packages/schemas/build/snapshots.js";
 import {
   parseAuthoringRecordManifest,
   parseRevisionRecordManifest,
@@ -22,9 +25,17 @@ import {
   encodeRevisionRecordManifest,
   type WrittenRevisionRecordManifest,
 } from "../../../src/schemas/revisionRecord.js";
+import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
 import { defaultDoctrine } from "../../helpers/doctrineRecord.js";
 import { directRouting } from "../../helpers/routingRecord.js";
+
+const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
+
+// The package names the current shape `next` until the release cut renames its snapshot to the
+// release, then by that release: the label follows the snapshot on disk.
+const currentShape = (format: "authoring-record-manifest" | "revision-record-manifest"): string =>
+  existsSync(join(REPO_ROOT, snapshotPath(format, "next"))) ? "next" : CURRENT_STAMPS[format];
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
@@ -214,7 +225,7 @@ describe.each<FormatRow>([
 
   it("is read by the package at the current stamp with its doctrine", () => {
     const byPackage = readByPackage(file());
-    expect(byPackage?.shape).toBe("next");
+    expect(byPackage?.shape).toBe(currentShape(format));
     expect(byPackage?.latest).toEqual(written);
   });
 });
