@@ -346,12 +346,12 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       knows, `deno:check` passes, `phax run`, `resume` and `do` print a line while Claude Code
       retries, a resumed code review says it keeps its skill, the two missing tests, and the Vibe
       e2e at `medium`. The six phases passed with no stop. Left over:
-      - The CI step for `deno:check` is #359, because the workflow is a protected file.
+      - The CI step for `deno:check` landed in #359, because the workflow is a protected file.
       - The other commands that call Claude (authoring, reviews, `adjust-plan`) still print nothing
         while it retries.
       - The real Vibe suite passed 13 of 15 cases. One failure was the suite's own: `isolateGit` moves
-        `XDG_CONFIG_HOME`, so the session's `phax`, a mise shim, found no version. Its fix is a pull
-        request of its own. The other is in Small follow-ups.
+        `XDG_CONFIG_HOME`, so the session's `phax`, a mise shim, found no version. #360 gives the
+        session this checkout's phax. The other is in Small follow-ups.
 - [ ] **`customizable-authoring-skills`** — `docs/briefs/customizable-authoring-skills.md`: each
       skill splits into phax's contract and a doctrine that a project replaces. Moved up from Later
       on 2026-12-27 (operator), ahead of `brief-config-root`. Spec approved the same day.
@@ -777,8 +777,8 @@ desktop — none is promised by the announcement.
 - [ ] **A CLI process sometimes never exits on CI after it has answered.** Five CI attempts since
       2026-12-24, on a different command each time. The cause is a deadlock in Node's `process.exit()`
       (https://github.com/nodejs/node/issues/67596), fixed in 26.15.1: its script hung 31 times in
-      1,200 on 26.13.1 and never on 26.15.1. #362 updates Node; close this once it has merged and CI
-      has stayed clean. Left to decide: the npm launcher (`npm/bin/phax`) also ends with
+      1,200 on 26.13.1 and never on 26.15.1. #362 updated Node on 2026-12-27; close this once CI has
+      stayed clean for a week. Left to decide: the npm launcher (`npm/bin/phax`) also ends with
       `process.exit()`, on the user's own Node, so setting `process.exitCode` and letting it end by
       itself would spare a user on an older Node.
 - [ ] **Drop the parse5 override once unhead asks for a patched parse5.** #353 overrides parse5
