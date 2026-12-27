@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { LlmsTxtContext } from "@rspress/core";
 import { describe, expect, it } from "vitest";
+import { siteNavigation } from "../../../site/build/pageMap.js";
 import pageMap from "../../../site/pages.js";
 import { readmeDescription } from "../../../site/build/generate.js";
 import { renderLlmsTxt } from "../../../site/build/llms.js";
@@ -312,6 +313,16 @@ describe("the home page", () => {
   it("sends a newcomer to phax.run, and the open-graph alt text keeps the signature", () => {
     expect(home?.website.url).toBe("https://phax.run");
     expect(OG_IMAGE_ALT).toBe("phax — the golden path, just facts");
+  });
+
+  it("has a menu that opens the installation, the CLI reference and the security page", () => {
+    const { nav } = siteNavigation(pageMap, "0.52.0");
+    expect(nav.slice(0, 3).map((item) => [item.text, item.link])).toEqual([
+      ["Guide", "/guide/install"],
+      ["Reference", "/reference/cli"],
+      ["Security", "/security"],
+    ]);
+    expect(nav.at(-2)).toEqual({ text: "phax.run", link: "https://phax.run" });
   });
 
   it("lists every guide, reference and security page a build renders, once", () => {

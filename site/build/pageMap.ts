@@ -357,7 +357,8 @@ export function siteNavigation(map: PageMap, version: string): SiteNavigation {
 
   const nav: Array<NavLink> = [];
   const topics = topicGroups(map, version);
-  const inTopics = new Set(topics.flatMap((topic) => topic.items.map((item) => item.link)));
+  const topicRoutes = topics.flatMap((topic) => topic.items.map((item) => item.link));
+  const inTopics = new Set(topicRoutes);
   const groups: Array<SidebarGroup> = topics.map(({ text, items }) => ({ text, items }));
   for (const segment of segments) {
     const members = pages.filter((page) => groupSegment(page.route) === segment);
@@ -371,14 +372,19 @@ export function siteNavigation(map: PageMap, version: string): SiteNavigation {
     );
     if (loose.length > 0) groups.push({ text, items: loose.map(sidebarLink) });
     if (known?.nav !== true) continue;
-    const navTarget = members.find((page) => page.route !== "/") ?? first;
+    // The menu opens the page the sidebar lists first.
+    const link =
+      topicRoutes.find((route) => groupSegment(route) === segment) ??
+      members.find((page) => page.route !== "/")?.route ??
+      first.route;
     nav.push(
-      navTarget.route === `/${segment}`
-        ? { text, link: navTarget.route }
-        : { text, link: navTarget.route, activeMatch: `^/${segment}/` },
+      link === `/${segment}` ? { text, link } : { text, link, activeMatch: `^/${segment}/` },
     );
   }
 
+  const website = map.readme.filter(isReadmePage).find((page) => page.home !== undefined)?.home
+    ?.website.url;
+  if (website !== undefined) nav.push({ text: new URL(website).host, link: website });
   const release = releaseUrl(map, version);
   nav.push({ text: `v${version}`, link: release });
   return {
