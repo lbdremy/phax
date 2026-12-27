@@ -68,7 +68,7 @@ import type { Shell } from "../../ports/shell.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { AliasAnnotationId, reject, strip } from "../commandLibrary/contract/index.js";
-import { readBundledReviewSkillForRun } from "../commands/bundledReviewSkill.js";
+import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
 import { configErrorText } from "../commands/reportConfigError.js";
 import {
   buildSystemTelemetryLayer,
@@ -469,9 +469,9 @@ function runResumeCommand(
 
     const program = withRunLock(
       runKey(namespace, shortName),
-      Effect.flatMap(readBundledReviewSkillForRun(config, out), (bundledReviewSkill) =>
+      Effect.flatMap(readReviewInstructionsForRun(config, out), (reviewInstructions) =>
         executePlan({
-          bundledReviewSkill,
+          reviewInstructions,
           cleared,
           shortName,
           branch: plan.run.branch,

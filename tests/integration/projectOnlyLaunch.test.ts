@@ -48,7 +48,7 @@ import {
 import { silentOutput } from "../helpers/silentOutput.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 import { FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
-import { sentInstructions } from "../helpers/doctrineRecord.js";
+import { reviewInstructions, sentInstructions } from "../helpers/doctrineRecord.js";
 
 // The harness runs' phase model: no active Codex spoke anchors Opus 4.8, so the
 // harness (Codex enabled and first) keeps it on Claude Code.
@@ -229,7 +229,7 @@ async function driveCodeReview(): Promise<void> {
         resolutionOn("claude-opus-5-5"),
         { mode: "secure", config: authoringSecurity },
         {
-          bundledReviewSkill: "---\nname: phax-review\n---\n\n# Bundled doctrine\n",
+          reviewInstructions: reviewInstructions("# Bundled doctrine\n"),
           nowIso: "2026-10-27T12:00:00.000Z",
           output: { log() {}, warn() {}, error() {} },
           findingsAfter: 0,

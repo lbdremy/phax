@@ -1,3 +1,11 @@
+import {
+  PHAX_DECIDE_PLAN_SKILL,
+  PHAX_DECIDE_SPEC_SKILL,
+  PHAX_PLANNING_SKILL,
+  PHAX_REVIEW_SKILL,
+  PHAX_SPEC_SKILL,
+} from "../skills/catalog.js";
+
 // The five kinds of work a phax session does, and the two bundled skills each
 // reads: its contract (phax's rules, never editable) and its default doctrine
 // (phax's habits, which a project may replace). Pure data.
@@ -11,11 +19,11 @@ export type DoctrineKind = (typeof DOCTRINE_KINDS)[number];
 export const DOCTRINE_SKILLS: Readonly<
   Record<DoctrineKind, { readonly contract: string; readonly defaultDoctrine: string }>
 > = {
-  spec: { contract: "phax-spec", defaultDoctrine: "phax-spec-doctrine" },
-  plan: { contract: "phax-planning", defaultDoctrine: "phax-planning-doctrine" },
-  review: { contract: "phax-review", defaultDoctrine: "phax-review-doctrine" },
-  "decide-spec": { contract: "phax-decide-spec", defaultDoctrine: "phax-decide-spec-doctrine" },
-  "decide-plan": { contract: "phax-decide-plan", defaultDoctrine: "phax-decide-plan-doctrine" },
+  spec: { contract: PHAX_SPEC_SKILL, defaultDoctrine: "phax-spec-doctrine" },
+  plan: { contract: PHAX_PLANNING_SKILL, defaultDoctrine: "phax-planning-doctrine" },
+  review: { contract: PHAX_REVIEW_SKILL, defaultDoctrine: "phax-review-doctrine" },
+  "decide-spec": { contract: PHAX_DECIDE_SPEC_SKILL, defaultDoctrine: "phax-decide-spec-doctrine" },
+  "decide-plan": { contract: PHAX_DECIDE_PLAN_SKILL, defaultDoctrine: "phax-decide-plan-doctrine" },
 };
 
 /** Where a project keeps its own doctrine of `kind`, from the repository root. */

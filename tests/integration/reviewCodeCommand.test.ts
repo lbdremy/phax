@@ -236,12 +236,11 @@ describe("runReviewCode", () => {
     expect(call[1]).toContain("--effort");
     expect(call[1]).toContain("high");
     expect(logs.some((l) => l.toLowerCase().includes("starting"))).toBe(true);
-    // The worktree is no repository, so the base cannot be read: the bundled skill is followed,
-    // and the operator is told the base was unreadable rather than shown a project without one.
-    expect(logs).toContain("review skill: bundled");
-    expect(
-      logs.some((l) => l.startsWith("! could not read .claude/skills/phax-review/SKILL.md")),
-    ).toBe(true);
+    // The worktree is no repository, so the base cannot be read: the default doctrine is
+    // followed, and the operator is told the base was unreadable rather than shown a project
+    // without one.
+    expect(logs).toContain("review doctrine: default");
+    expect(logs.some((l) => l.startsWith("! could not read .phax/doctrine/review.md"))).toBe(true);
   });
 
   it("--model/--effort overrides: spawned argv uses overridden values", async () => {
@@ -309,8 +308,8 @@ describe("runReviewCode", () => {
     expect(call[1]).not.toContain("--model");
     expect(call[1]).not.toContain("--effort");
     expect(logs.some((l) => l.toLowerCase().includes("resuming"))).toBe(true);
-    expect(logs).toContain("review skill: the one this session started with");
-    expect(logs.some((l) => l.includes("review skill: bundled"))).toBe(false);
+    expect(logs).toContain("review doctrine: the one this session started with");
+    expect(logs.some((l) => l.includes("review doctrine: default"))).toBe(false);
   });
 
   it("resume with --model: spawned argv contains --resume plus --model", async () => {

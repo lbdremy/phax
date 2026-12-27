@@ -31,6 +31,7 @@ import { removeTempDir } from "../../helpers/tempGit.js";
 import { initTestRepo } from "../../helpers/testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 import { checkedHome } from "../../helpers/testHome.js";
+import { reviewInstructions } from "../../helpers/doctrineRecord.js";
 
 // A project for the acceptance tests of `phax finding list`: a git repository in a temporary
 // directory with its own identity, a phax.json with records in-repo (no push) and the code
@@ -350,7 +351,7 @@ export async function reviewOnce(
         home,
       }),
       {
-        bundledReviewSkill: "# phax review\n",
+        reviewInstructions: reviewInstructions("# phax review\n"),
         nowIso: "2026-11-01T11:00:00.000Z",
         output: { log() {}, warn() {}, error() {} },
       },

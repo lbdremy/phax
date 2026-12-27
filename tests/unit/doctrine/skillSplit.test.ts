@@ -75,6 +75,8 @@ interface KindSplit {
   readonly projectDoctrine: string;
   /** The work the pointer paragraph names: `writing a spec`, `writing a plan`. */
   readonly work: string;
+  /** Whether the contract states the security floor: every kind that settles an option does. */
+  readonly securityFloor: boolean;
   /** Binding rules the headless contract states, as phrases (whitespace flattened). */
   readonly rules: readonly string[];
   /** Fragments of the layout blocks: in the whole skill, never in the headless contract. */
@@ -86,6 +88,7 @@ const SPEC_SPLIT: KindSplit = {
   doctrineSkill: "phax-spec-doctrine",
   projectDoctrine: ".phax/doctrine/spec.md",
   work: "writing a spec",
+  securityFloor: true,
   rules: [
     // ac-spec-contract-rules: traceability.
     "Every §5 requirement is referenced by at least one acceptance criterion.",
@@ -131,6 +134,7 @@ const PLAN_SPLIT: KindSplit = {
   doctrineSkill: "phax-planning-doctrine",
   projectDoctrine: ".phax/doctrine/plan.md",
   work: "writing a plan",
+  securityFloor: true,
   rules: [
     // ac-contract-rules (§5.7): an acceptance test file is one of its phase's planned files.
     "**Each acceptance test file is one of its phase's planned files** to create or edit",
@@ -197,6 +201,59 @@ const PLAN_SPLIT: KindSplit = {
   ],
 };
 
+const REVIEW_SPLIT: KindSplit = {
+  contractSkill: "phax-review",
+  doctrineSkill: "phax-review-doctrine",
+  projectDoctrine: ".phax/doctrine/review.md",
+  work: "reviewing a run",
+  // A review settles no option: it has no question to keep open for a person.
+  securityFloor: false,
+  rules: [
+    // The finding's fields.
+    "One finding per cause; findings that share a cause are one finding.",
+    "- **where**: the file and line, or the surface",
+    "- **what is wrong, for whom**:",
+    "- **severity**: how much it matters",
+    "- **lens**: the part of the change it concerns",
+    "- **escape**: why the run's tests did not catch it",
+    "- **criterion**: the acceptance criterion it touches, when one does;",
+    "- **suggestion**: what would fix it.",
+    "The escape turns a finding into a test.",
+    "(`<guarantee> — <size> · <technique> · <oracle> · <loop>`)",
+    "A `weakened` finding names the fix attempt that weakened the test.",
+    // Each severity, lens and escape value with its meaning.
+    "The scale of `phax-decide-review`:",
+    "- `bug`: incorrect behaviour.",
+    "- `deviation`: a departure from the spec or the plan.",
+    "- `concern`: a risk, a missing test, a security point.",
+    "- `info`: style, preference.",
+    "- `surface`: what the change's user meets",
+    "- `acceptance`: the spec's acceptance criteria and the tests that assert them.",
+    "- `boundary`: where the change meets what it does not own",
+    "- `core`: invariants and state transitions",
+    "- `edge`: adapters and side effects",
+    "- `tests`: the tests themselves, as code that judges the change.",
+    "- `architecture`: the repository's architecture and its boundaries.",
+    "- `docs`: what the docs, the help text and the README claim, against the behaviour.",
+    "- `wrong-oracle`: a test compares with what its author believed. A frozen acceptance test whose oracle is wrong passes the whole run.",
+    "- `same-author`: an `in-phase` test is written by the agent that wrote the code, with the same misreading.",
+    "- `weakened`: under a failing gate, a fix attempt may delete an assertion, skip a test or widen a matcher.",
+    "- `fake-drift`: a small test runs against a fake; nothing binds the fake to the real adapter.",
+    "- `unexplored-input`: an example covers the points chosen; a property covers what its generator produces.",
+    "- `omission`: a test cannot fail on what nobody wrote.",
+    "- `untestable`: no assertion reaches it.",
+    // The doctrine in force is the one the run's base holds.
+    "phax reads the project doctrine as the run's base holds it, never as a phase of the run left it",
+  ],
+  layout: [
+    // What only an interactive review needs: the developer in the session.
+    "## With the developer",
+    /the developer takes part and owns every change/,
+    /apply one only when the developer confirms it/,
+    /Never edit a test to make the code\s+pass/,
+  ],
+};
+
 const has = (text: string, fragment: string | RegExp): boolean =>
   typeof fragment === "string" ? text.includes(fragment) : fragment.test(text);
 
@@ -210,10 +267,12 @@ function checkSplit(split: KindSplit): void {
     expect(missing).toEqual([]);
   });
 
-  it("states the security floor and its six losses in the headless contract", () => {
-    expect(flat(contract)).toContain(SECURITY_FLOOR_SENTENCE);
-    for (const loss of SECURITY_LOSSES) expect(contract).toContain(`- ${loss}`);
-  });
+  if (split.securityFloor) {
+    it("states the security floor and its six losses in the headless contract", () => {
+      expect(flat(contract)).toContain(SECURITY_FLOOR_SENTENCE);
+      for (const loss of SECURITY_LOSSES) expect(contract).toContain(`- ${loss}`);
+    });
+  }
 
   it("points an interactive agent to the doctrine in force, before its first section", () => {
     const pointer = `The project doctrine for ${split.work} is \`${split.projectDoctrine}\`: when that file exists, follow it; otherwise follow the \`${split.doctrineSkill}\` skill. Where either contradicts this contract, the contract applies.`;
@@ -285,6 +344,12 @@ describe("spec: phax-spec and phax-spec-doctrine", () => {
     );
     expect(named).toEqual([]);
   });
+});
+
+describe("review: phax-review and phax-review-doctrine", () => {
+  // The ids themselves are checked against the answer schema in
+  // tests/unit/review/codeReviewSkillIds.test.ts; here, each with its meaning.
+  checkSplit(REVIEW_SPLIT);
 });
 
 describe("plan: phax-planning and phax-planning-doctrine", () => {

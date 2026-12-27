@@ -426,7 +426,13 @@ export const ALLOWLIST: readonly AllowEntry[] = [
     id: "field-review-skill",
     reason: "test line fourth field",
     file: ".claude/skills/phax-review/SKILL.md",
-    lines: [/technique, oracle,/, /<oracle>/],
+    lines: [/<oracle>/],
+  },
+  {
+    id: "field-review-doctrine",
+    reason: "test line fourth field",
+    file: ".claude/skills/phax-review-doctrine/SKILL.md",
+    lines: [/technique, oracle,/],
   },
 
   {
@@ -472,6 +478,12 @@ export const ALLOWLIST: readonly AllowEntry[] = [
     id: "wrong-oracle-escape-review-skill",
     reason: "wrong-oracle escape",
     file: ".claude/skills/phax-review/SKILL.md",
+    lines: [/wrong-oracle/],
+  },
+  {
+    id: "wrong-oracle-escape-review-doctrine",
+    reason: "wrong-oracle escape",
+    file: ".claude/skills/phax-review-doctrine/SKILL.md",
     lines: [/wrong-oracle/],
   },
 

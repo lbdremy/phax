@@ -30,6 +30,17 @@ export interface BundledInstructions {
   readonly defaultDoctrine: { readonly name: string; readonly text: string };
 }
 
+/**
+ * What a code review reads from the bundle before its doctrine is resolved:
+ * the review contract for an interactive session (without its frontmatter,
+ * its layout kept) and for a headless one (`headlessContract`), and the
+ * default review doctrine skill, by name, with its text verbatim.
+ */
+export interface ReviewInstructions {
+  readonly contract: { readonly interactive: string; readonly headless: string };
+  readonly defaultDoctrine: { readonly name: string; readonly text: string };
+}
+
 /** What `sessionInstructions` places in a session's first message. */
 export interface SessionInstructionsInput {
   readonly contract: string;

@@ -67,7 +67,7 @@ import { removeTempDir } from "../helpers/tempGit.js";
 import { silentOutput } from "../helpers/silentOutput.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 import { ANSWER_FOLLOW, FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
-import { sentInstructions } from "../helpers/doctrineRecord.js";
+import { reviewInstructions, sentInstructions } from "../helpers/doctrineRecord.js";
 
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
@@ -603,7 +603,7 @@ async function driveCodeReview(provider: ProviderId, table?: StructuredCallsTabl
         resolutionOn(provider, provider === "codex-cli" ? "gpt-6-luna" : "claude-opus-5-5"),
         { mode: "secure", config: authoringSecurity },
         {
-          bundledReviewSkill: "---\nname: phax-review\n---\n\n# Bundled doctrine\n",
+          reviewInstructions: reviewInstructions("# Bundled doctrine\n"),
           nowIso: "2026-10-27T12:00:00.000Z",
           output: { log() {}, warn() {}, error() {} },
           findingsAfter: 0,

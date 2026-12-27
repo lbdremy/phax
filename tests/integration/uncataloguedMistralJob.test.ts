@@ -29,6 +29,7 @@ import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js"
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { testHome } from "../helpers/testHome.js";
+import { reviewInstructions } from "../helpers/doctrineRecord.js";
 
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
@@ -226,7 +227,7 @@ async function runWithCodeReview(
         home: testHome(config.stateRoot),
         runPath,
         runId,
-        bundledReviewSkill: "---\nname: phax-review\n---\n\n# Bundled doctrine\n",
+        reviewInstructions: reviewInstructions("# Bundled doctrine\n"),
       }).pipe(Effect.provide(layers)),
     ),
   );

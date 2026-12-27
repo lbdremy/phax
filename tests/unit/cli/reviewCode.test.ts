@@ -153,7 +153,12 @@ const accepted = (
       reviewPath: "/run/code-review.json",
       sessionPath: "/run/code-review-session.json",
       session: { provider, sessionId: "session-cr", worktreePath: "/wt/phase-02" },
-      skill: { source: "bundled", baseShort: "a1b2c3d", changedByRun: false, baseReadable: true },
+      doctrineFact: {
+        source: "default",
+        baseShort: "a1b2c3d",
+        changedByRun: false,
+        baseReadable: true,
+      },
     },
     record: { kind: "no-entry" },
     push: { kind: "no-record" },
@@ -190,7 +195,7 @@ describe("runReviewCode --headless", () => {
     expect(code).toBe(0);
     expect(errors).toEqual([]);
     expect(lines).toEqual([
-      "review skill: bundled",
+      "review doctrine: default",
       "Code review: 2 findings (1 bug, 1 concern)",
       "Findings: /run/code-review.json",
       `Fix them in the session: phax review-code ${SHORT_NAME}`,
@@ -217,7 +222,7 @@ describe("runReviewCode --headless", () => {
     await runReviewCode(SHORT_NAME, { headless: true }, out);
 
     expect(lines).toEqual([
-      "review skill: bundled",
+      "review doctrine: default",
       "Code review: 0 findings",
       "Findings: /run/code-review.json",
     ]);

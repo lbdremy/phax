@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Result } from "effect";
 import { describe, expect, it } from "vitest";
+import { headlessContract } from "../../../src/domain/doctrine/contract.js";
 import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
 import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
@@ -19,15 +23,57 @@ const baseAttentionPoints = [
   { path: "src/bar.ts", status: "added", phaseRef: "phase-02" },
 ];
 
+const contract = {
+  interactive:
+    "# Review contract\n\nInteractive rule.\n\n<!-- BEGIN layout -->\nWith the developer.\n<!-- END layout -->",
+  headless: "# Review contract\n\nInteractive rule.",
+};
+
+const defaultDoctrine = {
+  kind: "default" as const,
+  name: "phax-review-doctrine",
+  text: "---\nname: phax-review-doctrine\ndescription: How to review.\n---\n\n# phax review doctrine\n\nUse it before you read it.\n",
+};
+
 const baseInput = {
   worktreePath: "/home/user/.phax/worktrees/my-run/phase-03",
   attentionPoints: baseAttentionPoints,
   complianceMissing: false,
-  doctrine: {
-    source: "bundled" as const,
-    text: "---\nname: phax-review\ndescription: How to review.\n---\n\n# phax review — how to review a run\n\nUse it before you read it.\n",
-  },
+  instructions: { contract, doctrine: defaultDoctrine },
 };
+
+const projectDoctrine = {
+  kind: "project" as const,
+  path: ".phax/doctrine/review.md",
+  text: "# Our review rules\n\nRead the diff, then the tests.\n",
+};
+
+/** The real review contract and default doctrine, as a review reads them from the bundle. */
+const SKILLS_DIR = join(import.meta.dirname, "../../../.claude/skills");
+const realContractSkill = readFileSync(join(SKILLS_DIR, "phax-review", "SKILL.md"), "utf-8");
+const realDoctrineSkill = readFileSync(
+  join(SKILLS_DIR, "phax-review-doctrine", "SKILL.md"),
+  "utf-8",
+);
+const realContract = (() => {
+  const headless = headlessContract(realContractSkill);
+  if (Result.isFailure(headless)) throw new Error(headless.failure);
+  return {
+    interactive: realContractSkill.replace(/^---\n[\s\S]*?\n---\n/, "").trim(),
+    headless: headless.success,
+  };
+})();
+
+/** The text of each Markdown heading of `text` outside fenced blocks, without its `#`s. */
+function headingsOf(text: string): string[] {
+  const headings: string[] = [];
+  let fenced = false;
+  for (const line of text.split("\n")) {
+    if (line.trimStart().startsWith("```")) fenced = !fenced;
+    else if (!fenced && /^#{1,6} /.test(line)) headings.push(line.replace(/^#+ /, "").trim());
+  }
+  return headings;
+}
 
 describe("buildCodeReviewPrompt", () => {
   describe("without compliance block", () => {
@@ -140,36 +186,117 @@ describe("buildCodeReviewPrompt", () => {
   });
 });
 
-describe("buildCodeReviewPrompt doctrine", () => {
-  it("carries the review doctrine after the steps, named with its source", () => {
+describe("buildCodeReviewPrompt instructions", () => {
+  it("opens with the whole contract, the contract-wins line, then the doctrine named with its source", () => {
     const prompt = buildCodeReviewPrompt(baseInput);
-    const steps = prompt.indexOf("## How to proceed");
-    const doctrine = prompt.indexOf("## Review doctrine — `phax-review` (bundled)");
-    expect(steps).toBeGreaterThan(-1);
-    expect(doctrine).toBeGreaterThan(steps);
-    expect(prompt.slice(doctrine)).toContain("Use it before you read it.");
+    const order = [
+      "# Contract",
+      "# Review contract",
+      "With the developer.",
+      "Where the doctrine or the session doctrine file contradicts the contract, the contract applies.",
+      "# Doctrine — default (`phax-review-doctrine`)",
+      "Use it before you read it.",
+      "# Code review session",
+      "## How to proceed",
+    ].map((fragment) => prompt.indexOf(fragment));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    expect(prompt.startsWith("# Contract\n")).toBe(true);
   });
 
-  it("drops the skill's frontmatter", () => {
-    const prompt = buildCodeReviewPrompt(baseInput);
-    expect(prompt).not.toContain("name: phax-review");
-    expect(prompt).not.toContain("description: How to review.");
-    expect(prompt).toContain("# phax review — how to review a run");
+  it("sends the default doctrine verbatim", () => {
+    expect(buildCodeReviewPrompt(baseInput)).toContain(defaultDoctrine.text);
   });
 
-  it("names a project copy as the doctrine's source", () => {
+  it("names a project doctrine by its path", () => {
     const prompt = buildCodeReviewPrompt({
       ...baseInput,
-      doctrine: { source: "project", text: "# Our review rules\n" },
+      instructions: { contract, doctrine: projectDoctrine },
     });
-    expect(prompt).toContain("## Review doctrine — `phax-review` (project)");
-    expect(prompt).toContain("# Our review rules");
+    expect(prompt).toContain("# Doctrine — project (`.phax/doctrine/review.md`)");
+    expect(prompt).toContain(projectDoctrine.text);
+    expect(prompt).not.toContain("Use it before you read it.");
   });
 
-  it("asks for the surface pass first, then findings with their escape", () => {
+  it("asks for findings with their severity, lens, escape and suggestion", () => {
     const prompt = buildCodeReviewPrompt(baseInput);
-    expect(prompt).toContain("use the change before you read its code, then work outside-in");
-    expect(prompt).toContain("each with its severity, lens, escape and suggestion");
+    expect(prompt).toContain("Follow the contract and the doctrine above.");
+    expect(prompt).toContain("each finding with its severity, lens, escape and suggestion");
+  });
+});
+
+// ac-contract-neutral: for a project doctrine that has none of the default doctrine's headings,
+// no part of either prompt outside the doctrine names one of them, nor a step of its order.
+describe("the review prompts name no section of the default review doctrine", () => {
+  const headless = {
+    baseRef: "0123456789abcdef0123456789abcdef01234567",
+    runBranch: "phax/my-run",
+    gitCommands: ["git log", "git diff"],
+  };
+  const input = {
+    ...baseInput,
+    instructions: { contract: realContract, doctrine: projectDoctrine },
+  };
+  const named = [
+    ...headingsOf(realDoctrineSkill),
+    "Use it before you read it",
+    "outside-in",
+    "In the session",
+    "records explain",
+  ].map((name) => name.toLowerCase());
+
+  it("has a project doctrine that names none of them", () => {
+    const doctrine = projectDoctrine.text.toLowerCase();
+    expect(named.filter((name) => doctrine.includes(name))).toEqual([]);
+  });
+
+  for (const [mode, build] of [
+    ["interactive", () => buildCodeReviewPrompt(input)],
+    ["headless", () => buildHeadlessCodeReviewPrompt({ ...input, ...headless })],
+  ] as const) {
+    it(`leaves none of them in the ${mode} prompt outside the doctrine`, () => {
+      const prompt = build();
+      expect(prompt).toContain(projectDoctrine.text);
+      const outside = prompt.replace(projectDoctrine.text, "").toLowerCase();
+      expect(named.filter((name) => outside.includes(name))).toEqual([]);
+    });
+  }
+});
+
+// ac-no-layout: the headless review receives the contract less its layout.
+describe("the headless review prompt carries no layout block", () => {
+  const prompt = buildHeadlessCodeReviewPrompt({
+    ...baseInput,
+    instructions: { contract: realContract, doctrine: defaultDoctrine },
+    baseRef: null,
+    runBranch: "phax/my-run",
+    gitCommands: [],
+  });
+  const layoutBlocks = [
+    ...realContractSkill.matchAll(/<!-- BEGIN layout -->\n([\s\S]*?)\n<!-- END layout -->/g),
+  ].map((match) => match[1] ?? "");
+
+  it("drops every layout block of the review contract, markers included", () => {
+    expect(layoutBlocks.length).toBeGreaterThan(0);
+    expect(prompt).not.toContain("<!-- BEGIN layout -->");
+    expect(prompt).not.toContain("<!-- END layout -->");
+    for (const block of layoutBlocks) {
+      for (const line of block.split("\n").filter((l) => l.trim() !== "")) {
+        expect(prompt).not.toContain(line);
+      }
+    }
+  });
+
+  it("keeps the contract's rules", () => {
+    expect(prompt).toContain(realContract.headless);
+  });
+
+  it("keeps the layout in the interactive prompt", () => {
+    const interactive = buildCodeReviewPrompt({
+      ...baseInput,
+      instructions: { contract: realContract, doctrine: defaultDoctrine },
+    });
+    for (const block of layoutBlocks) expect(interactive).toContain(block);
   });
 });
 
@@ -253,9 +380,17 @@ describe("buildHeadlessCodeReviewPrompt", () => {
     expect(prompt).toContain("src/foo.ts");
     expect(prompt).toContain("watch the retry");
     expect(prompt).toContain("extra file");
-    expect(prompt).toContain("Review doctrine — `phax-review` (bundled)");
-    expect(prompt).toContain("Use it before you read it.");
-    expect(prompt).not.toContain("name: phax-review");
+    expect(prompt).toContain("# Doctrine — default (`phax-review-doctrine`)");
+    expect(prompt).toContain(defaultDoctrine.text);
+  });
+
+  it("opens with the headless contract, the contract-wins line and the doctrine", () => {
+    const prompt = buildHeadlessCodeReviewPrompt({ ...baseInput, ...headless });
+    expect(prompt.startsWith(`# Contract\n\n${contract.headless}\n`)).toBe(true);
+    expect(prompt).not.toContain("With the developer.");
+    expect(prompt.indexOf("# Doctrine — default")).toBeLessThan(
+      prompt.indexOf("# Headless code review"),
+    );
   });
 
   it("scopes no-fix and nobody-answers to this pass, and lets a resumed session fix", () => {
@@ -264,7 +399,7 @@ describe("buildHeadlessCodeReviewPrompt", () => {
       "In this pass you review a phax run's change alone: nobody answers you",
     );
     expect(prompt).toContain("A developer may later resume this session to ask you for fixes");
-    expect(prompt).toContain("In the session");
+    expect(prompt).toContain("Nobody answers you in this pass: ask no question.");
     expect(prompt).toContain("help text");
   });
 
@@ -272,7 +407,8 @@ describe("buildHeadlessCodeReviewPrompt", () => {
     const prompt = buildHeadlessCodeReviewPrompt({ ...baseInput, ...headless });
     expect(prompt).toContain("`git log`, `git diff`");
     expect(prompt).toContain(`git diff ${headless.baseRef}..HEAD`);
-    expect(prompt).toContain("`phax records explain --gates`");
+    expect(prompt).toContain("You cannot run the change in this pass");
+    expect(prompt).toContain("judge from the history in git alone");
   });
 
   it("says so when no base commit was noted", () => {
@@ -299,13 +435,13 @@ describe("buildHeadlessCodeReviewPrompt", () => {
     expect(prompt).not.toContain("review-compliance");
   });
 
-  it("marks a project copy of the doctrine as such", () => {
+  it("names a project doctrine by its path", () => {
     const prompt = buildHeadlessCodeReviewPrompt({
       ...baseInput,
-      doctrine: { source: "project", text: "# Our own review rules\n" },
+      instructions: { contract, doctrine: projectDoctrine },
       ...headless,
     });
-    expect(prompt).toContain("(project)");
-    expect(prompt).toContain("Our own review rules");
+    expect(prompt).toContain("# Doctrine — project (`.phax/doctrine/review.md`)");
+    expect(prompt).toContain(projectDoctrine.text);
   });
 });

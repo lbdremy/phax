@@ -16,6 +16,7 @@ import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { phaseStatus } from "../helpers/phaseStatusFixture.js";
+import { reviewInstructions } from "../helpers/doctrineRecord.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { BranchName } from "../../src/domain/branded.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
@@ -31,7 +32,7 @@ const sessionPath = `${runPath}/code-review-session.json`;
 const streamPath = `${runPath}/code-review.session.jsonl`;
 const retryStreamPath = `${runPath}/code-review-retry.session.jsonl`;
 const nowIso = "2026-10-27T12:00:00.000Z";
-const bundledReviewSkill = "---\nname: phax-review\n---\n\n# Bundled doctrine\n";
+const bundled = reviewInstructions("# Bundled doctrine\n");
 
 const info: RunReviewInfo = {
   namespace: "test-project",
@@ -151,7 +152,7 @@ function setup() {
   ) =>
     Effect.runPromise(
       reviewCodeHeadless(runInfo, config, resolutionOn(provider), security, {
-        bundledReviewSkill,
+        reviewInstructions: bundled,
         nowIso,
         output,
         findingsAfter: 0,
@@ -460,23 +461,20 @@ describe("reviewCodeHeadless", () => {
 
     const prompt = t.backend.impl.runCalls[0]?.prompt ?? "";
     expect(prompt).toContain("Bundled doctrine");
-    expect(prompt).toContain("(bundled)");
+    expect(prompt).toContain("# Doctrine — default (`phax-review-doctrine`)");
     expect(prompt).toContain("Your final message is your answer");
     expect(prompt).toContain("`git log`");
     expect(prompt).toContain("`wrong-oracle`");
     expect(prompt).toContain("`architecture`");
   });
 
-  it("prefers the project's copy of the phax-review skill at the run base", async () => {
+  it("prefers the project's review doctrine at the run base", async () => {
     const t = setup();
-    const skillPath = ".claude/skills/phax-review/SKILL.md";
+    const skillPath = ".phax/doctrine/review.md";
     const base = t.git.impl.addFakeCommit({ parent: null, paths: [skillPath] });
     const tree = t.git.impl.fakeCommits.get(base)?.tree ?? "";
     const oid = t.git.impl.fakeTrees.get(tree)?.[0]?.oid ?? "";
-    t.git.impl.fakeBlobs.set(
-      oid,
-      new TextEncoder().encode("---\nname: phax-review\n---\n\n# Project doctrine\n"),
-    );
+    t.git.impl.fakeBlobs.set(oid, new TextEncoder().encode("# Project doctrine\n"));
     t.git.impl.fakeRefs.set("refs/heads/feature/my-run", base);
     // A rewrite in the worktree is never read.
     t.fs.impl.setFile(`${worktreePath}/${skillPath}`, "# Rewritten in the worktree\n");
@@ -502,8 +500,9 @@ describe("reviewCodeHeadless", () => {
 
     const prompt = t.backend.impl.runCalls[0]?.prompt ?? "";
     expect(prompt).toContain("Project doctrine");
-    expect(prompt).toContain("(project)");
+    expect(prompt).toContain("# Doctrine — project (`.phax/doctrine/review.md`)");
     expect(prompt).not.toContain("Bundled doctrine");
+    expect(prompt).not.toContain("Rewritten in the worktree");
   });
 
   it("carries the files the reconciliation flagged and the compliance findings", async () => {
@@ -600,7 +599,7 @@ describe("reviewCodeAndRecord", () => {
           publishRemote: "origin",
           push: null,
         },
-        { bundledReviewSkill, nowIso, output: t.output },
+        { reviewInstructions: bundled, nowIso, output: t.output },
       ).pipe(Effect.provide(t.layer)),
     );
 
@@ -627,7 +626,7 @@ describe("reviewCodeAndRecord", () => {
           publishRemote: "origin",
           push: null,
         },
-        { bundledReviewSkill, nowIso, output: t.output },
+        { reviewInstructions: bundled, nowIso, output: t.output },
       ).pipe(Effect.provide(t.layer)),
     );
 
@@ -647,7 +646,7 @@ describe("reviewCodeAndRecord", () => {
         resolutionOn("claude-code"),
         security,
         { kind: "unresolved", reason: "no project" },
-        { bundledReviewSkill, nowIso, output: t.output },
+        { reviewInstructions: bundled, nowIso, output: t.output },
       ).pipe(Effect.provide(t.layer)),
     );
 

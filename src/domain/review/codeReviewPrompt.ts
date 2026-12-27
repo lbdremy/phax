@@ -6,14 +6,20 @@ import {
 } from "../../schemas/codeReview.js";
 import { CURRENT_STAMPS } from "../../schemas/release.js";
 import { schemaUrl } from "../../schemas/schemaUrl.js";
-import { PHAX_REVIEW_SKILL } from "../skills/catalog.js";
+import {
+  type DoctrineInForce,
+  type ReviewInstructions,
+  sessionInstructions,
+} from "../doctrine/instructions.js";
 
 export const CODE_REVIEW_PROMPT_FILENAME = "code-review-prompt.md";
 
-/** The review doctrine the session follows: the project's copy of the skill, or the bundled one. */
-export interface CodeReviewDoctrine {
-  readonly source: "bundled" | "project";
-  readonly text: string;
+/** What a review session reads first: the review contract and the doctrine in force. */
+interface CodeReviewInstructions {
+  /** The review contract, whole for an interactive session, without its layout for a headless one. */
+  readonly contract: ReviewInstructions["contract"];
+  /** The project review doctrine as the run base holds it, or the default review doctrine. */
+  readonly doctrine: DoctrineInForce;
 }
 
 export interface BuildCodeReviewPromptInput {
@@ -34,11 +40,16 @@ export interface BuildCodeReviewPromptInput {
     }>;
   };
   readonly complianceMissing: boolean;
-  readonly doctrine: CodeReviewDoctrine;
+  readonly instructions: CodeReviewInstructions;
 }
 
+/**
+ * The prompt of the interactive review: `sessionInstructions` first, with the
+ * whole review contract (its layout kept: a developer is in the session),
+ * then the run's worklist and how to proceed.
+ */
 export function buildCodeReviewPrompt(input: BuildCodeReviewPromptInput): string {
-  const { worktreePath, attentionPoints, compliance, complianceMissing, doctrine } = input;
+  const { worktreePath, attentionPoints, compliance, complianceMissing, instructions } = input;
 
   const attentionPointsSection = buildAttentionPointsSection(attentionPoints);
 
@@ -49,6 +60,13 @@ export function buildCodeReviewPrompt(input: BuildCodeReviewPromptInput): string
     : "";
 
   return [
+    sessionInstructions({
+      contract: instructions.contract.interactive,
+      doctrine: instructions.doctrine,
+    }),
+    "",
+    "---",
+    "",
     "# Code review session",
     "",
     "You are assisting a developer in an **interactive code review** of a phax run.",
@@ -69,12 +87,10 @@ export function buildCodeReviewPrompt(input: BuildCodeReviewPromptInput): string
     complianceSection,
     "## How to proceed",
     "",
-    "1. Follow the review doctrine below: use the change before you read its code, then work outside-in.",
-    "2. Report what you saw using it first, then your findings, most severe first, each with its severity, lens, escape and suggestion.",
+    "1. Follow the contract and the doctrine above.",
+    "2. Report each finding with its severity, lens, escape and suggestion.",
     "3. Apply fixes only when the developer confirms.",
     "4. The developer will take over the session — hand off cleanly when asked.",
-    "",
-    ...doctrineLines(doctrine),
   ]
     .filter((line) => line !== undefined)
     .join("\n");
@@ -91,13 +107,14 @@ export interface HeadlessCodeReviewPromptInput extends BuildCodeReviewPromptInpu
 }
 
 /**
- * The prompt of the headless review: the interactive prompt's worklist,
- * compliance findings and doctrine, read only, with the answer as the
- * session's final message. The restrictions are this pass's: a person may
- * resume the session afterwards and ask it for fixes.
+ * The prompt of the headless review: `sessionInstructions` first, with the
+ * review contract less its layout, then the interactive prompt's worklist and
+ * compliance findings, read only, with the answer as the session's final
+ * message. The restrictions are this pass's: a person may resume the session
+ * afterwards and ask it for fixes. Names no section or step of any doctrine.
  */
 export function buildHeadlessCodeReviewPrompt(input: HeadlessCodeReviewPromptInput): string {
-  const { worktreePath, attentionPoints, compliance, complianceMissing, doctrine } = input;
+  const { worktreePath, attentionPoints, compliance, complianceMissing, instructions } = input;
 
   const complianceSection =
     compliance && hasComplianceFindings(compliance)
@@ -107,6 +124,13 @@ export function buildHeadlessCodeReviewPrompt(input: HeadlessCodeReviewPromptInp
         : "";
 
   return [
+    sessionInstructions({
+      contract: instructions.contract.headless,
+      doctrine: instructions.doctrine,
+    }),
+    "",
+    "---",
+    "",
     "# Headless code review",
     "",
     "In this pass you review a phax run's change alone: nobody answers you, you apply no fix and you",
@@ -133,12 +157,10 @@ export function buildHeadlessCodeReviewPrompt(input: HeadlessCodeReviewPromptInp
     complianceSection,
     "## How to proceed",
     "",
-    "1. Follow the review doctrine below outside-in, but read its \"use it before you read it\" step as a read of the surface: the commands' help text, the README and docs, the spec's before and after examples, and the tests. You cannot run the change.",
-    "2. The doctrine's steps that need `phax records explain --gates` or the run folder's fix-attempt transcripts are not available in this pass: judge a `weakened` escape from the tests' history in git alone, and say so in the finding.",
-    '3. Ignore the doctrine\'s "In the session" section in this pass: nobody answers you.',
+    "1. Follow the contract and the doctrine above. You cannot run the change in this pass: where the doctrine asks you to use or run it, read its surface instead — the commands' help text, the README and docs, the spec's before and after examples, and the tests.",
+    "2. You reach only the worktree and its git history in this pass: where the doctrine asks for what the run recorded outside the repository, judge from the history in git alone, and say so in the finding.",
+    "3. Nobody answers you in this pass: ask no question.",
     "4. Write one finding per cause, most severe first.",
-    "",
-    ...doctrineLines(doctrine),
     "",
     "## Answer",
     "",
@@ -182,14 +204,6 @@ function buildAttentionPointsSection(
         .join("\n");
 }
 
-function doctrineLines(doctrine: CodeReviewDoctrine): string[] {
-  return [
-    `## Review doctrine — \`${PHAX_REVIEW_SKILL}\` (${doctrine.source})`,
-    "",
-    skillBody(doctrine.text),
-  ];
-}
-
 function buildComplianceSection(compliance: BuildCodeReviewPromptInput["compliance"] & {}): string {
   const lines: string[] = ["## Compliance findings (from review-compliance)", ""];
 
@@ -223,11 +237,6 @@ function buildComplianceSection(compliance: BuildCodeReviewPromptInput["complian
   }
 
   return lines.join("\n");
-}
-
-// A skill's text without its YAML frontmatter.
-function skillBody(text: string): string {
-  return text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
 }
 
 export function buildCodeReviewPositionalPrompt(promptFilePath: string): string {

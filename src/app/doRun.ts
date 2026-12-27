@@ -10,6 +10,7 @@
  */
 import { join } from "node:path";
 import { Data, Effect, type Layer, Result } from "effect";
+import type { ReviewInstructions } from "../domain/doctrine/instructions.js";
 import type { RunId, ShortName } from "../domain/branded.js";
 import type { LockConflictError, RegistryCorruptionError } from "../domain/errors.js";
 import { openRunsOf, overlappingRuns, overlapWarning } from "../domain/doTask/overlap.js";
@@ -46,8 +47,8 @@ interface DoRunContext {
   readonly home: UsableHome;
   /** Where the overlap warning and the run's warnings go; `log` says `Run: <qualified name>`. */
   readonly output: OutputPort;
-  /** The bundled phax-review SKILL.md, as `phax run` reads it. */
-  readonly bundledReviewSkill: string | undefined;
+  /** The review contract and the default review doctrine, as `phax run` reads them from the bundle. */
+  readonly reviewInstructions: ReviewInstructions | undefined;
   readonly phaxVersion: string;
   readonly verbose: boolean;
   /** The run's telemetry, once the run folder and the short name are known. */
@@ -267,7 +268,7 @@ export function doRun(
       ).pipe(
         Effect.flatMap(({ runPath, runId }) =>
           executePlan({
-            bundledReviewSkill: context.bundledReviewSkill,
+            reviewInstructions: context.reviewInstructions,
             cleared,
             shortName,
             branch: plan.run.branch,

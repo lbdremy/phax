@@ -246,7 +246,7 @@ describe("phax-planning-doctrine skill — the default planning doctrine", () =>
   });
 });
 
-describe("phax-review skill", () => {
+describe("phax-review skill (the review contract)", () => {
   const content = readSkill("phax-review/SKILL.md");
 
   it("has YAML frontmatter with name and description", () => {
@@ -254,6 +254,23 @@ describe("phax-review skill", () => {
     expect(content).toContain("name: phax-review");
     expect(content).toMatch(/description: .+/);
   });
+
+  it("gives every finding a severity, a lens and an escape", () => {
+    const finding = sectionOf(content, "## What a finding holds");
+    expect(finding).toContain("**severity**");
+    expect(finding).toContain("**lens**");
+    expect(finding).toContain("**escape**");
+    expect(finding).toContain("The escape turns a finding into a test.");
+  });
+
+  it("never edits a test to make the code pass, in an interactive review", () => {
+    const session = sectionOf(content, "## With the developer");
+    expect(session).toMatch(/Never edit a test to make the code\s+pass/);
+  });
+});
+
+describe("phax-review-doctrine skill (the default review doctrine)", () => {
+  const content = readSkill("phax-review-doctrine/SKILL.md");
 
   it("reviews outside-in, using the change before reading it", () => {
     const order = sectionOf(content, "## The order: outside-in");
@@ -275,19 +292,6 @@ describe("phax-review skill", () => {
     ]) {
       expect(blind).toContain(`| \`${id}\` |`);
     }
-  });
-
-  it("gives every finding a severity, a lens and an escape", () => {
-    const finding = sectionOf(content, "## Writing a finding");
-    expect(finding).toContain("**severity**");
-    expect(finding).toContain("**lens**");
-    expect(finding).toContain("**escape**");
-    expect(finding).toContain("The escape turns a finding into a test.");
-  });
-
-  it("never edits a test to make the code pass", () => {
-    const session = sectionOf(content, "## In the session");
-    expect(session).toContain("Never edit a test to make the code pass.");
   });
 });
 
@@ -332,8 +336,8 @@ describe("defaultBundleRoot", () => {
     expect(existsSync(join(defaultBundleRoot(), "phax-review", "SKILL.md"))).toBe(true);
   });
 
-  // A headless spec or plan session reads the contract and the default doctrine from the bundle.
-  it("holds each authoring contract and its default doctrine, all shipped in the package", () => {
+  // A spec, plan or review session reads the contract and the default doctrine from the bundle.
+  it("holds each authoring and review contract and its default doctrine, all shipped in the package", () => {
     const pkg = Schema.decodeUnknownSync(Schema.Struct({ files: Schema.Array(Schema.String) }))(
       JSON.parse(readFileSync(join(import.meta.dirname, "../../package.json"), "utf-8")),
     );
@@ -342,6 +346,8 @@ describe("defaultBundleRoot", () => {
       "phax-spec-doctrine",
       "phax-planning",
       "phax-planning-doctrine",
+      "phax-review",
+      "phax-review-doctrine",
     ]) {
       expect(existsSync(join(defaultBundleRoot(), skill, "SKILL.md"))).toBe(true);
       expect(pkg.files).toContain(`.claude/skills/${skill}`);
