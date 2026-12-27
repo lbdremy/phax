@@ -257,7 +257,7 @@ afterEach(() => {
 });
 
 describe("decide follows the decide doctrine of the project", { timeout: 120_000 }, () => {
-  it.fails("ac-non-regular: a project decide-spec doctrine that is a directory stops decide before any agent", () => {
+  it("ac-non-regular: a project decide-spec doctrine that is a directory stops decide before any agent", () => {
     writeConfig(false);
     seedSpec();
     // A directory holds a file, so that git commits it.
@@ -274,7 +274,7 @@ describe("decide follows the decide doctrine of the project", { timeout: 120_000
     expect(git("rev-parse", "HEAD")).toBe(head);
   });
 
-  it.fails("ac-principles-project: the citable ids are the project doctrine's, not the bundled ones", () => {
+  it("ac-principles-project: the citable ids are the project doctrine's, not the bundled ones", () => {
     writeConfig(false);
     seedPlan();
     put(".phax/doctrine/decide-plan.md", PLAN_DOCTRINE);
@@ -298,7 +298,7 @@ describe("decide follows the decide doctrine of the project", { timeout: 120_000
     expect(git("rev-parse", "HEAD").trim()).toBe(seeded);
   });
 
-  it.fails("ac-no-ids: a project doctrine without ids lets a verdict cite nothing and refuses one citing S1", () => {
+  it("ac-no-ids: a project doctrine without ids lets a verdict cite nothing and refuses one citing S1", () => {
     writeConfig(false);
     seedSpec();
     put(".phax/doctrine/decide-spec.md", SPEC_DOCTRINE_NO_IDS);
@@ -321,7 +321,7 @@ describe("decide follows the decide doctrine of the project", { timeout: 120_000
     expect(git("rev-parse", "HEAD").trim()).toBe(seeded);
   });
 
-  it.fails("ac-record-default: with no project doctrine the record names the default decide-spec doctrine and its sha256", () => {
+  it("ac-record-default: with no project doctrine the record names the default decide-spec doctrine and its sha256", () => {
     writeConfig(true);
     seedSpec();
     commitAll("spec to decide");

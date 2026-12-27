@@ -6,7 +6,13 @@ import type { ParsedHandQuestions } from "../domain/artifact/questions.js";
 import { type SidecarDocument, sidecarPathFor } from "../domain/artifact/sidecar.js";
 import type { ArtifactKind } from "../domain/artifact/status.js";
 import { answerJson } from "../domain/session/structuredAnswer.js";
-import type { Doctrine } from "../domain/decide/doctrine.js";
+import {
+  type DecideInstructions,
+  type SessionInstructionsInput,
+  sessionInstructions,
+} from "../domain/doctrine/instructions.js";
+import { DECIDE_KIND_FOR } from "../domain/doctrine/kinds.js";
+import { type SentInstructions, doctrineSourcesOf } from "../domain/doctrine/sources.js";
 import {
   decodeHandAnswer,
   firstHandAnswerViolation,
@@ -70,7 +76,7 @@ import { type ArtifactSnapshot, type Authored, readDraftArtifact } from "./headl
 import { seedPlanCache } from "./planCacheStore.js";
 import { pushRecordsBranch } from "./recordsSync.js";
 import { resolveArbiter } from "./resolveArbiter.js";
-import { resolveDoctrine } from "./resolveDoctrine.js";
+import { resolveSessionDoctrine } from "./resolveSessionDoctrine.js";
 import { refuseUnmigratedDocuments } from "./unmigratedDocuments.js";
 import {
   DECIDE_AFTER_FILENAME,
@@ -101,8 +107,12 @@ export interface DecideArtifactInput {
   /** `--model` and `--effort`, as given (undefined when absent). */
   readonly model: string | undefined;
   readonly effort: string | undefined;
-  /** The bundled `SKILL.md` of each kind's doctrine skill, verbatim. */
-  readonly bundledSkills: Readonly<Record<ArtifactKind, string>>;
+  /**
+   * What each kind's decide session reads from the bundle: its contract, whole
+   * and headless, and its default decide doctrine skill. The doctrine in force
+   * is resolved from them before any session.
+   */
+  readonly instructions: Readonly<Record<ArtifactKind, DecideInstructions>>;
   readonly security: ResolvedSecurityConfig;
   readonly repoRoot: string;
   readonly stateRoot: string;
@@ -181,6 +191,48 @@ export type { ArtifactSnapshot } from "./headlessWriter.js";
 /** A refusal of decide, whichever mode: the reason and the operator-facing message. */
 export function refused(reason: DecideRefusedError["reason"], message: string): DecideRefusedError {
   return new DecideRefusedError({ reason, message: `Decide refused: ${message}` });
+}
+
+/** What a decide session is sent first, the sources it names, and the ids a verdict may cite. */
+interface DecideSent extends SentInstructions {
+  readonly principleIds: ReadonlySet<string>;
+}
+
+/**
+ * The instructions a decide session of `kind` starts from, resolved before any
+ * session: the decide contract (`contract`: whole for an interactive session
+ * on a hand-authored artifact, headless otherwise), the contract-wins
+ * sentence, the project's `.phax/doctrine/decide-<kind>.md` when the working
+ * tree holds one or the default decide doctrine, then the `--doctrine` file.
+ * The record's sources and the citable ids come from the same text. Every
+ * refused doctrine is a decide refusal with reason `doctrine`.
+ */
+export function resolveDecideInstructions(input: {
+  readonly kind: ArtifactKind;
+  readonly instructions: DecideInstructions;
+  readonly contract: "interactive" | "headless";
+  readonly doctrinePath: string | null;
+}): Effect.Effect<DecideSent, DecideRefusedError, FileSystem> {
+  return Effect.gen(function* () {
+    const resolved = yield* resolveSessionDoctrine({
+      kind: DECIDE_KIND_FOR[input.kind],
+      defaultDoctrine: input.instructions.defaultDoctrine,
+      sessionFile: input.doctrinePath,
+      at: { kind: "working-tree" },
+    }).pipe(
+      Effect.catchTag("DoctrineRefusedError", (e) => Effect.fail(refused("doctrine", e.message))),
+    );
+    const sentInput: SessionInstructionsInput = {
+      contract: input.instructions.contract[input.contract],
+      doctrine: resolved.doctrine,
+      sessionFile: resolved.sessionFile,
+    };
+    return {
+      text: sessionInstructions(sentInput),
+      doctrine: doctrineSourcesOf(sentInput),
+      principleIds: resolved.principleIds,
+    };
+  });
 }
 
 // Preconditions (2)–(4): a Draft artifact whose sidecar is in sync, or whose
@@ -300,7 +352,8 @@ interface AcceptedAnswer {
 interface CheckContext {
   readonly snapshot: ArtifactSnapshot;
   readonly scope: DecideScope;
-  readonly doctrine: Doctrine;
+  /** The ids a verdict may cite: those of the doctrine text the session was sent. */
+  readonly principleIds: ReadonlySet<string>;
   readonly operator: { readonly name: string };
   readonly atIso: string;
 }
@@ -321,7 +374,7 @@ function checkHeadless(
   const documents = { before: original, after, scope: ctx.scope };
   const violation = firstRevisionViolation({
     ...documents,
-    principleIds: ctx.doctrine.principleIds,
+    principleIds: ctx.principleIds,
   });
   if (violation !== undefined) return Result.fail(violation);
   const rendered = renderRevisedArtifact(ctx.snapshot.md, after);
@@ -365,7 +418,7 @@ function checkHand(
     parsed,
     answer,
     scope: ctx.scope,
-    principleIds: ctx.doctrine.principleIds,
+    principleIds: ctx.principleIds,
     phaseIds: kind === "plan" ? planPhaseIds(md) : [],
   });
   if (violation !== undefined) return Result.fail(violation);
@@ -578,11 +631,15 @@ export function decideArtifact(
     }
     const model = resolveDecideModel(input.model, input.effort);
     if (Result.isFailure(model)) return yield* refused("model", model.failure);
-    const doctrine = yield* resolveDoctrine({
+    // The interactive session on a hand-authored artifact keeps the contract's
+    // Markdown layout: the operator's agent reads the §9 format there.
+    const sent = yield* resolveDecideInstructions({
       kind,
-      bundledSkillText: input.bundledSkills[kind],
+      instructions: input.instructions[kind],
+      contract: snapshot.authored.variant === "hand" ? "interactive" : "headless",
       doctrinePath: input.doctrinePath,
     });
+    const { principleIds } = sent;
     const arbiter = yield* resolveArbiter("operator", input.repoRoot).pipe(
       Effect.catchTag("ArtifactArbiterRefusedError", (e) =>
         Effect.fail(refused("operator", e.message)),
@@ -602,7 +659,8 @@ export function decideArtifact(
     const prompt = buildDecidePrompt({
       kind,
       artifactPath: path,
-      doctrine,
+      instructions: sent.text,
+      principleIds,
       scope,
       authoring:
         snapshot.authored.variant === "headless"
@@ -656,7 +714,7 @@ export function decideArtifact(
     const observed: ObservedDecide = { retried: false, sessionIds: [], accepted: null };
     const ended = yield* Effect.result(
       concludeSession(input, {
-        ctx: { snapshot, scope, doctrine, operator, atIso: input.nowIso },
+        ctx: { snapshot, scope, principleIds, operator, atIso: input.nowIso },
         session,
         folder,
         decisionId,
@@ -682,7 +740,7 @@ export function decideArtifact(
       artifact: path,
       artifactKind: kind,
       session: sessionKind,
-      doctrine: doctrine.sources,
+      doctrine: sent.doctrine,
       questions: scope.presented,
       arbitrated: accepted?.decided.length ?? 0,
       departed: accepted?.decided.filter((d) => d.departs).length ?? 0,

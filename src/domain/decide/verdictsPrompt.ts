@@ -2,7 +2,6 @@ import { answerJsonSchema } from "../../schemas/answerSchemas.js";
 import { OTHER_OPTION_ID, type OpenQuestion } from "../../schemas/questions.js";
 import { type SidecarDocument, serializeSidecar } from "../artifact/sidecar.js";
 import type { ArtifactKind } from "../artifact/status.js";
-import type { Doctrine } from "./doctrine.js";
 import { type DecideQuestions, questionsOf } from "./revision.js";
 import type { BoundVerdict, BoundVerdicts } from "./verdicts.js";
 
@@ -25,7 +24,14 @@ export interface VerdictsPromptInput {
   readonly kind: ArtifactKind;
   /** The artifact's repo-relative path. */
   readonly artifactPath: string;
-  readonly doctrine: Doctrine;
+  /**
+   * What the session reads first: `sessionInstructions` (the headless decide
+   * contract, the contract-wins sentence, the doctrine in force and any
+   * `--doctrine` file).
+   */
+  readonly instructions: string;
+  /** The ids a verdict may cite: those the doctrine text in `instructions` defines. */
+  readonly principleIds: ReadonlySet<string>;
   /** The verdicts, in document order, and the open questions the file leaves out. */
   readonly bound: BoundVerdicts;
   readonly authoring: VerdictsAuthoring;
@@ -124,20 +130,20 @@ function renderHandVerdict(verdict: BoundVerdict): string[] {
 
 /**
  * The prompt a verdicts-mode writer session starts from, in a fixed order:
- * the role (transcribe verdicts a person has made; decide nothing, write no
+ * the instructions (`sessionInstructions`); the role (transcribe verdicts a person has made; decide nothing, write no
  * file, run no command that changes the repository); the given verdicts in
  * document order, each with its options, its recommendation and rationale,
  * the option chosen, whether it follows or departs, and the note; what to
  * write for each; the body revisions a departing verdict implies, and those
  * a restoring one undoes; the
  * questions left as they were; what phax sets itself; the final-message
- * contract; then the doctrine text, the artifact and the JSON Schema of the
- * answer. It has no framing questions.
+ * contract, naming the citable ids or `none`; then the artifact and the JSON
+ * Schema of the answer. It has no framing questions.
  */
 export function buildVerdictsPrompt(input: VerdictsPromptInput): string {
-  const { kind, artifactPath, doctrine, bound, authoring, schemaUrl } = input;
+  const { kind, artifactPath, bound, authoring, schemaUrl } = input;
   const ids = bound.verdicts.map((v) => v.question);
-  const principleIds = [...doctrine.principleIds];
+  const principleIds = [...input.principleIds];
   const hand = authoring.variant === "hand";
   const questions = authoring.variant === "headless" ? questionsOf(authoring.document) : null;
 
@@ -180,6 +186,10 @@ export function buildVerdictsPrompt(input: VerdictsPromptInput): string {
       ];
 
   const sections: string[] = [
+    input.instructions.trimEnd(),
+    "",
+    "---",
+    "",
     `# phax artifact decide --verdicts — ${kind} \`${artifactPath}\``,
     "",
     "You transcribe verdicts a person has already made. The person decided; you decide nothing, and you never second-guess a choice.",
@@ -200,7 +210,7 @@ export function buildVerdictsPrompt(input: VerdictsPromptInput): string {
     "- chosen: the option the person chose, exactly;",
     "- abandoned: every other listed option;",
     "- advocate: the strongest case for an abandoned option;",
-    `- principles: the doctrine principle ids the verdict rests on, only ids the doctrine below defines (${principleIds.length === 0 ? "none" : principleIds.join(", ")});`,
+    `- principles: the doctrine principle ids the verdict rests on, only ids the doctrine above defines (${principleIds.length === 0 ? "none" : principleIds.join(", ")});`,
     "- reversibility: cheap, costly or irreversible — the cost of undoing the verdict;",
     ...(kind === "plan" ? ["- phase: the id of the plan phase the verdict bears on;"] : []),
     "- revised: the body sections the verdict changed — `[]` for a verdict that follows the recommendation, unless it restores it as its line above says.",
@@ -222,10 +232,6 @@ export function buildVerdictsPrompt(input: VerdictsPromptInput): string {
     "## 6. Your answer",
     "",
     ...finalMessage,
-    "",
-    "## Doctrine",
-    "",
-    doctrine.text.trimEnd(),
     "",
     ...artifactSection,
     "",

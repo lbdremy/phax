@@ -2,7 +2,6 @@ import { answerJsonSchema } from "../../schemas/answerSchemas.js";
 import type { OpenQuestion } from "../../schemas/questions.js";
 import { type SidecarDocument, serializeSidecar } from "../artifact/sidecar.js";
 import type { ArtifactKind } from "../artifact/status.js";
-import type { Doctrine } from "./doctrine.js";
 import { type DecideQuestions, type DecideScope, questionsOf } from "./revision.js";
 
 // The texts of a decide session: the interactive prompt the operator's session
@@ -41,7 +40,14 @@ export interface DecidePromptInput {
   readonly kind: ArtifactKind;
   /** The artifact's repo-relative path. */
   readonly artifactPath: string;
-  readonly doctrine: Doctrine;
+  /**
+   * What the session reads first: `sessionInstructions` (the decide contract,
+   * whole for a hand-authored artifact and headless otherwise, the
+   * contract-wins sentence, the doctrine in force and any `--doctrine` file).
+   */
+  readonly instructions: string;
+  /** The ids a verdict may cite: those the doctrine text in `instructions` defines. */
+  readonly principleIds: ReadonlySet<string>;
   readonly scope: DecideScope;
   readonly authoring: DecideAuthoring;
 }
@@ -115,18 +121,19 @@ function presentedSection(input: DecidePromptInput, questions: DecideQuestions):
 
 /**
  * The prompt an interactive decide session starts from, in a fixed order: the
- * role (facilitate; the operator decides; never change the repository); the
- * framing questions `F1`–`F5`; the questions in `scope.presented` order, an
- * arbitrated one with its current verdict; what to gather for each verdict;
+ * instructions (`sessionInstructions`); the role (facilitate; the operator
+ * decides; never change the repository); the framing questions `F1`–`F5`; the
+ * questions in `scope.presented` order, an arbitrated one with its current
+ * verdict; what to gather for each verdict, naming the citable ids or `none`;
  * the body revisions a departing verdict implies; how the session ends; then
- * the doctrine text, the artifact (a headless one's sidecar JSON, a
- * hand-authored one's Markdown) and the JSON Schema of the answer (the
- * document format, or the hand decision answer).
+ * the artifact (a headless one's sidecar JSON, a hand-authored one's Markdown)
+ * and the JSON Schema of the answer (the document format, or the hand
+ * decision answer).
  */
 export function buildDecidePrompt(input: DecidePromptInput): string {
-  const { kind, artifactPath, doctrine, scope, authoring } = input;
+  const { kind, artifactPath, scope, authoring } = input;
   const ids = scope.presented.join(", ");
-  const principleIds = [...doctrine.principleIds];
+  const principleIds = [...input.principleIds];
   const artifactSection =
     authoring.variant === "headless"
       ? [
@@ -150,6 +157,10 @@ export function buildDecidePrompt(input: DecidePromptInput): string {
       ? `## Revised ${kind} document JSON Schema`
       : "## Hand decision answer JSON Schema";
   const sections: string[] = [
+    input.instructions.trimEnd(),
+    "",
+    "---",
+    "",
     `# phax artifact decide — ${kind} \`${artifactPath}\``,
     "",
     "You facilitate this session, and the operator decides. Propose, argue and ask; never decide in the operator's place.",
@@ -176,7 +187,7 @@ export function buildDecidePrompt(input: DecidePromptInput): string {
     "- chosen: the id of the option chosen;",
     "- why: the reason, in the operator's terms;",
     "- advocate: the strongest case for an abandoned option;",
-    `- principles: the doctrine principle ids the verdict rests on, only ids the doctrine below defines (${principleIds.length === 0 ? "none" : principleIds.join(", ")});`,
+    `- principles: the doctrine principle ids the verdict rests on, only ids the doctrine above defines (${principleIds.length === 0 ? "none" : principleIds.join(", ")});`,
     "- reversibility: cheap, costly or irreversible — the cost of undoing the verdict;",
     ...(kind === "plan" ? ["- phase: the id of the plan phase the verdict bears on;"] : []),
     "- revised: the body sections the verdict changed, or none.",
@@ -188,10 +199,6 @@ export function buildDecidePrompt(input: DecidePromptInput): string {
     "## 5. Ending the session",
     "",
     "When the operator is done, tell them to exit the session. phax then resumes it and asks for the revised document; do not return it before.",
-    "",
-    "## Doctrine",
-    "",
-    doctrine.text.trimEnd(),
     "",
     ...artifactSection,
     "",

@@ -1,5 +1,12 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Effect, Result, Layer } from "effect";
@@ -18,6 +25,7 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { answerJsonSchema } from "../../src/schemas/answerSchemas.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
+import { MADE_UP_CONTRACT, decideInstructions } from "../helpers/decideVerdictsHarness.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
@@ -212,7 +220,7 @@ function harness(answers: readonly string[]) {
           doctrinePath: null,
           model: undefined,
           effort: undefined,
-          bundledSkills: { spec: SKILL, plan: PLAN_SKILL },
+          instructions: decideInstructions(SKILL, PLAN_SKILL),
           security: SECURITY,
           repoRoot: repoDir,
           stateRoot,
@@ -318,6 +326,11 @@ describe("decide — a hand-authored artifact decided in place", { timeout: 30_0
       call: "decide-handback",
       schema: answerJsonSchema("spec-hand-decision-answer"),
     });
+    // A hand-authored spec: the session reads the whole contract, its §9 layout included.
+    const [folder] = readdirSync(join(stateRoot, "decide"));
+    if (folder === undefined) throw new Error("no decision folder");
+    const prompt = readFileSync(join(stateRoot, "decide", folder, "01", "prompt.md"), "utf8");
+    expect(prompt.startsWith(`# Contract\n\n${MADE_UP_CONTRACT.interactive}\n`)).toBe(true);
   });
 
   it("refuses a spec whose questions use bold headings, naming the line, with no session", async () => {

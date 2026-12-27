@@ -2,7 +2,6 @@ import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { decideCommitMessage } from "../../../src/app/decideArtifact.js";
 import type { SidecarDocument } from "../../../src/domain/artifact/sidecar.js";
-import { type Doctrine, assembleDoctrine } from "../../../src/domain/decide/doctrine.js";
 import { resolveDecideModel } from "../../../src/domain/decide/model.js";
 import {
   buildDecidePrompt,
@@ -10,6 +9,8 @@ import {
   buildHandbackPrompt,
 } from "../../../src/domain/decide/prompt.js";
 import type { DecideScope } from "../../../src/domain/decide/revision.js";
+import { sessionInstructions } from "../../../src/domain/doctrine/instructions.js";
+import { decidePrincipleIds } from "../../../src/domain/doctrine/principles.js";
 import type { OpenQuestion } from "../../../src/schemas/questions.js";
 import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
@@ -107,17 +108,27 @@ const SIDECAR: SidecarDocument = { kind: "spec", document: DOCUMENT };
 
 const ARTIFACT_PATH = "docs/specs/2609281200-log-rotation.md";
 
-function doctrine(): Doctrine {
-  const assembled = assembleDoctrine({
-    skill: {
-      name: "phax-decide-spec",
-      source: "bundled",
-      text: "# Spec doctrine\n\n- `S1` **Adopt the recommendation.**\n- `S2` **Argue the other side.**\n",
-    },
-    file: { path: "docs/doctrine.md", text: "- `X1` Prefer the cheaper option.\n" },
-  });
-  if (Result.isFailure(assembled)) throw new Error(assembled.failure);
-  return assembled.success;
+/** What the session is sent first and the ids it may cite: a made-up contract and doctrine. */
+function instructed(): {
+  readonly instructions: string;
+  readonly principleIds: ReadonlySet<string>;
+} {
+  const doctrine = {
+    kind: "default",
+    name: "phax-decide-spec-doctrine",
+    text: "# Spec doctrine\n\n- `S1` **Adopt the recommendation.**\n- `S2` **Argue the other side.**\n",
+  } as const;
+  const sessionFile = { path: "docs/doctrine.md", text: "- `X1` Prefer the cheaper option.\n" };
+  const ids = decidePrincipleIds({ doctrine, sessionFile });
+  if (Result.isFailure(ids)) throw new Error(ids.failure);
+  return {
+    instructions: sessionInstructions({
+      contract: "# Made-up decide contract\n\nA verdict cites loaded ids.",
+      doctrine,
+      sessionFile,
+    }),
+    principleIds: ids.success,
+  };
 }
 
 // A hand-authored spec: no sidecar, its questions in its §9 sections.
@@ -144,7 +155,7 @@ const headlessPrompt = (scope: DecideScope): string =>
       buildDecidePrompt({
         kind: "spec",
         artifactPath: ARTIFACT_PATH,
-        doctrine: doctrine(),
+        ...instructed(),
         scope,
         authoring: { variant: "headless", document: SIDECAR },
       }),
@@ -156,7 +167,7 @@ const handPrompt = (scope: DecideScope): string =>
     buildDecidePrompt({
       kind: "spec",
       artifactPath: ARTIFACT_PATH,
-      doctrine: doctrine(),
+      ...instructed(),
       scope,
       authoring: { variant: "hand", markdown: HAND_SPEC },
     }),
@@ -166,396 +177,440 @@ describe("interactive decide, as shipped", () => {
   it("prompts for a headless spec", () => {
     expect(headlessPrompt({ presented: ["Q-new", "Q-old"], reArbitrated: null }))
       .toMatchInlineSnapshot(`
-      "# phax artifact decide — spec \`docs/specs/2609281200-log-rotation.md\`
+        "# Contract
 
-      You facilitate this session, and the operator decides. Propose, argue and ask; never decide in the operator's place.
+        # Made-up decide contract
 
-      Never write a file, and never run a command that changes the repository. phax writes and commits the artifact itself, once the operator accepts the body diff.
+        A verdict cites loaded ids.
 
-      ## 1. Framing first
+        Where the doctrine or the session doctrine file contradicts the contract, the contract applies.
 
-      Before any question, raise these framing questions with the operator, one at a time, and let the operator correct the framing. Carry every correction into the questions that follow.
+        # Doctrine — default (\`phax-decide-spec-doctrine\`)
 
-      - F1: who consumes this, and what exactly does it read?
-      - F2: what persists, and how is it read in a year?
-      - F3: how is a thing identified without its location?
-      - F4: what can be removed?
-      - F5: does the cited doctrine still say what the operator intends?
+        # Spec doctrine
 
-      ## 2. The questions
+        - \`S1\` **Adopt the recommendation.**
+        - \`S2\` **Argue the other side.**
 
-      Then present each question below, in this order: Q-new, Q-old. Give its options, what each abandons, and the recommendation; argue the strongest case for an abandoned option before the operator chooses. A question the operator does not decide stays as it is.
 
-      ### Q-new — Where do the Q-new logs go?
+        ## Session doctrine (docs/doctrine.md)
 
-      - Q-new-keep — Keep them — abandons: disk space
-      - Q-new-drop — Drop them — abandons: the history
+        - \`X1\` Prefer the cheaper option.
 
-      Recommendation: Q-new-keep — history is cheap
+        ---
 
-      ### Q-old — Where do the Q-old logs go?
+        # phax artifact decide — spec \`docs/specs/2609281200-log-rotation.md\`
 
-      - Q-old-keep — Keep them — abandons: disk space
-      - Q-old-drop — Drop them — abandons: the history
+        You facilitate this session, and the operator decides. Propose, argue and ask; never decide in the operator's place.
 
-      Recommendation: Q-old-keep — history is cheap
+        Never write a file, and never run a command that changes the repository. phax writes and commits the artifact itself, once the operator accepts the body diff.
 
-      ## 3. Each verdict
+        ## 1. Framing first
 
-      For each verdict the operator gives, gather:
+        Before any question, raise these framing questions with the operator, one at a time, and let the operator correct the framing. Carry every correction into the questions that follow.
 
-      - chosen: the id of the option chosen;
-      - why: the reason, in the operator's terms;
-      - advocate: the strongest case for an abandoned option;
-      - principles: the doctrine principle ids the verdict rests on, only ids the doctrine below defines (S1, S2, X1);
-      - reversibility: cheap, costly or irreversible — the cost of undoing the verdict;
-      - revised: the body sections the verdict changed, or none.
+        - F1: who consumes this, and what exactly does it read?
+        - F2: what persists, and how is it read in a year?
+        - F3: how is a thing identified without its location?
+        - F4: what can be removed?
+        - F5: does the cited doctrine still say what the operator intends?
 
-      ## 4. Departures revise the body
+        ## 2. The questions
 
-      When a verdict departs from the recommendation, propose the body revisions it implies (requirements, surface, acceptance criteria, planning note), agree them with the operator, and name each revised section in \`revised\`. A verdict that follows the recommendation changes no other part of the document unless the operator asks.
+        Then present each question below, in this order: Q-new, Q-old. Give its options, what each abandons, and the recommendation; argue the strongest case for an abandoned option before the operator chooses. A question the operator does not decide stays as it is.
 
-      ## 5. Ending the session
+        ### Q-new — Where do the Q-new logs go?
 
-      When the operator is done, tell them to exit the session. phax then resumes it and asks for the revised document; do not return it before.
+        - Q-new-keep — Keep them — abandons: disk space
+        - Q-new-drop — Drop them — abandons: the history
 
-      ## Doctrine
+        Recommendation: Q-new-keep — history is cheap
 
-      # Spec doctrine
+        ### Q-old — Where do the Q-old logs go?
 
-      - \`S1\` **Adopt the recommendation.**
-      - \`S2\` **Argue the other side.**
+        - Q-old-keep — Keep them — abandons: disk space
+        - Q-old-drop — Drop them — abandons: the history
 
-      ## Project doctrine (docs/doctrine.md)
+        Recommendation: Q-old-keep — history is cheap
 
-      - \`X1\` Prefer the cheaper option.
+        ## 3. Each verdict
 
-      ## The spec document (sidecar of \`docs/specs/2609281200-log-rotation.md\`)
+        For each verdict the operator gives, gather:
 
-      \`\`\`json
-      {
-        "$schema": "<spec-document url>",
-        "kind": "spec",
-        "title": "Log rotation",
-        "ground": [],
-        "context": "Every run writes one log.",
-        "problem": "Logs pile up.",
-        "productGoal": {
-          "statement": "Keep logs bounded.",
-          "guidingRule": "A log is kept while useful."
-        },
-        "terminology": [],
-        "requirements": [
-          {
-            "id": "5.1",
-            "title": "Rotate",
-            "pattern": "event",
-            "statement": "WHEN a run ends THE system SHALL rotate its log."
-          }
-        ],
-        "surface": [],
-        "nonGoals": [],
-        "acceptanceCriteria": [
-          {
-            "id": "AC-1",
-            "name": "Logs rotate",
-            "given": "a finished run",
-            "when": "its log is rotated",
-            "then": "the log directory stays bounded",
-            "refs": [
-              "5.1"
-            ]
-          }
-        ],
-        "openQuestions": [
-          {
-            "id": "Q-old",
-            "question": "Where do the Q-old logs go?",
-            "options": [
-              {
-                "id": "Q-old-keep",
-                "label": "Keep them",
-                "abandons": "disk space"
-              },
-              {
-                "id": "Q-old-drop",
-                "label": "Drop them",
-                "abandons": "the history"
-              }
-            ],
-            "recommendation": "Q-old-keep",
-            "rationale": "history is cheap"
+        - chosen: the id of the option chosen;
+        - why: the reason, in the operator's terms;
+        - advocate: the strongest case for an abandoned option;
+        - principles: the doctrine principle ids the verdict rests on, only ids the doctrine above defines (S1, S2, X1);
+        - reversibility: cheap, costly or irreversible — the cost of undoing the verdict;
+        - revised: the body sections the verdict changed, or none.
+
+        ## 4. Departures revise the body
+
+        When a verdict departs from the recommendation, propose the body revisions it implies (requirements, surface, acceptance criteria, planning note), agree them with the operator, and name each revised section in \`revised\`. A verdict that follows the recommendation changes no other part of the document unless the operator asks.
+
+        ## 5. Ending the session
+
+        When the operator is done, tell them to exit the session. phax then resumes it and asks for the revised document; do not return it before.
+
+        ## The spec document (sidecar of \`docs/specs/2609281200-log-rotation.md\`)
+
+        \`\`\`json
+        {
+          "$schema": "<spec-document url>",
+          "kind": "spec",
+          "title": "Log rotation",
+          "ground": [],
+          "context": "Every run writes one log.",
+          "problem": "Logs pile up.",
+          "productGoal": {
+            "statement": "Keep logs bounded.",
+            "guidingRule": "A log is kept while useful."
           },
-          {
-            "id": "Q-new",
-            "question": "Where do the Q-new logs go?",
-            "options": [
-              {
-                "id": "Q-new-keep",
-                "label": "Keep them",
-                "abandons": "disk space"
-              },
-              {
-                "id": "Q-new-drop",
-                "label": "Drop them",
-                "abandons": "the history"
-              }
-            ],
-            "recommendation": "Q-new-keep",
-            "rationale": "history is cheap"
-          }
-        ],
-        "arbitratedQuestions": [
-          {
-            "id": "Q-done",
-            "question": "Where do the Q-done logs go?",
-            "options": [
-              {
-                "id": "Q-done-keep",
-                "label": "Keep them",
-                "abandons": "disk space"
-              },
-              {
-                "id": "Q-done-drop",
-                "label": "Drop them",
-                "abandons": "the history"
-              }
-            ],
-            "recommendation": "Q-done-keep",
-            "rationale": "history is cheap",
-            "verdict": {
-              "kind": "decided",
-              "chosen": "Q-done-drop",
-              "abandoned": [
-                "Q-done-keep"
-              ],
-              "why": "nobody reads them",
-              "advocate": "an audit might",
-              "principles": [
-                "S1"
-              ],
-              "reversibility": "costly",
-              "by": {
-                "kind": "operator",
-                "name": "Ada Lovelace"
-              },
-              "at": "2026-10-01T10:00:00Z",
-              "revised": [
-                "§5.1"
+          "terminology": [],
+          "requirements": [
+            {
+              "id": "5.1",
+              "title": "Rotate",
+              "pattern": "event",
+              "statement": "WHEN a run ends THE system SHALL rotate its log."
+            }
+          ],
+          "surface": [],
+          "nonGoals": [],
+          "acceptanceCriteria": [
+            {
+              "id": "AC-1",
+              "name": "Logs rotate",
+              "given": "a finished run",
+              "when": "its log is rotated",
+              "then": "the log directory stays bounded",
+              "refs": [
+                "5.1"
               ]
+            }
+          ],
+          "openQuestions": [
+            {
+              "id": "Q-old",
+              "question": "Where do the Q-old logs go?",
+              "options": [
+                {
+                  "id": "Q-old-keep",
+                  "label": "Keep them",
+                  "abandons": "disk space"
+                },
+                {
+                  "id": "Q-old-drop",
+                  "label": "Drop them",
+                  "abandons": "the history"
+                }
+              ],
+              "recommendation": "Q-old-keep",
+              "rationale": "history is cheap"
             },
-            "history": []
+            {
+              "id": "Q-new",
+              "question": "Where do the Q-new logs go?",
+              "options": [
+                {
+                  "id": "Q-new-keep",
+                  "label": "Keep them",
+                  "abandons": "disk space"
+                },
+                {
+                  "id": "Q-new-drop",
+                  "label": "Drop them",
+                  "abandons": "the history"
+                }
+              ],
+              "recommendation": "Q-new-keep",
+              "rationale": "history is cheap"
+            }
+          ],
+          "arbitratedQuestions": [
+            {
+              "id": "Q-done",
+              "question": "Where do the Q-done logs go?",
+              "options": [
+                {
+                  "id": "Q-done-keep",
+                  "label": "Keep them",
+                  "abandons": "disk space"
+                },
+                {
+                  "id": "Q-done-drop",
+                  "label": "Drop them",
+                  "abandons": "the history"
+                }
+              ],
+              "recommendation": "Q-done-keep",
+              "rationale": "history is cheap",
+              "verdict": {
+                "kind": "decided",
+                "chosen": "Q-done-drop",
+                "abandoned": [
+                  "Q-done-keep"
+                ],
+                "why": "nobody reads them",
+                "advocate": "an audit might",
+                "principles": [
+                  "S1"
+                ],
+                "reversibility": "costly",
+                "by": {
+                  "kind": "operator",
+                  "name": "Ada Lovelace"
+                },
+                "at": "2026-10-01T10:00:00Z",
+                "revised": [
+                  "§5.1"
+                ]
+              },
+              "history": []
+            }
+          ],
+          "planningNote": {
+            "settled": [],
+            "open": [],
+            "constraints": []
+          },
+          "docsPage": {
+            "kind": "none",
+            "why": "the CLI reference covers it"
           }
-        ],
-        "planningNote": {
-          "settled": [],
-          "open": [],
-          "constraints": []
-        },
-        "docsPage": {
-          "kind": "none",
-          "why": "the CLI reference covers it"
         }
-      }
-      \`\`\`"
-    `);
+        \`\`\`"
+      `);
     expect(headlessPrompt({ presented: ["Q-done"], reArbitrated: "Q-done" }))
       .toMatchInlineSnapshot(`
-      "# phax artifact decide — spec \`docs/specs/2609281200-log-rotation.md\`
+        "# Contract
 
-      You facilitate this session, and the operator decides. Propose, argue and ask; never decide in the operator's place.
+        # Made-up decide contract
 
-      Never write a file, and never run a command that changes the repository. phax writes and commits the artifact itself, once the operator accepts the body diff.
+        A verdict cites loaded ids.
 
-      ## 1. Framing first
+        Where the doctrine or the session doctrine file contradicts the contract, the contract applies.
 
-      Before any question, raise these framing questions with the operator, one at a time, and let the operator correct the framing. Carry every correction into the questions that follow.
+        # Doctrine — default (\`phax-decide-spec-doctrine\`)
 
-      - F1: who consumes this, and what exactly does it read?
-      - F2: what persists, and how is it read in a year?
-      - F3: how is a thing identified without its location?
-      - F4: what can be removed?
-      - F5: does the cited doctrine still say what the operator intends?
+        # Spec doctrine
 
-      ## 2. The questions
+        - \`S1\` **Adopt the recommendation.**
+        - \`S2\` **Argue the other side.**
 
-      Then present each question below, in this order: Q-done. Give its options, what each abandons, and the recommendation; argue the strongest case for an abandoned option before the operator chooses. A question the operator does not decide stays as it is.
 
-      ### Q-done — Where do the Q-done logs go?
+        ## Session doctrine (docs/doctrine.md)
 
-      - Q-done-keep — Keep them — abandons: disk space
-      - Q-done-drop — Drop them — abandons: the history
+        - \`X1\` Prefer the cheaper option.
 
-      Recommendation: Q-done-keep — history is cheap
+        ---
 
-      Current verdict (decided, by the operator (Ada Lovelace), at 2026-10-01T10:00:00Z): Q-done-drop — nobody reads them
+        # phax artifact decide — spec \`docs/specs/2609281200-log-rotation.md\`
 
-      This question is being re-arbitrated: a new verdict replaces this one, which phax keeps in its history.
+        You facilitate this session, and the operator decides. Propose, argue and ask; never decide in the operator's place.
 
-      ## 3. Each verdict
+        Never write a file, and never run a command that changes the repository. phax writes and commits the artifact itself, once the operator accepts the body diff.
 
-      For each verdict the operator gives, gather:
+        ## 1. Framing first
 
-      - chosen: the id of the option chosen;
-      - why: the reason, in the operator's terms;
-      - advocate: the strongest case for an abandoned option;
-      - principles: the doctrine principle ids the verdict rests on, only ids the doctrine below defines (S1, S2, X1);
-      - reversibility: cheap, costly or irreversible — the cost of undoing the verdict;
-      - revised: the body sections the verdict changed, or none.
+        Before any question, raise these framing questions with the operator, one at a time, and let the operator correct the framing. Carry every correction into the questions that follow.
 
-      ## 4. Departures revise the body
+        - F1: who consumes this, and what exactly does it read?
+        - F2: what persists, and how is it read in a year?
+        - F3: how is a thing identified without its location?
+        - F4: what can be removed?
+        - F5: does the cited doctrine still say what the operator intends?
 
-      When a verdict departs from the recommendation, propose the body revisions it implies (requirements, surface, acceptance criteria, planning note), agree them with the operator, and name each revised section in \`revised\`. A verdict that follows the recommendation changes no other part of the document unless the operator asks.
+        ## 2. The questions
 
-      ## 5. Ending the session
+        Then present each question below, in this order: Q-done. Give its options, what each abandons, and the recommendation; argue the strongest case for an abandoned option before the operator chooses. A question the operator does not decide stays as it is.
 
-      When the operator is done, tell them to exit the session. phax then resumes it and asks for the revised document; do not return it before.
+        ### Q-done — Where do the Q-done logs go?
 
-      ## Doctrine
+        - Q-done-keep — Keep them — abandons: disk space
+        - Q-done-drop — Drop them — abandons: the history
 
-      # Spec doctrine
+        Recommendation: Q-done-keep — history is cheap
 
-      - \`S1\` **Adopt the recommendation.**
-      - \`S2\` **Argue the other side.**
+        Current verdict (decided, by the operator (Ada Lovelace), at 2026-10-01T10:00:00Z): Q-done-drop — nobody reads them
 
-      ## Project doctrine (docs/doctrine.md)
+        This question is being re-arbitrated: a new verdict replaces this one, which phax keeps in its history.
 
-      - \`X1\` Prefer the cheaper option.
+        ## 3. Each verdict
 
-      ## The spec document (sidecar of \`docs/specs/2609281200-log-rotation.md\`)
+        For each verdict the operator gives, gather:
 
-      \`\`\`json
-      {
-        "$schema": "<spec-document url>",
-        "kind": "spec",
-        "title": "Log rotation",
-        "ground": [],
-        "context": "Every run writes one log.",
-        "problem": "Logs pile up.",
-        "productGoal": {
-          "statement": "Keep logs bounded.",
-          "guidingRule": "A log is kept while useful."
-        },
-        "terminology": [],
-        "requirements": [
-          {
-            "id": "5.1",
-            "title": "Rotate",
-            "pattern": "event",
-            "statement": "WHEN a run ends THE system SHALL rotate its log."
-          }
-        ],
-        "surface": [],
-        "nonGoals": [],
-        "acceptanceCriteria": [
-          {
-            "id": "AC-1",
-            "name": "Logs rotate",
-            "given": "a finished run",
-            "when": "its log is rotated",
-            "then": "the log directory stays bounded",
-            "refs": [
-              "5.1"
-            ]
-          }
-        ],
-        "openQuestions": [
-          {
-            "id": "Q-old",
-            "question": "Where do the Q-old logs go?",
-            "options": [
-              {
-                "id": "Q-old-keep",
-                "label": "Keep them",
-                "abandons": "disk space"
-              },
-              {
-                "id": "Q-old-drop",
-                "label": "Drop them",
-                "abandons": "the history"
-              }
-            ],
-            "recommendation": "Q-old-keep",
-            "rationale": "history is cheap"
+        - chosen: the id of the option chosen;
+        - why: the reason, in the operator's terms;
+        - advocate: the strongest case for an abandoned option;
+        - principles: the doctrine principle ids the verdict rests on, only ids the doctrine above defines (S1, S2, X1);
+        - reversibility: cheap, costly or irreversible — the cost of undoing the verdict;
+        - revised: the body sections the verdict changed, or none.
+
+        ## 4. Departures revise the body
+
+        When a verdict departs from the recommendation, propose the body revisions it implies (requirements, surface, acceptance criteria, planning note), agree them with the operator, and name each revised section in \`revised\`. A verdict that follows the recommendation changes no other part of the document unless the operator asks.
+
+        ## 5. Ending the session
+
+        When the operator is done, tell them to exit the session. phax then resumes it and asks for the revised document; do not return it before.
+
+        ## The spec document (sidecar of \`docs/specs/2609281200-log-rotation.md\`)
+
+        \`\`\`json
+        {
+          "$schema": "<spec-document url>",
+          "kind": "spec",
+          "title": "Log rotation",
+          "ground": [],
+          "context": "Every run writes one log.",
+          "problem": "Logs pile up.",
+          "productGoal": {
+            "statement": "Keep logs bounded.",
+            "guidingRule": "A log is kept while useful."
           },
-          {
-            "id": "Q-new",
-            "question": "Where do the Q-new logs go?",
-            "options": [
-              {
-                "id": "Q-new-keep",
-                "label": "Keep them",
-                "abandons": "disk space"
-              },
-              {
-                "id": "Q-new-drop",
-                "label": "Drop them",
-                "abandons": "the history"
-              }
-            ],
-            "recommendation": "Q-new-keep",
-            "rationale": "history is cheap"
-          }
-        ],
-        "arbitratedQuestions": [
-          {
-            "id": "Q-done",
-            "question": "Where do the Q-done logs go?",
-            "options": [
-              {
-                "id": "Q-done-keep",
-                "label": "Keep them",
-                "abandons": "disk space"
-              },
-              {
-                "id": "Q-done-drop",
-                "label": "Drop them",
-                "abandons": "the history"
-              }
-            ],
-            "recommendation": "Q-done-keep",
-            "rationale": "history is cheap",
-            "verdict": {
-              "kind": "decided",
-              "chosen": "Q-done-drop",
-              "abandoned": [
-                "Q-done-keep"
-              ],
-              "why": "nobody reads them",
-              "advocate": "an audit might",
-              "principles": [
-                "S1"
-              ],
-              "reversibility": "costly",
-              "by": {
-                "kind": "operator",
-                "name": "Ada Lovelace"
-              },
-              "at": "2026-10-01T10:00:00Z",
-              "revised": [
-                "§5.1"
+          "terminology": [],
+          "requirements": [
+            {
+              "id": "5.1",
+              "title": "Rotate",
+              "pattern": "event",
+              "statement": "WHEN a run ends THE system SHALL rotate its log."
+            }
+          ],
+          "surface": [],
+          "nonGoals": [],
+          "acceptanceCriteria": [
+            {
+              "id": "AC-1",
+              "name": "Logs rotate",
+              "given": "a finished run",
+              "when": "its log is rotated",
+              "then": "the log directory stays bounded",
+              "refs": [
+                "5.1"
               ]
+            }
+          ],
+          "openQuestions": [
+            {
+              "id": "Q-old",
+              "question": "Where do the Q-old logs go?",
+              "options": [
+                {
+                  "id": "Q-old-keep",
+                  "label": "Keep them",
+                  "abandons": "disk space"
+                },
+                {
+                  "id": "Q-old-drop",
+                  "label": "Drop them",
+                  "abandons": "the history"
+                }
+              ],
+              "recommendation": "Q-old-keep",
+              "rationale": "history is cheap"
             },
-            "history": []
+            {
+              "id": "Q-new",
+              "question": "Where do the Q-new logs go?",
+              "options": [
+                {
+                  "id": "Q-new-keep",
+                  "label": "Keep them",
+                  "abandons": "disk space"
+                },
+                {
+                  "id": "Q-new-drop",
+                  "label": "Drop them",
+                  "abandons": "the history"
+                }
+              ],
+              "recommendation": "Q-new-keep",
+              "rationale": "history is cheap"
+            }
+          ],
+          "arbitratedQuestions": [
+            {
+              "id": "Q-done",
+              "question": "Where do the Q-done logs go?",
+              "options": [
+                {
+                  "id": "Q-done-keep",
+                  "label": "Keep them",
+                  "abandons": "disk space"
+                },
+                {
+                  "id": "Q-done-drop",
+                  "label": "Drop them",
+                  "abandons": "the history"
+                }
+              ],
+              "recommendation": "Q-done-keep",
+              "rationale": "history is cheap",
+              "verdict": {
+                "kind": "decided",
+                "chosen": "Q-done-drop",
+                "abandoned": [
+                  "Q-done-keep"
+                ],
+                "why": "nobody reads them",
+                "advocate": "an audit might",
+                "principles": [
+                  "S1"
+                ],
+                "reversibility": "costly",
+                "by": {
+                  "kind": "operator",
+                  "name": "Ada Lovelace"
+                },
+                "at": "2026-10-01T10:00:00Z",
+                "revised": [
+                  "§5.1"
+                ]
+              },
+              "history": []
+            }
+          ],
+          "planningNote": {
+            "settled": [],
+            "open": [],
+            "constraints": []
+          },
+          "docsPage": {
+            "kind": "none",
+            "why": "the CLI reference covers it"
           }
-        ],
-        "planningNote": {
-          "settled": [],
-          "open": [],
-          "constraints": []
-        },
-        "docsPage": {
-          "kind": "none",
-          "why": "the CLI reference covers it"
         }
-      }
-      \`\`\`"
-    `);
+        \`\`\`"
+      `);
   });
 
   it("prompts for a hand-authored spec", () => {
     expect(handPrompt({ presented: ["Q-new"], reArbitrated: null })).toMatchInlineSnapshot(`
-      "# phax artifact decide — spec \`docs/specs/2609281200-log-rotation.md\`
+      "# Contract
+
+      # Made-up decide contract
+
+      A verdict cites loaded ids.
+
+      Where the doctrine or the session doctrine file contradicts the contract, the contract applies.
+
+      # Doctrine — default (\`phax-decide-spec-doctrine\`)
+
+      # Spec doctrine
+
+      - \`S1\` **Adopt the recommendation.**
+      - \`S2\` **Argue the other side.**
+
+
+      ## Session doctrine (docs/doctrine.md)
+
+      - \`X1\` Prefer the cheaper option.
+
+      ---
+
+      # phax artifact decide — spec \`docs/specs/2609281200-log-rotation.md\`
 
       You facilitate this session, and the operator decides. Propose, argue and ask; never decide in the operator's place.
 
@@ -584,7 +639,7 @@ describe("interactive decide, as shipped", () => {
       - chosen: the id of the option chosen;
       - why: the reason, in the operator's terms;
       - advocate: the strongest case for an abandoned option;
-      - principles: the doctrine principle ids the verdict rests on, only ids the doctrine below defines (S1, S2, X1);
+      - principles: the doctrine principle ids the verdict rests on, only ids the doctrine above defines (S1, S2, X1);
       - reversibility: cheap, costly or irreversible — the cost of undoing the verdict;
       - revised: the body sections the verdict changed, or none.
 
@@ -595,17 +650,6 @@ describe("interactive decide, as shipped", () => {
       ## 5. Ending the session
 
       When the operator is done, tell them to exit the session. phax then resumes it and asks for the revised document; do not return it before.
-
-      ## Doctrine
-
-      # Spec doctrine
-
-      - \`S1\` **Adopt the recommendation.**
-      - \`S2\` **Argue the other side.**
-
-      ## Project doctrine (docs/doctrine.md)
-
-      - \`X1\` Prefer the cheaper option.
 
       ## The spec artifact (\`docs/specs/2609281200-log-rotation.md\`, hand-authored)
 

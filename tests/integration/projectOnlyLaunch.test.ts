@@ -35,7 +35,12 @@ import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
-import { SPEC_FRONTMATTER, KEPT_SESSION, useDecideRepo } from "../helpers/decideVerdictsHarness.js";
+import {
+  SPEC_FRONTMATTER,
+  KEPT_SESSION,
+  decideInstructions,
+  useDecideRepo,
+} from "../helpers/decideVerdictsHarness.js";
 import {
   expectAutoMemoryOff,
   expectProjectOnly,
@@ -392,7 +397,7 @@ async function driveHandDecide(): Promise<void> {
         doctrinePath: null,
         model: undefined,
         effort: undefined,
-        bundledSkills: { spec: "- `S1` Adopt it.\n", plan: "- `P1` Split it.\n" },
+        instructions: decideInstructions("- `S1` Adopt it.\n", "- `P1` Split it.\n"),
         security: authoringSecurity,
         repoRoot: world.repoDir,
         stateRoot: world.stateRoot,

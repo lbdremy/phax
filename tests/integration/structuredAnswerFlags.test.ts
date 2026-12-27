@@ -61,7 +61,12 @@ import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
-import { KEPT_SESSION, SPEC_FRONTMATTER, useDecideRepo } from "../helpers/decideVerdictsHarness.js";
+import {
+  KEPT_SESSION,
+  SPEC_FRONTMATTER,
+  decideInstructions,
+  useDecideRepo,
+} from "../helpers/decideVerdictsHarness.js";
 import { createWorld, stopRun } from "../helpers/stoppedRunFixture.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { silentOutput } from "../helpers/silentOutput.js";
@@ -768,7 +773,7 @@ async function driveHandDecide(path: string, table?: StructuredCallsTable): Prom
         doctrinePath: null,
         model: undefined,
         effort: undefined,
-        bundledSkills: { spec: "- `S1` Adopt it.\n", plan: "- `P1` Split it.\n" },
+        instructions: decideInstructions("- `S1` Adopt it.\n", "- `P1` Split it.\n"),
         security: authoringSecurity,
         repoRoot: world.repoDir,
         stateRoot: world.stateRoot,

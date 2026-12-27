@@ -17,7 +17,9 @@
     ".claude/skills/phax-review",
     ".claude/skills/phax-review-doctrine",
     ".claude/skills/phax-decide-spec",
+    ".claude/skills/phax-decide-spec-doctrine",
     ".claude/skills/phax-decide-plan",
+    ".claude/skills/phax-decide-plan-doctrine",
     ".claude/skills/phax-decide-review"
   ],
   "type": "module",

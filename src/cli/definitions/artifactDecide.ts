@@ -9,7 +9,6 @@
 // under `--json`), its warnings are progress lines, and the record's and push's warnings notes. A
 // call that would wait on a person (no `--verdicts`, or no `--by`) is refused under `--json`.
 import { configErrorText } from "../commands/reportConfigError.js";
-import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { decideArtifact, readArtifact } from "../../app/decideArtifact.js";
@@ -20,7 +19,6 @@ import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
 import { effectiveStateRoot } from "../../app/projectContext.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import { decisionRecordPushWarning, decisionRecordWarning } from "../../app/writeDecisionRecord.js";
-import { DECIDE_SKILL_FOR_KIND } from "../../domain/decide/doctrine.js";
 import {
   bindVerdictsAt,
   questionFactsOfDocument,
@@ -37,7 +35,6 @@ import { makeClackPromptLayer } from "../../infra/prompt.js";
 import { makeNodeSessionLayer } from "../../infra/session.js";
 import { NodeTerminalLayer } from "../../infra/terminal.js";
 import type { Backend } from "../../ports/backend.js";
-import { FileSystem } from "../../ports/fs.js";
 import type { GitHub } from "../../ports/github.js";
 import type { Prompt } from "../../ports/prompt.js";
 import type { Session } from "../../ports/session.js";
@@ -61,7 +58,7 @@ import {
   renderSessionFailure,
   retryCommandLine,
 } from "../commands/sessionFailureOutput.js";
-import { defaultBundleRoot } from "./skills.js";
+import { readDecideInstructions } from "../commands/bundledInstructions.js";
 import {
   exposeMessage,
   usableHomeOf,
@@ -116,7 +113,7 @@ const DecideFlags = reject(
     doctrine: optional(
       Schema.String.annotate({
         identifier: "file",
-        description: "Append this doctrine file after the decide skill",
+        description: "Append this doctrine file after the doctrine in force",
       }),
     ),
     model: optional(
@@ -317,6 +314,10 @@ function causeLines(retry: string): (cause: unknown) => ReadonlyArray<string> {
   };
 }
 
+/** A decide contract whose layout markers are malformed: refused input, before any session. */
+const contractRefusal = (reason: string) =>
+  sessionCommandRefusal(12, `✗ Decide refused: ${reason}`);
+
 interface DecideFlagValues {
   readonly question?: string;
   readonly by?: string;
@@ -408,14 +409,23 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
         : {}),
       output,
     };
-    const bundledSkills = Effect.gen(function* () {
-      const fs = yield* FileSystem;
-      const skillText = (name: string) => fs.readText(join(defaultBundleRoot(), name, "SKILL.md"));
-      return {
-        spec: yield* skillText(DECIDE_SKILL_FOR_KIND.spec),
-        plan: yield* skillText(DECIDE_SKILL_FOR_KIND.plan),
-      };
-    });
+    // Each kind's decide contract and default decide doctrine, from the bundle only: never a
+    // skill under the working tree's `.claude/skills/`. A malformed layout block in a contract
+    // is a refusal of the command, naming the skill file.
+    const read = yield* Effect.result(
+      Effect.all({
+        spec: readDecideInstructions("decide-spec"),
+        plan: readDecideInstructions("decide-plan"),
+      }).pipe(Effect.provide(fsLayer)),
+    );
+    if (Result.isFailure(read)) {
+      // A bundle that cannot be read fails before any session: there is nothing to retry.
+      return yield* Effect.fail(yield* sessionFailure(read.failure, causeLines(""), repoRoot));
+    }
+    const { spec, plan } = read.success;
+    if (Result.isFailure(spec)) return yield* Effect.fail(contractRefusal(spec.failure));
+    if (Result.isFailure(plan)) return yield* Effect.fail(contractRefusal(plan.failure));
+    const instructions = { spec: spec.success, plan: plan.success };
 
     if (verdicts !== undefined) {
       const label = labelOf(verdicts);
@@ -441,7 +451,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
             routing,
             providerConfig: providerConfig.success,
             providersPath: phaxHomeFile(home, "providers.json"),
-            bundledSkills: yield* bundledSkills,
+            instructions,
           });
         }).pipe(Effect.provide(layer)),
       );
@@ -467,12 +477,10 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
       ...sharedFlags,
     ]);
     const decided = yield* Effect.result(
-      Effect.gen(function* () {
-        return yield* decideArtifact({
-          ...common,
-          question: flags.question ?? null,
-          bundledSkills: yield* bundledSkills,
-        });
+      decideArtifact({
+        ...common,
+        question: flags.question ?? null,
+        instructions,
       }).pipe(Effect.provide(layer)),
     );
     if (Result.isFailure(decided)) {
@@ -565,7 +573,11 @@ const DECIDE_HELP =
 const DECIDE_TOPICS = [
   {
     name: "interactive-mode",
-    text: "In interactive mode the session first raises the framing questions F1–F5, then presents the open questions in document order; --question <id> presents that question alone, an open one or an arbitrated one to re-arbitrate (its previous verdict is kept in its history). The session follows the doctrine skill for the artifact's kind (phax-decide-spec or phax-decide-plan; a project copy under .claude/skills/ replaces the bundled one), with --doctrine <file> appended after it; a verdict may cite only the backticked ids that open list items in that doctrine. It resumes the artifact's headless authoring session when phax kept its id, and starts a new one otherwise, and says which.",
+    text: "In interactive mode the session first raises the framing questions F1–F5, then presents the open questions in document order. With --question <id>, it presents that question alone, which is either an open question or an arbitrated one to re-arbitrate, and the previous verdict stays in the question's history. It resumes the artifact's headless authoring session when phax kept its id, and starts a new one otherwise, and says which.",
+  },
+  {
+    name: "doctrine",
+    text: "Every decide session, interactive or verdicts, follows phax's decide contract of the artifact's kind (the phax-decide-spec or phax-decide-plan skill), then one doctrine. The doctrine is the project's .phax/doctrine/decide-spec.md or .phax/doctrine/decide-plan.md when the working tree holds one, and it replaces phax's default decide doctrine of the kind (the phax-decide-spec-doctrine or phax-decide-plan-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. A verdict may cite only the principle ids of the doctrines the session was sent, which are the backticked ids that open their list items. A doctrine that defines no id lets a verdict cite none. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file that is outside the repository, that defines no principle id, or that defines an id the doctrine in force already defines. The decision record names each doctrine the session followed, with the sha256 of its text.",
   },
   {
     name: "interactive-session",
@@ -573,7 +585,7 @@ const DECIDE_TOPICS = [
   },
   {
     name: "refusals",
-    text: "Before any session it refuses, writing nothing: a live sidecar not yet migrated (`phax artifact migrate-documents`), an artifact that is not Draft (an Approved or Stale one names `phax artifact reopen <path>`), a diverged or invalid sidecar, a hand-authored §9 that does not parse (naming its first departing line), uncommitted changes on the artifact or its sidecar, an unknown --question (naming the artifact's question ids), no terminal (interactive mode needs one), a model outside Claude Code (interactive mode), a doctrine file that is unreadable, defines no principle id or redefines a skill id, and no committing git identity. With no open question and no --question it says there is nothing to decide and exits 0. Inside a phase worktree the phase guard refuses it.",
+    text: "Before any session it refuses, writing nothing: a live sidecar not yet migrated (`phax artifact migrate-documents`), an artifact that is not Draft (an Approved or Stale one names `phax artifact reopen <path>`), a diverged or invalid sidecar, a hand-authored §9 that does not parse (naming its first departing line), uncommitted changes on the artifact or its sidecar, an unknown --question (naming the artifact's question ids), no terminal (interactive mode needs one), a model outside Claude Code (interactive mode), a doctrine it cannot follow (as the doctrine topic says), and no committing git identity. With no open question and no --question it says there is nothing to decide and exits 0. Inside a phase worktree the phase guard refuses it.",
   },
   {
     name: "interactive-exit-codes",
@@ -599,7 +611,7 @@ export function makeArtifactDecideCommand(deps: ArtifactDecideDeps = {}) {
     examples: [
       "phax artifact decide docs/specs/2609251400-plan-prune.md",
       "phax artifact decide docs/specs/2609251400-plan-prune.md --question Q1",
-      "phax artifact decide docs/plans/2609261000-plan-prune-store-plan.md --doctrine docs/doctrine/plan.md --model claude-sonnet-5-5 --effort medium",
+      "phax artifact decide docs/plans/2609261000-plan-prune-store-plan.md --doctrine notes/plan-prune-decisions.md --model claude-sonnet-5-5 --effort medium",
       "phax artifact decide docs/specs/2609251400-plan-prune.md --verdicts verdicts.json --by operator",
       "phax artifact decide docs/specs/2609251400-plan-prune.md --verdicts - --by operator --json",
     ],

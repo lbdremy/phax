@@ -582,3 +582,155 @@ New blocks, with no old line:
 
 The review contract carries no security floor: a review settles no option, so it has no
 question to keep open for a person.
+
+## phax-decide-spec
+
+The old skill is split into `.claude/skills/phax-decide-spec/SKILL.md`, which holds the contract
+and its layout block, and `.claude/skills/phax-decide-spec-doctrine/SKILL.md`, which holds the
+doctrine. The line numbers below are those of the old `phax-decide-spec/SKILL.md` at the base of
+phase-11, which is also the file at the run's base, because no earlier phase of the run changed
+it. The contract names no principle id. A verdict cites the ids of the doctrine in force, and the
+contract only says where those ids come from, so `S0`, which the old skill named in prose, is now
+named only in the doctrine.
+
+| Lines | First words | Destination | Note |
+| --- | --- | --- | --- |
+| 1–4 | `---` / `name: phax-decide-spec` (the skill's frontmatter) | contract | The description is rewritten to name the contract and the doctrine in force. `headlessContract` drops the frontmatter. |
+| 6–8 | `> Bundled default doctrine, landed by hand` | contract | Rewritten as the pointer paragraph. The project doctrine is `.phax/doctrine/decide-spec.md` rather than a skill of the same name, the doctrine in force defines the citable ids, and an agent that installed the contract alone also needs `phax-decide-spec-doctrine`. |
+| 10 | `# phax decide — spec doctrine` | contract | Renamed `# phax decide spec contract`. The doctrine opens with its own title, `# phax decide spec doctrine`. |
+| 12–19 | You are arbitrating the **open questions of a spec** | contract | Under "The questions", a new heading. "(see *Output*)" becomes "(see *The verdict*)", and "not from this doctrine" becomes "not from the doctrine". Split: "You did not write the spec; do not defend it." is in the doctrine's introduction. |
+| 21 | `## How to decide, in order` | doctrine | |
+| 23–24 | `1. **Read the loss, not the pros.**` | doctrine | |
+| 25–26 | ``2. **Argue for the abandoned option first** (`S0`)`` | doctrine | Adds "The verdict's `advocate` holds that sentence.", because the contract's `advocate` field no longer names `S0`. |
+| 27–29 | ``3. **Adopt the recommendation** (`S1`)`` | doctrine | |
+| 30–31 | ``4. **Deviate only toward the stricter or more complete option** (`S2`)`` | doctrine | |
+| 32–35 | ``5. **Escalate what is not yours** (`S9`)`` | doctrine | Adds "In the headless mode, that is what you escalate besides what is off-menu.", which comes from row 111–112. |
+| 37 | `## The ground and the five principles` | doctrine | |
+| 39–41 | Every id below ranks under one of the author's five pairs | doctrine | |
+| 43–44 | ``- `C1` **consistent over new**`` | doctrine | |
+| 45 | ``- `C2` **strict over loose**`` | doctrine | |
+| 46 | ``- `C3` **exhaustive over convenient**`` | doctrine | |
+| 47–48 | ``- `C4` **condition over control**`` | doctrine | |
+| 49–54 | ``- `C5` **surface convenience over core convenience**`` | doctrine | |
+| 56–61 | **Attention is the cost of reading, not writing.** | doctrine | |
+| 63 | **Precedence when two pairs conflict.** | doctrine | |
+| 65–66 | ``1. `E0` is eligibility`` | doctrine | |
+| 67–69 | `2. Ask who consumes` | doctrine | |
+| 70–72 | ``3. `C2` beats `C1` only when the existing thing is loose`` | doctrine | |
+| 73–74 | ``4. Among what remains, `C4` `` | doctrine | |
+| 76 | `## Principles (cite by id)` | doctrine | |
+| 78 | ``- `S1` (`C1`) **Adopt the default.**`` | doctrine | |
+| 79–80 | ``- `S2` (`C2`) **Deviate toward completeness.**`` | doctrine | |
+| 81–83 | ``- `S3` (`C2`) **Refuse, don't warn.**`` | doctrine | |
+| 84–86 | ``- `S4` (`C1`) **One source, one gesture.**`` | doctrine | |
+| 87–89 | ``- `S5` (`C3`) **Total on inputs, minimal on outputs.**`` | doctrine | |
+| 90–91 | ``- `S6` (`C2`) **No scalar that erases attribution.**`` | doctrine | |
+| 92–93 | ``- `S7` (`C2`) **Nothing destructive without a separate, consented gesture.**`` | doctrine | |
+| 94–95 | ``- `S8` (`C1`) **Dissolve contradictions.**`` | doctrine | |
+| 96 | ``- `S9` (`C4`) **Escalate surface and reversals.**`` | doctrine | |
+| 97–98 | ``- `S10` (`C5`) **Words for the reader.**`` | doctrine | |
+| 100 | `## Not choosing: propose and escalate, in three modes` | doctrine | Renamed "Not choosing: propose and escalate", because the modes moved to the contract's new heading "The three modes". |
+| 102–107 | Choosing is not the only move. | doctrine | Split: "Three modes:" becomes the contract's heading "The three modes". |
+| 109–110 | `- **interactive** — the human decides everything` | contract | "the human decides everything, the agent facilitates" becomes "the operator decides everything, and you facilitate", followed by what phax checks in this mode, which is new and comes from the command's help. Split: "The doctrine is written for this mode first: arbitration is where human attention belongs." is in the doctrine after "Not choosing", where it reads "This doctrine is written for the interactive mode first: …". |
+| 111–112 | `- **headless** — the agent decides within the menu` | contract | Split: "what changes the public surface, what reverses an earlier decision" is in the doctrine's step 5 (`S9`), which now says that the headless mode escalates it besides what is off-menu. |
+| 113–122 | ``- **verdicts** — `phax artifact decide --verdicts` `` | contract | Adds what phax checks in this mode: "phax checks the writer's answer against the verdicts file before it writes anything." |
+| 123–126 | `- **headless total** — *later, not implemented*` | doctrine | phax does not run this mode, so the contract has no rule for it. It sits under "Not choosing", as "A **headless total** mode is *later, not implemented*: …". |
+| 128–130 | In every mode the proposal is **recorded** | contract | "In every mode the proposal" becomes "In the headless modes a proposal", so that it agrees with rows 164–167, where the interactive verdict has no such field. |
+| 132 | `## Output` | contract | Renamed "The verdict". |
+| 134–135 | A decided question keeps its `id` | contract | |
+| 137–146 | Fenced JSON verdict example | contract | `"principles": ["S1", "S5"]` becomes `"principles": ["<id>"]`, because the contract names no principle id. |
+| 148–150 | `- The choice:` | contract | |
+| 151–152 | `- The reasons:` | contract | "(`S0`)" is dropped, because the doctrine's step 2 names it. |
+| 153–154 | `- The citations:` | contract | "(this skill and any `--doctrine` file)" becomes "(the doctrine in force and any `--doctrine` file)", and "an id named only in prose, like `S0`," becomes "an id named only in prose". Adds "a doctrine that defines no id leaves nothing to cite" (§5.16). |
+| 155 | `- The cost of going back:` | contract | |
+| 156–158 | `- The body:` | contract | |
+| 159–160 | `- The attribution:` | contract | |
+| 161–162 | `- The record:` | contract | |
+| 164–167 | Every field is required; an empty `why` is invalid | contract | "cites the principle it rests on" becomes "… when the loaded doctrine defines one" (§5.16), and "The headless modes above" becomes "The headless modes". |
+
+New blocks, with no old line:
+
+- In the contract, "Use this skill when you arbitrate the open questions of a spec …", and the
+  pointer paragraph after it (row 6–8).
+- In the contract, "Security floor", which holds phase-01's sentence and its six losses. The
+  sentence for a decider follows them: a question whose chosen option's loss weakens a security
+  boundary is escalated to the person and never decided silently, whatever the doctrine in force
+  says. It then says what that means with the operator in the session, alone, and in verdicts
+  mode.
+- In the contract, the headings "The questions", "The three modes" and "The verdict". The
+  contract also says that phax writes a hand-authored spec's question sections and decision log
+  itself, so that an answer leaves them as they were, which is what the hand decision's answer
+  asks.
+- In the contract's layout block, "A hand-authored spec's questions". It gives the §9 format of
+  an open question, the Decision block that phax adds under `## 9b. Arbitrated questions`, the
+  `## 12. Decision log` that phax appends to, and the `Earlier decision: …` line, all taken from
+  the §9 format of the `phax-spec` skill. Only the interactive session on a hand-authored spec
+  receives this block.
+- In the doctrine, its frontmatter (`name: phax-decide-spec-doctrine`) and its introduction. The
+  introduction says that the doctrine is phax's default way to decide a spec's questions, that
+  the `phax-decide-spec` skill is the contract, and that a project replaces the doctrine whole
+  with `.phax/doctrine/decide-spec.md`, whose ids are then the only citable ones.
+
+## phax-decide-plan
+
+The old skill is split into `.claude/skills/phax-decide-plan/SKILL.md`, which holds the contract
+and its layout block, and `.claude/skills/phax-decide-plan-doctrine/SKILL.md`, which holds the
+doctrine. The line numbers below are those of the old `phax-decide-plan/SKILL.md` at the base of
+phase-11, which is also the file at the run's base. The split follows the `phax-decide-spec`
+section above, and the rows that change in the same way say so.
+
+| Lines | First words | Destination | Note |
+| --- | --- | --- | --- |
+| 1–4 | `---` / `name: phax-decide-plan` (the skill's frontmatter) | contract | The description is rewritten to name the contract and the doctrine in force. |
+| 6–8 | `> Bundled default doctrine, landed by hand` | contract | Rewritten as the pointer paragraph, which names `.phax/doctrine/decide-plan.md` and `phax-decide-plan-doctrine`. |
+| 10 | `# phax decide — plan doctrine` | contract | Renamed `# phax decide plan contract`. The doctrine opens with `# phax decide plan doctrine`. |
+| 12–16 | You are arbitrating a **plan's technical arbitrations** | contract | Under "The questions", a new heading. Split: "The `phax-planning` skill says: *frame every option by its dominant loss, …*. This doctrine says what to do when there is no human to ask." is in the doctrine's introduction. There, "The `phax-planning` skill" becomes "The planning doctrine", because that advice now lives in the planning doctrine. |
+| 18–23 | A plan's unsettled arbitrations are its **open questions** | contract | Adds "Verdicts are data (see *The verdict*); phax validates them and renders the Markdown.", as the spec contract says, and "not from this doctrine" becomes "not from the doctrine". |
+| 25 | ``## The headless clarify gate (`P1`)`` | doctrine | |
+| 27–28 | The planning skill stops and asks a human | doctrine | "The planning skill" becomes "The planning doctrine". |
+| 30–33 | `- If an option **changes the item's public surface**` | doctrine | Adds "In the headless mode, that is what you escalate besides what is off-menu.", which comes from row 124–125. |
+| 34 | `- Otherwise resolve it by dominant loss` | doctrine | |
+| 36–73 | `## The ground and the five principles`, through the precedence list | doctrine | The same text as rows 37–74 of `phax-decide-spec`, which list it item by item. |
+| 75 | `## Principles (cite by id)` | doctrine | Followed by "A verdict cites the `P*` ids below, and `E0` and `C1`–`C5`.", which comes from row 147–149. |
+| 77 | ``- `P1` (`C4`) **Classify, then decide.**`` | doctrine | |
+| 78–81 | ``- `P2` (`C5`) **Split by surface, not by size.**`` | doctrine | |
+| 82–94 | ``- `P3` (`C4`) **Acceptance first, when the surface is shown …**`` | doctrine | "the planning skill's "What makes a good acceptance test"" becomes "the planning doctrine's …", because that section now lives in the planning doctrine. |
+| 95–97 | ``- `P4` (`C2`) **A fix stays inside the run's footprint.**`` | doctrine | |
+| 98–100 | ``- `P5` (`C3`) **Optional files: three per phase, named.**`` | doctrine | |
+| 101–104 | ``- `P6` (`C4`) **Model and effort are the planner's.**`` | doctrine | |
+| 105–107 | ``- `P7` (`C5`) **Docs last.**`` | doctrine | |
+| 108–109 | ``- `P8` (`C1`) **Inside-out to implement, outside-in to plan and verify**`` | doctrine | "(from the planning skill; …)" becomes "(from the planning doctrine; …)". |
+| 110–111 | ``- `P9` (`C1`) **Amend, don't drift.**`` | doctrine | |
+| 113 | `## Not choosing: propose and escalate, in three modes` | doctrine | As row 100 of `phax-decide-spec`. |
+| 115–120 | Choosing is not the only move. | doctrine | As row 102–107 of `phax-decide-spec`. |
+| 122–123 | `- **interactive** — the human decides everything` | contract | As row 109–110 of `phax-decide-spec`. What phax checks also includes that `phase` names a phase of the plan. |
+| 124–125 | `- **headless** — the agent decides within the menu` | contract | As row 111–112 of `phax-decide-spec`. The surface and §9 questions that this mode escalates are now in the doctrine's clarify gate (`P1`). |
+| 126–135 | ``- **verdicts** — `phax artifact decide --verdicts` `` | contract | As row 113–122 of `phax-decide-spec`. |
+| 136–139 | `- **headless total** — *later, not implemented*` | doctrine | As row 123–126 of `phax-decide-spec`. |
+| 141–143 | In every mode the proposal is **recorded** | contract | As row 128–130 of `phax-decide-spec`. |
+| 145 | `## Output` | contract | Renamed "The verdict". |
+| 147–149 | The spec doctrine's verdict, with `principles` citing `P*` ids | contract | Rewritten as "A decided question … carries a `decided` verdict with a required `phase`", because phax sends the plan contract without the spec's. Split: "citing `P*` ids (and `E0`, `C1`–`C5`)" is the doctrine's sentence under "Principles (cite by id)". |
+| 151–157 | Fenced JSON verdict example | contract | `"principles": ["P2"]` becomes `"principles": ["<id>"]`. |
+| 159–161 | `- The choice:` | contract | |
+| 162–163 | `- The citations:` | contract | As row 153–154 of `phax-decide-spec`. The contract also gains "- The reasons:" and "- The cost of going back:", which the old skill took from the spec doctrine's verdict. |
+| 164–165 | `- The body:` | contract | |
+| 166–167 | `- The phase:` | contract | |
+| 168–169 | `- The attribution:` | contract | |
+| 170–171 | `- The record:` | contract | |
+| 173–175 | The plan is not approved while an open question remains. | contract | "The headless modes above" becomes "The headless modes". Split: "The plan is not approved while an open question remains." opens the layout block, which only the interactive session on a hand-authored plan receives. |
+
+New blocks, with no old line:
+
+- In the contract, "Use this skill when you arbitrate the open questions of a plan …", and the
+  pointer paragraph after it (row 6–8).
+- In the contract, "Security floor", with phase-01's sentence, its six losses and the sentence
+  for a decider, as in `phax-decide-spec`. For a plan, it adds that such an option is never
+  recorded as a technical arbitration.
+- In the contract, the headings "The questions", "The three modes" and "The verdict", and the
+  sentence that phax writes a hand-authored plan's question sections and decision log itself.
+- In the contract's layout block, "A hand-authored plan's questions". It gives the §9 format of
+  an open question under `## Open questions`, the Decision block that phax adds under
+  `## Arbitrated questions`, the `## Decision log` that phax appends to, and the
+  `Earlier decision: …` line.
+- In the doctrine, its frontmatter (`name: phax-decide-plan-doctrine`) and its introduction, as
+  for `phax-decide-spec-doctrine`.

@@ -7,7 +7,7 @@ import {
 import type { SidecarDocument } from "../domain/artifact/sidecar.js";
 import type { ArtifactKind } from "../domain/artifact/status.js";
 import { answerJson } from "../domain/session/structuredAnswer.js";
-import type { Doctrine } from "../domain/decide/doctrine.js";
+import type { DecideInstructions } from "../domain/doctrine/instructions.js";
 import { planPhaseIds } from "../domain/decide/handAuthored.js";
 import { type VerdictsModel, resolveVerdictsModel } from "../domain/decide/model.js";
 import { buildDecideRetryPrompt } from "../domain/decide/prompt.js";
@@ -55,6 +55,7 @@ import {
   nextDecisionIndex,
   readArtifact,
   refused,
+  resolveDecideInstructions,
 } from "./decideArtifact.js";
 import {
   type ObservedWriter as WriterObserved,
@@ -66,7 +67,6 @@ import {
   runWriter,
 } from "./headlessWriter.js";
 import { pushRecordsBranch } from "./recordsSync.js";
-import { resolveDoctrine } from "./resolveDoctrine.js";
 import { refuseUnmigratedDocuments } from "./unmigratedDocuments.js";
 import {
   DECIDE_AFTER_FILENAME,
@@ -112,8 +112,13 @@ export interface DecideVerdictsInput {
   readonly providerConfig: ProviderConfig;
   /** The providers.json the catalog came from, named by a routing refusal. */
   readonly providersPath: string;
-  /** The bundled `SKILL.md` of each kind's doctrine skill, verbatim. */
-  readonly bundledSkills: Readonly<Record<ArtifactKind, string>>;
+  /**
+   * What each kind's decide session reads from the bundle: its contract, of
+   * which the writer receives the headless one, and its default decide
+   * doctrine skill. The doctrine in force is resolved from them before any
+   * session.
+   */
+  readonly instructions: Readonly<Record<ArtifactKind, DecideInstructions>>;
   readonly security: ResolvedSecurityConfig;
   readonly repoRoot: string;
   readonly stateRoot: string;
@@ -188,7 +193,8 @@ interface AcceptedTranscription {
 interface CheckContext {
   readonly snapshot: ArtifactSnapshot;
   readonly bound: BoundVerdicts;
-  readonly doctrine: Doctrine;
+  /** The ids a verdict may cite: those of the doctrine text the writer was sent. */
+  readonly principleIds: ReadonlySet<string>;
   readonly operator: { readonly name: string };
   readonly atIso: string;
 }
@@ -199,9 +205,9 @@ function checkAnswer(
 ): Result.Result<AcceptedTranscription, RevisionRefusal> {
   const answer = answerJson(result);
   if (Result.isFailure(answer)) return Result.fail({ path: "", message: answer.failure });
-  const { snapshot, bound, doctrine, operator, atIso } = ctx;
+  const { snapshot, bound, principleIds, operator, atIso } = ctx;
   const { authored } = snapshot;
-  const common = { bound, operator, atIso, principleIds: doctrine.principleIds };
+  const common = { bound, operator, atIso, principleIds };
 
   if (authored.variant === "headless") {
     const checked = checkTranscription({
@@ -426,11 +432,14 @@ export function decideVerdicts(
         : Effect.fail(refused("model", failure.message));
     }
     const routed = model.success;
-    const doctrine = yield* resolveDoctrine({
+    // The writer is headless: it receives the contract without its Markdown layout.
+    const sent = yield* resolveDecideInstructions({
       kind,
-      bundledSkillText: input.bundledSkills[kind],
+      instructions: input.instructions[kind],
+      contract: "headless",
       doctrinePath: input.doctrinePath,
     });
+    const { principleIds } = sent;
 
     // The session and its decision folder.
     const session = yield* chooseWriterSession({
@@ -448,7 +457,8 @@ export function decideVerdicts(
     const prompt = buildVerdictsPrompt({
       kind,
       artifactPath: path,
-      doctrine,
+      instructions: sent.text,
+      principleIds,
       bound: bound.success,
       authoring:
         snapshot.authored.variant === "headless"
@@ -478,7 +488,7 @@ export function decideVerdicts(
     const observed: ObservedWriter = { retried: false, sessionIds: [], accepted: null };
     const ended = yield* Effect.result(
       concludeVerdicts(input, {
-        ctx: { snapshot, bound: bound.success, doctrine, operator, atIso: input.nowIso },
+        ctx: { snapshot, bound: bound.success, principleIds, operator, atIso: input.nowIso },
         session,
         folder,
         decisionId,
@@ -503,7 +513,7 @@ export function decideVerdicts(
       artifact: path,
       artifactKind: kind,
       session: sessionKind,
-      doctrine: doctrine.sources,
+      doctrine: sent.doctrine,
       questions: ids,
       arbitrated: accepted?.verdicts.length ?? 0,
       departed: accepted?.verdicts.filter((v) => v.departs).length ?? 0,

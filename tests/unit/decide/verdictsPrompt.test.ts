@@ -1,6 +1,7 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import { type Doctrine, assembleDoctrine } from "../../../src/domain/decide/doctrine.js";
+import { sessionInstructions } from "../../../src/domain/doctrine/instructions.js";
+import { decidePrincipleIds } from "../../../src/domain/doctrine/principles.js";
 import { buildVerdictsPrompt } from "../../../src/domain/decide/verdictsPrompt.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import {
@@ -24,17 +25,20 @@ import {
 // The verdicts-mode writer prompt (spec artifact-decide-verdicts §5.6, §5.7).
 // The spec, the verdicts and the doctrine are made up.
 
-function doctrine(): Doctrine {
-  const assembled = assembleDoctrine({
-    skill: {
-      name: "phax-decide-spec",
-      source: "bundled",
-      text: "# Spec doctrine\n\n- `S1` **Adopt the recommendation.**\n- `S2` **Argue the other side.**\n",
-    },
-    file: null,
-  });
-  if (Result.isFailure(assembled)) throw new Error(assembled.failure);
-  return assembled.success;
+/** What the writer is sent first, and the ids it may cite: a made-up contract and doctrine. */
+function instructed(
+  text = "# Spec doctrine\n\n- `S1` **Adopt the recommendation.**\n- `S2` **Argue the other side.**\n",
+): { readonly instructions: string; readonly principleIds: ReadonlySet<string> } {
+  const doctrine = { kind: "default", name: "phax-decide-spec-doctrine", text } as const;
+  const ids = decidePrincipleIds({ doctrine, sessionFile: null });
+  if (Result.isFailure(ids)) throw new Error(ids.failure);
+  return {
+    instructions: sessionInstructions({
+      contract: "# Made-up decide contract\n\nA verdict cites loaded ids.",
+      doctrine,
+    }),
+    principleIds: ids.success,
+  };
 }
 
 const SPEC_URL = currentSchemaUrl("spec-document");
@@ -43,7 +47,7 @@ function specPrompt(bound = BOUND_FOLLOW, document = SPEC): string {
   return buildVerdictsPrompt({
     kind: "spec",
     artifactPath: SPEC_PATH,
-    doctrine: doctrine(),
+    ...instructed(),
     bound,
     authoring: { variant: "headless", document },
     schemaUrl: SPEC_URL,
@@ -90,7 +94,19 @@ describe("buildVerdictsPrompt — a headless spec", () => {
   });
 
   it("lists only the loaded principle ids", () => {
-    expect(prompt).toContain("only ids the doctrine below defines (S1, S2)");
+    expect(prompt).toContain("only ids the doctrine above defines (S1, S2)");
+  });
+
+  it("names none when the doctrine in force defines no id", () => {
+    const noIds = buildVerdictsPrompt({
+      kind: "spec",
+      artifactPath: SPEC_PATH,
+      ...instructed("Adopt the recommendation unless the spec says otherwise.\n"),
+      bound: BOUND_FOLLOW,
+      authoring: { variant: "headless", document: SPEC },
+      schemaUrl: SPEC_URL,
+    });
+    expect(noIds).toContain("only ids the doctrine above defines (none)");
   });
 
   it("asks for the whole document, $schema first at the current stamp, and says phax sets why, by and at", () => {
@@ -101,14 +117,17 @@ describe("buildVerdictsPrompt — a headless spec", () => {
     expect(prompt).toContain("`revised: []`");
   });
 
-  it("closes with the doctrine, the document and the answer's JSON Schema, in that order", () => {
-    const doctrineAt = prompt.indexOf("## Doctrine");
+  it("opens with the instructions and closes with the document and the answer's JSON Schema", () => {
+    expect(prompt.startsWith("# Contract\n\n# Made-up decide contract\n")).toBe(true);
+    const doctrineAt = prompt.indexOf("# Doctrine — default (`phax-decide-spec-doctrine`)");
+    const roleAt = prompt.indexOf("You transcribe verdicts");
     const documentAt = prompt.indexOf("## The spec document");
     const schemaAt = prompt.indexOf("## Revised spec document JSON Schema");
-    expect(doctrineAt).toBeGreaterThan(prompt.indexOf("## 6. Your answer"));
-    expect(documentAt).toBeGreaterThan(doctrineAt);
+    expect(doctrineAt).toBeGreaterThan(0);
+    expect(prompt.indexOf("# Spec doctrine")).toBeGreaterThan(doctrineAt);
+    expect(roleAt).toBeGreaterThan(prompt.indexOf("# Spec doctrine"));
+    expect(documentAt).toBeGreaterThan(prompt.indexOf("## 6. Your answer"));
     expect(schemaAt).toBeGreaterThan(documentAt);
-    expect(prompt).toContain("# Spec doctrine");
   });
 });
 
@@ -152,7 +171,7 @@ describe("buildVerdictsPrompt — a headless plan", () => {
   const prompt = buildVerdictsPrompt({
     kind: "plan",
     artifactPath: "docs/plans/2610250900-log-rotation-plan.md",
-    doctrine: doctrine(),
+    ...instructed(),
     bound: BOUND_PLAN_Q1,
     authoring: { variant: "headless", document: PLAN },
     schemaUrl: currentSchemaUrl("plan-document"),
@@ -170,7 +189,7 @@ describe("buildVerdictsPrompt — a hand-authored spec", () => {
   const prompt = buildVerdictsPrompt({
     kind: "spec",
     artifactPath: "docs/specs/2610250900-log-retention.md",
-    doctrine: doctrine(),
+    ...instructed(),
     bound: BOUND_HAND_Q1,
     authoring: { variant: "hand", markdown: HAND_SPEC_MD },
     schemaUrl: currentSchemaUrl("spec-hand-decision-answer"),

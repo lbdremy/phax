@@ -49,6 +49,7 @@ import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
+import { MADE_UP_CONTRACT, decideInstructions } from "../helpers/decideVerdictsHarness.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
@@ -367,7 +368,7 @@ function harness(opts: HarnessOptions = {}) {
           doctrinePath: null,
           model: undefined,
           effort: undefined,
-          bundledSkills: { spec: SKILL_SPEC, plan: SKILL_PLAN },
+          instructions: decideInstructions(SKILL_SPEC, SKILL_PLAN),
           security: SECURITY,
           repoRoot: repoDir,
           stateRoot,
@@ -887,18 +888,18 @@ describe("decide — nothing to decide", { timeout: 30_000 }, () => {
 });
 
 describe("decide — doctrine", { timeout: 30_000 }, () => {
-  const PROJECT_SKILL =
+  const PROJECT_DOCTRINE =
     "- `C4` Prefer the reversible option.\n- `S1` Adopt it (project wording).\n";
   const DOCTRINE = "- `X1` Logs are evidence: keep them reachable.\n";
 
   function setUpDoctrine(): void {
     writeSpec(SPEC, specDocument([Q1, Q2]));
-    writeRepoFile(".claude/skills/phax-decide-spec/SKILL.md", PROJECT_SKILL);
+    writeRepoFile(".phax/doctrine/decide-spec.md", PROJECT_DOCTRINE);
     writeRepoFile("docs/doctrine/spec.md", DOCTRINE);
     commitAll();
   }
 
-  it("loads the project skill, then the doctrine file; X1 and C4 are citable", async () => {
+  it("follows the contract, the project doctrine, then the doctrine file; X1 and C4 are citable", async () => {
     setUpDoctrine();
     const h = harness({
       answers: [answer(specDocument([Q2], [arbitrated(Q1, "Q1-a", { principles: ["X1", "C4"] })]))],
@@ -908,11 +909,31 @@ describe("decide — doctrine", { timeout: 30_000 }, () => {
 
     expect(Result.getOrThrow(result)).toMatchObject({ kind: "committed" });
     const prompt = readFileSync(join(decisionFolder(), "prompt.md"), "utf8");
+    // A headless-authored spec: the contract without its layout.
+    expect(prompt.startsWith(`# Contract\n\n${MADE_UP_CONTRACT.headless}\n`)).toBe(true);
+    expect(prompt).not.toContain("Made-up layout");
+    const doctrineAt = prompt.indexOf("# Doctrine — project (`.phax/doctrine/decide-spec.md`)");
     const skillAt = prompt.indexOf("Adopt it (project wording)");
-    expect(skillAt).toBeGreaterThan(0);
+    expect(doctrineAt).toBeGreaterThan(0);
+    expect(skillAt).toBeGreaterThan(doctrineAt);
     expect(prompt).not.toContain("Decide a spec (bundled)");
-    expect(prompt.indexOf("## Project doctrine (docs/doctrine/spec.md)")).toBeGreaterThan(skillAt);
+    expect(prompt.indexOf("## Session doctrine (docs/doctrine/spec.md)")).toBeGreaterThan(skillAt);
     expect(prompt.indexOf("Logs are evidence")).toBeGreaterThan(skillAt);
+  });
+
+  it("never reads a decide skill copy under .claude/skills/ of the working tree", async () => {
+    writeSpec(SPEC, specDocument([Q1, Q2]));
+    writeRepoFile(".claude/skills/phax-decide-spec/SKILL.md", "- `Z9` A stale copy.\n");
+    commitAll();
+    const bad = answer(specDocument([Q2], [arbitrated(Q1, "Q1-a", { principles: ["Z9"] })]));
+    const h = harness({ answers: [bad, bad] });
+
+    const message = expectRefused(await h.run(), 5, headSha());
+
+    expect(message).toContain('"Z9" is no principle id');
+    const prompt = readFileSync(join(decisionFolder(), "prompt.md"), "utf8");
+    expect(prompt).toContain("# Doctrine — default (`phax-decide-spec-doctrine`)");
+    expect(prompt).not.toContain("A stale copy");
   });
 
   it("rejects a verdict citing S0, which never opens a list item", async () => {
@@ -1521,7 +1542,7 @@ describe("decide — the decision record", { timeout: 30_000 }, () => {
       doctrine: [
         {
           kind: "default",
-          name: "phax-decide-spec",
+          name: "phax-decide-spec-doctrine",
           sha256: createHash("sha256").update(SKILL_SPEC).digest("hex"),
         },
       ],

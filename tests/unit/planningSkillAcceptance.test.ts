@@ -95,8 +95,10 @@ describe("phax-planning skill — acceptance phases", () => {
   });
 });
 
-describe("phax-decide-plan skill — acceptance first", () => {
-  const content = readFileSync(join(SKILLS_DIR, "phax-decide-plan/SKILL.md"), "utf-8");
+// The principles moved from the phax-decide-plan contract to its default doctrine (phase-11 of
+// customizable-authoring-skills): `P3` is the default decide-plan doctrine's.
+describe("phax-decide-plan-doctrine skill — acceptance first", () => {
+  const content = readFileSync(join(SKILLS_DIR, "phax-decide-plan-doctrine/SKILL.md"), "utf-8");
 
   it("no longer calls the acceptance test files read-only", () => {
     expect(content).not.toContain("read-only for the implementing phase");
@@ -110,11 +112,14 @@ describe("phax-decide-plan skill — acceptance first", () => {
     );
     expect(p3).toContain("With no `acceptance` provider, or when the surface is only described");
     expect(p3).toContain("An acceptance test is the acceptance loop, never the inner");
-    expect(flat(p3)).toContain('the planning skill\'s "What makes a good acceptance test"');
+    expect(flat(p3)).toContain('the planning doctrine\'s "What makes a good acceptance test"');
   });
 
-  it("names no disposition matrix", () => {
+  it("names no disposition matrix, nor does the phax-decide-plan contract", () => {
     expect(content).not.toContain("disposition matri");
+    expect(readFileSync(join(SKILLS_DIR, "phax-decide-plan/SKILL.md"), "utf-8")).not.toContain(
+      "disposition matri",
+    );
   });
 });
 

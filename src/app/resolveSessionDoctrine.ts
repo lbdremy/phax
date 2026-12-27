@@ -1,8 +1,13 @@
 import { Effect, Result } from "effect";
 import { posix, win32 } from "node:path";
-import { type DoctrineKind, projectDoctrinePath } from "../domain/doctrine/kinds.js";
+import {
+  type DecideKind,
+  type DoctrineKind,
+  projectDoctrinePath,
+} from "../domain/doctrine/kinds.js";
 import type { DoctrineInForce, SessionDoctrineFile } from "../domain/doctrine/instructions.js";
-import { DoctrineRefusedError } from "../domain/errors.js";
+import { decidePrincipleIds } from "../domain/doctrine/principles.js";
+import { DecideRefusedError, DoctrineRefusedError } from "../domain/errors.js";
 import { FileSystem, type EntryKind } from "../ports/fs.js";
 import { Git, type GitTreeEntry } from "../ports/git.js";
 
@@ -15,14 +20,22 @@ import { Git, type GitTreeEntry } from "../ports/git.js";
 // repository. The review never reads a worktree, so no phase can change the
 // doctrine that reviews it.
 
-/** A spec, plan or decide session: the project doctrine is read from the working tree. */
+/** A spec or plan session: the project doctrine is read from the working tree. */
 interface WorkingTreeDoctrineInput {
-  readonly kind: DoctrineKind;
+  readonly kind: Exclude<DoctrineKind, "review" | DecideKind>;
   /** The kind's default doctrine skill, by name, with its text verbatim: what stands without a project doctrine. */
   readonly defaultDoctrine: { readonly name: string; readonly text: string };
   /** The `--doctrine` path, repository-relative (POSIX separators), or null without one. */
   readonly sessionFile: string | null;
   readonly at: { readonly kind: "working-tree" };
+}
+
+/**
+ * A decide session: the project doctrine is read from the working tree, as for
+ * a spec or plan session, and the answer also holds the ids a verdict may cite.
+ */
+interface DecideDoctrineInput extends Omit<WorkingTreeDoctrineInput, "kind"> {
+  readonly kind: DecideKind;
 }
 
 /**
@@ -49,6 +62,15 @@ interface RunBaseDoctrineInput {
 interface ResolvedSessionDoctrine {
   readonly doctrine: DoctrineInForce;
   readonly sessionFile: SessionDoctrineFile | null;
+}
+
+/**
+ * A decide session's doctrine: the doctrine in force and the session file, and
+ * the ids a verdict may cite — those of the text sent, the doctrine in force's
+ * then the session file's.
+ */
+interface ResolvedDecideDoctrine extends ResolvedSessionDoctrine {
+  readonly principleIds: ReadonlySet<string>;
 }
 
 /**
@@ -426,6 +448,11 @@ function projectDoctrineAtRunBase(
  * regular file (a symbolic link on its path included), cannot be read, or, for
  * the `--doctrine` file, lies outside the repository.
  *
+ * For decide, the answer also holds the ids a verdict may cite
+ * (`principleIds`): the doctrine in force's, then the `--doctrine` file's,
+ * which must define at least one and redefine none (else `DecideRefusedError`,
+ * reason `doctrine`). A spec or plan session's file may define none.
+ *
  * From the run base (the review), over the `Git` port: `.phax/doctrine/review.md`
  * as the base's tree holds it, else the default, with the fact the review
  * reports (`projectDoctrineAtRunBase`).
@@ -433,28 +460,62 @@ function projectDoctrineAtRunBase(
  * Reads nothing else and writes nothing.
  */
 export function resolveSessionDoctrine(
+  input: DecideDoctrineInput,
+): Effect.Effect<ResolvedDecideDoctrine, DoctrineRefusedError | DecideRefusedError, FileSystem>;
+export function resolveSessionDoctrine(
   input: WorkingTreeDoctrineInput,
 ): Effect.Effect<ResolvedSessionDoctrine, DoctrineRefusedError, FileSystem>;
 export function resolveSessionDoctrine(
   input: RunBaseDoctrineInput,
 ): Effect.Effect<ResolvedRunBaseDoctrine, DoctrineRefusedError, Git>;
 export function resolveSessionDoctrine(
-  input: WorkingTreeDoctrineInput | RunBaseDoctrineInput,
-): Effect.Effect<ResolvedSessionDoctrine, DoctrineRefusedError, FileSystem | Git> {
-  // Only the working-tree input takes a session doctrine file: its key tells the two apart.
+  input: WorkingTreeDoctrineInput | DecideDoctrineInput | RunBaseDoctrineInput,
+): Effect.Effect<
+  ResolvedSessionDoctrine,
+  DoctrineRefusedError | DecideRefusedError,
+  FileSystem | Git
+> {
+  // Only the working-tree inputs take a session doctrine file: its key tells them apart.
   if (!("sessionFile" in input)) return projectDoctrineAtRunBase(input);
-  const fromWorkingTree = input;
+  // `kind` tells a decide input apart: a working-tree input never takes a decide kind.
+  return input.kind === "decide-spec" || input.kind === "decide-plan"
+    ? decideDoctrine(input)
+    : fromWorkingTree(input);
+}
+
+/** The doctrine in force from the working tree, then the `--doctrine` file when one was given. */
+function fromWorkingTree(
+  input: WorkingTreeDoctrineInput | DecideDoctrineInput,
+): Effect.Effect<ResolvedSessionDoctrine, DoctrineRefusedError, FileSystem> {
   return Effect.gen(function* () {
-    const project = yield* projectDoctrineInWorkingTree(fromWorkingTree.kind);
+    const project = yield* projectDoctrineInWorkingTree(input.kind);
     const doctrine: DoctrineInForce = project ?? {
       kind: "default",
-      name: fromWorkingTree.defaultDoctrine.name,
-      text: fromWorkingTree.defaultDoctrine.text,
+      name: input.defaultDoctrine.name,
+      text: input.defaultDoctrine.text,
     };
     const sessionFile =
-      fromWorkingTree.sessionFile === null
-        ? null
-        : yield* sessionDoctrineFile(fromWorkingTree.sessionFile);
+      input.sessionFile === null ? null : yield* sessionDoctrineFile(input.sessionFile);
     return { doctrine, sessionFile };
+  });
+}
+
+/**
+ * A decide session's doctrine, with the ids a verdict may cite. A session file
+ * that defines no principle id, or redefines one of the doctrine in force's, is
+ * refused as decide refuses a doctrine (reason `doctrine`).
+ */
+function decideDoctrine(
+  input: DecideDoctrineInput,
+): Effect.Effect<ResolvedDecideDoctrine, DoctrineRefusedError | DecideRefusedError, FileSystem> {
+  return Effect.gen(function* () {
+    const resolved = yield* fromWorkingTree(input);
+    const ids = decidePrincipleIds(resolved);
+    if (Result.isFailure(ids)) {
+      return yield* Effect.fail(
+        new DecideRefusedError({ reason: "doctrine", message: `Decide refused: ${ids.failure}` }),
+      );
+    }
+    return { ...resolved, principleIds: ids.success };
   });
 }

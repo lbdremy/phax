@@ -184,7 +184,7 @@ export interface HandAnswerCheckInput {
   readonly parsed: ParsedHandQuestions;
   readonly answer: HandDecisionAnswer;
   readonly scope: DecideScope;
-  /** The ids the loaded doctrine defines (`Doctrine.principleIds`). */
+  /** The ids the loaded doctrine defines: those of the doctrine text the session was sent. */
   readonly principleIds: ReadonlySet<string>;
   /** The plan's phase ids (`planPhaseIds`); empty for a spec. */
   readonly phaseIds: readonly string[];
