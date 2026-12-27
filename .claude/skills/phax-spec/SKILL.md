@@ -42,6 +42,7 @@ What counts as a security loss:
 In a spec, such a question is one of the open questions, with its options and a
 recommendation, and the Implementation-planning note never lists it as settled.
 
+<!-- BEGIN layout -->
 ## Lifecycle
 
 Every spec carries a `status` key in its YAML frontmatter block, drawn from a fixed
@@ -96,6 +97,7 @@ decide <spec>` answers the open questions with the operator and moves them to `#
   `phax artifact new spec <slug>` — it names the file from the clock and writes the
   frontmatter block; you fill in the body. Every artifact command refuses a
   file whose name is off-grammar.
+<!-- END layout -->
 
 ## What a spec holds
 

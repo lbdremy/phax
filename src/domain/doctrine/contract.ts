@@ -1,9 +1,10 @@
 import { Result } from "effect";
 
-// A contract skill holds its kind's rules and, between marker lines, the
-// Markdown layout an interactive agent writes by hand. A headless session
-// answers JSON that phax renders, so it gets the contract without the layout.
-// Pure text functions.
+// A contract skill holds its kind's rules and, between marker lines, what only
+// an interactive agent needs: the Markdown it writes by hand, and how it names,
+// approves and archives the file. A headless session answers JSON that phax
+// renders, names and moves through its lifecycle, so it gets the contract
+// without those blocks. Pure text functions.
 
 const LAYOUT_BEGIN = "<!-- BEGIN layout -->";
 const LAYOUT_END = "<!-- END layout -->";
