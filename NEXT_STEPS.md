@@ -774,13 +774,13 @@ desktop — none is promised by the announcement.
       into a failure. Both need the operator's decision on `.oxlintrc.json`, `knip.json` or the
       baselines. `@lbdremy/holdline` 0.3.0 waits too. Dependabot will propose them again, so close
       its group or upgrade them first.
-- [ ] **A CLI process sometimes never exits on CI after it has answered.** Four CI attempts since
-      #356 merged on 2026-12-24, on a different command each time: the answer is on stdout, and the
-      bounded spawn ends the process at 60 s. #356 moved `tsx` to 4.23.16, whose on-disk cache changed,
-      so #361 pins 4.23.15. That is a likely cause, not a proven one: 700 parallel starts on macOS
-      did not reproduce it. If it comes back with the pin, look at `effect` 4.2.2, which moved in the
-      same pull request and is in the released binary, so a user's shell could hang too. If it does
-      not, report it to tsx, and close Dependabot's tsx updates until a fixed version is out.
+- [ ] **A CLI process sometimes never exits on CI after it has answered.** Five CI attempts since
+      2026-12-24, on a different command each time. The cause is a deadlock in Node's `process.exit()`
+      (https://github.com/nodejs/node/issues/67596), fixed in 26.15.1: its script hung 31 times in
+      1,200 on 26.13.1 and never on 26.15.1. #362 updates Node; close this once it has merged and CI
+      has stayed clean. Left to decide: the npm launcher (`npm/bin/phax`) also ends with
+      `process.exit()`, on the user's own Node, so setting `process.exitCode` and letting it end by
+      itself would spare a user on an older Node.
 - [ ] **Drop the parse5 override once unhead asks for a patched parse5.** #353 overrides parse5
       below 8.1.1 (GHSA-wp8c-jm64-5g84), because `unhead` 2.1.19, which the docs site reaches
       through `@rspress/core` 2.2, still asks for parse5 ^7.3.0. `deno.lock` ignores pnpm
