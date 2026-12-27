@@ -31,10 +31,10 @@ Install phax and its skills, then set up your repository:
 npm install -g @lbdremy/phax
 cd my-project
 phax init                               # writes phax.json: project name, gate commands
-phax skills install --target claude     # phax-spec, phax-planning, phax-cli, phax-review and the decide skills
+phax skills install --target claude     # the contract skills, their default doctrine skills, phax-cli and phax-decide-review
 ```
 
-Write a spec, then a plan, and approve each of them. `phax artifact new` creates the file with its name and its status. You then fill the file in with your agent, which follows the `phax-spec` and `phax-planning` skills:
+Write a spec, then a plan, and approve each of them. `phax artifact new` creates the file with its name and its status. You then fill the file in with your agent, which follows the `phax-spec` and `phax-planning` skills and their default doctrines, `phax-spec-doctrine` and `phax-planning-doctrine`, or your own in `.phax/doctrine/`:
 
 ```bash
 phax artifact new spec greet            # docs/specs/2610041200-greet.md, Draft
@@ -97,7 +97,7 @@ xattr -dr com.apple.quarantine /usr/local/bin/phax   # macOS: the binary is not 
 
 **An agent.** phax drives an agent CLI, which must be on your `$PATH`. That CLI is `claude` for Claude Code, and optionally `codex` for OpenAI Codex or `vibe` for Mistral Vibe. Keep `claude` installed even if you prefer another provider, because phax falls back to it when the preferred one is missing or cannot meet the run's security mode.
 
-**The skills.** phax ships the skills that your agent uses to write its documents, which are `phax-spec`, `phax-planning` and `phax-cli`. It also ships `phax-review`, which `phax review-code` follows, and three doctrine skills, `phax-decide-spec`, `phax-decide-plan` and `phax-decide-review`. `phax artifact decide` follows the first two doctrine skills when it decides the open questions of a spec or a plan.
+**The skills.** phax ships the skills that your agent uses, and it splits the work of writing a spec, writing a plan, reviewing a run and deciding open questions into a contract and a doctrine. The contract skills are `phax-spec`, `phax-planning`, `phax-review`, `phax-decide-spec` and `phax-decide-plan`, and each says what phax needs from its kind of work. Each has a default doctrine skill after it, named `phax-spec-doctrine`, `phax-planning-doctrine`, `phax-review-doctrine`, `phax-decide-spec-doctrine` and `phax-decide-plan-doctrine`, which says how to do the work well. phax also ships `phax-cli` and `phax-decide-review`, which an agent reads to turn a review's findings into a plan. To make phax work your way, put your own doctrine in `.phax/doctrine/<kind>.md`, as [Make the doctrine yours](docs/your-doctrine.md) explains.
 
 ```bash
 phax skills install --target claude                 # or codex, or agent
@@ -309,13 +309,13 @@ A spec or a plan can leave questions open. Each open question has options, the l
 ```bash
 phax artifact decide <path>                                  # framing F1–F5, then each open question
 phax artifact decide <path> --question Q1                    # one question alone, open or arbitrated
-phax artifact decide <path> --doctrine docs/doctrine.md      # add project rules after the skill
+phax artifact decide <path> --doctrine docs/doctrine.md      # add a file of the repository after the doctrine
 phax artifact decide <path> --model claude-sonnet-5-5 --effort medium
 ```
 
 The agent raises five framing questions first. Then it presents the open questions, and you decide. When you exit, phax asks the session for the revised document, checks it and shows the body diff. It writes only what you accept, and it commits the artifact and its sidecar together. `--question` re-arbitrates one question and keeps the question's previous verdict in its history. To re-arbitrate a question of an Approved artifact, reopen the artifact first.
 
-The session follows `phax-decide-spec` or `phax-decide-plan`. A copy of the skill in `.claude/skills/` replaces the bundled one, and `--doctrine` appends a file after the skill. Interactive decide needs a terminal and a Draft artifact. It runs on Claude Code only, with `claude-opus-5-6` at `high` by default, and it is refused inside a phase worktree. When records are on, every session leaves a decision record. [Deciding open questions](docs/arbitration.md) covers the flow.
+The session follows phax's contract, which is the `phax-decide-spec` or `phax-decide-plan` skill, and then a doctrine. The doctrine is `.phax/doctrine/decide-spec.md` or `.phax/doctrine/decide-plan.md` when your repository has one, and it replaces the default `phax-decide-spec-doctrine` or `phax-decide-plan-doctrine` whole. `--doctrine` appends a file of the repository after the doctrine in force, and [Make the doctrine yours](docs/your-doctrine.md) covers both. Interactive decide needs a terminal and a Draft artifact. It runs on Claude Code only, with `claude-opus-5-6` at `high` by default, and it is refused inside a phase worktree. When records are on, every session leaves a decision record. [Deciding open questions](docs/arbitration.md) covers the flow.
 
 When you already know your verdicts, write them in a file and pass it with `--verdicts <file|->`. `--by operator` then replaces the terminal, and `--json` prints the report as one object:
 
@@ -466,9 +466,9 @@ phax path <run>                 # the final worktree's path
 phax review-handoff <run>       # write review-handoff.md and the reconciliation again
 ```
 
-`review-code` starts from the reconciliation and the compliance findings rather than from a blank prompt. It follows the `phax-review` skill, so it uses the change before it reads the code, and it works from the user inward. It looks for what the run's tests cannot catch, and each finding names why the tests missed it. A copy of the skill at `.claude/skills/phax-review/SKILL.md` on the run's branch replaces the bundled skill. When you run `review-code` again, it resumes the same session, and `--new-session` starts over instead. The review runs on the model that `review.code` names in `phax.json`, which is `claude-opus-5-6` at `high` effort by default. `--model` and `--effort` choose another model and effort.
+`review-code` starts from the reconciliation and the compliance findings rather than from a blank prompt. It follows the `phax-review` contract and then a review doctrine. The doctrine is `.phax/doctrine/review.md` as the run's base commit holds it, and it replaces the default `phax-review-doctrine` whole. phax never reads it from the run's branch, and it warns when the run changed the file. With the default doctrine, the review uses the change before it reads the code, and it works from the user inward. It looks for what the run's tests cannot catch, and each finding names why the tests missed it. [Make the doctrine yours](docs/your-doctrine.md) covers the doctrine files. When you run `review-code` again, it resumes the same session, and `--new-session` starts over instead. The review runs on the model that `review.code` names in `phax.json`, which is `claude-opus-5-6` at `high` effort by default. `--model` and `--effort` choose another model and effort.
 
-`phax review-code <run> --headless` runs that review without a person. It follows the same skill in a read-only session, with its reading tools and a read-only `git`, and it answers with its final message. phax writes the findings to `code-review.json`. Each finding has a severity, a file and line, a lens, an escape, a criterion and a suggestion.
+`phax review-code <run> --headless` runs that review without a person. It follows the same contract and doctrine in a read-only session, with its reading tools and a read-only `git`, and it answers with its final message. phax writes the findings to `code-review.json`. Each finding has a severity, a file and line, a lens, an escape, a criterion and a suggestion.
 
 The headless review records its session, so `phax review-code <run>` resumes that session on the provider that ran it, to ask for the fixes. `--new-session` starts a new session, which becomes the recorded one, and detaches it from `code-review.json`, which is left as it is. The review can end with a refused answer, a failed session, or a session that changed the worktree, whose changes are then put back. In each of these cases, `code-review.json` and the recorded session stay as they were, and the command exits 1 with the retry command. The session's cost entry and transcript are still kept.
 

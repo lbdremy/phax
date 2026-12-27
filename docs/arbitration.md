@@ -219,16 +219,16 @@ A verdict decided in a session or from a verdicts file is attributed to the oper
 
 ## The doctrine
 
-The agent follows a doctrine skill, which phax chooses by the artifact's kind:
+Every decide session follows two texts that phax chooses by the artifact's kind. The first is phax's contract, which says what a question and its verdict hold and what phax checks, and it applies over everything after it. The second is the doctrine, which says how to decide. The doctrine is your project's file when the working tree holds one, and phax's default doctrine otherwise:
 
-| Artifact | Skill              |
-| -------- | ------------------ |
-| spec     | `phax-decide-spec` |
-| plan     | `phax-decide-plan` |
+| Artifact | Contract           | Your doctrine                   | Default doctrine            |
+| -------- | ------------------ | ------------------------------- | --------------------------- |
+| spec     | `phax-decide-spec` | `.phax/doctrine/decide-spec.md` | `phax-decide-spec-doctrine` |
+| plan     | `phax-decide-plan` | `.phax/doctrine/decide-plan.md` | `phax-decide-plan-doctrine` |
 
-`phax skills install` installs these skills together with `phax-decide-review`, the doctrine for turning a code review's findings into a plan. To change the doctrine for your project, put a copy at `.claude/skills/<skill name>/SKILL.md`, which replaces the bundled text. To add rules without replacing the skill, pass `--doctrine <file>`. phax then appends the file after the skill, under a `Project doctrine` heading.
+A file of yours replaces the default doctrine whole. To add rules for one session without replacing the doctrine in force, pass `--doctrine <file>`, and phax appends the file after it under its own heading. That file must be inside the repository. `phax skills install` installs the contract skills and the default doctrine skills together with `phax-decide-review`, the doctrine for turning a code review's findings into a plan, and it never writes a doctrine of yours. A copy of a skill under `.claude/skills/` is no longer read, and [Upgrading phax](upgrading.md) says how to move one. [Make the doctrine yours](your-doctrine.md) covers the doctrine files in full.
 
-A verdict may cite only the ids that open a list item in the doctrine, such as `` - `S1` **Adopt the recommendation** ``. Before any session starts, phax refuses a `--doctrine` file that cannot be read, that defines no id, or that redefines an id the skill defines.
+A verdict may cite only the ids that open a list item in the doctrines the session was sent, such as `` - `S1` **Adopt the recommendation** ``, so a doctrine that defines no id lets a verdict cite none. Before any session starts, phax refuses a doctrine or a `--doctrine` file that is empty, is not a regular file, has a symbolic link on its path or cannot be read. It also refuses a `--doctrine` file that is outside the repository, that defines no id, or that redefines an id the doctrine in force defines. The decision record lists each doctrine the session followed, as a `default`, `project` or `file` source with the `sha256` of its text.
 
 ## Models
 

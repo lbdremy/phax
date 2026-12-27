@@ -25,6 +25,7 @@ export default definePageMap({
         "/guide/specs-and-plans",
         "/guide/arbitration",
         "/guide/revising-drafts",
+        "/guide/your-doctrine",
         "/guide/plan-overview",
         "/guide/plan-estimate",
       ],
@@ -249,6 +250,13 @@ export default definePageMap({
       source: "docs/arbitration.md",
       description:
         "Decide open questions with phax artifact decide: framing first, then each question under a doctrine, and the body diff accepted before writing.",
+    },
+    {
+      route: "/guide/your-doctrine",
+      title: "Make the doctrine yours",
+      source: "docs/your-doctrine.md",
+      description:
+        "Make phax write, review and decide your way: a doctrine file per kind of work in .phax/doctrine, --doctrine for one session, and what stays phax's contract.",
     },
     {
       route: "/guide/revising-drafts",
