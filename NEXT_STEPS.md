@@ -774,12 +774,13 @@ desktop — none is promised by the announcement.
       into a failure. Both need the operator's decision on `.oxlintrc.json`, `knip.json` or the
       baselines. `@lbdremy/holdline` 0.3.0 waits too. Dependabot will propose them again, so close
       its group or upgrade them first.
-- [ ] **A CLI process sometimes never exits on CI after it has answered.** Seen twice: #357 on
-      2026-12-24 (`phax ls`, in the `phaxHomeEnv` test) and #360 on 2026-12-27 (`phax artifact
-      migrate-approvals`, in `artifactTransitionsJson`). The bounded spawn ended it at 60 s. On #360
-      its whole answer was on stdout, and a rerun is the only remedy so far. Find out whether the
-      `tsx` launcher or phax itself stays alive: run a command in a loop under load, from source and
-      from the built CLI. If it is phax, a user's shell can hang the same way.
+- [ ] **A CLI process sometimes never exits on CI after it has answered.** Four CI attempts since
+      #356 merged on 2026-12-24, on a different command each time: the answer is on stdout, and the
+      bounded spawn ends the process at 60 s. #356 moved `tsx` to 4.23.16, whose on-disk cache changed,
+      so #361 pins 4.23.15. That is a likely cause, not a proven one: 700 parallel starts on macOS
+      did not reproduce it. If it comes back with the pin, look at `effect` 4.2.2, which moved in the
+      same pull request and is in the released binary, so a user's shell could hang too. If it does
+      not, report it to tsx, and close Dependabot's tsx updates until a fixed version is out.
 - [ ] **Drop the parse5 override once unhead asks for a patched parse5.** #353 overrides parse5
       below 8.1.1 (GHSA-wp8c-jm64-5g84), because `unhead` 2.1.19, which the docs site reaches
       through `@rspress/core` 2.2, still asks for parse5 ^7.3.0. `deno.lock` ignores pnpm
