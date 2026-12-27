@@ -4,7 +4,7 @@
     {
       "name": "accepts a committed revision",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.52.0.json",
         "kind": "revision",
         "revisionId": "2610160930-example/01",
         "artifact": "docs/specs/2610160930-example.md",
@@ -38,6 +38,13 @@
           },
           "relationship": "exact"
         },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-spec-doctrine",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
         "usage": {
           "available": true,
           "usage": {
@@ -55,7 +62,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.52.0.json",
           "kind": "revision",
           "revisionId": "2610160930-example/01",
           "artifact": "docs/specs/2610160930-example.md",
@@ -89,6 +96,13 @@
             },
             "relationship": "exact"
           },
+          "doctrine": [
+            {
+              "kind": "default",
+              "name": "phax-spec-doctrine",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
           "usage": {
             "available": true,
             "usage": {
@@ -108,7 +122,7 @@
     {
       "name": "accepts an unchanged revision by a machine requester",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.52.0.json",
         "kind": "revision",
         "revisionId": "2610160930-example/02",
         "artifact": "docs/plans/2610160930-example.md",
@@ -146,6 +160,18 @@
           },
           "relationship": "upgrade"
         },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".phax/doctrine/spec.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "kind": "file",
+            "path": "docs/doctrine/session.md",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
         "usage": {
           "available": true,
           "usage": {
@@ -162,7 +188,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.52.0.json",
           "kind": "revision",
           "revisionId": "2610160930-example/02",
           "artifact": "docs/plans/2610160930-example.md",
@@ -200,6 +226,18 @@
             },
             "relationship": "upgrade"
           },
+          "doctrine": [
+            {
+              "kind": "project",
+              "path": ".phax/doctrine/spec.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            {
+              "kind": "file",
+              "path": "docs/doctrine/session.md",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ],
           "usage": {
             "available": true,
             "usage": {
@@ -218,7 +256,7 @@
     {
       "name": "accepts a failed revision",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.52.0.json",
         "kind": "revision",
         "revisionId": "2610160930-example/03",
         "artifact": "docs/specs/2610160930-example.md",
@@ -250,6 +288,18 @@
           },
           "relationship": "exact"
         },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-spec-doctrine",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "kind": "file",
+            "path": "docs/doctrine/session.md",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
         "usage": {
           "available": true,
           "usage": {
@@ -267,7 +317,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.52.0.json",
           "kind": "revision",
           "revisionId": "2610160930-example/03",
           "artifact": "docs/specs/2610160930-example.md",
@@ -299,6 +349,18 @@
             },
             "relationship": "exact"
           },
+          "doctrine": [
+            {
+              "kind": "default",
+              "name": "phax-spec-doctrine",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "kind": "file",
+              "path": "docs/doctrine/session.md",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ],
           "usage": {
             "available": true,
             "usage": {
@@ -318,7 +380,7 @@
     {
       "name": "accepts a revision whose usage is unavailable",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.52.0.json",
         "kind": "revision",
         "revisionId": "2610160930-example/04",
         "artifact": "docs/specs/2610160930-example.md",
@@ -358,6 +420,7 @@
           },
           "relationship": "upgrade"
         },
+        "doctrine": [],
         "usage": {
           "available": false
         },
@@ -367,7 +430,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.52.0.json",
           "kind": "revision",
           "revisionId": "2610160930-example/04",
           "artifact": "docs/specs/2610160930-example.md",
@@ -407,6 +470,7 @@
             },
             "relationship": "upgrade"
           },
+          "doctrine": [],
           "usage": {
             "available": false
           },

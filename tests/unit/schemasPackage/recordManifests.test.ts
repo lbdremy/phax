@@ -81,21 +81,24 @@ describe("the authoring record manifest", () => {
     });
   });
 
-  it("upgrades both shapes to the same value but for the routing, keeping kind authoring", () => {
+  it("upgrades both shapes to the same value but for the routing and doctrine, keeping kind authoring", () => {
     const before = parseAuthoringRecordManifest(authoring);
     const after = parseAuthoringRecordManifest(writtenAuthoring);
     if (!before.ok || !after.ok) throw new Error("expected both manifests to parse");
     const latest = toLatestAuthoringRecordManifest(after.value);
-    // The pre-schema manifest recorded no routing: not recorded, never guessed.
-    expect({ ...latest, routing: null }).toEqual(toLatestAuthoringRecordManifest(before.value));
+    // The pre-schema manifest recorded no routing and no doctrine: not recorded, never guessed.
+    expect({ ...latest, routing: null, doctrine: null }).toEqual(
+      toLatestAuthoringRecordManifest(before.value),
+    );
     expect(latest.routing).toEqual(writtenAuthoring["routing"]);
+    expect(latest.doctrine).toEqual(writtenAuthoring["doctrine"]);
     expect(latest).not.toHaveProperty("$schema");
     expect(latest.kind).toBe("authoring");
   });
 
   it("parses a 0.30.0 manifest, which recorded no routing, and upgrades it with routing null", () => {
     const older = withKey(
-      withoutKey(writtenAuthoring, "routing"),
+      withoutKey(withoutKey(writtenAuthoring, "routing"), "doctrine"),
       "$schema",
       schemaUrl("authoring-record-manifest", "0.30.0"),
     );
@@ -105,6 +108,7 @@ describe("the authoring record manifest", () => {
     expect(toLatestAuthoringRecordManifest(parsed.value)).toEqual({
       ...withoutKey(older, "$schema"),
       routing: null,
+      doctrine: null,
     });
     // A 0.30.0 manifest never carried a routing: one that does is not that shape.
     expect(
@@ -124,6 +128,7 @@ describe("the authoring record manifest", () => {
         ...withoutKey(document, "version"),
         retry: "none",
         routing: null,
+        doctrine: null,
       });
       expect(Object.hasOwn(latest, "version")).toBe(false);
       expect(Object.hasOwn(latest, "sourceSha")).toBe(Object.hasOwn(document, "sourceSha"));
@@ -265,7 +270,7 @@ describe("the review record manifest", () => {
 describe("the revision record manifest", () => {
   it("parses a 0.38.0 manifest, which recorded no routing, and upgrades it with routing null", () => {
     const older = withKey(
-      withoutKey(writtenRevision, "routing"),
+      withoutKey(withoutKey(writtenRevision, "routing"), "doctrine"),
       "$schema",
       schemaUrl("revision-record-manifest", "0.38.0"),
     );
@@ -275,6 +280,7 @@ describe("the revision record manifest", () => {
     expect(toLatestRevisionRecordManifest(parsed.value)).toEqual({
       ...withoutKey(older, "$schema"),
       routing: null,
+      doctrine: null,
     });
   });
 

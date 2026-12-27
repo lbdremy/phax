@@ -20,6 +20,7 @@ import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
+import { sentInstructions } from "../helpers/doctrineRecord.js";
 
 // Made-up fixtures, in the shape tests/integration/authorArtifact.test.ts uses.
 const NOW = "2026-10-13T14:12:00.000Z";
@@ -172,7 +173,7 @@ function setup(first: string | undefined, retry?: string) {
     model: "claude-opus-5-5",
     effort: "high",
     resolution,
-    instructions: "# phax-spec skill\n",
+    instructions: sentInstructions("# phax-spec skill\n"),
     security,
     repoRoot: REPO_ROOT,
     stateRoot: STATE_ROOT,

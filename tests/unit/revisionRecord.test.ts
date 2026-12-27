@@ -13,6 +13,7 @@ import {
   type WrittenRevisionRecordManifest,
 } from "../../src/schemas/revisionRecord.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { defaultDoctrine } from "../helpers/doctrineRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
 
 // The revision record manifest (spec artifact-revise): born with `$schema`,
@@ -34,6 +35,7 @@ const COMMON = {
   requestedModel: "claude-example",
   effort: "medium",
   routing: directRouting("claude-example", "medium"),
+  doctrine: defaultDoctrine(),
   usage: { available: false },
 } as const;
 
@@ -109,12 +111,12 @@ describe("the revision record manifest", () => {
   it.each(OUTCOMES)(
     "reads a 0.38.0 %s record, which recorded no routing, as not recorded",
     (_outcome, manifest) => {
-      const { routing: _routing, ...unrouted } = file(manifest);
+      const { routing: _routing, doctrine: _doctrine, ...unrouted } = file(manifest);
       const older = { ...unrouted, $schema: schemaUrl("revision-record-manifest", "0.38.0") };
       const read = readRecordManifestFile("record.json", older);
       if (Result.isFailure(read)) throw new Error("read failed");
-      expect(read.success).toEqual({ ...manifest, routing: null });
-      // `routing: null` sits right after `effort`, where a current record names it.
+      expect(read.success).toEqual({ ...manifest, routing: null, doctrine: null });
+      // `routing: null` and `doctrine: null` sit right after `effort`, where a current record names them.
       expect(Object.keys(read.success)).toEqual(Object.keys(manifest));
     },
   );

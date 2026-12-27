@@ -97,11 +97,11 @@ const phase: Frozen = (stamp, usage) =>
     "gateProfile",
   );
 
-// No frozen authoring shape records the session's routing.
+// No frozen authoring shape of this table records the session's routing or doctrine.
 const authoring: Frozen = (stamp, usage) =>
   withKey(
     withKey(
-      withoutKey(validDocuments["authoring-record-manifest"], "routing"),
+      withoutKey(withoutKey(validDocuments["authoring-record-manifest"], "routing"), "doctrine"),
       "$schema",
       schemaUrl("authoring-record-manifest", stamp),
     ),
@@ -173,8 +173,9 @@ function expectedValue(format: FormatId, usageKey: string, lifted: Doc): Doc {
   const { $schema: _schema, ...recorded } = currentOf(format) as Doc & { $schema: unknown };
   // A frozen phase manifest recorded no gate profile: it lifts to null, never a guessed id.
   const profile = format === "phase-record-manifest" ? { gateProfile: null } : {};
-  // A frozen authoring manifest recorded no routing: it lifts to null, never a guessed route.
-  const routing = format === "authoring-record-manifest" ? { routing: null } : {};
+  // A frozen authoring manifest recorded no routing and no doctrine: it lifts to null, never a
+  // guessed route or source.
+  const routing = format === "authoring-record-manifest" ? { routing: null, doctrine: null } : {};
   return { ...recorded, ...profile, ...routing, [usageKey]: lifted };
 }
 

@@ -52,6 +52,7 @@ import {
   RevisionRecordManifestFileSchema,
   type WrittenRevisionRecordManifest,
 } from "../../../src/schemas/revisionRecord.js";
+import type { SessionDoctrineSource } from "../../../src/schemas/doctrineSource.js";
 import type { RoutingRecord } from "../../../src/schemas/routeRecord.js";
 import {
   DecideVerdictsFileSchema,
@@ -774,6 +775,10 @@ const directRouting: RoutingRecord = {
   relationship: "exact",
 };
 
+const defaultDoctrine: readonly SessionDoctrineSource[] = [
+  { kind: "default", name: "phax-spec-doctrine", sha256: "c".repeat(64) },
+];
+
 const reviewRecordManifest: Omit<ReviewRecordManifestFile, "$schema"> = {
   kind: "review",
   runId: "2610270900-example",
@@ -820,6 +825,7 @@ const revisionRecordManifest: WrittenRevisionRecordManifest = {
   requestedModel: "example-model",
   effort: "medium",
   routing: directRouting,
+  doctrine: defaultDoctrine,
   usage: { available: false },
   outcome: "committed",
   commit: "def5678",
@@ -1391,6 +1397,7 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
       usage: liftFrozenTokenUsage(authoringRecordManifest.usage),
       retry: "none",
       routing: directRouting,
+      doctrine: defaultDoctrine,
     }),
   ),
   "gate-attribution": encoded(

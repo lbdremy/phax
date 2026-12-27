@@ -1189,15 +1189,15 @@ describe("format readers", () => {
     (id, label, file) => {
       const { version: _version, ...recorded } = preSchemaDocuments[id];
       // A pre-schema authoring session was never retried and recorded no routing: it
-      // upgrades with retry none and routing null (not recorded). The current one names
-      // the routing phax wrote.
+      // upgrades with retry none, routing null and doctrine null (not recorded). The
+      // current one names the routing and the doctrine phax wrote.
       // A pre-schema phase manifest predates oracle phases, stops, userConfig
       // and the gate profile: it upgrades with acceptance null, mode headless,
       // stop null, userConfig loaded and gateProfile null (not recorded). The
       // current one names the profile phax wrote.
       const expected =
         id === "authoring-record-manifest"
-          ? { ...recorded, retry: "none", routing: null }
+          ? { ...recorded, retry: "none", routing: null, doctrine: null }
           : {
               ...recorded,
               userConfig: "loaded",
@@ -1211,7 +1211,11 @@ describe("format readers", () => {
       expect(fromPreSchema).toEqual(expected);
       expect(fromCurrent).toEqual(
         id === "authoring-record-manifest"
-          ? { ...expected, routing: validDocuments[id]["routing"] }
+          ? {
+              ...expected,
+              routing: validDocuments[id]["routing"],
+              doctrine: validDocuments[id]["doctrine"],
+            }
           : { ...expected, gateProfile: "standard" },
       );
       expect(fromCurrent).not.toHaveProperty("$schema");
@@ -1632,10 +1636,12 @@ describe("documents from another release", () => {
     const document = !below
       ? validDocuments[id]
       : id === "authoring-record-manifest"
-        ? // No frozen authoring shape records the session's routing.
-          compareReleases(release, "0.23.0") >= 0
-          ? withoutKey(validDocuments[id], "routing")
-          : withoutKey(withoutKey(validDocuments[id], "retry"), "routing")
+        ? // No frozen authoring shape records the session's doctrine, and none before 0.45.0 its routing.
+          compareReleases(release, "0.45.0") >= 0
+          ? withoutKey(validDocuments[id], "doctrine")
+          : compareReleases(release, "0.23.0") >= 0
+            ? withoutKey(withoutKey(validDocuments[id], "routing"), "doctrine")
+            : withoutKey(withoutKey(withoutKey(validDocuments[id], "retry"), "routing"), "doctrine")
         : id === "phase-record-manifest"
           ? compareReleases(release, "0.34.0") >= 0
             ? withoutKey(validDocuments[id], "gateProfile")

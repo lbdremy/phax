@@ -11,6 +11,7 @@ import {
   KEPT_SESSION,
   OPERATOR,
   RECORDS_ON,
+  SKILL_PLAN,
   VIBE_ENABLED,
   failureOf,
   noWriterStarted,
@@ -19,6 +20,7 @@ import {
   trailerOf,
   useReviseRepo,
 } from "../helpers/reviseHarness.js";
+import { defaultDoctrine } from "../helpers/doctrineRecord.js";
 import {
   ANSWER_PROSE,
   NEW_QUESTION,
@@ -455,6 +457,8 @@ describe("revise — the revision is explained", { timeout: 30_000 }, () => {
         selected: { provider: "claude-code", model: "claude-sonnet-5-5", effort: "high" },
         relationship: "exact",
       },
+      // The doctrine the writer followed: the plan's default doctrine, hashed as sent.
+      doctrine: defaultDoctrine(SKILL_PLAN, "phax-planning-doctrine"),
     });
     expect(record?.["$schema"]).toBe(currentSchemaUrl("revision-record-manifest"));
   });

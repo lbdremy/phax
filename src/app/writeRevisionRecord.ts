@@ -1,5 +1,6 @@
 import { Effect, absurd } from "effect";
 import type { ArtifactKind } from "../domain/artifact/status.js";
+import type { DoctrineSource } from "../domain/doctrine/sources.js";
 import { selectRecordArtifacts } from "../domain/records/assemble.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { type Git, type GitError } from "../ports/git.js";
@@ -92,6 +93,8 @@ export interface WriteRevisionRecordInput {
   readonly effort: string;
   /** The routing the session ran on: `routingRecordOf` its resolution. */
   readonly routing: RoutingRecord;
+  /** The doctrine sources the session followed: `doctrineSourcesOf` what it was sent. */
+  readonly doctrine: readonly DoctrineSource[];
   readonly end: RevisionRecordEnd;
   /** Whether the writer was resumed once more for a refused document. */
   readonly retried: boolean;
@@ -157,6 +160,7 @@ export function writeRevisionRecord(
       requestedModel: input.requestedModel,
       effort: input.effort,
       routing: input.routing,
+      doctrine: input.doctrine,
       usage,
       ...input.end,
     };

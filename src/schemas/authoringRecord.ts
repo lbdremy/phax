@@ -2,6 +2,7 @@ import { Schema, type Types } from "effect";
 import { DecisionRecordManifestFileSchema, type DecisionRecordManifest } from "./decisionRecord.js";
 import { ReviewRecordManifestFileSchema, type ReviewRecordManifest } from "./reviewRecord.js";
 import { RevisionRecordManifestFileSchema, type RevisionRecordManifest } from "./revisionRecord.js";
+import { SessionDoctrineSourceSchema, type SessionDoctrineSource } from "./doctrineSource.js";
 import { ProviderIdSchema } from "./providerId.js";
 import { RoutingRecordSchema, type RoutingRecord } from "./routeRecord.js";
 import {
@@ -51,33 +52,45 @@ const authoringRecordManifestFields = {
   effort: Schema.NonEmptyString,
   /** The routing the session ran on: the model asked for, the route, and the relationship. */
   routing: RoutingRecordSchema,
+  /**
+   * Each doctrine source the session followed, in the order sent, with the
+   * sha256 of the exact text sent.
+   */
+  doctrine: Schema.Array(SessionDoctrineSourceSchema),
   outcome: AuthoringRecordOutcomeSchema,
   retry: AuthoringRecordRetrySchema,
   /** Every turn of the session: the first answer and, when retried, the retry. */
   usage: TokenUsageSchema,
 };
 
-/** An authoring record manifest as phax writes it, without `$schema`: its routing recorded. */
+/**
+ * An authoring record manifest as phax writes it, without `$schema`: its
+ * routing and doctrine recorded.
+ */
 export type WrittenAuthoringRecordManifest = Types.Simplify<
   Schema.Struct.Type<typeof authoringRecordManifestFields>
 >;
 
 /**
  * An authoring record manifest in memory: never a `version`, never a
- * `$schema`. `routing` is null (not recorded) for a manifest of a shape older
- * than the field: phax never guesses the route an older session ran on, and
- * always writes one.
+ * `$schema`. `routing` and `doctrine` are null (not recorded) for a manifest
+ * of a shape older than the field: phax never guesses the route or the
+ * doctrine an older session followed, and always writes both.
  */
 export type AuthoringRecordManifest = Types.Simplify<
-  Omit<WrittenAuthoringRecordManifest, "routing"> & { readonly routing: RoutingRecord | null }
+  Omit<WrittenAuthoringRecordManifest, "routing" | "doctrine"> & {
+    readonly routing: RoutingRecord | null;
+    readonly doctrine: readonly SessionDoctrineSource[] | null;
+  }
 >;
 
 /**
- * An authoring manifest of a frozen shape, which recorded no routing, with
- * `routing: null` (not recorded) right after `effort`.
+ * An authoring manifest of a frozen shape that recorded neither routing nor
+ * doctrine, with `routing: null` and `doctrine: null` (not recorded) right
+ * after `effort`.
  */
 export function withUnrecordedAuthoringRouting(
-  manifest: Omit<AuthoringRecordManifest, "routing">,
+  manifest: Omit<AuthoringRecordManifest, "routing" | "doctrine">,
 ): AuthoringRecordManifest {
   const {
     kind,
@@ -102,6 +115,43 @@ export function withUnrecordedAuthoringRouting(
     model,
     effort,
     routing: null,
+    doctrine: null,
+    ...tail,
+  };
+}
+
+/**
+ * An authoring manifest of a frozen shape that recorded its routing but no
+ * doctrine, with `doctrine: null` (not recorded) right after `routing`.
+ */
+export function withUnrecordedAuthoringDoctrine(
+  manifest: Omit<AuthoringRecordManifest, "doctrine">,
+): AuthoringRecordManifest {
+  const {
+    kind,
+    authoringId,
+    artifact,
+    artifactKind,
+    shape,
+    sourceSha,
+    provider,
+    model,
+    effort,
+    routing,
+    ...tail
+  } = manifest;
+  return {
+    kind,
+    authoringId,
+    artifact,
+    artifactKind,
+    shape,
+    ...(sourceSha !== undefined ? { sourceSha } : {}),
+    provider,
+    model,
+    effort,
+    routing,
+    doctrine: null,
     ...tail,
   };
 }

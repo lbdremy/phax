@@ -33,6 +33,7 @@ import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProvid
 import { removeTempDir } from "../helpers/tempGit.js";
 import { silentOutput } from "../helpers/silentOutput.js";
 import { initTestRepo } from "../helpers/testRepo.js";
+import { sentInstructions } from "../helpers/doctrineRecord.js";
 
 // Claude Code prints a result's `structured_output` when it was given
 // `--json-schema`. These drive the real Claude adapter against the fake
@@ -247,7 +248,7 @@ describe("a headless spec authoring session answered through structured_output",
       model: "claude-opus-5-5",
       effort: "high",
       resolution,
-      instructions: "# phax-spec skill\n",
+      instructions: sentInstructions("# phax-spec skill\n"),
       security,
       repoRoot,
       stateRoot: join(root, "state"),

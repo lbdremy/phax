@@ -109,6 +109,7 @@ import type {
   AuthoringRecordManifestV0_17_0,
   AuthoringRecordManifestV0_23_0,
   AuthoringRecordManifestV0_30_0,
+  AuthoringRecordManifestV0_45_0,
   BriefRecord,
   BriefRecordShape,
   BriefRecordV0_20_0,
@@ -130,6 +131,7 @@ import type {
   RevisionRecordManifest,
   RevisionRecordManifestShape,
   RevisionRecordManifestV0_38_0,
+  RevisionRecordManifestV0_45_0,
   FindingFateRecordManifest,
   FindingFateRecordManifestShape,
   PhaseHandoff,
@@ -406,6 +408,7 @@ import {
 } from "../../packages/schemas/src/index.js";
 import { CURRENT_SHAPES } from "../../packages/schemas/src/generated/index.js";
 import type { CurrentShapeName, FormatSpec, Shape } from "../../packages/schemas/src/shapes.js";
+import type { SessionDoctrineSource } from "../../src/schemas/doctrineSource.js";
 import type { RoutingRecord } from "../../src/schemas/routeRecord.js";
 import type {
   ApprovalRecordFile,
@@ -651,8 +654,10 @@ import type { AuthoringRecordManifestPreSchema as FrozenAuthoringRecordManifest 
 import type { AuthoringRecordManifestV0_17_0 as FrozenAuthoringRecordManifestV0_17_0 } from "../../src/schemas/history/authoring-record-manifest/0.17.0.js";
 import type { AuthoringRecordManifestV0_23_0 as FrozenAuthoringRecordManifestV0_23_0 } from "../../src/schemas/history/authoring-record-manifest/0.23.0.js";
 import type { AuthoringRecordManifestV0_30_0 as FrozenAuthoringRecordManifestV0_30_0 } from "../../src/schemas/history/authoring-record-manifest/0.30.0.js";
+import type { AuthoringRecordManifestV0_45_0 as FrozenAuthoringRecordManifestV0_45_0 } from "../../src/schemas/history/authoring-record-manifest/0.45.0.js";
 import type { ReviewRecordManifestV0_29_0 as FrozenReviewRecordManifestV0_29_0 } from "../../src/schemas/history/review-record-manifest/0.29.0.js";
 import type { RevisionRecordManifestV0_38_0 as FrozenRevisionRecordManifestV0_38_0 } from "../../src/schemas/history/revision-record-manifest/0.38.0.js";
+import type { RevisionRecordManifestV0_45_0 as FrozenRevisionRecordManifestV0_45_0 } from "../../src/schemas/history/revision-record-manifest/0.45.0.js";
 import type { BriefRecordV0_20_0 as FrozenBriefRecordV0_20_0 } from "../../src/schemas/history/brief-record/0.20.0.js";
 import type { ComplianceReviewV0_17_0 as FrozenComplianceReviewV0_17_0 } from "../../src/schemas/history/compliance-review/0.17.0.js";
 import type { ComplianceReviewPreSchema as FrozenComplianceReview } from "../../src/schemas/history/compliance-review/pre-schema.js";
@@ -1107,7 +1112,7 @@ const eachShapeId: [
   >,
   Equals<
     AuthoringRecordManifestShape,
-    "pre-schema" | "0.17.0" | "0.23.0" | "0.30.0" | Current<"authoring-record-manifest">
+    "pre-schema" | "0.17.0" | "0.23.0" | "0.30.0" | "0.45.0" | Current<"authoring-record-manifest">
   >,
   Equals<
     GateAttributionShape,
@@ -1235,6 +1240,7 @@ const parseValues: [
     | FrozenAuthoringRecordManifestV0_17_0
     | FrozenAuthoringRecordManifestV0_23_0
     | FrozenAuthoringRecordManifestV0_30_0
+    | FrozenAuthoringRecordManifestV0_45_0
     | PhaxAuthoringRecordManifestFile
   >,
   Equals<
@@ -1657,22 +1663,30 @@ if (document.ok && document.format === "review-record-manifest") {
   void exact;
 }
 // The revision record manifest is born with $schema too: the frozen 0.38.0
-// shape it was born with, the current shape, and an in-memory value without
-// $schema whose routing is null when not recorded
+// shape it was born with, the frozen 0.45.0 shape, the current shape, and an in-memory
+// value without $schema whose routing and doctrine are null when not recorded
 const revisionManifestTypes: [
   Equals<RevisionRecordManifest, PhaxRevisionRecordManifestFile>,
-  Equals<RevisionRecordManifestShape, "0.38.0" | Current<"revision-record-manifest">>,
+  Equals<RevisionRecordManifestShape, "0.38.0" | "0.45.0" | Current<"revision-record-manifest">>,
   Equals<
     Value<typeof parseRevisionRecordManifest>,
-    FrozenRevisionRecordManifestV0_38_0 | PhaxRevisionRecordManifestFile
+    | FrozenRevisionRecordManifestV0_38_0
+    | FrozenRevisionRecordManifestV0_45_0
+    | PhaxRevisionRecordManifestFile
   >,
   Equals<LatestRevisionRecordManifest, PhaxRevisionRecordManifest>,
   Equals<
     Parameters<typeof toLatestRevisionRecordManifest>,
-    [value: FrozenRevisionRecordManifestV0_38_0 | PhaxRevisionRecordManifestFile]
+    [
+      value:
+        | FrozenRevisionRecordManifestV0_38_0
+        | FrozenRevisionRecordManifestV0_45_0
+        | PhaxRevisionRecordManifestFile,
+    ]
   >,
   Equals<RevisionRecordManifestV0_38_0, FrozenRevisionRecordManifestV0_38_0>,
-] = [true, true, true, true, true, true];
+  Equals<RevisionRecordManifestV0_45_0, FrozenRevisionRecordManifestV0_45_0>,
+] = [true, true, true, true, true, true, true];
 void revisionManifestTypes;
 declare const latestRevisionManifest: LatestRevisionRecordManifest;
 // @ts-expect-error: the in-memory revision record manifest carries no $schema
@@ -1684,10 +1698,17 @@ const revisionRoutingMayBeUnrecorded: Equals<
   RoutingRecord | null
 > = true;
 void revisionRoutingMayBeUnrecorded;
+const revisionDoctrineMayBeUnrecorded: Equals<
+  typeof upgradedRevisionV0_38_0.doctrine,
+  readonly SessionDoctrineSource[] | null
+> = true;
+void revisionDoctrineMayBeUnrecorded;
 if (document.ok && document.format === "revision-record-manifest") {
   const exact: Equals<
     typeof document.value,
-    FrozenRevisionRecordManifestV0_38_0 | PhaxRevisionRecordManifestFile
+    | FrozenRevisionRecordManifestV0_38_0
+    | FrozenRevisionRecordManifestV0_45_0
+    | PhaxRevisionRecordManifestFile
   > = true;
   void exact;
 }
@@ -2613,6 +2634,7 @@ const toLatestParameters: [
         | FrozenAuthoringRecordManifestV0_17_0
         | FrozenAuthoringRecordManifestV0_23_0
         | FrozenAuthoringRecordManifestV0_30_0
+        | FrozenAuthoringRecordManifestV0_45_0
         | PhaxAuthoringRecordManifestFile,
     ]
   >,
@@ -2828,7 +2850,16 @@ const authoringV0_30_0IsFrozen: Equals<
   FrozenAuthoringRecordManifestV0_30_0
 > = true;
 void authoringV0_30_0IsFrozen;
-// …and a manifest of a shape older than the routing reads as not recorded, never a guessed route
+const authoringV0_45_0IsFrozen: Equals<
+  AuthoringRecordManifestV0_45_0,
+  FrozenAuthoringRecordManifestV0_45_0
+> = true;
+void authoringV0_45_0IsFrozen;
+const revisionV0_45_0IsFrozen: Equals<
+  RevisionRecordManifestV0_45_0,
+  FrozenRevisionRecordManifestV0_45_0
+> = true;
+void revisionV0_45_0IsFrozen; // …and a manifest of a shape older than the routing reads as not recorded, never a guessed route
 declare const authoringV0_30_0: AuthoringRecordManifestV0_30_0;
 const upgradedAuthoringV0_30_0 = toLatestAuthoringRecordManifest(authoringV0_30_0);
 const authoringRoutingMayBeUnrecorded: Equals<
@@ -2836,6 +2867,14 @@ const authoringRoutingMayBeUnrecorded: Equals<
   RoutingRecord | null
 > = true;
 void authoringRoutingMayBeUnrecorded;
+// …and a manifest of any shape older than the doctrine reads as not recorded, never a guessed source
+const upgradeAuthoringV0_45_0 = (value: AuthoringRecordManifestV0_45_0) =>
+  toLatestAuthoringRecordManifest(value);
+const authoringDoctrineMayBeUnrecorded: Equals<
+  ReturnType<typeof upgradeAuthoringV0_45_0>["doctrine"],
+  readonly SessionDoctrineSource[] | null
+> = true;
+void authoringDoctrineMayBeUnrecorded;
 
 // parseRecordManifest names the format and the shape, and narrows to the exact type
 const recordManifestFormats: Equals<
@@ -2860,6 +2899,7 @@ const anyManifestAsParsed: Parsed<
   | AuthoringRecordManifestV0_17_0
   | FrozenAuthoringRecordManifestV0_23_0
   | FrozenAuthoringRecordManifestV0_30_0
+  | FrozenAuthoringRecordManifestV0_45_0
   | AuthoringRecordManifest
   | DecisionRecordManifest
   | FrozenDecisionRecordManifestV0_25_0
@@ -2867,6 +2907,7 @@ const anyManifestAsParsed: Parsed<
   | FrozenReviewRecordManifestV0_29_0
   | ReviewRecordManifest
   | FrozenRevisionRecordManifestV0_38_0
+  | FrozenRevisionRecordManifestV0_45_0
   | RevisionRecordManifest
 > = anyManifest;
 void anyManifestAsParsed;
@@ -2885,6 +2926,7 @@ if (anyManifest.ok) {
     | "0.33.0"
     | "0.34.0"
     | "0.38.0"
+    | "0.45.0"
     | Current<"phase-record-manifest">
     | Current<"authoring-record-manifest">
     | Current<"decision-record-manifest">
@@ -2896,7 +2938,9 @@ if (anyManifest.ok) {
   if (anyManifest.format === "revision-record-manifest") {
     const exact: Equals<
       typeof anyManifest.value,
-      FrozenRevisionRecordManifestV0_38_0 | PhaxRevisionRecordManifestFile
+      | FrozenRevisionRecordManifestV0_38_0
+      | FrozenRevisionRecordManifestV0_45_0
+      | PhaxRevisionRecordManifestFile
     > = true;
     void exact;
   } else if (anyManifest.format === "review-record-manifest") {
@@ -2921,6 +2965,7 @@ if (anyManifest.ok) {
       | FrozenAuthoringRecordManifestV0_17_0
       | FrozenAuthoringRecordManifestV0_23_0
       | FrozenAuthoringRecordManifestV0_30_0
+      | FrozenAuthoringRecordManifestV0_45_0
       | PhaxAuthoringRecordManifestFile
     > = true;
     void exact;

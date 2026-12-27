@@ -67,6 +67,7 @@ import { removeTempDir } from "../helpers/tempGit.js";
 import { silentOutput } from "../helpers/silentOutput.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 import { ANSWER_FOLLOW, FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
+import { sentInstructions } from "../helpers/doctrineRecord.js";
 
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
@@ -234,7 +235,7 @@ async function author(options: {
     model,
     effort: "high",
     resolution: resolutionOn(provider, model),
-    instructions: "# phax-spec skill\n",
+    instructions: sentInstructions("# phax-spec skill\n"),
     security: authoringSecurity,
     repoRoot,
     stateRoot: join(root, "state"),

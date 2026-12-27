@@ -1,4 +1,5 @@
 import { Schema, type Types } from "effect";
+import { SessionDoctrineSourceSchema, type SessionDoctrineSource } from "./doctrineSource.js";
 import { ProviderIdSchema } from "./providerId.js";
 import { RoutingRecordSchema, type RoutingRecord } from "./routeRecord.js";
 import { RecordShapeSchema, TokenUsageSchema } from "./runRecord.js";
@@ -79,6 +80,11 @@ const revisionRecordManifestFields = {
   effort: Schema.NonEmptyString,
   /** The routing the session ran on: the model asked for, the route, and the relationship. */
   routing: RoutingRecordSchema,
+  /**
+   * Each doctrine source the session followed, in the order sent, with the
+   * sha256 of the exact text sent.
+   */
+  doctrine: Schema.Array(SessionDoctrineSourceSchema),
   /** The session's turns: the first answer and, when retried, the retry. */
   usage: TokenUsageSchema,
 };
@@ -126,26 +132,39 @@ export type WrittenRevisionRecordManifest = RevisionRecordManifestFile extends i
 
 /**
  * A revision record manifest in memory: the file's fields without `$schema`.
- * `routing` is null (not recorded) for a manifest of a shape older than the
- * field: phax never guesses the route an older session ran on, and always
- * writes one.
+ * `routing` and `doctrine` are null (not recorded) for a manifest of a shape
+ * older than the field: phax never guesses the route or the doctrine an older
+ * session followed, and always writes both.
  */
 export type RevisionRecordManifest = WrittenRevisionRecordManifest extends infer F
   ? F extends unknown
-    ? Types.Simplify<Omit<F, "routing"> & { readonly routing: RoutingRecord | null }>
+    ? Types.Simplify<
+        Omit<F, "routing" | "doctrine"> & {
+          readonly routing: RoutingRecord | null;
+          readonly doctrine: readonly SessionDoctrineSource[] | null;
+        }
+      >
     : never
   : never;
 
-/** A revision manifest of a shape that recorded no routing: the in-memory value less `routing`. */
+/** A revision manifest of a shape that recorded no routing and no doctrine. */
 type UnroutedRevisionRecordManifest = RevisionRecordManifest extends infer F
   ? F extends unknown
-    ? Omit<F, "routing">
+    ? Omit<F, "routing" | "doctrine">
+    : never
+  : never;
+
+/** A revision manifest of a shape that recorded its routing but no doctrine. */
+type UndoctrinedRevisionRecordManifest = RevisionRecordManifest extends infer F
+  ? F extends unknown
+    ? Omit<F, "doctrine">
     : never
   : never;
 
 /**
- * A revision manifest of a frozen shape, which recorded no routing, with
- * `routing: null` (not recorded) right after `effort`.
+ * A revision manifest of a frozen shape that recorded neither routing nor
+ * doctrine, with `routing: null` and `doctrine: null` (not recorded) right
+ * after `effort`.
  */
 export function withUnrecordedRevisionRouting(
   manifest: UnroutedRevisionRecordManifest,
@@ -181,6 +200,51 @@ export function withUnrecordedRevisionRouting(
     requestedModel,
     effort,
     routing: null,
+    doctrine: null,
+    ...tail,
+  };
+}
+
+/**
+ * A revision manifest of a frozen shape that recorded its routing but no
+ * doctrine, with `doctrine: null` (not recorded) right after `routing`.
+ */
+export function withUnrecordedRevisionDoctrine(
+  manifest: UndoctrinedRevisionRecordManifest,
+): RevisionRecordManifest {
+  const {
+    kind,
+    revisionId,
+    artifact,
+    artifactKind,
+    session,
+    requester,
+    newQuestions,
+    sourceSha,
+    shape,
+    provider,
+    model,
+    requestedModel,
+    effort,
+    routing,
+    ...tail
+  } = manifest;
+  return {
+    kind,
+    revisionId,
+    artifact,
+    artifactKind,
+    session,
+    requester,
+    newQuestions,
+    sourceSha,
+    shape,
+    provider,
+    model,
+    requestedModel,
+    effort,
+    routing,
+    doctrine: null,
     ...tail,
   };
 }

@@ -6,9 +6,11 @@ import { FORMAT_DEFINITIONS } from "../../../packages/schemas/build/jsonSchemas.
 import * as entry from "../../../packages/schemas/src/index.js";
 import * as authoringRecordManifestV0_17_0 from "../../../src/schemas/history/authoring-record-manifest/0.17.0.js";
 import * as authoringRecordManifestV0_30_0 from "../../../src/schemas/history/authoring-record-manifest/0.30.0.js";
+import * as authoringRecordManifestV0_45_0 from "../../../src/schemas/history/authoring-record-manifest/0.45.0.js";
 import * as briefRecordV0_20_0 from "../../../src/schemas/history/brief-record/0.20.0.js";
 import * as reviewRecordManifestV0_29_0 from "../../../src/schemas/history/review-record-manifest/0.29.0.js";
 import * as revisionRecordManifestV0_38_0 from "../../../src/schemas/history/revision-record-manifest/0.38.0.js";
+import * as revisionRecordManifestV0_45_0 from "../../../src/schemas/history/revision-record-manifest/0.45.0.js";
 import * as planDocumentV0_17_0 from "../../../src/schemas/history/plan-document/0.17.0.js";
 import * as planDocumentV0_20_0 from "../../../src/schemas/history/plan-document/0.20.0.js";
 import * as planDocumentV0_25_0 from "../../../src/schemas/history/plan-document/0.25.0.js";
@@ -113,6 +115,7 @@ describe("schemas package entry", () => {
       "AuthoringRecordManifestV0_17_0Schema",
       "AuthoringRecordManifestV0_23_0Schema",
       "AuthoringRecordManifestV0_30_0Schema",
+      "AuthoringRecordManifestV0_45_0Schema",
       "BriefRecordSchema",
       "BriefRecordV0_20_0Schema",
       "BriefReportSchema",
@@ -237,6 +240,7 @@ describe("schemas package entry", () => {
       "ReviewStopV0_26_0Schema",
       "RevisionRecordManifestSchema",
       "RevisionRecordManifestV0_38_0Schema",
+      "RevisionRecordManifestV0_45_0Schema",
       "RunListSchema",
       "RunListV0_26_0Schema",
       "RunListV0_30_0Schema",
@@ -563,7 +567,15 @@ describe("schemas package entry", () => {
     expect(entry.RevisionRecordManifestV0_38_0Schema).toBe(
       revisionRecordManifestV0_38_0.RevisionRecordManifestV0_38_0Schema,
     );
+    expect(entry.AuthoringRecordManifestV0_45_0Schema).toBe(
+      authoringRecordManifestV0_45_0.AuthoringRecordManifestV0_45_0Schema,
+    );
+    expect(entry.RevisionRecordManifestV0_45_0Schema).toBe(
+      revisionRecordManifestV0_45_0.RevisionRecordManifestV0_45_0Schema,
+    );
     expect(Object.keys(entry)).not.toContain("decodeAuthoringRecordManifestV0_30_0");
+    expect(Object.keys(entry)).not.toContain("decodeAuthoringRecordManifestV0_45_0");
+    expect(Object.keys(entry)).not.toContain("decodeRevisionRecordManifestV0_45_0");
     expect(Object.keys(entry)).not.toContain("decodeReviewRecordManifestV0_29_0");
     expect(Object.keys(entry)).not.toContain("decodeRevisionRecordManifestV0_38_0");
   });

@@ -12,6 +12,7 @@ import {
   isAuthoringRecordManifest,
   type WrittenAuthoringRecordManifest,
 } from "../../src/schemas/authoringRecord.js";
+import { defaultDoctrine } from "../helpers/doctrineRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
 import { AuthoringRecordManifestV0_17_0Schema } from "../../src/schemas/history/authoring-record-manifest/0.17.0.js";
 import {
@@ -35,6 +36,7 @@ const inMemoryAuthoringManifest: WrittenAuthoringRecordManifest = {
   model: "claude-opus-5-5",
   effort: "high",
   routing: directRouting(),
+  doctrine: defaultDoctrine(),
   outcome: "committed",
   retry: "none",
   usage: UNAVAILABLE_TOKEN_USAGE,
@@ -202,6 +204,7 @@ describe("the authoring manifest's retry", () => {
       ...recorded,
       retry: "none",
       routing: null,
+      doctrine: null,
     });
     // A 0.17.0 manifest never carried a retry: one that does is not that shape.
     expect(Result.isFailure(readRecordManifestFile(FILE, { ...v0_17_0, retry: "none" }))).toBe(
@@ -218,36 +221,49 @@ describe("the authoring manifest's retry", () => {
       ...recorded,
       retry: "none",
       routing: null,
+      doctrine: null,
     });
   });
 
   it("a pre-schema manifest is upgraded with retry none, by phax and by the package", () => {
-    const { $schema: _schema, retry: _retry, routing: _routing, ...recorded } = authoringManifest;
+    const {
+      $schema: _schema,
+      retry: _retry,
+      routing: _routing,
+      doctrine: _doctrine,
+      ...recorded
+    } = authoringManifest;
     const preSchema = { version: 1, ...recorded };
     const read = readRecordManifestFile(FILE, preSchema);
     expect(Result.isSuccess(read) && read.success).toEqual({
       ...recorded,
       retry: "none",
       routing: null,
+      doctrine: null,
     });
     const parsed = parseAuthoringRecordManifest(preSchema);
     expect(parsed.ok && toLatestAuthoringRecordManifest(parsed.value)).toEqual({
       ...recorded,
       retry: "none",
       routing: null,
+      doctrine: null,
     });
   });
 
   it("a manifest stamped 0.30.0 recorded no routing: phax and the package read it as not recorded", () => {
-    const { routing: _routing, ...older } = {
+    const {
+      routing: _routing,
+      doctrine: _doctrine,
+      ...older
+    } = {
       ...authoringManifest,
       $schema: schemaUrl("authoring-record-manifest", "0.30.0"),
     };
     const { $schema: _schema, ...recorded } = older;
-    const expected = { ...recorded, routing: null };
+    const expected = { ...recorded, routing: null, doctrine: null };
     const read = readRecordManifestFile(FILE, older);
     expect(Result.isSuccess(read) && read.success).toEqual(expected);
-    // `routing: null` sits right after `effort`, where a current manifest names it.
+    // `routing: null` and `doctrine: null` sit right after `effort`, where a current manifest names them.
     expect(Result.isSuccess(read) && Object.keys(read.success)).toEqual(
       Object.keys(inMemoryAuthoringManifest),
     );
