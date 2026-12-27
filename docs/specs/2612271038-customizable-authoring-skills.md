@@ -121,7 +121,7 @@ The contract and the rest of every phax-built prompt shall name no section, step
 
 ### 5.11 The security floor survives any doctrine
 
-The decide contract shall state that, in every mode where the agent chooses, a question whose chosen option's loss weakens a security boundary is escalated to the person and never decided silently.
+The spec, plan and decide contracts shall each state the security floor and what counts as a security loss: a command granted to a session, a wider write scope, sandbox or network path, a process that runs outside the sandbox, a file an agent can edit that decides what another command runs, and a credential within reach. Under the floor, a session that writes or revises a spec or a plan leaves an option whose loss weakens a security boundary as an open question for the person, even when only one option seems viable, and never presents it as a settled arbitration. An agent that decides escalates such a question to the person and never decides it silently.
 
 ### 5.12 A session doctrine file when writing or revising
 
@@ -197,12 +197,12 @@ Summary: You can add notes for one spec or plan session with `--doctrine <file>`
 before:
 
     phax artifact new plan my-feature --headless --brief brief.md
-    phax artifact revise docs/plans/2612271000-my-feature-plan.md --brief notes.md
+    phax artifact revise docs/plans/2612271000-my-feature-plan.md --amendment notes.md
 
 after:
 
     phax artifact new plan my-feature --headless --brief brief.md --doctrine notes/this-feature.md
-    phax artifact revise docs/plans/2612271000-my-feature-plan.md --brief notes.md --doctrine notes/this-feature.md
+    phax artifact revise docs/plans/2612271000-my-feature-plan.md --amendment notes.md --doctrine notes/this-feature.md
 
 ### cli: doctrine refusal — indicative
 
@@ -226,8 +226,8 @@ before:
 after:
 
     | Session | Contract | Markdown layout | Doctrine |
-    | artifact new spec|plan --headless | spec / plan contract | no | spec.md / plan.md or default; then --doctrine |
-    | artifact revise | contract of each kind revised | no | that kind's doctrine in force; then --doctrine |
+    | artifact new spec|plan --headless | spec / plan contract, security floor | no | spec.md / plan.md or default; then --doctrine |
+    | artifact revise | contract of each kind revised, security floor | no | that kind's doctrine in force; then --doctrine |
     | artifact decide (interactive, headless, verdicts) | decide contract: verdict shape, modes, security floor | the §9 format, hand-authored artifacts only | decide-spec.md / decide-plan.md or default; then --doctrine |
     | review-code (interactive, headless) | review contract: severity, lens, escape | no | review.md at the run base, or default |
     | interactive spec / plan authoring (your agent) | installed contract skill | yes | the project file, or the installed default doctrine skill |
@@ -325,7 +325,7 @@ Given a project `plan` doctrine that holds only whitespace, when `phax artifact 
 
 ### An unreadable session doctrine file is refused
 
-Given a `--doctrine` path that does not exist, when `phax artifact revise <plan> --brief notes.md --doctrine missing.md` runs, then the command exits non-zero before any agent session starts and names `missing.md`. (refs §5.4)
+Given a `--doctrine` path that does not exist, when `phax artifact revise <plan> --amendment notes.md --doctrine missing.md` runs, then the command exits non-zero before any agent session starts and names `missing.md`. (refs §5.4)
 
 ### A doctrine that is not a regular file is refused
 
@@ -361,7 +361,11 @@ Given a project `review` doctrine that has no section named "In the session" or 
 
 ### The security floor holds under a project doctrine
 
-Given a project `decide-spec` doctrine that does not mention security, when a headless decide session's prompt is built, then the prompt states that a question whose chosen option's loss weakens a security boundary is escalated to the person and never decided silently. (refs §5.11)
+Given a project `decide-spec` doctrine that does not mention security, when a headless decide session's prompt is built, then the prompt states that a question whose chosen option's loss weakens a security boundary is escalated to the person and never decided silently, and lists what counts as a security loss. (refs §5.11)
+
+### The security floor holds when writing a plan
+
+Given a project `plan` doctrine that does not mention security, when a headless plan session's prompt is built, then the prompt states that an option whose loss weakens a security boundary is left as an open question for the person, even when only one option seems viable, and never appears as a settled arbitration, and it lists what counts as a security loss: a command granted to a session, a wider write scope, sandbox or network path, a process that runs outside the sandbox, a file an agent can edit that decides what another command runs, and a credential within reach. (refs §5.11)
 
 ### The session doctrine file follows the doctrine in force
 

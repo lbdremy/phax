@@ -185,7 +185,7 @@
       "id": "security-floor",
       "title": "The security floor survives any doctrine",
       "pattern": "ubiquitous",
-      "statement": "The decide contract shall state that, in every mode where the agent chooses, a question whose chosen option's loss weakens a security boundary is escalated to the person and never decided silently."
+      "statement": "The spec, plan and decide contracts shall each state the security floor and what counts as a security loss: a command granted to a session, a wider write scope, sandbox or network path, a process that runs outside the sandbox, a file an agent can edit that decides what another command runs, and a credential within reach. Under the floor, a session that writes or revises a spec or a plan leaves an option whose loss weakens a security boundary as an open question for the person, even when only one option seems viable, and never presents it as a settled arbitration. An agent that decides escalates such a question to the person and never decides it silently."
     },
     {
       "id": "doctrine-flag",
@@ -260,8 +260,8 @@
       "surface": "cli: phax artifact new / phax artifact revise --doctrine",
       "summary": "You can add notes for one spec or plan session with `--doctrine <file>`, just as `phax artifact decide` already allows.",
       "binding": "normative",
-      "before": "phax artifact new plan my-feature --headless --brief brief.md\nphax artifact revise docs/plans/2612271000-my-feature-plan.md --brief notes.md",
-      "after": "phax artifact new plan my-feature --headless --brief brief.md --doctrine notes/this-feature.md\nphax artifact revise docs/plans/2612271000-my-feature-plan.md --brief notes.md --doctrine notes/this-feature.md"
+      "before": "phax artifact new plan my-feature --headless --brief brief.md\nphax artifact revise docs/plans/2612271000-my-feature-plan.md --amendment notes.md",
+      "after": "phax artifact new plan my-feature --headless --brief brief.md --doctrine notes/this-feature.md\nphax artifact revise docs/plans/2612271000-my-feature-plan.md --amendment notes.md --doctrine notes/this-feature.md"
     },
     {
       "surface": "cli: doctrine refusal",
@@ -275,7 +275,7 @@
       "summary": "Every phax session gets phax's contract, then the doctrine in force, then any session doctrine file, and a headless session gets no Markdown layout.",
       "binding": "indicative",
       "before": "| Session | Instructions sent |\n| artifact new --headless, artifact revise | bundled phax-spec / phax-planning, whole, Markdown layout included |\n| artifact decide | project copy of phax-decide-<kind> or bundled, whole; then --doctrine |\n| review-code (interactive, headless) | phax-review at run base or bundled, whole |",
-      "after": "| Session | Contract | Markdown layout | Doctrine |\n| artifact new spec|plan --headless | spec / plan contract | no | spec.md / plan.md or default; then --doctrine |\n| artifact revise | contract of each kind revised | no | that kind's doctrine in force; then --doctrine |\n| artifact decide (interactive, headless, verdicts) | decide contract: verdict shape, modes, security floor | the §9 format, hand-authored artifacts only | decide-spec.md / decide-plan.md or default; then --doctrine |\n| review-code (interactive, headless) | review contract: severity, lens, escape | no | review.md at the run base, or default |\n| interactive spec / plan authoring (your agent) | installed contract skill | yes | the project file, or the installed default doctrine skill |\n\nEvery prompt adds: where the doctrine contradicts the contract, the contract applies."
+      "after": "| Session | Contract | Markdown layout | Doctrine |\n| artifact new spec|plan --headless | spec / plan contract, security floor | no | spec.md / plan.md or default; then --doctrine |\n| artifact revise | contract of each kind revised, security floor | no | that kind's doctrine in force; then --doctrine |\n| artifact decide (interactive, headless, verdicts) | decide contract: verdict shape, modes, security floor | the §9 format, hand-authored artifacts only | decide-spec.md / decide-plan.md or default; then --doctrine |\n| review-code (interactive, headless) | review contract: severity, lens, escape | no | review.md at the run base, or default |\n| interactive spec / plan authoring (your agent) | installed contract skill | yes | the project file, or the installed default doctrine skill |\n\nEvery prompt adds: where the doctrine contradicts the contract, the contract applies."
     },
     {
       "surface": "cli: phax skills install",
@@ -347,7 +347,7 @@
       "id": "ac-unreadable-flag",
       "name": "An unreadable session doctrine file is refused",
       "given": "a `--doctrine` path that does not exist",
-      "when": "`phax artifact revise <plan> --brief notes.md --doctrine missing.md` runs",
+      "when": "`phax artifact revise <plan> --amendment notes.md --doctrine missing.md` runs",
       "then": "the command exits non-zero before any agent session starts and names `missing.md`",
       "refs": [
         "invalid"
@@ -439,7 +439,17 @@
       "name": "The security floor holds under a project doctrine",
       "given": "a project `decide-spec` doctrine that does not mention security",
       "when": "a headless decide session's prompt is built",
-      "then": "the prompt states that a question whose chosen option's loss weakens a security boundary is escalated to the person and never decided silently",
+      "then": "the prompt states that a question whose chosen option's loss weakens a security boundary is escalated to the person and never decided silently, and lists what counts as a security loss",
+      "refs": [
+        "security-floor"
+      ]
+    },
+    {
+      "id": "ac-security-floor-plan",
+      "name": "The security floor holds when writing a plan",
+      "given": "a project `plan` doctrine that does not mention security",
+      "when": "a headless plan session's prompt is built",
+      "then": "the prompt states that an option whose loss weakens a security boundary is left as an open question for the person, even when only one option seems viable, and never appears as a settled arbitration, and it lists what counts as a security loss: a command granted to a session, a wider write scope, sandbox or network path, a process that runs outside the sandbox, a file an agent can edit that decides what another command runs, and a credential within reach",
       "refs": [
         "security-floor"
       ]
