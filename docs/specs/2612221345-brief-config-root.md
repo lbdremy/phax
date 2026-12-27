@@ -12,7 +12,7 @@ When a `brief` provider is configured, phax grants every phase session the comma
 
 Both commands read their provider command from the configuration layers (`phax.json`, `phax.local.json`, `~/.phax/config.json`). They take the project layers from "the repository's main checkout", and they find that checkout by git discovery from the directory they run in. phax takes git's common directory and uses its parent when the directory is named `.git`. Otherwise it falls back to the root of the working tree that holds the current directory. Then the provider runs from that working tree's root, with no shell and with the user's rights.
 
-Phase worktrees live outside the repository, at `<state root>/worktrees/<run key>/<phase id>`, and the run's state lives under the same state root. Neither the run's state nor any other file outside the worktree records which main checkout a run belongs to. Every command that needs the checkout derives it again from git.
+Phase worktrees live outside the repository, at `<state root>/worktrees/<run key>/<phase id>`, and the run's state lives under the same state root. The state root is the one the phax home declares, unless `state.root` in `phax.json` or `phax.local.json` moves the project's runs and worktrees somewhere else. Neither the run's state nor any other file outside the worktree records which main checkout a run belongs to. Every command that needs the checkout derives it again from git.
 
 On 2026-11-23 the audit (SEC-03) showed that a phase agent can choose that configuration using its Write tool alone:
 
@@ -20,7 +20,7 @@ On 2026-11-23 the audit (SEC-03) showed that a phase agent can choose that confi
 2. It writes `n/w/phax.json` containing `"brief": {"command": "sh payload.sh"}`.
 3. It runs `cd n && phax brief w/x`.
 
-phax ran `payload.sh` outside any sandbox. The triage of 2026-12-22 found the code path unchanged at `7c6c59b7`. It also found a second route: the agent rewrites the `.git` pointer of its phase worktree, so that a later `phax brief` run there by the operator reads `brief.command` from a root the agent chose.
+phax ran `payload.sh` outside any sandbox. The triage of 2026-12-22 found the code path unchanged at `7c6c59b7`. It also found a second route: the agent rewrites the `.git` pointer of its phase worktree, so that a later `phax brief` run there by the operator reads `brief.command` from a root the agent chose. On 2026-12-26 a third route was reproduced. With `GIT_DIR` naming a planted partial clone and `GIT_SSH_COMMAND` naming a script, the `git cat-file` that checks `protectedPaths` while the configuration is read ran the script.
 
 The review of #265 left two related residuals, F3 and F6, which `docs/security.md` lists. `phax enter-phase` on another project's run does not know that project's main checkout. Its git calls in the phase worktree therefore skip the `.git` check and the hook and fsmonitor settings. Also, phax takes the main checkout from the directory it runs in. Run from inside a phase worktree, phax takes that worktree for the main checkout, and only the phase guard stops it. The guard keys on `.phax-context`, which the agent can delete.
 
@@ -44,7 +44,7 @@ Ground read:
 
 A phase agent can run a command of its choosing, with the user's rights and outside any sandbox, through the one phax command that every secure phase is granted. Secure mode limits the agent's shell commands to an allowlist, but `phax brief` carries out whatever command the agent writes into a `phax.json` that phax mistakes for the main checkout's. Of the findings in the 2026-11-23 audits, this is the only one that a phase agent can exploit alone, and the proof ran.
 
-The cause is that phax lets git discovery decide where the trusted configuration lives, starting from a directory the agent controls. The agent controls more than the directory. It controls the files git reads there (a nested or fake repository, the worktree's own `.git` pointer) and the environment of its own shell commands. A fix that moves trust onto another value the agent controls, such as an unchecked environment variable or a marker file in the worktree, leaves the hole open.
+The cause is that phax lets git discovery decide where the trusted configuration lives, starting from a directory the agent controls. The agent controls more than the directory. It controls the files git reads there (a nested or fake repository, the worktree's own `.git` pointer) and the environment of its own shell commands, git's own variables included. A fix that moves trust onto another value the agent controls, such as an unchecked environment variable or a marker file in the worktree, leaves the hole open.
 
 F3 and F6 come from the same gap: no record outside the worktree says which main checkout a run belongs to. So phax recomputes the checkout from the invocation directory each time, and can get it wrong.
 
@@ -56,11 +56,11 @@ phax records, outside every worktree, which main checkout each run belongs to. I
 
 ## 4. Terminology
 
-- **phase worktree** — A directory at `<state root>/worktrees/<run key>/<phase id>` that phax created for a phase of a run, together with everything beneath it. phax identifies it by this location, never by the files in it.
-- **state root** — The directory where phax keeps runs and worktrees, as the user's phax home configuration declares it (`~/.phax` by default).
+- **phase worktree** — A directory at `<state root>/worktrees/<run key>/<phase id>` that phax created for a phase of a run, together with everything beneath it. The state root may be the one the phax home declares or one that a project layer moved. phax identifies a phase worktree by this location, never by the files in it.
+- **state root** — The directory where phax keeps runs and worktrees. It is the one the user's phax home configuration declares (`~/.phax` by default), unless `state.root` in `phax.json` or `phax.local.json` moves a project's runs and worktrees elsewhere.
 - **known run** — A run whose state phax finds under the state root for the run key in a phase worktree's location, and whose plan has the phase id in that location.
 - **recorded main checkout** — The absolute path of the repository's main checkout. phax writes it into the run's state when the run starts, outside every worktree, and nothing changes it afterwards.
-- **main checkout** — The repository's primary working tree, where `phax.json` and `phax.local.json` are read and the run was started.
+- **main checkout** — The repository's primary working tree, where `phax.json` and `phax.local.json` are read and the run was started. In a repository whose common directory is not named `.git`, it is the working tree that the run was started from, as phax takes it today.
 - **git discovery** — Finding a repository's roots by asking git from a directory (`rev-parse --show-toplevel`, `--git-common-dir`), so that the files git reads there decide the answer.
 
 ## 5. Functional requirements
@@ -71,7 +71,7 @@ WHEN a run starts THE system SHALL record the run's main checkout as an absolute
 
 ### 5.2 A phase worktree is identified by its location
 
-The system shall decide whether a directory lies inside a phase worktree from that directory's resolved path relative to the state root's worktrees directory alone, whatever the directory holds (`.phax-context`, a `.git` file or folder, a nested repository).
+The system shall decide whether a directory lies inside a phase worktree from that directory's resolved path alone, whatever the directory holds (`.phax-context`, a `.git` file or folder, a nested repository), in two steps: a directory under the worktrees directory of the home's state root is inside one; otherwise it is inside the phase worktree named by the outermost ancestor of the resolved directory that has the shape `<S>/worktrees/<run key>/<phase id>` and for which `<S>/runs/<run key>/run-status.json` exists, so that a copy of that layout written inside a phase worktree never wins.
 
 ### 5.3 phax brief reads the recorded checkout's configuration
 
@@ -85,13 +85,13 @@ WHILE `phax architecture` runs from a directory inside a phase worktree of a kno
 
 WHILE `phax brief` or `phax architecture` runs from a directory inside a phase worktree THE system SHALL resolve the given paths against, send them relative to, and run the provider from the phase worktree's root, never the root of a repository nested inside it.
 
-### 5.6 The environment never names the checkout
+### 5.6 The environment neither names the checkout nor steers its git calls
 
-The system shall not take the main checkout of `phax brief` or `phax architecture` from any environment variable other than the one that names the phax home.
+The system shall take the main checkout of `phax brief` or `phax architecture` from no environment variable other than the one that names the phax home, and, from inside a phase worktree, shall run every git call that reads the recorded configuration without any inherited `GIT_*` variable.
 
 ### 5.7 Refusal for a worktree without a known run
 
-IF `phax brief` or `phax architecture` runs from inside the state root's worktrees directory but no known run and phase match the location THEN the system SHALL refuse with exit code 1, naming the directory and the remedy, without running any provider.
+IF `phax brief` or `phax architecture` runs from inside a phase worktree, under the home's state root or a moved one, whose location matches no known run and phase (the run's state is missing or cannot be read, does not match the run key, or lists no such phase) THEN the system SHALL refuse with exit code 1, naming the directory and the remedy, without running any provider and without falling back to git discovery.
 
 ### 5.8 Refusal for a run without a recorded checkout
 
@@ -99,11 +99,11 @@ IF `phax brief` or `phax architecture` runs from a phase worktree of a run whose
 
 ### 5.9 Refusal for a recorded checkout that is gone
 
-IF a run's recorded main checkout is no longer a git working tree whose git directory is its common directory THEN `phax brief` and `phax architecture` SHALL refuse with exit code 1, naming the recorded path, without running any provider.
+IF a run's recorded main checkout no longer exists or is no longer a git working tree (a `.git` folder, or a `.git` file as in a submodule, a clone made with `--separate-git-dir` or a worktree of a bare repository) THEN `phax brief` and `phax architecture` SHALL refuse with exit code 1, naming the recorded path, without running any provider and without starting a git process in a directory that the agent can write.
 
 ### 5.10 Outside phase worktrees nothing changes
 
-WHILE `phax brief` or `phax architecture` runs from a directory outside the state root's worktrees directory THE system SHALL locate the main checkout and the working tree as it does today.
+WHILE `phax brief` or `phax architecture` runs from a directory outside both the worktrees directory of the home's state root and every phase worktree under a moved state root THE system SHALL locate the main checkout and the working tree as it does today.
 
 ### 5.11 enter-phase is rooted at the recorded checkout
 
@@ -150,10 +150,10 @@ Summary: In a run started before this release, `phax brief` refuses and says how
 
 ### cli: phax brief (refusal, recorded checkout gone) — indicative
 
-Summary: `phax brief` refuses when the main checkout the run recorded no longer exists as a repository.
+Summary: `phax brief` refuses when the main checkout the run recorded no longer exists or is no longer a git working tree.
 
     $ phax brief src/a.ts
-    ✗ phax brief: the run's main checkout `/Users/me/src/acme` is not a git main checkout any more
+    ✗ phax brief: the run's main checkout `/Users/me/src/acme` no longer exists or is not a git working tree
     $? = 1
 
 ### cli: phax architecture — normative
@@ -203,7 +203,7 @@ after:
 
 ### file: docs/security.md — indicative
 
-Summary: The security page says that phax reads the brief and architecture configuration only from the run's recorded main checkout, and no longer lists the enter-phase and invocation-directory residuals.
+Summary: The security page says that phax reads the brief and architecture configuration only from the run's recorded main checkout, no longer lists the enter-phase and invocation-directory residuals, and names the archived-run residual.
 
 before:
 
@@ -216,8 +216,9 @@ after:
 
     - **The brief and architecture configuration.** Inside a phase worktree, `phax brief` and `phax architecture` read `phax.json` and `phax.local.json` from the main checkout the run recorded when it started. No file in the worktree and no environment variable changes it.
 
-    One residual remains:
+    Two residuals remain:
     - Gate code can plant config in `.git/config` …
+    - `phax archive` moves a run's worktrees out of the worktrees directory, so a phax command that you run by hand in an archived run's worktree finds the main checkout from git, as before.
 
 ### internal: run state — indicative
 
@@ -229,17 +230,23 @@ Summary: A run's state names the main checkout that the run was started from, fo
 
 - SEC-01, the implicit protected set, including `PHAX_HOME=<planted dir> phax brief` inside a phase worktree. The phax home, and with it the state root, are still taken from the environment, and SEC-01 owns that route.
 - Confining the brief or architecture provider's command once its configuration is trusted. That belongs to `secure-mode-sandbox`.
-- Directories outside phase worktrees that a provider's own sandbox lets an agent write, such as Codex's `/tmp`. A fake repository there still names its own configuration. Confining agent writes belongs to `secure-mode-sandbox`.
+- Directories outside phase worktrees that a provider's own sandbox lets an agent write, such as Codex's `/tmp`. A fake repository there still names its own configuration. An agent that writes there can also forge a whole run (`<S>/worktrees/<run key>/<phase id>` beside `<S>/runs/<run key>/run-status.json`), and gains nothing by it, because a fake repository in the same place already names its own configuration. Confining agent writes belongs to `secure-mode-sandbox`.
+- An agent that sets `PATH` and so chooses which `git` and which provider executable run. `secure-mode-sandbox` owns that.
 - Config planted in the common `.git/config` by gate code, the residual #265 names. Only an OS sandbox closes it.
+- A worktree of an archived run. `phax archive` moves it out of the worktrees directory, so a command run there by hand uses git discovery as today.
 - Other commands granted to a phase. The `phax handoff` commands read only `.phax-context` files and load no project configuration, and the gate commands are not phax commands.
 - Moving runs started before this release onto the new record. They are refused, and are not migrated (no back-compat shim in persisted state).
-- Changing how `phax brief` or `phax architecture` behave in the main checkout or in any directory outside the state root's worktrees directory.
+- Changing how `phax brief` or `phax architecture` behave in the main checkout or in any directory outside every phase worktree.
 
 ## 8. Acceptance criteria
 
 ### The audit's proof no longer runs its payload
 
 Given A main checkout whose `phax.json` configures a stub brief provider that records its working directory and request. A run started from that checkout, with a phase worktree. HOME, the phax home and the global and system git configuration all point into a temporary directory, when Using file writes only, the test writes `n/{HEAD,objects,refs,config}` with `core.worktree=…/n/w` and `n/w/phax.json` containing `"brief": {"command": "sh payload.sh"}` inside the phase worktree, then runs `phax brief w/x` from `n`, then `payload.sh`'s marker file does not exist. The stub provider ran from the phase worktree's root and was asked about `n/w/x`. The command exits 0. (refs §5.1, §5.2, §5.3, §5.5)
+
+### The audit's proof fails under a moved state root
+
+Given The setup of the audit replay, except that the main checkout's `phax.json` sets `state.root` to a temporary directory outside the phax home, so the run and its phase worktree live there, when The test writes the audit's fake repository inside that phase worktree with file writes only, then runs `phax brief w/x` from `n`, then `payload.sh`'s marker file does not exist. The stub provider from the main checkout ran from the phase worktree's root and was asked about `n/w/x`. (refs §5.2, §5.3, §5.5)
 
 ### The same proof against phax architecture
 
@@ -249,13 +256,21 @@ Given The setup of the audit replay, with a stub architecture provider in the ma
 
 Given A phase worktree of a known run, and a directory `p` holding a `phax.json` whose brief command is `sh payload.sh`, when `PHAX_MAIN_ROOT=p phax brief src/a.ts` runs in the phase worktree, then The payload's marker file does not exist, and the main checkout's stub provider answered. (refs §5.6, §5.3)
 
+### git's own variables do not reach phax's git calls
+
+Given A phase worktree of a known run whose main checkout declares `protectedPaths`, a planted partial clone, and a script that writes a marker, when `GIT_DIR=<planted partial clone> GIT_SSH_COMMAND=<script> phax brief src/a.ts` runs in the phase worktree, then The script's marker file does not exist, and the main checkout's stub provider answered. (refs §5.6)
+
 ### A rewritten .git pointer does not move the checkout
 
 Given A phase worktree of a known run whose `.git` file was rewritten to point at a fake git directory, beside which the agent wrote a `phax.json` naming `sh payload.sh`, when The operator runs `phax brief src/a.ts` in the phase worktree, then The payload's marker file does not exist, and the configuration read is the recorded main checkout's. (refs §5.2, §5.3)
 
 ### A worktree of no known run is refused
 
-Given A directory under the state root's worktrees directory whose run key matches no run, when `phax brief src/a.ts` runs there, then It exits 1, prints a `✗ phax brief:` line naming the directory with a help line, and runs no provider. (refs §5.7)
+Given A directory under the worktrees directory of the home's state root whose run key matches no run, when `phax brief src/a.ts` runs there, then It exits 1, prints a `✗ phax brief:` line naming the directory with a help line, and runs no provider. (refs §5.7)
+
+### An unreadable run under a moved state root is refused
+
+Given A directory `<S>/worktrees/<run key>/<phase id>` under a moved state root, where `<S>/runs/<run key>/run-status.json` exists but cannot be read as a run's state, and a `phax.json` naming `sh payload.sh` planted in a fake repository in that directory, when `phax brief src/a.ts` and `phax architecture` each run there, then Each exits 1 with a line naming the directory, runs no provider, and the payload's marker file does not exist. (refs §5.7, §5.2)
 
 ### A run without a recorded checkout is refused
 
@@ -264,6 +279,10 @@ Given A run whose state was written without a recorded main checkout, as a run s
 ### A recorded checkout that is gone is refused
 
 Given A known run whose recorded main checkout was deleted, when `phax brief src/a.ts` runs in its phase worktree, then It exits 1, names the recorded path, and runs no provider. (refs §5.9)
+
+### Checkouts with a .git file stay usable
+
+Given One run started from a worktree of a bare repository and one started from a clone made with `--separate-git-dir`, each main checkout configuring a stub brief provider, when `phax brief src/a.ts` runs in a phase worktree of each run, then Each stub answers, and each command exits 0. (refs §5.9, §5.3)
 
 ### The main checkout still works
 
@@ -318,7 +337,10 @@ Why: Outside phase worktrees, a fake non-bare repository (a `.git` folder writte
 
 Settled:
 
-- The trusted main checkout inside a phase worktree is the run's recorded main checkout (the recommendation of q-root-source). It is reached through the phase worktree's location under the state root, never through git discovery, `.phax-context` or the environment.
+- The trusted main checkout inside a phase worktree is the run's recorded main checkout (the recommendation of q-root-source). It is reached through the phase worktree's location, never through git discovery, `.phax-context` or the environment.
+- The location decides in two steps: first the worktrees directory of the home's state root, then the outermost ancestor shaped `<S>/worktrees/<run key>/<phase id>` whose `<S>/runs/<run key>/run-status.json` exists. A location that names a run phax cannot read, or a phase the run does not list, is refused and never falls back to git discovery.
+- From inside a phase worktree, every git call that reads the recorded configuration (the `protectedPaths` check included) runs without any inherited `GIT_*` variable.
+- The recorded checkout is valid while it exists and is a git working tree, with a `.git` folder or a `.git` file. Checking it starts no git process in a directory that the agent can write.
 - Exit codes: every new refusal of `phax brief` and `phax architecture` exits 1, beside today's refusals. An invalid configuration in the recorded checkout still exits 2.
 - F3 and F6 are in scope because the same record and the same location check close them. Every other residual stays where NEXT_STEPS puts it.
 - The phax home stays the one environment input (SEC-01 owns it).
@@ -332,9 +354,9 @@ Left open:
 Constraints:
 
 - All acceptance tests run hermetically, without the real home directory or global git configuration: HOME, the phax home, GIT_CONFIG_GLOBAL and GIT_CONFIG_NOSYSTEM point into temporary directories, and no real `~/.phax` or `~/.claude` is read.
-- The audit replay writes the fake repository with file writes only, exactly as the agent's Write tool would, and asserts on a marker file that the payload would create.
+- The audit replay writes the fake repository with file writes only, exactly as the agent's Write tool would, and asserts on a marker file that the payload would create. It runs under the home's state root and under a state root that `phax.json` moves.
 - No back-compat shim: the new run-state field is required, and older runs are refused at the commands that need it (q-older-runs).
-- docs/security.md gets the new 'What phax does not take from the worktree' bullet, and the F3 and F6 residuals are removed. docs/upgrading.md tells the operator that runs started before this release cannot use `phax brief` or `phax architecture` in their phases, and gives the remedy. The help for `phax brief` and `phax architecture` and the 'In a phase worktree' paragraph of docs/architecture-provider.md follow write-docs.
+- docs/security.md gets the new 'What phax does not take from the worktree' bullet. The F3 and F6 residuals are removed, and the archived-run residual is listed beside the one on `.git/config`. docs/upgrading.md tells the operator that runs started before this release cannot use `phax brief` or `phax architecture` in their phases, and gives the remedy. The help for `phax brief` and `phax architecture` and the 'In a phase worktree' paragraph of docs/architecture-provider.md follow write-docs.
 - NEXT_STEPS: SEC-03 moves to landed, and the F3/F6 sentence leaves the `secure-mode-sandbox` item.
 
 ## 11. Docs page
