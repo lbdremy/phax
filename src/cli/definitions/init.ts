@@ -52,6 +52,12 @@ const InitOutput = Schema.Union([
     configPath: Schema.String,
     schemaReference: Schema.String,
     interactive: Schema.Boolean,
+    packageManager: Schema.Struct({
+      name: Schema.Literals(["npm", "pnpm", "yarn", "bun"]),
+      from: Schema.Literals(["field", "lock-file", "assumed"]),
+      lockFiles: Schema.Array(Schema.String),
+      note: Schema.NullOr(Schema.String),
+    }),
     written: Schema.Array(Written),
   }),
   Schema.Struct({ kind: Schema.Literal("aborted") }),
@@ -120,6 +126,7 @@ function makeInitCommand(layers: InitLayers) {
           configPath: result.configPath,
           schemaReference: result.schemaReference,
           interactive,
+          packageManager: result.packageManager,
           written: yield* writtenRecords([recordedPath(result.configPath, root)], root),
         };
       }).pipe(Effect.mapError(exposeMessage)),
@@ -132,6 +139,11 @@ function makeInitCommand(layers: InitLayers) {
       AlreadyInitializedError: (error) => error.message,
       InitFailedError: (error) => error.message,
     },
+    // The wizard shows the note on a terminal; without it the note goes to stderr.
+    notes: (value) =>
+      value.kind === "created" && !value.interactive && value.packageManager.note !== null
+        ? value.packageManager.note
+        : "",
     render: (value) => {
       if (value.kind === "aborted") return "phax init aborted — no changes written.";
       const lines = [

@@ -334,6 +334,75 @@ describe("runInitWizard — interactive path", () => {
   });
 });
 
+describe("runInitWizard — package manager detection", () => {
+  const PKG_NO_FIELD = JSON.stringify({
+    name: "plain",
+    scripts: { typecheck: "tsc", lint: "eslint .", "test:unit": "vitest run unit" },
+  });
+
+  function stepsOf(fakeFs: ReturnType<typeof makeFakeFileSystem>): string[] {
+    const config = JSON.parse(fakeFs.impl.getFile(CONFIG_PATH)!);
+    return config.gateProfiles.fast.steps.map((s: { command: string }) => s.command);
+  }
+
+  it("--yes with package-lock.json writes npm run commands and no note", async () => {
+    const fakeFs = makeFakeFileSystem();
+    fakeFs.impl.setFile(PKG_PATH, PKG_NO_FIELD);
+    fakeFs.impl.setFile("/test/package-lock.json", "{}");
+
+    const result = await runWizard(fakeFs, makeFakePrompt([]), { interactive: false });
+
+    expect(stepsOf(fakeFs)).toEqual(["npm run typecheck", "npm run lint", "npm run test:unit"]);
+    if (!Result.isSuccess(result) || result.success.kind !== "created") throw new Error("created");
+    expect(result.success.packageManager).toEqual({
+      name: "npm",
+      from: "lock-file",
+      lockFiles: ["package-lock.json"],
+      note: null,
+    });
+  });
+
+  it("--yes with no field and no lock file assumes npm and carries the note", async () => {
+    const fakeFs = makeFakeFileSystem();
+    fakeFs.impl.setFile(PKG_PATH, PKG_NO_FIELD);
+
+    const result = await runWizard(fakeFs, makeFakePrompt([]), { interactive: false });
+
+    expect(stepsOf(fakeFs)).toEqual(["npm run typecheck", "npm run lint", "npm run test:unit"]);
+    if (!Result.isSuccess(result) || result.success.kind !== "created") throw new Error("created");
+    expect(result.success.packageManager.from).toBe("assumed");
+    expect(result.success.packageManager.note).toContain("so it wrote npm commands");
+  });
+
+  it("--yes with bun.lock writes bun run commands", async () => {
+    const fakeFs = makeFakeFileSystem();
+    fakeFs.impl.setFile(PKG_PATH, PKG_NO_FIELD);
+    fakeFs.impl.setFile("/test/bun.lock", "");
+
+    await runWizard(fakeFs, makeFakePrompt([]), { interactive: false });
+
+    expect(stepsOf(fakeFs)).toEqual(["bun run typecheck", "bun run lint", "bun run test:unit"]);
+  });
+
+  it("interactively shows the note before the gate selection, with npm run options", async () => {
+    const fakeFs = makeFakeFileSystem();
+    fakeFs.impl.setFile(PKG_PATH, PKG_NO_FIELD);
+    const fakePrompt = makeFakePrompt(["plain", ["npm run typecheck"], false, false, false]);
+
+    const result = await runWizard(fakeFs, fakePrompt, { interactive: true });
+
+    if (!Result.isSuccess(result) || result.success.kind !== "created") throw new Error("created");
+    const note = result.success.packageManager.note;
+    expect(note).not.toBeNull();
+    const asks = fakePrompt.impl.asks;
+    expect(asks.indexOf(note ?? "")).toBeGreaterThan(-1);
+    expect(asks.indexOf(note ?? "")).toBeLessThan(
+      asks.indexOf("Select gate commands (run before merge)"),
+    );
+    expect(stepsOf(fakeFs)).toEqual(["npm run typecheck"]);
+  });
+});
+
 describe("runInitWizard — cancel", () => {
   it("surfaces PromptCancelled when user cancels the name prompt", async () => {
     const fakeFs = makeFakeFileSystem();
