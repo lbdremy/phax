@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   BEGIN_POLICY_MARKER,
@@ -310,5 +311,16 @@ function sectionOf(content: string, heading: string): string {
 describe("defaultBundleRoot", () => {
   it("names the bundled skills tree, which holds phax-review/SKILL.md", () => {
     expect(existsSync(join(defaultBundleRoot(), "phax-review", "SKILL.md"))).toBe(true);
+  });
+
+  // A headless spec session reads the contract and the default doctrine from the bundle.
+  it("holds the spec contract and the default spec doctrine, both shipped in the package", () => {
+    const pkg = Schema.decodeUnknownSync(Schema.Struct({ files: Schema.Array(Schema.String) }))(
+      JSON.parse(readFileSync(join(import.meta.dirname, "../../package.json"), "utf-8")),
+    );
+    for (const skill of ["phax-spec", "phax-spec-doctrine"]) {
+      expect(existsSync(join(defaultBundleRoot(), skill, "SKILL.md"))).toBe(true);
+      expect(pkg.files).toContain(`.claude/skills/${skill}`);
+    }
   });
 });

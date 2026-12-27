@@ -8,8 +8,11 @@ export const AUTHORING_PROMPT_FILENAME = "prompt.md";
 
 export interface AuthoringPromptInput {
   readonly kind: ArtifactKind;
-  /** The bundled skill's SKILL.md, verbatim. */
-  readonly skillText: string;
+  /**
+   * What the session reads first: for a spec, `sessionInstructions` (the headless contract, the
+   * contract-wins sentence, then the doctrine); for a plan, the bundled skill's SKILL.md.
+   */
+  readonly instructions: string;
   /** The kind's published document answer schema (`answerJsonSchema("spec-document")` / `("plan-document")`). */
   readonly jsonSchema: object;
   readonly brief: string;
@@ -84,15 +87,15 @@ function architectureLine(provider: boolean, bounds: boolean): string {
   return bounds ? BOUNDS_WITHOUT_PROVIDER_LINE : ARCHITECTURE_ABSENT_LINE;
 }
 
-// The full prompt of a headless authoring session, in a fixed order: the skill
-// text verbatim, the output contract, the document JSON Schema, the gate profiles
+// The full prompt of a headless authoring session, in a fixed order: the
+// instructions verbatim, the output contract, the document JSON Schema, the gate profiles
 // (plan only), the source spec and its criterion ids (plan only), then the brief. Pure: the same input yields the same prompt, so
 // the recorded prompt.md reproduces the session's input, less the closing line
 // a native Claude Code spawn appends (see CLAUDE_STAMP_PROMPT_LINE).
 export function buildAuthoringPrompt(input: AuthoringPromptInput): string {
   const documentName = `${input.kind} document`;
   const sections: string[] = [
-    input.skillText.trimEnd(),
+    input.instructions.trimEnd(),
     "",
     "---",
     "",

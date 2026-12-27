@@ -139,7 +139,7 @@ describe("ac-document-refuses: headless plan authoring that keeps answering a no
       model: "claude-opus-5-5",
       effort: "high",
       resolution,
-      skillText: "# phax-planning skill\n",
+      instructions: "# phax-planning skill\n",
       security,
       repoRoot: "/repo",
       stateRoot: "/state",

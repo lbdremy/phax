@@ -7,7 +7,6 @@
 // A failed session is a declared error with today's lines and code; a failed commit lists the
 // artifact and its sidecar it left written.
 import { configErrorText } from "../commands/reportConfigError.js";
-import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { authorArtifact, recordPushWarning, recordWarning } from "../../app/authorArtifact.js";
@@ -28,18 +27,17 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import { NodeTerminalLayer } from "../../infra/terminal.js";
 import type { Backend } from "../../ports/backend.js";
-import { FileSystem } from "../../ports/fs.js";
 import type { GitHub } from "../../ports/github.js";
 import { type Effort, resolveAuthoringSelection } from "../../schemas/phaxConfig.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { reject, type StdinDocument, strip, Written } from "../commandLibrary/contract/index.js";
+import { readAuthoringInstructions } from "../commands/bundledInstructions.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   isSessionFailureError,
   renderSessionFailure,
   retryCommandLine,
 } from "../commands/sessionFailureOutput.js";
-import { defaultBundleRoot } from "./skills.js";
 import {
   exposeMessage,
   findGitRoot,
@@ -71,11 +69,6 @@ const VALID_EFFORT_VALUES = ["low", "medium", "high"] as const;
 function isValidEffort(value: string): value is Effort {
   return (VALID_EFFORT_VALUES as readonly string[]).includes(value);
 }
-
-const SKILL_SOURCE_DIR_FOR_KIND: Readonly<Record<ArtifactKind, string>> = {
-  spec: "phax-spec",
-  plan: "phax-planning",
-};
 
 // `artifact new spec` offers neither `--last` nor `--not-last`.
 const NO_COMPLETION_FLAGS: CompletionFlags = { last: false, notLast: false };
@@ -245,6 +238,11 @@ function retryOf(context: NewContext, brief: string): string {
   return brief === "-" ? `${retry} (pipe the same brief again)` : retry;
 }
 
+/** Today's line for an authoring failure that is not a session's. */
+const failed = (cause: unknown): string[] => [
+  `✗ authoring failed: ${(cause as { message: string }).message}`,
+];
+
 /** An artifact authored by a recorded agent session from the brief. */
 function author(context: NewContext) {
   return Effect.gen(function* () {
@@ -326,38 +324,45 @@ function author(context: NewContext) {
       context.githubLayer ?? NodeGitHubLayer,
     );
     const warn = (text: string): void => Effect.runSync(context.progress(text));
+    const read = yield* Effect.result(
+      readAuthoringInstructions(kind).pipe(Effect.provide(fsGitLayer)),
+    );
+    if (Result.isFailure(read)) {
+      return yield* Effect.fail(yield* sessionFailure(read.failure, failed, repoRoot));
+    }
+    if (Result.isFailure(read.success)) {
+      return yield* Effect.fail(
+        sessionCommandRefusal(12, `✗ authoring refused: ${read.success.failure}`),
+      );
+    }
+    const instructions = read.success.success;
     const authored = yield* Effect.result(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem;
-        const skillPath = join(defaultBundleRoot(), SKILL_SOURCE_DIR_FOR_KIND[kind], "SKILL.md");
-        const skillText = yield* fs.readText(skillPath);
-        return yield* authorArtifact({
-          kind,
-          slug,
-          brief: { text: brief.text, path: briefPath },
-          sourceSpec,
-          completion: completionOf(kind, flags),
-          model: selection.model,
-          effort: selection.effort,
-          resolution,
-          skillText,
-          security: config.security,
-          repoRoot,
-          stateRoot: effectiveStateRoot(config, home),
-          extractPlanModel: config.extractPlanModel,
-          extractPlanEffort: config.extractPlanEffort,
-          nowIso: new Date().toISOString(),
-          records: config.records,
-          publishRemote: config.publish.remote,
-          architectureProvider: config.architecture !== undefined,
-          acceptanceProvider: config.acceptance !== undefined,
-          assignmentBounds: config.assignments !== undefined,
-          gateProfiles: definedGateProfiles(config.raw, undefined),
-          output: { warn },
-          ...(config.records.destination.kind === "repo"
-            ? { recordsClonePath: recordsClonePath(config.stateRoot, config.namespace) }
-            : {}),
-        });
+      authorArtifact({
+        kind,
+        slug,
+        brief: { text: brief.text, path: briefPath },
+        sourceSpec,
+        completion: completionOf(kind, flags),
+        model: selection.model,
+        effort: selection.effort,
+        resolution,
+        instructions,
+        security: config.security,
+        repoRoot,
+        stateRoot: effectiveStateRoot(config, home),
+        extractPlanModel: config.extractPlanModel,
+        extractPlanEffort: config.extractPlanEffort,
+        nowIso: new Date().toISOString(),
+        records: config.records,
+        publishRemote: config.publish.remote,
+        architectureProvider: config.architecture !== undefined,
+        acceptanceProvider: config.acceptance !== undefined,
+        assignmentBounds: config.assignments !== undefined,
+        gateProfiles: definedGateProfiles(config.raw, undefined),
+        output: { warn },
+        ...(config.records.destination.kind === "repo"
+          ? { recordsClonePath: recordsClonePath(config.stateRoot, config.namespace) }
+          : {}),
       }).pipe(Effect.provide(layer)),
     );
     if (Result.isFailure(authored)) {
@@ -366,9 +371,7 @@ function author(context: NewContext) {
         yield* sessionFailure(
           authored.failure,
           (cause) =>
-            isSessionFailureError(cause)
-              ? renderSessionFailure(cause, retry)
-              : [`✗ authoring failed: ${(cause as { message: string }).message}`],
+            isSessionFailureError(cause) ? renderSessionFailure(cause, retry) : failed(cause),
           repoRoot,
         ),
       );

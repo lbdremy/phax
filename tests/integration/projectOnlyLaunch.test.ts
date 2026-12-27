@@ -159,7 +159,7 @@ async function driveAuthoring(): Promise<void> {
     model: "claude-opus-5-5",
     effort: "high",
     resolution: resolutionOn("claude-opus-5-5"),
-    skillText: "# phax-spec skill\n",
+    instructions: "# phax-spec skill\n",
     security: authoringSecurity,
     repoRoot,
     stateRoot: join(fake.root, "state"),

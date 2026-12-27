@@ -211,7 +211,7 @@ function input(overrides: Partial<AuthorArtifactInput> = {}): AuthorArtifactInpu
     model: "claude-opus-5-5",
     effort: "high",
     resolution: fakeResolution,
-    skillText: "# phax-spec skill\n\nWrite specs.\n",
+    instructions: "# phax-spec skill\n\nWrite specs.\n",
     security: fakeSecurity,
     repoRoot: REPO_ROOT,
     stateRoot: STATE_ROOT,

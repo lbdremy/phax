@@ -87,8 +87,12 @@ export interface AuthorArtifactInput {
   readonly effort: Effort;
   /** The routing resolution of `model`/`effort`: which provider and concrete model run. */
   readonly resolution: RoutingResolution;
-  /** The bundled skill's SKILL.md (`phax-spec` or `phax-planning`), verbatim. */
-  readonly skillText: string;
+  /**
+   * What the session reads first, resolved by the caller from the skill bundle: for a spec, the
+   * `sessionInstructions` of the headless `phax-spec` contract and the default spec doctrine;
+   * for a plan, the `phax-planning` SKILL.md, verbatim.
+   */
+  readonly instructions: string;
   readonly security: ResolvedSecurityConfig;
   readonly repoRoot: string;
   readonly stateRoot: string;
@@ -493,7 +497,7 @@ export function authorArtifact(
           };
     const prompt = buildAuthoringPrompt({
       kind: input.kind,
-      skillText: input.skillText,
+      instructions: input.instructions,
       jsonSchema: answerJsonSchema(`${input.kind}-document`),
       brief: input.brief.text,
       sourceSpec,

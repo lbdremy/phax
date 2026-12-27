@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Result } from "effect";
 import { describe, expect, it } from "vitest";
+import { headlessContract } from "../../src/domain/doctrine/contract.js";
+import { sessionInstructions } from "../../src/domain/doctrine/instructions.js";
 import {
   AUTHORING_PROMPT_FILENAME,
   buildAuthoringPrompt,
@@ -12,7 +17,7 @@ const JSON_SCHEMA = { title: "phax spec document (experimental)", type: "object"
 function specPrompt(): string {
   return buildAuthoringPrompt({
     kind: "spec",
-    skillText: "# phax-spec\n\nSKILL-TEXT-MARKER\n",
+    instructions: "# phax-spec\n\nSKILL-TEXT-MARKER\n",
     jsonSchema: JSON_SCHEMA,
     brief: "BRIEF-MARKER: prune archived runs.",
     sourceSpec: null,
@@ -45,7 +50,7 @@ function planPrompt(
 ): string {
   return buildAuthoringPrompt({
     kind: "plan",
-    skillText: "# phax-planning\n",
+    instructions: "# phax-planning\n",
     jsonSchema: { title: "phax plan document (experimental)" },
     brief: "BRIEF-MARKER",
     sourceSpec: {
@@ -67,7 +72,7 @@ describe("buildAuthoringPrompt", () => {
     expect(AUTHORING_PROMPT_FILENAME).toBe("prompt.md");
   });
 
-  it("contains the skill text, the JSON Schema and the brief, in that order", () => {
+  it("contains the instructions, the JSON Schema and the brief, in that order", () => {
     const prompt = specPrompt();
     const skill = prompt.indexOf("SKILL-TEXT-MARKER");
     const schema = prompt.indexOf('"title": "phax spec document (experimental)"');
@@ -169,7 +174,7 @@ describe("buildAuthoringPrompt", () => {
   it("a plan prompt without a source spec asks for a null sourceSpec and completesSpec", () => {
     const prompt = buildAuthoringPrompt({
       kind: "plan",
-      skillText: "# phax-planning\n",
+      instructions: "# phax-planning\n",
       jsonSchema: {},
       brief: "brief",
       sourceSpec: null,
@@ -319,5 +324,82 @@ describe("buildAuthoringPrompt", () => {
       expect(at).toBeGreaterThan(prompt.indexOf("Return ONLY a JSON object"));
       expect(at).toBeLessThan(prompt.search(/^## .* JSON Schema$/m));
     }
+  });
+});
+
+// The spec instructions as the CLI builds them from the bundle: the headless phax-spec contract,
+// the contract-wins sentence, then the default spec doctrine.
+const SKILLS_DIR = join(import.meta.dirname, "../../.claude/skills");
+const readSkill = (name: string): string =>
+  readFileSync(join(SKILLS_DIR, name, "SKILL.md"), "utf-8");
+
+function bundledSpecPrompt(): string {
+  const contract = headlessContract(readSkill("phax-spec"));
+  if (Result.isFailure(contract)) throw new Error(contract.failure);
+  return buildAuthoringPrompt({
+    kind: "spec",
+    instructions: sessionInstructions({
+      contract: contract.success,
+      doctrine: {
+        kind: "default",
+        name: "phax-spec-doctrine",
+        text: readSkill("phax-spec-doctrine"),
+      },
+    }),
+    jsonSchema: JSON_SCHEMA,
+    brief: "BRIEF-MARKER",
+    sourceSpec: null,
+    completesSpec: null,
+    slug: "plan-prune",
+    architectureProvider: null,
+    assignmentBounds: null,
+    acceptanceProvider: null,
+    gateProfiles: null,
+  });
+}
+
+describe("the headless spec prompt built from the bundle", () => {
+  const prompt = bundledSpecPrompt();
+  const doctrineHeading = "# Doctrine — default (`phax-spec-doctrine`)";
+  const winsLine =
+    "Where the doctrine or the session doctrine file contradicts the contract, the contract applies.";
+
+  it("starts with the contract and holds its rules before the doctrine", () => {
+    expect(prompt.startsWith("# Contract\n")).toBe(true);
+    // Rules wrap across lines in the skill: compare with every run of whitespace as one space.
+    const flat = prompt.replace(/\s+/g, " ");
+    const doctrine = flat.indexOf(doctrineHeading);
+    expect(doctrine).toBeGreaterThan(0);
+    for (const rule of [
+      "every requirement is referenced by at least one criterion",
+      "An option whose loss weakens a security boundary is always a question for the person",
+      "`other` is a reserved option id",
+    ]) {
+      const at = flat.indexOf(rule);
+      expect(at, rule).toBeGreaterThan(0);
+      expect(at, rule).toBeLessThan(doctrine);
+    }
+  });
+
+  // ac-contract-wins: after the contract, before the doctrine.
+  it("states that the contract wins, after the contract and before the doctrine", () => {
+    const wins = prompt.indexOf(winsLine);
+    expect(wins).toBeGreaterThan(prompt.indexOf("## Security floor"));
+    expect(wins).toBeLessThan(prompt.indexOf(doctrineHeading));
+    expect(prompt.indexOf(doctrineHeading)).toBeLessThan(prompt.indexOf("## Brief"));
+  });
+
+  // ac-no-layout: none of the Markdown layout reaches a headless session.
+  it("holds no frontmatter block, Context skeleton, §9 Markdown format or worked example", () => {
+    expect(prompt).not.toContain("status: Draft | Approved | Abandoned | Completed");
+    expect(prompt).not.toMatch(/^## 1\. Context$/m);
+    expect(prompt).not.toContain("Recommendation: <option id> — <rationale>");
+    expect(prompt).not.toContain("# Push Branch and Create Pull Request");
+    expect(prompt).not.toContain("<!-- BEGIN layout -->");
+    expect(prompt).not.toContain("name: phax-spec\n");
+  });
+
+  it("sends the default spec doctrine verbatim", () => {
+    expect(prompt).toContain(`${doctrineHeading}\n\n${readSkill("phax-spec-doctrine").trimEnd()}`);
   });
 });

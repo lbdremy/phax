@@ -234,7 +234,7 @@ async function author(options: {
     model,
     effort: "high",
     resolution: resolutionOn(provider, model),
-    skillText: "# phax-spec skill\n",
+    instructions: "# phax-spec skill\n",
     security: authoringSecurity,
     repoRoot,
     stateRoot: join(root, "state"),
