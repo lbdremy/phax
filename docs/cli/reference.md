@@ -1961,7 +1961,11 @@ phax checks the answer: the document carries its kind's current `$schema` and de
 
 ### refusals
 
-Before any session it refuses, writing nothing (exit 12): a live sidecar not yet migrated (`phax artifact migrate-documents`), an artifact that is not Draft (an Approved or Stale one names `phax artifact reopen <path>`), a hand-authored, diverged or invalid sidecar, uncommitted changes on the artifact or its sidecar, an unusable --by, no committing git identity, and a model or effort it cannot use.
+Before any session it refuses, writing nothing (exit 12): a live sidecar not yet migrated (`phax artifact migrate-documents`), an artifact that is not Draft (an Approved or Stale one names `phax artifact reopen <path>`), a hand-authored, diverged or invalid sidecar, uncommitted changes on the artifact or its sidecar, an unusable --by, no committing git identity, and a model or effort it cannot use. It refuses a doctrine it cannot follow the same way, as the doctrine topic says.
+
+### doctrine
+
+The writer follows phax's contract of the artifact's kind (the phax-spec or phax-planning skill), then one doctrine, in its first turn whether the session is new or resumed. The doctrine is the project's .phax/doctrine/spec.md or .phax/doctrine/plan.md when the working tree holds one, and it replaces phax's default doctrine of the kind (the phax-spec-doctrine or phax-planning-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The revision record names each doctrine the writer followed, with the sha256 of its text.
 
 ### json-output
 
@@ -2039,6 +2043,8 @@ Exit codes:
 
 Pass --headless --brief <file|-> (experimental) to author the spec itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-spec skill and the spec document JSON Schema, accepts a schema-valid document as the session's only output, renders it to the canonical Markdown, and writes the rendered spec plus its JSON sidecar. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.spec, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the spec and its sidecar in one commit; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.
 
+With --headless, the session follows phax's spec contract (the phax-spec skill), then one doctrine. The doctrine is the project's .phax/doctrine/spec.md when the working tree holds one, and it replaces phax's default spec doctrine (the phax-spec-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The authoring record names each doctrine the session followed, with the sha256 of its text.
+
 ### Arguments
 - **`<slug>`** — Slug matching `[a-z0-9]+(-[a-z0-9]+)*`
 
@@ -2092,6 +2098,8 @@ Pass --spec <path> to bind an existing spec as the plan's source-spec; the path 
 ### headless
 
 Pass --headless --brief <file|-> (experimental) to author the plan itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-planning skill and the plan document JSON Schema (the extracted-plan shape plus informational content), accepts a schema-valid document as the session's only output, renders it to the phax-planning Markdown shape, writes the rendered plan plus its JSON sidecar, and seeds the extraction cache so phax run never re-extracts it. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.plan, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the plan and its sidecar in one commit and seeds the extraction cache; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.
+
+With --headless, the session follows phax's plan contract (the phax-planning skill), then one doctrine. The doctrine is the project's .phax/doctrine/plan.md when the working tree holds one, and it replaces phax's default plan doctrine (the phax-planning-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The authoring record names each doctrine the session followed, with the sha256 of its text.
 
 ### Arguments
 - **`<slug>`** — Slug matching `[a-z0-9]+(-[a-z0-9]+)*`
@@ -2890,7 +2898,7 @@ Print the help of phax artifact revise, or one of its topics
 ### Arguments
 - **`[topic]`** — The topic to print
 
-  **Choices:** `session`, `checks-and-writes`, `arbiter`, `refusals`, `json-output`, `exit-codes`, `side-effects`
+  **Choices:** `session`, `checks-and-writes`, `arbiter`, `refusals`, `doctrine`, `json-output`, `exit-codes`, `side-effects`
 
 ## `phax help artifact new`
 

@@ -17,3 +17,8 @@ export const DOCTRINE_SKILLS: Readonly<
   "decide-spec": { contract: "phax-decide-spec", defaultDoctrine: "phax-decide-spec-doctrine" },
   "decide-plan": { contract: "phax-decide-plan", defaultDoctrine: "phax-decide-plan-doctrine" },
 };
+
+/** Where a project keeps its own doctrine of `kind`, from the repository root. */
+export function projectDoctrinePath(kind: DoctrineKind): string {
+  return `.phax/doctrine/${kind}.md`;
+}

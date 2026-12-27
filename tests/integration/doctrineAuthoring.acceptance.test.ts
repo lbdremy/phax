@@ -323,7 +323,7 @@ describe(
   "headless authoring and revision follow the doctrine of the project",
   { timeout: 120_000 },
   () => {
-    it.fails("ac-replace-whole: a project spec doctrine replaces the default whole", () => {
+    it("ac-replace-whole: a project spec doctrine replaces the default whole", () => {
       writeConfig(false);
       const projectDoctrine =
         "Zebra rule: every requirement names a zebra.\nGiraffe rule: every surface is tall.\n";
@@ -357,7 +357,7 @@ describe(
       expect(doctrineOnly.filter((line) => promptLines.has(line))).toEqual([]);
     });
 
-    it.fails("ac-empty-refused: a whitespace-only plan doctrine stops the command before any agent", () => {
+    it("ac-empty-refused: a whitespace-only plan doctrine stops the command before any agent", () => {
       writeConfig(false);
       put(".phax/doctrine/plan.md", "  \n\t\n\n");
       commitAll("empty plan doctrine");
@@ -383,7 +383,7 @@ describe(
       expect(git("rev-parse", "HEAD")).toBe(head);
     });
 
-    it.fails("ac-unreadable-flag: a --doctrine file that cannot be read stops the revision before any agent", () => {
+    it("ac-unreadable-flag: a --doctrine file that cannot be read stops the revision before any agent", () => {
       writeConfig(false);
       commitAll("config");
       answers(PLAN_DOCUMENT, PLAN_DOCUMENT_REVISED);
@@ -419,7 +419,7 @@ describe(
       expect(git("rev-parse", "HEAD")).toBe(head);
     });
 
-    it.fails("ac-flag-appended: the --doctrine file follows the project doctrine under a heading naming it", () => {
+    it("ac-flag-appended: the --doctrine file follows the project doctrine under a heading naming it", () => {
       writeConfig(false);
       const projectDoctrine = "Zebra rule: every phase names a zebra.\n";
       const sessionDoctrine = "Giraffe note: this feature is tall.\n";
@@ -452,7 +452,7 @@ describe(
       expect(file).toBeGreaterThan(headingAt);
     });
 
-    it.fails("ac-record-authoring: the authoring and the revision record name the project doctrine and the session file", () => {
+    it("ac-record-authoring: the authoring and the revision record name the project doctrine and the session file", () => {
       writeConfig(true);
       const projectDoctrine = Buffer.from("Zebra rule: every requirement names a zebra.\n");
       const sessionDoctrine = Buffer.from("Giraffe note: this feature is tall.\n");

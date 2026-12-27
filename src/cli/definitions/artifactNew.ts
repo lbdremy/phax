@@ -17,7 +17,7 @@ import { effectiveStateRoot } from "../../app/projectContext.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
-import { routingRefusedError } from "../../domain/errors.js";
+import { DoctrineRefusedError, routingRefusedError } from "../../domain/errors.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { securityFilterFor } from "../../domain/security/capabilities.js";
 import { resolveReviewSecurityPolicy } from "../../domain/security/resolveReviewPolicy.js";
@@ -355,7 +355,8 @@ function author(context: NewContext) {
         effort: selection.effort,
         resolution,
         instructions,
-        doctrinePath: flags.doctrine ?? null,
+        doctrinePath:
+          flags.doctrine === undefined ? null : repoPaths(flags.doctrine, repoRoot).repoRelPath,
         security: config.security,
         repoRoot,
         stateRoot: effectiveStateRoot(config, home),
@@ -375,6 +376,12 @@ function author(context: NewContext) {
       }).pipe(Effect.provide(layer)),
     );
     if (Result.isFailure(authored)) {
+      // A refused doctrine is refused input, like a malformed contract: before any session.
+      if (authored.failure instanceof DoctrineRefusedError) {
+        return yield* Effect.fail(
+          sessionCommandRefusal(12, `✗ authoring refused: ${authored.failure.message}`),
+        );
+      }
       const retry = retryOf(context, brief.origin.kind === "file" ? brief.origin.path : "-");
       return yield* Effect.fail(
         yield* sessionFailure(
@@ -425,6 +432,13 @@ const notesOf = (value: NewOutput): string =>
 
 const sentence = (error: { readonly message: string }): string => error.message;
 
+/** The paragraph of the `headless` topic on the doctrine a kind's authoring session follows. */
+function doctrineParagraph(kind: ArtifactKind): string {
+  const contract = kind === "spec" ? "phax-spec" : "phax-planning";
+  const defaultDoctrine = kind === "spec" ? "phax-spec-doctrine" : "phax-planning-doctrine";
+  return `With --headless, the session follows phax's ${kind} contract (the ${contract} skill), then one doctrine. The doctrine is the project's .phax/doctrine/${kind}.md when the working tree holds one, and it replaces phax's default ${kind} doctrine (the ${defaultDoctrine} skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The authoring record names each doctrine the session followed, with the sha256 of its text.`;
+}
+
 // A blank skeleton's refusals are the use case's (exit 12, a read failure 1); an authoring
 // session's are the session command's.
 const exits = { ArtifactCreationError: 12, FsError: 1, ...sessionCommandExits } as const;
@@ -454,7 +468,9 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
     topics: [
       {
         name: "headless",
-        text: "Pass --headless --brief <file|-> (experimental) to author the spec itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-spec skill and the spec document JSON Schema, accepts a schema-valid document as the session's only output, renders it to the canonical Markdown, and writes the rendered spec plus its JSON sidecar. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.spec, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the spec and its sidecar in one commit; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.",
+        text:
+          "Pass --headless --brief <file|-> (experimental) to author the spec itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-spec skill and the spec document JSON Schema, accepts a schema-valid document as the session's only output, renders it to the canonical Markdown, and writes the rendered spec plus its JSON sidecar. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.spec, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the spec and its sidecar in one commit; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.\n\n" +
+          doctrineParagraph("spec"),
       },
     ],
     examples: [
@@ -498,7 +514,9 @@ export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
       },
       {
         name: "headless",
-        text: "Pass --headless --brief <file|-> (experimental) to author the plan itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-planning skill and the plan document JSON Schema (the extracted-plan shape plus informational content), accepts a schema-valid document as the session's only output, renders it to the phax-planning Markdown shape, writes the rendered plan plus its JSON sidecar, and seeds the extraction cache so phax run never re-extracts it. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.plan, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the plan and its sidecar in one commit and seeds the extraction cache; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.",
+        text:
+          "Pass --headless --brief <file|-> (experimental) to author the plan itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-planning skill and the plan document JSON Schema (the extracted-plan shape plus informational content), accepts a schema-valid document as the session's only output, renders it to the phax-planning Markdown shape, writes the rendered plan plus its JSON sidecar, and seeds the extraction cache so phax run never re-extracts it. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.plan, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the plan and its sidecar in one commit and seeds the extraction cache; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.\n\n" +
+          doctrineParagraph("plan"),
       },
     ],
     examples: [
