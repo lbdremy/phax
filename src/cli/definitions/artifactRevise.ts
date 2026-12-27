@@ -95,6 +95,12 @@ const ReviseFlags = reject(
         description: "Override the writer effort: low, medium or high",
       }),
     ),
+    doctrine: optional(
+      Schema.String.annotate({
+        identifier: "path",
+        description: "Append this doctrine file after the doctrine in force",
+      }),
+    ),
   }),
 );
 
@@ -199,6 +205,7 @@ interface ReviseFlagValues {
   readonly by?: string;
   readonly model?: string;
   readonly effort?: string;
+  readonly doctrine?: string;
 }
 
 interface ReviseCall {
@@ -260,6 +267,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
         ...(flags.by === undefined ? [] : ["--by", flags.by]),
         ...(flags.model === undefined ? [] : ["--model", flags.model]),
         ...(flags.effort === undefined ? [] : ["--effort", flags.effort]),
+        ...(flags.doctrine === undefined ? [] : ["--doctrine", flags.doctrine]),
       ]) + (source === "-" ? " (pipe the same amendment again)" : "");
 
     // What the writer reads first, for either kind: the artifact's kind is the use case's to read.
@@ -291,6 +299,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
           providerConfig: providerConfig.success,
           providersPath: phaxHomeFile(home, "providers.json"),
           instructions,
+          doctrinePath: flags.doctrine ?? null,
           gateProfiles: definedGateProfiles(config.raw, undefined),
           security: config.security,
           repoRoot,

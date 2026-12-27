@@ -161,6 +161,7 @@ async function driveAuthoring(): Promise<void> {
     effort: "high",
     resolution: resolutionOn("claude-opus-5-5"),
     instructions: sentInstructions("# phax-spec skill\n"),
+    doctrinePath: null,
     security: authoringSecurity,
     repoRoot,
     stateRoot: join(fake.root, "state"),

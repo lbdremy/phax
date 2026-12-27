@@ -399,6 +399,7 @@ function harnessIn(world: ReviseRepo, opts: HarnessOptions) {
             spec: sentInstructions(SKILL_SPEC, "phax-spec-doctrine"),
             plan: sentInstructions(SKILL_PLAN, "phax-planning-doctrine"),
           },
+          doctrinePath: null,
           gateProfiles: [],
           security: SECURITY,
           repoRoot: world.repoDir,

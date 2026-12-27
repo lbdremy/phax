@@ -1982,6 +1982,7 @@ Side effects: spawns one headless writer session, read-only whatever the securit
 - **`--by <requester>`** — Name who asked for the revision, operator or machine:<grant>, else the operator when stdin is a terminal
 - **`--model <model>`** — Override the writer model, which is authoring.<kind> otherwise
 - **`--effort <effort>`** — Override the writer effort: low, medium or high
+- **`--doctrine <path>`** — Append this doctrine file after the doctrine in force
 - **`--amendment <file|->`** — Read the amendment from this file, or from stdin with -
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
@@ -2045,6 +2046,7 @@ Pass --headless --brief <file|-> (experimental) to author the spec itself instea
 - **`--headless`** — Author from a brief in a recorded agent session instead of a blank skeleton, experimental
 - **`--model <model>`** — Override the authoring model, which comes from the config, else the catalog
 - **`--effort <effort>`** — Override the authoring effort: low, medium or high
+- **`--doctrine <path>`** — Append this doctrine file after the doctrine in force
 - **`--brief <file|->`** — Read the brief from this file, or from stdin with -
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
@@ -2101,6 +2103,7 @@ Pass --headless --brief <file|-> (experimental) to author the plan itself instea
 - **`--headless`** — Author from a brief in a recorded agent session instead of a blank skeleton, experimental
 - **`--model <model>`** — Override the authoring model, which comes from the config, else the catalog
 - **`--effort <effort>`** — Override the authoring effort: low, medium or high
+- **`--doctrine <path>`** — Append this doctrine file after the doctrine in force
 - **`--brief <file|->`** — Read the brief from this file, or from stdin with -
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 

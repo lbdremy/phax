@@ -94,6 +94,8 @@ export interface AuthorArtifactInput {
    * its default doctrine, with the doctrine sources that text holds, which the record names.
    */
   readonly instructions: SentInstructions;
+  /** `--doctrine`: a session doctrine file to append after the doctrine in force; null without. */
+  readonly doctrinePath: string | null;
   readonly security: ResolvedSecurityConfig;
   readonly repoRoot: string;
   readonly stateRoot: string;

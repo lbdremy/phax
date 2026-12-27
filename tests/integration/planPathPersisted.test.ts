@@ -141,6 +141,7 @@ describe("ac-document-refuses: headless plan authoring that keeps answering a no
       effort: "high",
       resolution,
       instructions: sentInstructions("# phax-planning skill\n"),
+      doctrinePath: null,
       security,
       repoRoot: "/repo",
       stateRoot: "/state",

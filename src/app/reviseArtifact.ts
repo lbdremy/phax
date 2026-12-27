@@ -119,6 +119,8 @@ export interface ReviseArtifactInput {
    * Sent on a new session and on a resumed authoring session alike.
    */
   readonly instructions: Readonly<Record<ArtifactKind, SentInstructions>>;
+  /** `--doctrine`: a session doctrine file to append after the doctrine in force; null without. */
+  readonly doctrinePath: string | null;
   /** The gate profiles phax.json defines, read by the caller; only a plan's prompt lists them. */
   readonly gateProfiles: readonly DefinedGateProfile[];
   readonly security: ResolvedSecurityConfig;

@@ -174,6 +174,7 @@ function setup(first: string | undefined, retry?: string) {
     effort: "high",
     resolution,
     instructions: sentInstructions("# phax-spec skill\n"),
+    doctrinePath: null,
     security,
     repoRoot: REPO_ROOT,
     stateRoot: STATE_ROOT,
