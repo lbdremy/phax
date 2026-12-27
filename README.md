@@ -147,7 +147,9 @@ exec zsh
 
 ## Set up a project
 
-`phax init` writes `phax.json` at the root of your repository. The file's `$schema` names the published `phax-config` format, which your editor reads to check the file. In a terminal, `phax init` asks a few questions, with answers pre-filled from your `package.json`. It asks for the project's name and its gate commands, whether to review and publish runs automatically, and whether to keep records. Without a terminal, it takes the detected defaults.
+`phax init` writes `phax.json` at the root of your repository. The file's `$schema` names the published `phax-config` format, which your editor reads to check the file. In a terminal, `phax init` asks a few questions, with answers pre-filled from what it finds in your repository. It asks for the project's name and its gate commands, whether to review and publish runs automatically, and whether to keep records. Without a terminal, it takes the detected defaults.
+
+The gate commands come from the scripts of your `package.json`, written for the package manager that its `packageManager` field names. Without that field, `phax init` looks at the lock file beside it. When neither names one manager, it assumes npm and tells you so.
 
 ```bash
 phax init            # asks, or takes the defaults when there is no terminal

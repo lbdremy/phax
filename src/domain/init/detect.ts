@@ -73,9 +73,9 @@ const FIX_CLAUSE =
 export function packageManagerNote(detection: PackageManagerDetection): string | null {
   if (detection.from !== "assumed") return null;
   if (detection.lockFiles.length === 0) {
-    return `phax init found no packageManager field it knows in package.json and no lock file, so it wrote npm commands. ${FIX_CLAUSE}`;
+    return `phax init found no packageManager field it knows in package.json and no lock file, so it assumes the project uses npm. ${FIX_CLAUSE}`;
   }
-  return `phax init found lock files of several package managers (${detection.lockFiles.join(", ")}), so it wrote npm commands, which run the scripts whichever manager installed the dependencies. ${FIX_CLAUSE}`;
+  return `phax init found lock files of several package managers (${detection.lockFiles.join(", ")}), so it cannot tell which one the project uses and assumes npm. ${FIX_CLAUSE}`;
 }
 
 export type GateCommandSuggestion = {

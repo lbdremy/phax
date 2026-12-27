@@ -154,14 +154,14 @@ describe("packageManagerNote", () => {
 
   it("says npm was assumed when nothing names a manager", () => {
     const note = packageManagerNote(d("npm", "assumed", []));
-    expect(note).toContain("no lock file, so it wrote npm commands");
+    expect(note).toContain("no lock file, so it assumes the project uses npm");
     expect(note).toContain("phax init --force");
   });
 
   it("names the lock files when several managers were found", () => {
     const note = packageManagerNote(d("npm", "assumed", ["yarn.lock", "pnpm-lock.yaml"]));
     expect(note).toContain("(yarn.lock, pnpm-lock.yaml)");
-    expect(note).toContain("so it wrote npm commands");
+    expect(note).toContain("assumes npm");
   });
 });
 
