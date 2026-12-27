@@ -1,5 +1,5 @@
 Write the phax plan "Init gate commands". It has no source spec (`source-spec: null`). The brief
-`docs/briefs/init-gate-commands.md` says what is wrong, what to change and how to prove it: read it whole, then the
+`docs/briefs/archive/init-gate-commands.md` says what is wrong, what to change and how to prove it: read it whole, then the
 code it names on today's main. It is a small fix, so aim for one or two phases, with the tests in the phase that
 writes the code and no acceptance pair.
 
