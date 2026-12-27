@@ -197,8 +197,11 @@ legal transitions (see `--usage` for the exact subcommands and flags):
   `status → decide → approve`, and to revisit a decision `reopen → decide --question <id>`.
   decide needs a terminal (exit 12 without one), a Draft artifact (an Approved one names
   `phax artifact reopen`), and a Claude model; it is refused inside a phase worktree, and never
-  runs inside a run. The doctrine is the `phax-decide-spec` or `phax-decide-plan` skill (a copy
-  under `.claude/skills/` wins), with `--doctrine` appended. **The approval lock:** `approve`
+  runs inside a run. The session follows phax's contract, the `phax-decide-spec` or
+  `phax-decide-plan` skill, then a doctrine: the project's `.phax/doctrine/decide-<kind>.md`
+  when the working tree holds one (it replaces the default `phax-decide-<kind>-doctrine` skill
+  whole), with `--doctrine <file of the repository>` appended. A `.claude/skills/` copy is
+  not read. **The approval lock:** `approve`
   refuses with exit 12 while any question is open, naming the ids and `phax artifact decide`;
   a loop cannot approve past an open question. See `docs/arbitration.md`.
   **Verdicts form:** `phax artifact decide <path> --verdicts <file|-> [--by operator]

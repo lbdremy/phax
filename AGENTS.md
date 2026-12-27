@@ -70,19 +70,20 @@ Non-negotiables (enforced by `audit:architecture`):
 
 These load on demand. Reach for the matching one before editing that area:
 
-| Skill                     | When                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| `boundaries`              | adding/moving code across the four layers                                          |
-| `cli-view-layer`          | touching `src/cli/definitions/`                                                    |
-| `effect-services`         | adding a side-effecting operation (route it through a port)                        |
-| `infrastructure-adapters` | implementing an adapter in `src/infra/`                                            |
-| `validation-boundaries`   | decoding any external input                                                        |
-| `state-machines`          | changing `RunState`/`PhaseState` transitions                                       |
-| `model-routing`           | provider adapters, model families/tiers, resolution algorithm                      |
-| `observability`           | OpenTelemetry / `SystemTelemetry` port wiring                                      |
-| `phax-planning`           | authoring/reviewing `plan.md` → `phax-plan.json`                                   |
-| `guard-lifts`             | before a run: lift the protected guards the plan trips; restore after merge        |
-| `write-docs`              | writing or rewriting a docs page, the README, a command's help or an error message |
+| Skill                                     | When                                                                               |
+| ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| `boundaries`                              | adding/moving code across the four layers                                          |
+| `cli-view-layer`                          | touching `src/cli/definitions/`                                                    |
+| `effect-services`                         | adding a side-effecting operation (route it through a port)                        |
+| `infrastructure-adapters`                 | implementing an adapter in `src/infra/`                                            |
+| `validation-boundaries`                   | decoding any external input                                                        |
+| `state-machines`                          | changing `RunState`/`PhaseState` transitions                                       |
+| `model-routing`                           | provider adapters, model families/tiers, resolution algorithm                      |
+| `observability`                           | OpenTelemetry / `SystemTelemetry` port wiring                                      |
+| `phax-planning`, `phax-planning-doctrine` | authoring/reviewing `plan.md` → `phax-plan.json` (contract, then default doctrine) |
+| `phax-spec`, `phax-spec-doctrine`         | authoring/reviewing a spec under `docs/specs/` (contract, then default doctrine)   |
+| `guard-lifts`                             | before a run: lift the protected guards the plan trips; restore after merge        |
+| `write-docs`                              | writing or rewriting a docs page, the README, a command's help or an error message |
 
 - Any edit to a docs page, the README, a help string or a refusal follows `write-docs`. When a change touches a paragraph, rewrite the whole paragraph instead of inserting the new detail into a sentence.
 
