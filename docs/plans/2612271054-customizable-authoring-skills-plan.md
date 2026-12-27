@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612271038-customizable-authoring-skills.md
 completes-spec: true
+approved:
+  date: 2026-12-27
+  baseline: efca2de
 ---
 # Customizable authoring skills
 

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612271054-customizable-authoring-skills-plan.md",
+  "planFingerprint": "cc62f9b11d728c1979d778fca78d1f987f4fb8d0b554994dab782d7cca6f22b4",
+  "approvedAt": "2026-12-27T13:15:48.464Z",
+  "baseline": "efca2de823f6b1572e81ac6ec9475be4ba4aa002",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2612271038-customizable-authoring-skills.md",
+    "fingerprint": "5cc80cfb999e4624d5015ad82b957da89dbc66ae9b94ad6dc7eb4e61c0ce9cce"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
