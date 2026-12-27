@@ -6,17 +6,16 @@
 // wrote on this call. review-code opens an interactive session unless `--headless`: it prompts, so
 // `--json` refuses it before anything is read, and the session's exit is the command's exit.
 import { configErrorText } from "../commands/reportConfigError.js";
-import { join } from "node:path";
 import { Data, Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
 import { effectiveStateRoot } from "../../app/projectContext.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
+import type { CodeReviewDoctrineFact } from "../../app/resolveSessionDoctrine.js";
 import {
   prepareCodeReviewSession,
-  REVIEW_SKILL_PATH,
   reviewCodeAndRecord,
-  type CodeReviewSkillFact,
+  type PrepareCodeReviewResult,
 } from "../../app/reviewCode.js";
 import { reviewComplianceAndRecord } from "../../app/reviewCompliance.js";
 import {
@@ -47,12 +46,11 @@ import { resolveModel } from "../../domain/routing/resolve.js";
 import { runKey } from "../../domain/runRef.js";
 import type { RunReviewInfo } from "../../domain/runReviewInfo.js";
 import { sessionFailureError } from "../../domain/session/failureError.js";
-import { PHAX_REVIEW_SKILL } from "../../domain/skills/catalog.js";
+import { projectDoctrinePath } from "../../domain/doctrine/kinds.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import { makeNodeSessionLayer } from "../../infra/session.js";
 import type { Backend } from "../../ports/backend.js";
-import { FileSystem } from "../../ports/fs.js";
 import type { Git } from "../../ports/git.js";
 import type { GitHub } from "../../ports/github.js";
 import { Session } from "../../ports/session.js";
@@ -66,7 +64,7 @@ import {
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
 import { isSessionFailureError, renderSessionFailure } from "../commands/sessionFailureOutput.js";
-import { defaultBundleRoot } from "./skills.js";
+import { readReviewInstructions } from "../commands/bundledInstructions.js";
 import {
   configured,
   exposeMessage,
@@ -354,28 +352,31 @@ const ReviewComplianceOutput = Schema.Struct({
   written: Schema.Array(Written),
 });
 
-/** The line that says which review skill a code review follows: information, never a warning. */
-function reviewSkillLine(skill: CodeReviewSkillFact): string {
-  if (skill.source === "project") {
-    return `review skill: project, as of base ${skill.baseShort ?? "unknown"} (${REVIEW_SKILL_PATH})`;
+/** Where the project's review doctrine lives, from the repository root. */
+const REVIEW_DOCTRINE_PATH = projectDoctrinePath("review");
+
+/** The line that says which review doctrine a code review follows: information, never a warning. */
+function reviewDoctrineLine(fact: CodeReviewDoctrineFact): string {
+  if (fact.source === "project") {
+    return `review doctrine: project, as of base ${fact.baseShort ?? "unknown"} (${REVIEW_DOCTRINE_PATH})`;
   }
-  return skill.baseShort === null
-    ? "review skill: bundled (the run base is unknown)"
-    : "review skill: bundled";
+  return fact.baseShort === null
+    ? "review doctrine: default (the run base is unknown)"
+    : "review doctrine: default";
 }
 
-/** The warnings about the review skill: the run changed it, or the base could not be read. */
-function reviewSkillWarnings(skill: CodeReviewSkillFact): string[] {
+/** The warnings about the review doctrine: the run changed it, or the base could not be read. */
+function reviewDoctrineWarnings(fact: CodeReviewDoctrineFact): string[] {
   const warnings: string[] = [];
-  if (!skill.baseReadable) {
+  if (!fact.baseReadable) {
     warnings.push(
-      `! could not read ${REVIEW_SKILL_PATH} at the run base ${skill.baseShort ?? "unknown"}; the review follows the bundled skill`,
+      `! could not read ${REVIEW_DOCTRINE_PATH} at the run base ${fact.baseShort ?? "unknown"}; the review follows the default doctrine`,
     );
   }
-  if (skill.changedByRun) {
+  if (fact.changedByRun) {
     warnings.push(
-      `! this run changed ${REVIEW_SKILL_PATH}; the review follows ${
-        skill.source === "project" ? "the base copy" : "the bundled skill"
+      `! this run changed ${REVIEW_DOCTRINE_PATH}; the review follows ${
+        fact.source === "project" ? "the base copy" : "the default doctrine"
       }`,
     );
   }
@@ -677,17 +678,21 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
 
     const reviewed = yield* Effect.result(
       Effect.gen(function* () {
-        const fs = yield* FileSystem;
-        const bundledReviewSkill = yield* fs.readText(
-          join(defaultBundleRoot(), PHAX_REVIEW_SKILL, "SKILL.md"),
-        );
-        return yield* reviewCodeAndRecord(
-          info,
-          effectiveConfig,
-          resolution,
-          { mode: config.security.profile, config: config.security },
-          reviewRecordTargetFor({ config, namespace, info, crossProject, home }),
-          { bundledReviewSkill, nowIso: new Date().toISOString(), output: outputOf(call) },
+        const read = yield* readReviewInstructions();
+        if (Result.isFailure(read)) return Result.fail(read.failure);
+        return Result.succeed(
+          yield* reviewCodeAndRecord(
+            info,
+            effectiveConfig,
+            resolution,
+            { mode: config.security.profile, config: config.security },
+            reviewRecordTargetFor({ config, namespace, info, crossProject, home }),
+            {
+              reviewInstructions: read.success,
+              nowIso: new Date().toISOString(),
+              output: outputOf(call),
+            },
+          ),
         );
       }).pipe(
         Effect.provide(
@@ -706,7 +711,12 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
         `the code review failed with an unexpected error: ${reviewed.failure.message}`,
       );
     }
-    const outcome = reviewed.success;
+    if (Result.isFailure(reviewed.success)) {
+      return yield* fail(
+        `the code review failed: ${reviewed.success.failure}\nhelp: to retry, run \`${retryCommand}\``,
+      );
+    }
+    const outcome = reviewed.success.success;
     const review = outcome.review;
     if (review.kind === "failed") {
       if (review.sessionFailure != null) {
@@ -727,7 +737,7 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
       );
     }
 
-    yield* call.say(reviewSkillLine(review.skill));
+    yield* call.say(reviewDoctrineLine(review.doctrineFact));
     const findings = review.review.findings;
     const answer: ReviewCodeOutput = {
       kind: "headless",
@@ -738,7 +748,7 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
       fixHint: codeReviewFixHint(findings.length, review.session, retryRef) ?? null,
       notice: reviewEntryNotice(outcome) ?? null,
       warnings: [
-        ...reviewSkillWarnings(review.skill),
+        ...reviewDoctrineWarnings(review.doctrineFact),
         ...reviewEntryWarnings(outcome, "code-review", retryCommand),
       ],
       written: yield* writtenRecords([review.reviewPath, review.sessionPath], config.repoRoot),
@@ -759,16 +769,16 @@ function runInteractive(
 
     const prepared = yield* Effect.result(
       Effect.gen(function* () {
-        const fs = yield* FileSystem;
-        const bundledReviewSkill = yield* fs.readText(
-          join(defaultBundleRoot(), PHAX_REVIEW_SKILL, "SKILL.md"),
-        );
+        const read = yield* readReviewInstructions();
+        if (Result.isFailure(read)) {
+          return { kind: "refused", message: read.failure } satisfies PrepareCodeReviewResult;
+        }
         return yield* prepareCodeReviewSession(info, effectiveConfig, {
           newSession: flags.newSession ?? false,
           nowIso: new Date().toISOString(),
           ...(flags.model !== undefined ? { modelOverride: flags.model } : {}),
           ...(flags.effort !== undefined ? { effortOverride: flags.effort } : {}),
-          bundledReviewSkill,
+          reviewInstructions: read.success,
         });
       }).pipe(
         Effect.provide(
@@ -793,11 +803,11 @@ function runInteractive(
     const { invocation, mode } = result;
     // The render is empty: the lines of the session's start are said as it begins.
     if (crossProject) yield* call.say(`Target: ${qualifiedName}`);
-    if (result.skill !== null) {
-      yield* call.say(reviewSkillLine(result.skill));
-      for (const line of reviewSkillWarnings(result.skill)) yield* call.say(line);
+    if (result.doctrine !== null) {
+      yield* call.say(reviewDoctrineLine(result.doctrine));
+      for (const line of reviewDoctrineWarnings(result.doctrine)) yield* call.say(line);
     } else {
-      yield* call.say("review skill: the one this session started with");
+      yield* call.say("review doctrine: the one this session started with");
     }
     yield* call.say(
       mode === "new"
@@ -945,7 +955,7 @@ const REVIEW_COMPLIANCE_TOPICS = [
 ];
 
 const REVIEW_CODE_HELP =
-  "phax review-code launches the AI agent in the run's worktree with the code-review prompt, and the developer takes over the session to investigate, discuss and apply fixes. The prompt carries the phax-review skill, which is the project's copy at .claude/skills/phax-review/SKILL.md in the run's worktree when it has one, and the bundled skill otherwise. Running the command again resumes the existing session, while --new-session starts a fresh one.\n\nIt writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory, and starts a long-lived interactive agent session, which uses the network. With --headless it starts a short-lived agent session, which also uses the network, writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1.";
+  "phax review-code launches the AI agent in the run's worktree with the code-review prompt, and the developer takes over the session to investigate, discuss and apply fixes. The prompt carries the review contract and the review doctrine, which is .phax/doctrine/review.md as the run's base holds it, or phax's default doctrine. No phase can change it, because phax never reads it from the worktree, and the command warns when the run did. Running the command again resumes the existing session, while --new-session starts a fresh one.\n\nIt writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory, and starts a long-lived interactive agent session, which uses the network. With --headless it starts a short-lived agent session, which also uses the network, writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1.";
 
 const REVIEW_CODE_TOPICS = [
   {

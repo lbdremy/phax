@@ -36,6 +36,7 @@ import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js"
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { failureOf, noWriterStarted, useReviseRepo } from "../helpers/reviseHarness.js";
 import { testHome } from "../helpers/testHome.js";
+import { reviewInstructions } from "../helpers/doctrineRecord.js";
 import { FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
@@ -252,7 +253,7 @@ async function runWithReviews(
         home: testHome(config.stateRoot),
         runPath,
         runId,
-        bundledReviewSkill: "---\nname: phax-review\n---\n\n# Bundled doctrine\n",
+        reviewInstructions: reviewInstructions("# Bundled doctrine\n"),
       }).pipe(Effect.provide(layers)),
     ),
   );

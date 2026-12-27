@@ -21,6 +21,7 @@ import { decodeShortName } from "../../src/domain/branded.js";
 import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { phaseStatus, phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { reviewInstructions } from "../helpers/doctrineRecord.js";
 
 const stateRoot = "/fake-state";
 const shortName = "test-run";
@@ -38,7 +39,7 @@ function stampedSession(session: CodeReviewSession) {
 }
 const promptFilePath = `${phaxContextPath}/${CODE_REVIEW_PROMPT_FILENAME}`;
 const nowIso = "2026-06-26T10:00:00.000Z";
-const bundledReviewSkill = "---\nname: phax-review\n---\n\n# Bundled review doctrine\n";
+const bundled = reviewInstructions("# Bundled review doctrine\n");
 
 function makeInfo(overrides: Partial<RunReviewInfo> = {}): RunReviewInfo {
   return {
@@ -178,9 +179,9 @@ function makeLayer(
   return Layer.mergeAll(fs.layer, NoopSystemTelemetryLayer, git.layer);
 }
 
-/** A run base commit whose tree holds the project review skill, and the run branch at it. */
-function seedSkillAtBase(git: ReturnType<typeof makeFakeGit>, text: string): RunReviewInfo {
-  const skillPath = ".claude/skills/phax-review/SKILL.md";
+/** A run base commit whose tree holds the project review doctrine, and the run branch at it. */
+function seedDoctrineAtBase(git: ReturnType<typeof makeFakeGit>, text: string): RunReviewInfo {
+  const skillPath = ".phax/doctrine/review.md";
   const base = git.impl.addFakeCommit({ parent: null, paths: [skillPath] });
   const tree = git.impl.fakeCommits.get(base)?.tree ?? "";
   const oid = git.impl.fakeTrees.get(tree)?.[0]?.oid ?? "";
@@ -214,7 +215,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 
@@ -269,7 +270,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 
@@ -331,7 +332,7 @@ describe("prepareCodeReviewSession", () => {
         prepareCodeReviewSession(makeInfo(), defaultConfig, {
           newSession: false,
           nowIso,
-          bundledReviewSkill,
+          reviewInstructions: bundled,
         }).pipe(Effect.provide(makeLayer(fs))),
       );
 
@@ -353,7 +354,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 
@@ -372,38 +373,35 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 
     expect(result.kind).toBe("ready");
     const promptContent = fs.impl.getFile(promptFilePath);
-    expect(promptContent).toContain("## Review doctrine — `phax-review` (bundled)");
+    expect(promptContent).toContain("# Doctrine — default (`phax-review-doctrine`)");
     expect(promptContent).toContain("# Bundled review doctrine");
   });
 
-  it("new session: the run base's project copy of the review skill replaces the bundled one", async () => {
+  it("new session: the run base's project review doctrine replaces the default one", async () => {
     const fs = makeFakeFileSystem();
     const git = makeFakeGit();
     fs.impl.setFile(bindingPath, JSON.stringify(claudeBinding));
-    const info = seedSkillAtBase(git, "---\nname: phax-review\n---\n\n# Project review doctrine\n");
+    const info = seedDoctrineAtBase(git, "# Project review doctrine\n");
     // A rewrite in the worktree is never read.
-    fs.impl.setFile(
-      `${worktreePath}/.claude/skills/phax-review/SKILL.md`,
-      "# Rewritten in the worktree\n",
-    );
+    fs.impl.setFile(`${worktreePath}/.phax/doctrine/review.md`, "# Rewritten in the worktree\n");
 
     const result = await Effect.runPromise(
       prepareCodeReviewSession(info, defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs, git))),
     );
 
     expect(result.kind).toBe("ready");
     if (result.kind === "ready") {
-      expect(result.skill).toEqual({
+      expect(result.doctrine).toEqual({
         source: "project",
         baseShort: info.phaseStatuses[0]?.base.slice(0, 7),
         changedByRun: false,
@@ -411,9 +409,10 @@ describe("prepareCodeReviewSession", () => {
       });
     }
     const promptContent = fs.impl.getFile(promptFilePath);
-    expect(promptContent).toContain("## Review doctrine — `phax-review` (project)");
+    expect(promptContent).toContain("# Doctrine — project (`.phax/doctrine/review.md`)");
     expect(promptContent).toContain("# Project review doctrine");
     expect(promptContent).not.toContain("# Bundled review doctrine");
+    expect(promptContent).not.toContain("# Rewritten in the worktree");
   });
 
   it("new session with no reconciliation JSON: ready with empty worklist", async () => {
@@ -425,7 +424,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 
@@ -445,7 +444,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 
@@ -475,7 +474,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 
@@ -517,7 +516,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
         modelOverride: "claude-sonnet-4-6",
       }).pipe(Effect.provide(makeLayer(fs))),
     );
@@ -553,7 +552,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: true,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 
@@ -605,7 +604,7 @@ describe("prepareCodeReviewSession", () => {
         prepareCodeReviewSession(makeInfo(), defaultConfig, {
           newSession: false,
           nowIso,
-          bundledReviewSkill,
+          reviewInstructions: bundled,
         }).pipe(Effect.provide(makeLayer(fs))),
       );
 
@@ -630,7 +629,7 @@ describe("prepareCodeReviewSession", () => {
         prepareCodeReviewSession(makeInfo(), defaultConfig, {
           newSession: false,
           nowIso,
-          bundledReviewSkill,
+          reviewInstructions: bundled,
         }).pipe(Effect.provide(makeLayer(fs))),
       );
 
@@ -649,7 +648,7 @@ describe("prepareCodeReviewSession", () => {
         prepareCodeReviewSession(makeInfo(), defaultConfig, {
           newSession: false,
           nowIso,
-          bundledReviewSkill,
+          reviewInstructions: bundled,
         }).pipe(Effect.provide(makeLayer(fs))),
       );
 
@@ -666,7 +665,7 @@ describe("prepareCodeReviewSession", () => {
         prepareCodeReviewSession(makeInfo(), defaultConfig, {
           newSession: true,
           nowIso,
-          bundledReviewSkill,
+          reviewInstructions: bundled,
         }).pipe(Effect.provide(makeLayer(fs))),
       );
 
@@ -689,7 +688,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 
@@ -712,7 +711,7 @@ describe("prepareCodeReviewSession", () => {
       prepareCodeReviewSession(makeInfo(), defaultConfig, {
         newSession: false,
         nowIso,
-        bundledReviewSkill,
+        reviewInstructions: bundled,
       }).pipe(Effect.provide(makeLayer(fs))),
     );
 

@@ -36,7 +36,7 @@ import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { type DoTaskFile, DoTaskFileSchema } from "../../schemas/doTask.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { reject, type StdinDocument, strip } from "../commandLibrary/contract/index.js";
-import { readBundledReviewSkillForRun } from "../commands/bundledReviewSkill.js";
+import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
 import { configErrorText } from "../commands/reportConfigError.js";
 import {
   buildSystemTelemetryLayer,
@@ -241,12 +241,12 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
     const telemetryEnabled = telemetryConfig.success.enabled;
     const out = outputPortOf(call);
     const program = Effect.flatMap(
-      readBundledReviewSkillForRun(runConfig, out),
-      (bundledReviewSkill) =>
+      readReviewInstructionsForRun(runConfig, out),
+      (reviewInstructions) =>
         doRun(prepared, {
           home: call.home,
           output: out,
-          bundledReviewSkill,
+          reviewInstructions,
           phaxVersion: readPackageVersion(),
           verbose: call.verbose,
           telemetryFor: (runFolder, runId) =>

@@ -130,14 +130,19 @@ describe("phax-decide-review and phax-review skills", () => {
     expect(flat(content)).not.toContain("phax review-plan");
   });
 
-  it("review says acceptance pairs and keeps the wrong-oracle escape", () => {
+  it("the review contract keeps the wrong-oracle escape and its meaning", () => {
     const content = readFileSync(join(SKILLS_DIR, "phax-review/SKILL.md"), "utf-8");
+    expect(content).toContain("- `wrong-oracle`:");
+    expect(flat(content)).toContain(
+      "A frozen acceptance test whose oracle is wrong passes the whole run.",
+    );
+  });
+
+  it("the default review doctrine says acceptance pairs and reviews the acceptance tests first", () => {
+    const content = readFileSync(join(SKILLS_DIR, "phax-review-doctrine/SKILL.md"), "utf-8");
     expect(content).toContain("**the acceptance pairs**");
     expect(content).toContain("loop (`acceptance` or `in-phase`)");
     expect(content).toContain("| `wrong-oracle` |");
-    expect(content).toContain(
-      "A frozen acceptance test whose oracle is wrong passes the whole run.",
-    );
     expect(content).toContain("Review the acceptance tests first.");
   });
 });

@@ -484,3 +484,101 @@ New blocks, with no old line:
   conventional commit**", "**Pick the smallest size that still exercises the guarantee.**",
   "**Name the judge.**", "**Say what to review.**" and "**Record the outcome.**" over the
   advice their rows name.
+
+## phax-review
+
+Split into `.claude/skills/phax-review/SKILL.md` (contract and layout) and
+`.claude/skills/phax-review-doctrine/SKILL.md` (doctrine). Line numbers are those of the old
+`phax-review/SKILL.md` at the base of phase-09, which is the file at the run's base: no earlier
+phase of the run changed it. The doctrine's section names are in quotes, and so are the
+contract's new ones. The contract names no step of the doctrine: a finding's `lens` is the part
+of the change it concerns, and the doctrine says which of its steps finds which lens.
+
+| Lines | First words | Destination | Note |
+| --- | --- | --- | --- |
+| 1–4 | `---` / `name: phax-review` (the skill's frontmatter) | contract | Description rewritten to name the contract and the doctrine in force. `headlessContract` drops the frontmatter. |
+| 6–8 | `> Bundled default review doctrine.` | contract | Rewritten as the pointer paragraph: the project doctrine is `.phax/doctrine/review.md`, read as the run's base holds it, not a same-named skill. |
+| 10 | `# phax review — how to review a run` | contract | Renamed `# phax review contract`. The doctrine opens with its own title, `# phax review doctrine`. |
+| 12–14 | You are reviewing a run that reached `review_open` | contract | Under "The run under review" (new heading). Split: "Three things have judged it already, and each judged it against something it was given:" is under "What the review is for", "it" → "the run". |
+| 16–17 | `- **the gate**` | doctrine | Under "What the review is for". |
+| 18–19 | `- **the acceptance pairs**` | doctrine | |
+| 20 | `- **the compliance review**` | doctrine | |
+| 22–25 | All three verify. | doctrine | |
+| 27 | `## Read first` | doctrine | |
+| 29–32 | `- **The plan**` | doctrine | |
+| 33–35 | `- **Each phase's test strategy**` | doctrine | |
+| 36–37 | `- **The worklist**` | doctrine | |
+| 38–40 | `- **The run's history**` | doctrine | |
+| 42 | Treat a handoff's claims as claims | doctrine | |
+| 44 | `## The order: outside-in` | doctrine | |
+| 46–47 | The run built the change from the inside | doctrine | |
+| 49–53 | `1. **Use it before you read it.**` | doctrine | The contract's `surface` lens names the part of the change this step looks at, without the step. |
+| 54–57 | `2. **Acceptance criteria, then their tests.**` | doctrine | The contract's `acceptance` lens, likewise. |
+| 58–61 | `3. **Boundaries.**` | doctrine | The contract's `boundary` lens, likewise. |
+| 62–67 | `- **What the change assumes of each dependency it drives**` | doctrine | |
+| 68–71 | `- **Who can widen a trust boundary**` | doctrine | |
+| 72–73 | `4. **The core.**` | doctrine | The contract's `core` lens, likewise. |
+| 74–76 | `5. **The edge.**` | doctrine | The contract's `edge` lens, likewise. |
+| 77–79 | `6. **Across.**` | doctrine | The contract's `tests`, `architecture` and `docs` lenses, likewise. |
+| 81–82 | Read the parts from the repository's architecture | doctrine | Placed after the new sentence that maps each step to its lens. |
+| 84 | `## Aim at what the tests cannot see` | doctrine | |
+| 86–88 | Each kind of test leaves its own blind spot | doctrine | |
+| 90–91 | `\| Escape \| Why the tests miss it \| What to check \|` (the table's header) | doctrine | The doctrine's table keeps the columns Escape and What to check. Split: the "Why the tests miss it" column becomes the contract's "Escape" list, introduced by "Each value names why the run's tests missed the finding:". |
+| 92 | `` `wrong-oracle` `` | contract | Split: the id and "Why the tests miss it" are a bullet of the contract's "Escape" list; "What to check" is the id's row of the doctrine's table. Likewise for rows 93–98. |
+| 93 | `` `same-author` `` | contract | Split as row 92. |
+| 94 | `` `weakened` `` | contract | Split as row 92. |
+| 95 | `` `fake-drift` `` | contract | Split as row 92. |
+| 96 | `` `unexplored-input` `` | contract | Split as row 92. |
+| 97 | `` `omission` `` | contract | Split as row 92. |
+| 98 | `` `untestable` `` | contract | Split as row 92. |
+| 100 | `## Read the tests as code that judges` | doctrine | |
+| 102 | Tests have defects too | doctrine | |
+| 104–105 | `- **It passes without the code.**` | doctrine | |
+| 106–107 | `- **It restates the implementation.**` | doctrine | |
+| 108 | `- **It tests the double.**` | doctrine | |
+| 109–110 | `- **It asserts too little.**` | doctrine | |
+| 111–112 | `- **It is not deterministic.**` | doctrine | |
+| 113–114 | `- **It was left switched off.**` | doctrine | |
+| 115–118 | `- **It never ran.**` | doctrine | |
+| 119–120 | `- **The acceptance test failed for the wrong reason.**` | doctrine | |
+| 122 | `## Writing a finding` | contract | Renamed "What a finding holds". |
+| 124 | One finding per cause | contract | |
+| 126 | `- **where**` | contract | |
+| 127–128 | `- **what is wrong, for whom**` | contract | |
+| 129–131 | `- **severity**` | contract | Rewritten "how much it matters, one of the values under "Severity" below"; each value and its meaning, and "the scale of `phax-decide-review`", are under the contract's "Severity" (new heading). |
+| 132–133 | `- **lens**: the step it was found in` | contract | Rewritten "the part of the change it concerns, one of the values under "Lens" below"; each value with what it covers is under the contract's "Lens" (new heading), written from rows 49–79 without naming a step. Split: "the step it was found in" is the doctrine's new sentence after the steps, "A finding takes the lens of the step it was found in …". |
+| 134 | `- **escape**` | contract | "one of the ids in the table above" → "one of the values under "Escape" below". |
+| 135 | `- **criterion**` | contract | |
+| 136 | `- **suggestion**` | contract | |
+| 138–141 | The escape turns a finding into a test. | contract | |
+| 143 | `## In the session` | doctrine | Renamed "Talking to the developer", introduced by "When the developer is in the session:". |
+| 145 | The developer is in the session and owns every change. | layout | Under "With the developer" (new heading), in the contract's layout block: only an interactive review has a developer in it. Rewritten "In an interactive review, the developer takes part and owns every change.", so that no prompt names the old section "In the session". |
+| 147 | `1. Report what you saw using the change first` | doctrine | |
+| 148 | `2. Then the findings, most severe first` | doctrine | "in the form above" → "in the form the contract sets". |
+| 149 | `3. Propose fixes; apply one only when the developer confirms it.` | layout | Under "With the developer": a rule of the interactive mode, which the headless review states in its own prompt. |
+| 150–152 | `4. Never edit a test to make the code pass.` | layout | Under "With the developer", likewise. |
+| 154 | `## What not to do` | doctrine | |
+| 156 | `- Read the code before using the change.` | doctrine | |
+| 157–158 | `- Restate what the gate, the acceptance step or the compliance review` | doctrine | |
+| 159 | ``- Raise a preference above `info`.`` | doctrine | The contract's `info` keeps its meaning, "style, preference". |
+| 160 | `- Report a finding without its escape` | doctrine | |
+| 161 | `- Trust a handoff, a commit message or a test name over the diff.` | doctrine | |
+| 162 | `- State a dependency's behaviour you did not check as a fact.` | doctrine | |
+
+New blocks, with no old line:
+
+- In the contract, "Use this skill when you review a run's change with `phax review-code` …",
+  and the pointer paragraph after it: the project doctrine for reviewing a run is
+  `.phax/doctrine/review.md`; when that file exists, follow it; otherwise follow the
+  `phax-review-doctrine` skill; where either contradicts the contract, the contract applies;
+  phax reads it as the run's base holds it.
+- In the contract, the headings "The run under review", "Severity", "Lens", "Escape" and, in the
+  layout block, "With the developer".
+- In the doctrine, its introduction: it is phax's default way to review a run's change, the
+  `phax-review` skill is the contract, and a project replaces the doctrine whole with
+  `.phax/doctrine/review.md`, read as the run's base holds it.
+- In the doctrine, the sentence after the steps of "The order: outside-in" that gives each
+  step's lens (from row 132–133).
+
+The review contract carries no security floor: a review settles no option, so it has no
+question to keep open for a person.

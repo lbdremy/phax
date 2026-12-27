@@ -6,7 +6,7 @@ import { unfilteredRouting } from "../../src/domain/routing/resolve.js";
 // Real git in a temporary repository; nothing reaches GitHub or a provider.
 import { Effect, Layer, Result } from "effect";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
-import { defaultReviewDoctrine } from "../helpers/doctrineRecord.js";
+import { defaultReviewDoctrine, reviewInstructions } from "../helpers/doctrineRecord.js";
 import { createHash } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -198,7 +198,7 @@ describe("code review entry (real git)", () => {
         security,
         { kind: "project", records, repoRoot: repoDir, publishRemote: "origin", push: null },
         {
-          bundledReviewSkill: BUNDLED_REVIEW_SKILL,
+          reviewInstructions: reviewInstructions(BUNDLED_REVIEW_SKILL),
           nowIso: "2026-10-27T12:30:00.000Z",
           output: { log() {}, warn: (m: string) => void warnings.push(m), error() {} },
         },
@@ -365,7 +365,11 @@ describe("code review entry (real git)", () => {
           publishRemote: "origin",
           push: null,
         },
-        { bundledReviewSkill: "# phax review\n", nowIso: "2026-10-27T12:30:00.000Z", output },
+        {
+          reviewInstructions: reviewInstructions("# phax review\n"),
+          nowIso: "2026-10-27T12:30:00.000Z",
+          output,
+        },
       ).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -434,19 +438,19 @@ describe("code review entry (real git)", () => {
     });
   });
 
-  it("names the project copy at the run base, by its full sha, when the review followed it", async () => {
-    const skillPath = ".claude/skills/phax-review/SKILL.md";
-    const projectSkill = "---\nname: phax-review\n---\n\n# Our review doctrine\n";
-    await mkdir(join(repoDir, ".claude/skills/phax-review"), { recursive: true });
+  it("names the project doctrine at the run base, by its full sha, when the review followed it", async () => {
+    const skillPath = ".phax/doctrine/review.md";
+    const projectSkill = "# Our review doctrine\n";
+    await mkdir(join(repoDir, ".phax/doctrine"), { recursive: true });
     await writeFile(join(repoDir, skillPath), projectSkill);
     runGit(["add", "."], repoDir);
-    runGit(["commit", "-m", "chore: project review skill"], repoDir);
+    runGit(["commit", "-m", "chore: project review doctrine"], repoDir);
     const base = runGit(["rev-parse", "HEAD"], repoDir).trim();
     expect(base).toMatch(/^[0-9a-f]{40}$/);
 
     const outcome = await reviewAnswering(["on our doctrine"], RECORDS, [], resolution, base);
     expect(outcome.record.kind).toBe("written");
-    // Only the project copy is named: the bundled skill was not followed.
+    // Only the project doctrine is named: the default doctrine was not followed.
     expect(recordedManifest()).toMatchObject({
       review: "code-review",
       doctrine: [
@@ -566,7 +570,7 @@ describe("code review entry (real git)", () => {
           push: null,
         },
         {
-          bundledReviewSkill: "# phax review\n",
+          reviewInstructions: reviewInstructions("# phax review\n"),
           nowIso: "2026-10-27T12:30:00.000Z",
           output: { log() {}, warn() {}, error() {} },
         },

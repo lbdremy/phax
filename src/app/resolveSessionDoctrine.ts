@@ -1,37 +1,78 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { posix, win32 } from "node:path";
 import { type DoctrineKind, projectDoctrinePath } from "../domain/doctrine/kinds.js";
 import type { DoctrineInForce, SessionDoctrineFile } from "../domain/doctrine/instructions.js";
 import { DoctrineRefusedError } from "../domain/errors.js";
 import { FileSystem, type EntryKind } from "../ports/fs.js";
+import { Git, type GitTreeEntry } from "../ports/git.js";
 
 // The doctrine a session follows, decided once before any agent starts: the
-// project's `.phax/doctrine/<kind>.md` when the working tree holds one, else
-// the kind's default doctrine skill, then the `--doctrine` file when one was
-// given. No file outside the repository is ever read as a doctrine: a symbolic
-// link on either path is refused, never followed, and so is a `--doctrine`
-// path that leaves the repository.
+// project's `.phax/doctrine/<kind>.md` when the working tree holds one (or, for
+// the review, when the run base's tree does), else the kind's default doctrine
+// skill, then the `--doctrine` file when one was given. No file outside the
+// repository is ever read as a doctrine: a symbolic link on either path is
+// refused, never followed, and so is a `--doctrine` path that leaves the
+// repository. The review never reads a worktree, so no phase can change the
+// doctrine that reviews it.
 
-/**
- * Where the project doctrine is read from. Today only the working tree; the
- * review reads it from the run base's tree in git, a second variant.
- */
-type DoctrineLocation = { readonly kind: "working-tree" };
-
-interface ResolveSessionDoctrineInput {
+/** A spec, plan or decide session: the project doctrine is read from the working tree. */
+interface WorkingTreeDoctrineInput {
   readonly kind: DoctrineKind;
   /** The kind's default doctrine skill, by name, with its text verbatim: what stands without a project doctrine. */
   readonly defaultDoctrine: { readonly name: string; readonly text: string };
   /** The `--doctrine` path, repository-relative (POSIX separators), or null without one. */
   readonly sessionFile: string | null;
-  /** Where the project doctrine is read from: the working tree, the only place today. */
-  readonly at: DoctrineLocation;
+  readonly at: { readonly kind: "working-tree" };
+}
+
+/**
+ * The code review: the project doctrine is read from the run base's tree in
+ * git, never from a worktree or a phase's branch, and a review takes no
+ * session doctrine file.
+ */
+interface RunBaseDoctrineInput {
+  readonly kind: "review";
+  /** The default review doctrine skill, by name, with its text verbatim. */
+  readonly defaultDoctrine: { readonly name: string; readonly text: string };
+  readonly at: {
+    readonly kind: "run-base";
+    /** A directory of the repository, where git runs. */
+    readonly cwd: string;
+    /** The run base's commit, or null when the run records none. */
+    readonly base: string | null;
+    /** The final phase's branch, compared with the base to tell whether the run changed the doctrine. */
+    readonly tip: string;
+  };
 }
 
 /** The doctrine in force and the session doctrine file, ready for `sessionInstructions`. */
 interface ResolvedSessionDoctrine {
   readonly doctrine: DoctrineInForce;
   readonly sessionFile: SessionDoctrineFile | null;
+}
+
+/**
+ * Which review doctrine a code review follows, and what the operator is told
+ * about it. In memory only.
+ */
+export interface CodeReviewDoctrineFact {
+  readonly source: "project" | "default";
+  /** The run base's abbreviated sha, or null when the run records no base. */
+  readonly baseShort: string | null;
+  /** Whether the run added, changed (mode or content) or removed the doctrine between the base and the final phase's branch. */
+  readonly changedByRun: boolean;
+  /**
+   * False when the base's tree or the doctrine's blob could not be read: the
+   * default stands, and the operator is told so rather than shown a project
+   * without a doctrine.
+   */
+  readonly baseReadable: boolean;
+}
+
+/** The review doctrine in force, with the fact the review reports about it. */
+interface ResolvedRunBaseDoctrine extends ResolvedSessionDoctrine {
+  readonly sessionFile: null;
+  readonly fact: CodeReviewDoctrineFact;
 }
 
 const PROJECT_HELP = (path: string): string =>
@@ -236,27 +277,184 @@ function sessionDoctrineFile(
   });
 }
 
+/** A tree entry's mode that is a regular file: the only entry read as a doctrine. */
+const isRegularMode = (mode: string): boolean => mode === "100644" || mode === "100755";
+
+/** What a tree entry is, as a refusal says it: git's modes for a link, a submodule or a folder. */
+function entryName(mode: string): string {
+  if (mode === "120000") return "a symbolic link";
+  if (mode === "160000") return "a submodule";
+  if (mode === "040000") return "a folder";
+  return "not a regular file";
+}
+
+/** The base's entry at the place, as the review reads it from the base's tree. */
+type BaseEntry =
+  | { readonly kind: "unreadable" }
+  | { readonly kind: "absent" }
+  | { readonly kind: "entry"; readonly entry: GitTreeEntry }
+  | { readonly kind: "not-regular"; readonly why: string };
+
 /**
- * The doctrine a session of `kind` follows, decided before any agent starts,
- * over a `FileSystem` rooted at the repository: the project's
- * `.phax/doctrine/<kind>.md` when the working tree holds one, else the default
- * doctrine; then the `--doctrine` file when one was given. Fails with
- * `DoctrineRefusedError` when either is empty, not a regular file (a symbolic
- * link on its path included), cannot be read, or, for the `--doctrine` file,
- * lies outside the repository. Reads nothing else and writes nothing.
+ * The entry at `place` in the tree of `treeish`, or why it is no doctrine. A
+ * listing (`git ls-tree -r`) names no folder, so a folder at the place shows as
+ * entries under it; a symbolic link or a submodule at `.phax` or
+ * `.phax/doctrine` is refused as it is in the working tree.
+ */
+function baseEntryAt(
+  cwd: string,
+  treeish: string,
+  place: string,
+): Effect.Effect<BaseEntry, never, Git> {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    const listed = yield* Effect.result(git.readTree(cwd, treeish));
+    if (Result.isFailure(listed)) return { kind: "unreadable" };
+    const entries = listed.success;
+    for (const folder of [".phax", ".phax/doctrine"]) {
+      const atFolder = entries.find((e) => e.path === folder);
+      if (atFolder !== undefined && atFolder.mode !== "040000") {
+        return isRegularMode(atFolder.mode)
+          ? { kind: "absent" }
+          : { kind: "not-regular", why: `\`${folder}\` is ${entryName(atFolder.mode)}` };
+      }
+    }
+    const entry = entries.find((e) => e.path === place);
+    if (entry !== undefined) return { kind: "entry", entry };
+    if (entries.some((e) => e.path.startsWith(`${place}/`))) {
+      return { kind: "not-regular", why: "it is a folder" };
+    }
+    return { kind: "absent" };
+  });
+}
+
+/** What stands at the place, to compare the base with the final phase's branch; null when absent. */
+function identityOf(read: BaseEntry): string | null {
+  if (read.kind === "entry") return `${read.entry.mode} ${read.entry.oid}`;
+  if (read.kind === "not-regular") return `not-regular: ${read.why}`;
+  return null;
+}
+
+/** The review's answer: the doctrine in force, no session file, and the fact naming its source. */
+function runBaseAnswer(
+  doctrine: DoctrineInForce,
+  fact: Omit<CodeReviewDoctrineFact, "source">,
+): ResolvedRunBaseDoctrine {
+  return { doctrine, sessionFile: null, fact: { source: doctrine.kind, ...fact } };
+}
+
+/**
+ * The review doctrine as the run base's tree holds it: a regular blob (100644,
+ * 100755) at `.phax/doctrine/review.md`, else the default. A symbolic link, a
+ * submodule or a folder there is refused, never followed; so is a blob that
+ * holds only whitespace. A base that cannot be read, or a blob that cannot,
+ * leaves the default standing and says so in the fact: phax cannot tell an
+ * absent doctrine from an unreadable one. The final phase's branch is read
+ * only to report whether the run changed the place. Never reads a worktree.
+ */
+function projectDoctrineAtRunBase(
+  input: RunBaseDoctrineInput,
+): Effect.Effect<ResolvedRunBaseDoctrine, DoctrineRefusedError, Git> {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    const { cwd, base, tip } = input.at;
+    const place = projectDoctrinePath("review");
+    const defaultDoctrine: DoctrineInForce = { kind: "default", ...input.defaultDoctrine };
+    const answer = runBaseAnswer;
+    if (base === null || base === "") {
+      return answer(defaultDoctrine, { baseShort: null, changedByRun: false, baseReadable: true });
+    }
+    const baseShort = base.slice(0, 7);
+    const atBase = yield* baseEntryAt(cwd, base, place);
+    if (atBase.kind === "not-regular") {
+      return yield* Effect.fail(
+        projectRefusal(
+          place,
+          "not-regular",
+          `is not a regular file at the run base ${baseShort}: ${atBase.why}`,
+        ),
+      );
+    }
+    const atTip = yield* baseEntryAt(cwd, tip, place);
+    const changedByRun =
+      atBase.kind !== "unreadable" &&
+      atTip.kind !== "unreadable" &&
+      identityOf(atBase) !== identityOf(atTip);
+    if (atBase.kind === "unreadable") {
+      return answer(defaultDoctrine, { baseShort, changedByRun: false, baseReadable: false });
+    }
+    if (atBase.kind === "absent") {
+      return answer(defaultDoctrine, { baseShort, changedByRun, baseReadable: true });
+    }
+    if (!isRegularMode(atBase.entry.mode)) {
+      return yield* Effect.fail(
+        projectRefusal(
+          place,
+          "not-regular",
+          `is not a regular file at the run base ${baseShort}: it is ${entryName(atBase.entry.mode)}`,
+        ),
+      );
+    }
+    const bytes = yield* Effect.result(git.readBlob(cwd, atBase.entry.oid));
+    if (Result.isFailure(bytes)) {
+      return answer(defaultDoctrine, { baseShort, changedByRun: false, baseReadable: false });
+    }
+    const text = new TextDecoder().decode(bytes.success);
+    if (isBlank(text)) {
+      return yield* Effect.fail(
+        projectRefusal(place, "empty", `is empty at the run base ${baseShort}`),
+      );
+    }
+    return answer(
+      { kind: "project", path: place, text },
+      {
+        baseShort,
+        changedByRun,
+        baseReadable: true,
+      },
+    );
+  });
+}
+
+/**
+ * The doctrine a session of `kind` follows, decided before any agent starts.
+ *
+ * From the working tree (spec, plan, decide), over a `FileSystem` rooted at
+ * the repository: the project's `.phax/doctrine/<kind>.md` when the working
+ * tree holds one, else the default doctrine; then the `--doctrine` file when
+ * one was given. Fails with `DoctrineRefusedError` when either is empty, not a
+ * regular file (a symbolic link on its path included), cannot be read, or, for
+ * the `--doctrine` file, lies outside the repository.
+ *
+ * From the run base (the review), over the `Git` port: `.phax/doctrine/review.md`
+ * as the base's tree holds it, else the default, with the fact the review
+ * reports (`projectDoctrineAtRunBase`).
+ *
+ * Reads nothing else and writes nothing.
  */
 export function resolveSessionDoctrine(
-  input: ResolveSessionDoctrineInput,
-): Effect.Effect<ResolvedSessionDoctrine, DoctrineRefusedError, FileSystem> {
+  input: WorkingTreeDoctrineInput,
+): Effect.Effect<ResolvedSessionDoctrine, DoctrineRefusedError, FileSystem>;
+export function resolveSessionDoctrine(
+  input: RunBaseDoctrineInput,
+): Effect.Effect<ResolvedRunBaseDoctrine, DoctrineRefusedError, Git>;
+export function resolveSessionDoctrine(
+  input: WorkingTreeDoctrineInput | RunBaseDoctrineInput,
+): Effect.Effect<ResolvedSessionDoctrine, DoctrineRefusedError, FileSystem | Git> {
+  // Only the working-tree input takes a session doctrine file: its key tells the two apart.
+  if (!("sessionFile" in input)) return projectDoctrineAtRunBase(input);
+  const fromWorkingTree = input;
   return Effect.gen(function* () {
-    const project = yield* projectDoctrineInWorkingTree(input.kind);
+    const project = yield* projectDoctrineInWorkingTree(fromWorkingTree.kind);
     const doctrine: DoctrineInForce = project ?? {
       kind: "default",
-      name: input.defaultDoctrine.name,
-      text: input.defaultDoctrine.text,
+      name: fromWorkingTree.defaultDoctrine.name,
+      text: fromWorkingTree.defaultDoctrine.text,
     };
     const sessionFile =
-      input.sessionFile === null ? null : yield* sessionDoctrineFile(input.sessionFile);
+      fromWorkingTree.sessionFile === null
+        ? null
+        : yield* sessionDoctrineFile(fromWorkingTree.sessionFile);
     return { doctrine, sessionFile };
   });
 }

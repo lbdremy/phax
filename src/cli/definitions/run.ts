@@ -66,7 +66,7 @@ import type { PhaxPlan } from "../../schemas/phaxPlan.js";
 import { readRegistryFile } from "../../schemas/persisted.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { OptionalValueAnnotationId, reject, strip } from "../commandLibrary/contract/index.js";
-import { readBundledReviewSkillForRun } from "../commands/bundledReviewSkill.js";
+import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
 import { configErrorText } from "../commands/reportConfigError.js";
 import {
   buildSystemTelemetryLayer,
@@ -560,9 +560,9 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         loaded,
       ).pipe(
         Effect.flatMap(({ runPath, runId }) =>
-          Effect.flatMap(readBundledReviewSkillForRun(config, out), (bundledReviewSkill) =>
+          Effect.flatMap(readReviewInstructionsForRun(config, out), (reviewInstructions) =>
             executePlan({
-              bundledReviewSkill,
+              reviewInstructions,
               cleared,
               shortName,
               // The run's identity, bumped with its short name: the plan was cleared before.

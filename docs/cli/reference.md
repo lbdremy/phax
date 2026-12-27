@@ -697,7 +697,7 @@ phax review-compliance usage-cli
 
 - **Usage:** `phax review-code [FLAGS] <short-name>`
 
-phax review-code launches the AI agent in the run's worktree with the code-review prompt, and the developer takes over the session to investigate, discuss and apply fixes. The prompt carries the phax-review skill, which is the project's copy at .claude/skills/phax-review/SKILL.md in the run's worktree when it has one, and the bundled skill otherwise. Running the command again resumes the existing session, while --new-session starts a fresh one.
+phax review-code launches the AI agent in the run's worktree with the code-review prompt, and the developer takes over the session to investigate, discuss and apply fixes. The prompt carries the review contract and the review doctrine, which is .phax/doctrine/review.md as the run's base holds it, or phax's default doctrine. No phase can change it, because phax never reads it from the worktree, and the command warns when the run did. Running the command again resumes the existing session, while --new-session starts a fresh one.
 
 It writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory, and starts a long-lived interactive agent session, which uses the network. With --headless it starts a short-lived agent session, which also uses the network, writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1.
 

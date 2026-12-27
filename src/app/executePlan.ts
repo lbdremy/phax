@@ -1,4 +1,5 @@
 import { Array as Arr, Effect, Result } from "effect";
+import type { ReviewInstructions } from "../domain/doctrine/instructions.js";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -439,11 +440,12 @@ export interface ExecutePlanOptions {
   // The phax version auto-publish names in the pull request footer; the CLI
   // reads it from package.json, executePlan never does.
   readonly phaxVersion: string;
-  // The bundled phax-review SKILL.md, read by `phax run` and `phax resume`.
-  // Needed only when `review.code.enabled` is on; without it the run-end code
-  // review is skipped. A caller that tried to read it and warned passes the key
-  // as an explicit `undefined`; a caller that omits the key gets the warning here.
-  readonly bundledReviewSkill?: string | undefined;
+  // The review contract and the default review doctrine, read from the bundle
+  // by `phax run`, `phax resume` and `phax do`. Needed only when
+  // `review.code.enabled` is on; without them the run-end code review is
+  // skipped. A caller that tried to read them and warned passes the key as an
+  // explicit `undefined`; a caller that omits the key gets the warning here.
+  readonly reviewInstructions?: ReviewInstructions | undefined;
   // Where the run's warnings go (`warn`, stderr) and auto-publish's `--verbose`
   // lines (`log`, stdout): the CLI hands its own port, so under `--json` they
   // become note lines instead of text around the answer.
@@ -3418,10 +3420,10 @@ export function executePlan(
         // the findings can land in the PR body. Non-fatal like the compliance
         // review: the run stays in review_open.
         if (config.codeReview.enabled) {
-          if (opts.bundledReviewSkill === undefined) {
-            if (!("bundledReviewSkill" in opts)) {
+          if (opts.reviewInstructions === undefined) {
+            if (!("reviewInstructions" in opts)) {
               output.warn(
-                "[phax] Warning: code review not run: the bundled phax-review skill was not given",
+                "[phax] Warning: code review not run: the bundled review instructions were not given",
               );
             }
           } else {
@@ -3453,7 +3455,7 @@ export function executePlan(
                 { mode: securityMode, config: config.security },
                 runEndReviewRecordTarget(config, namespace),
                 {
-                  bundledReviewSkill: opts.bundledReviewSkill,
+                  reviewInstructions: opts.reviewInstructions,
                   nowIso: new Date().toISOString(),
                   output: reviewOutput,
                 },

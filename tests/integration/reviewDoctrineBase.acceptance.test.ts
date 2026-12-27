@@ -212,7 +212,7 @@ function createRepo(
 }
 
 describe("the code review follows the review doctrine as the run base holds it", () => {
-  it.fails(
+  it(
     "ac-review-base: the base's project doctrine is followed, not the phase's rewrite",
     { timeout: 180_000 },
     () => {
@@ -241,7 +241,7 @@ describe("the code review follows the review doctrine as the run base holds it",
     },
   );
 
-  it.fails(
+  it(
     "ac-review-added: a doctrine the run added is not followed, and the review warns",
     { timeout: 180_000 },
     () => {

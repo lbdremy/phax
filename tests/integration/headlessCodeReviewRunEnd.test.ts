@@ -29,6 +29,7 @@ import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { testHome } from "../helpers/testHome.js";
+import { reviewInstructions } from "../helpers/doctrineRecord.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
@@ -166,7 +167,7 @@ describe("headless code review at run end", () => {
       /** The final message of the code review's corrective resume (none queued when undefined). */
       readonly retryAnswer?: string;
       readonly codeSession?: boolean;
-      /** Call executePlan without `bundledReviewSkill`. */
+      /** Call executePlan without `reviewInstructions`. */
       readonly withoutSkill?: boolean;
       readonly onCodeReview?: (git: ReturnType<typeof makeFakeGit>) => void;
       /** The port executePlan writes through, in place of the process's own streams. */
@@ -304,7 +305,9 @@ describe("headless code review at run end", () => {
           home: testHome(config.stateRoot),
           runPath,
           runId,
-          ...(opts.withoutSkill === true ? {} : { bundledReviewSkill: "# Bundled doctrine\n" }),
+          ...(opts.withoutSkill === true
+            ? {}
+            : { reviewInstructions: reviewInstructions("# Bundled doctrine\n") }),
         }).pipe(Effect.provide(layers)),
       ),
     );
@@ -453,7 +456,7 @@ describe("headless code review at run end", () => {
     expect(Result.isSuccess(r.outcome)).toBe(true);
     expect(r.sessions).toEqual(["compliance"]);
     expect(r.stderr).toContain(
-      "[phax] Warning: code review not run: the bundled phax-review skill was not given",
+      "[phax] Warning: code review not run: the bundled review instructions were not given",
     );
     expect(r.pullRequests).toBe(1);
   });

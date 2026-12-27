@@ -93,7 +93,7 @@ import { defaultDoctrine, defaultReviewDoctrine } from "../helpers/doctrineRecor
 import { directRouting } from "../helpers/routingRecord.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { testHome } from "../helpers/testHome.js";
-import { sentInstructions } from "../helpers/doctrineRecord.js";
+import { reviewInstructions, sentInstructions } from "../helpers/doctrineRecord.js";
 
 const STATE_ROOT = "/state";
 const REPO_ROOT = "/work/example-repo";
@@ -916,7 +916,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
       resolution,
       { mode: "secure", config: security },
       {
-        bundledReviewSkill: "# phax review\n",
+        reviewInstructions: reviewInstructions("# phax review\n"),
         nowIso: "2026-01-01T11:00:00.000Z",
         output: { log() {}, warn() {}, error() {} },
         findingsAfter: 0,

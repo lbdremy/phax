@@ -19,8 +19,9 @@ import {
   buildHeadlessCodeReviewPrompt,
   CODE_REVIEW_PROMPT_FILENAME,
   type BuildCodeReviewPromptInput,
-  type CodeReviewDoctrine,
 } from "../domain/review/codeReviewPrompt.js";
+import type { DoctrineInForce, ReviewInstructions } from "../domain/doctrine/instructions.js";
+import { type CodeReviewDoctrineFact, resolveSessionDoctrine } from "./resolveSessionDoctrine.js";
 import {
   CODE_REVIEW_JSON_FILENAME,
   codeReviewFileText,
@@ -55,7 +56,6 @@ import {
   type ReviewRecordUnresolved,
 } from "./reviewEntry.js";
 import { sha256Of } from "../domain/doctrine/sources.js";
-import { PHAX_REVIEW_SKILL } from "../domain/skills/catalog.js";
 import type { CodeReviewDoctrineSource } from "../schemas/doctrineSource.js";
 import {
   encodeCodeReviewSessionFile,
@@ -94,8 +94,8 @@ export interface PrepareCodeReviewResultReady {
     readonly cwd: string;
   };
   readonly mode: "new" | "resume";
-  /** The skill the new prompt follows; null on resume, whose session holds its instructions. */
-  readonly skill: CodeReviewSkillFact | null;
+  /** The doctrine the new prompt follows; null on resume, whose session holds its instructions. */
+  readonly doctrine: CodeReviewDoctrineFact | null;
 }
 
 export interface PrepareCodeReviewResultUnsupported {
@@ -154,8 +154,8 @@ export function prepareCodeReviewSession(
     readonly nowIso: string;
     readonly modelOverride?: string;
     readonly effortOverride?: string;
-    /** The bundled `phax-review` SKILL.md, read by the caller. */
-    readonly bundledReviewSkill: string;
+    /** The review contract and the default review doctrine, read from the bundle by the caller. */
+    readonly reviewInstructions: ReviewInstructions;
   },
 ): Effect.Effect<PrepareCodeReviewResult, FsError, FileSystem | Git | SystemTelemetry> {
   return Effect.gen(function* () {
@@ -246,7 +246,7 @@ export function prepareCodeReviewSession(
         kind: "ready",
         invocation,
         mode: "resume",
-        skill: null,
+        doctrine: null,
       } satisfies PrepareCodeReviewResult;
     }
 
@@ -306,7 +306,10 @@ export function prepareCodeReviewSession(
     const provider = bindingDecodeResult.success.value.provider;
     const sessionId = randomUUID();
 
-    const worklistRead = yield* loadCodeReviewWorklist(info, opts.bundledReviewSkill);
+    const worklistRead = yield* loadCodeReviewWorklist(
+      info,
+      opts.reviewInstructions.defaultDoctrine,
+    );
     if (Result.isFailure(worklistRead)) {
       yield* telemetry.recordEvent(
         makeStepCompletedTelemetryEvent({
@@ -319,7 +322,11 @@ export function prepareCodeReviewSession(
       return { kind: "refused", message: worklistRead.failure } satisfies PrepareCodeReviewResult;
     }
     const worklist = worklistRead.success;
-    const promptContent = buildCodeReviewPrompt({ worktreePath, ...worklist });
+    const promptContent = buildCodeReviewPrompt({
+      worktreePath,
+      ...worklist,
+      instructions: { contract: opts.reviewInstructions.contract, doctrine: worklist.doctrine },
+    });
 
     const promptFilePath = join(worktreePath, PHAX_CONTEXT_DIR, CODE_REVIEW_PROMPT_FILENAME);
     const positionalPrompt = buildCodeReviewPositionalPrompt(promptFilePath);
@@ -404,134 +411,80 @@ export function prepareCodeReviewSession(
       kind: "ready",
       invocation,
       mode: "new",
-      skill: worklist.skill,
+      doctrine: worklist.fact,
     } satisfies PrepareCodeReviewResult;
   });
 }
 
-/** Where the project's review skill lives, relative to a repository root. */
-export const REVIEW_SKILL_PATH = `.claude/skills/${PHAX_REVIEW_SKILL}/SKILL.md`;
-
-/** Which review skill was followed and whether the run touched the project's copy. In memory only. */
-export interface CodeReviewSkillFact {
-  readonly source: "project" | "bundled";
-  /** Abbreviated run base sha, or null when the run records no base. */
-  readonly baseShort: string | null;
-  readonly changedByRun: boolean;
-  /** False when the base's tree or the project's blob could not be read: the bundled skill
-   *  stands in, and the operator is told so rather than shown a project without a skill. */
-  readonly baseReadable: boolean;
-}
-
 /**
- * The review doctrine: the project's skill as a regular blob (100644, 100755)
- * of the run base's tree, else the bundled skill. The worktree's copy is never
- * read — a phase agent can rewrite it. The fact says whether the run changed
- * the path (mode or oid, added or removed) between the base and the final phase's
- * branch, and whether the base could be read at all.
+ * The review doctrine in force, through `resolveSessionDoctrine` at the run
+ * base: the project's `.phax/doctrine/review.md` as the base's tree holds it,
+ * else the default review doctrine, and never the worktree's copy, which a
+ * phase agent can rewrite. The record's source names what the session
+ * followed: the project doctrine by its path and the base's full sha, or the
+ * default by name, each with the sha256 of the text sent. A refusal is the
+ * resolver's message.
  */
-function resolveReviewSkill(
+function resolveReviewDoctrine(
   info: RunReviewInfo,
-  bundledReviewSkill: string,
+  defaultDoctrine: ReviewInstructions["defaultDoctrine"],
 ): Effect.Effect<
-  {
-    doctrine: CodeReviewDoctrine;
-    skill: CodeReviewSkillFact;
-    doctrineSource: CodeReviewDoctrineSource;
-  },
+  Result.Result<
+    {
+      readonly doctrine: DoctrineInForce;
+      readonly fact: CodeReviewDoctrineFact;
+      readonly doctrineSource: CodeReviewDoctrineSource;
+    },
+    string
+  >,
   never,
   Git
 > {
-  return Effect.gen(function* () {
-    const git = yield* Git;
-    const base = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex)[0]?.base;
-    const bundled: CodeReviewDoctrine = { source: "bundled", text: bundledReviewSkill };
-    const bundledSource: CodeReviewDoctrineSource = {
-      kind: "default",
-      name: PHAX_REVIEW_SKILL,
-      sha256: sha256Of(bundledReviewSkill),
-    };
-    if (base === undefined || base === null || base === "") {
-      return {
-        doctrine: bundled,
-        skill: { source: "bundled", baseShort: null, changedByRun: false, baseReadable: true },
-        doctrineSource: bundledSource,
-      };
-    }
-    // A failed read is not an absent entry: it says "unreadable", never "no project skill".
-    const entryAt = (treeish: string) =>
-      git.readTree(info.worktreePath, treeish).pipe(
-        Effect.map((entries) => entries.find((e) => e.path === REVIEW_SKILL_PATH) ?? null),
-        Effect.result,
-      );
-    const baseRead = yield* entryAt(base);
+  const base = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex)[0]?.base ?? null;
+  return resolveSessionDoctrine({
+    kind: "review",
+    defaultDoctrine,
     // The run branch stays at the base; the phases' commits are on the final phase's branch.
-    const tipRead = yield* entryAt(info.finalPhaseBranch);
-    let doctrine = bundled;
-    let baseReadable = Result.isSuccess(baseRead);
-    const baseEntry = Result.isSuccess(baseRead) ? baseRead.success : null;
-    if (
-      baseEntry !== null &&
-      baseEntry.type === "blob" &&
-      (baseEntry.mode === "100644" || baseEntry.mode === "100755")
-    ) {
-      const bytes = yield* Effect.result(git.readBlob(info.worktreePath, baseEntry.oid));
-      if (Result.isSuccess(bytes)) {
-        doctrine = { source: "project", text: new TextDecoder().decode(bytes.success) };
-      } else {
-        baseReadable = false;
-      }
-    }
-    const tipEntry = Result.isSuccess(tipRead) ? tipRead.success : null;
-    return {
-      doctrine,
-      // What the record names is what the session followed: the project's copy
-      // at the run base, by the base's full sha, else the bundled skill.
-      doctrineSource:
-        doctrine.source === "project"
-          ? {
-              kind: "project",
-              path: REVIEW_SKILL_PATH,
-              base,
-              sha256: sha256Of(doctrine.text),
-            }
-          : bundledSource,
-      skill: {
-        source: doctrine.source,
-        baseShort: base.slice(0, 7),
-        changedByRun:
-          baseReadable &&
-          Result.isSuccess(tipRead) &&
-          (baseEntry?.mode !== tipEntry?.mode || baseEntry?.oid !== tipEntry?.oid),
-        baseReadable,
-      },
-    };
-  });
+    at: { kind: "run-base", cwd: info.worktreePath, base, tip: info.finalPhaseBranch },
+  }).pipe(
+    Effect.map(({ doctrine, fact }) => {
+      const sha256 = sha256Of(doctrine.text);
+      const doctrineSource: CodeReviewDoctrineSource =
+        doctrine.kind === "project" && base !== null
+          ? { kind: "project", path: doctrine.path, base, sha256 }
+          : { kind: "default", name: defaultDoctrine.name, sha256 };
+      return Result.succeed({ doctrine, fact, doctrineSource });
+    }),
+    Effect.catchTag("DoctrineRefusedError", (refused) =>
+      Effect.succeed(Result.fail(refused.message)),
+    ),
+  );
 }
 
 /** What both review paths read before they build a prompt. */
-export interface CodeReviewWorklist {
+interface CodeReviewWorklist {
   readonly attentionPoints: BuildCodeReviewPromptInput["attentionPoints"];
   readonly compliance?: NonNullable<BuildCodeReviewPromptInput["compliance"]>;
   readonly complianceMissing: boolean;
-  readonly doctrine: CodeReviewDoctrine;
-  readonly skill: CodeReviewSkillFact;
+  /** The doctrine in force: the project's at the run base, or the default. */
+  readonly doctrine: DoctrineInForce;
+  readonly fact: CodeReviewDoctrineFact;
   /** The doctrine as the review's record names it, with the sha256 of its text. */
   readonly doctrineSource: CodeReviewDoctrineSource;
 }
 
 /**
  * The worklist of a run's review: the files the reconciliation flagged, the
- * compliance findings and the doctrine (the project's copy of the review skill
- * on the run's branch, else the bundled one). A missing, unparsable or
- * undecodable reconciliation or compliance file degrades to an empty worklist
- * or missing findings — never a refusal — so a review stays usable on
- * interrupted or older runs. A reconciliation stamped by a newer phax is the
- * one refusal: the failure is the reader's message, naming the file.
+ * compliance findings and the doctrine in force (`resolveReviewDoctrine`). A
+ * missing, unparsable or undecodable reconciliation or compliance file
+ * degrades to an empty worklist or missing findings — never a refusal — so a
+ * review stays usable on interrupted or older runs. A reconciliation stamped
+ * by a newer phax and a refused doctrine are the refusals: the failure is the
+ * reader's or the resolver's message, naming the file.
  */
-export function loadCodeReviewWorklist(
+function loadCodeReviewWorklist(
   info: RunReviewInfo,
-  bundledReviewSkill: string,
+  defaultDoctrine: ReviewInstructions["defaultDoctrine"],
 ): Effect.Effect<Result.Result<CodeReviewWorklist, string>, FsError, FileSystem | Git> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
@@ -593,15 +546,14 @@ export function loadCodeReviewWorklist(
       }
     }
 
-    const { doctrine, skill, doctrineSource } = yield* resolveReviewSkill(info, bundledReviewSkill);
+    const resolved = yield* resolveReviewDoctrine(info, defaultDoctrine);
+    if (Result.isFailure(resolved)) return Result.fail(resolved.failure);
 
     return Result.succeed({
       attentionPoints,
       ...(complianceBlock !== undefined ? { compliance: complianceBlock } : {}),
       complianceMissing,
-      doctrine,
-      skill,
-      doctrineSource,
+      ...resolved.success,
     });
   });
 }
@@ -623,7 +575,8 @@ export type HeadlessCodeReviewResult =
       /** The review session record written beside the review (code-review-session.json). */
       readonly sessionPath: string;
       readonly session: CodeReviewSession;
-      readonly skill: CodeReviewSkillFact;
+      /** Which doctrine the review followed, and what the operator is told about it. */
+      readonly doctrineFact: CodeReviewDoctrineFact;
       /** The doctrine the review followed, as its record names it. */
       readonly doctrine: readonly CodeReviewDoctrineSource[];
     }
@@ -652,7 +605,8 @@ export function reviewCodeHeadless(
   resolution: RoutingResolution,
   security: { mode: SecurityMode; config: ResolvedSecurityConfig },
   opts: {
-    readonly bundledReviewSkill: string;
+    /** The review contract and the default review doctrine, read from the bundle by the caller. */
+    readonly reviewInstructions: ReviewInstructions;
     readonly nowIso: string;
     /** Where the refusal of a first answer is printed before the session is resumed. */
     readonly output: OutputPort;
@@ -688,7 +642,10 @@ export function reviewCodeHeadless(
       return { kind: "failed", reason: recorded.message } satisfies HeadlessCodeReviewResult;
     }
 
-    const worklistRead = yield* loadCodeReviewWorklist(info, opts.bundledReviewSkill);
+    const worklistRead = yield* loadCodeReviewWorklist(
+      info,
+      opts.reviewInstructions.defaultDoctrine,
+    );
     if (Result.isFailure(worklistRead)) {
       return { kind: "failed", reason: worklistRead.failure } satisfies HeadlessCodeReviewResult;
     }
@@ -698,6 +655,7 @@ export function reviewCodeHeadless(
     const prompt = buildHeadlessCodeReviewPrompt({
       worktreePath: info.worktreePath,
       ...worklist,
+      instructions: { contract: opts.reviewInstructions.contract, doctrine: worklist.doctrine },
       baseRef: firstPhase?.base ?? null,
       runBranch: info.branch,
       gitCommands: CODE_REVIEW_AGENT_COMMANDS,
@@ -858,7 +816,7 @@ export function reviewCodeHeadless(
       reviewPath,
       sessionPath,
       session,
-      skill: worklist.skill,
+      doctrineFact: worklist.fact,
       doctrine: [worklist.doctrineSource],
     } satisfies HeadlessCodeReviewResult;
   }).pipe(
@@ -906,7 +864,7 @@ export function reviewCodeAndRecord(
   security: { mode: SecurityMode; config: ResolvedSecurityConfig },
   target: ReviewRecordTarget | ReviewRecordUnresolved,
   opts: {
-    readonly bundledReviewSkill: string;
+    readonly reviewInstructions: ReviewInstructions;
     readonly nowIso: string;
     readonly output: OutputPort;
   },

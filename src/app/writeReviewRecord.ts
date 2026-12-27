@@ -24,8 +24,9 @@ import type { RecordsPushResult } from "./recordsSync.js";
 
 /**
  * Which review an entry records, with what only that review has: a code review
- * names the doctrine it followed (the default review skill, or the project's
- * doctrine at the run base); a compliance review follows none.
+ * names the doctrine it followed (the default review doctrine skill, or the
+ * project's `.phax/doctrine/review.md` at the run base); a compliance review
+ * follows none.
  */
 export type ReviewRecordSubject =
   | { readonly review: "compliance-review" }
