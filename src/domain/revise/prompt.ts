@@ -13,7 +13,12 @@ export interface RevisePromptInput {
   readonly artifactPath: string;
   /** `new` starts a session that holds nothing; `resume` continues the kept authoring session. */
   readonly session: "new" | "resume";
-  readonly skillText: string;
+  /**
+   * What the session reads first, on a new session and on a resumed one alike: for a spec,
+   * `sessionInstructions` (the headless contract, the contract-wins sentence, then the
+   * doctrine); for a plan, the bundled skill's SKILL.md.
+   */
+  readonly instructions: string;
   readonly brief: string | null;
   readonly document: SidecarDocument;
   readonly amendment: string;
@@ -39,14 +44,15 @@ function rules(kind: "spec" | "plan", schemaUrl: string, namesGateProfile: boole
   ].join("\n");
 }
 
-/** The prompt of the writer's first turn. */
+/**
+ * The prompt of the writer's first turn. It starts with the instructions whether the session
+ * is new or resumes the authoring session, so the first turn always carries what the revision
+ * follows; only a new session also gets the kept brief, which a resumed one already holds.
+ */
 export function buildRevisePrompt(input: RevisePromptInput): string {
-  const parts: string[] = [];
-  if (input.session === "new") {
-    parts.push(input.skillText.trimEnd());
-    if (input.brief !== null) {
-      parts.push("## The brief this artifact was authored from\n\n" + input.brief.trimEnd());
-    }
+  const parts: string[] = [input.instructions.trimEnd()];
+  if (input.session === "new" && input.brief !== null) {
+    parts.push("## The brief this artifact was authored from\n\n" + input.brief.trimEnd());
   }
   parts.push(rules(input.kind, input.schemaUrl, input.gateProfiles !== null));
   if (input.gateProfiles !== null) {

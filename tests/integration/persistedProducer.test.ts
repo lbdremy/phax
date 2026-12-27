@@ -595,7 +595,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
         model: "example-model",
         effort: "high",
         resolution,
-        skillText: "# example skill\n",
+        instructions: "# example skill\n",
         security,
         repoRoot: REPO_ROOT,
         stateRoot: STATE_ROOT,

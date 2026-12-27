@@ -1,17 +1,17 @@
 ---
 name: phax-spec
-description: Write or review a spec under docs/specs/ that the phax-planning skill will turn into a plan.md — functional behavior and consumption surface, EARS requirements, testable acceptance criteria, lifecycle and traceability.
+description: The contract for writing or reviewing a spec under docs/specs/ that the phax-planning skill will turn into a plan.md — the sections and what each holds, EARS requirements, the consumption surface, testable acceptance criteria, lifecycle and traceability, the security floor and the headless spec document. Follow it with the doctrine in force, .phax/doctrine/spec.md or the phax-spec-doctrine skill.
 ---
 
-# phax spec skill
+# phax spec contract
 
 Use this skill when you are asked to write or review a **spec** — the artifact under
 `docs/specs/` that captures _what_ a change must do and _why_, before any planning or code.
 
-A phax spec is the **input spec**: it exists to be consumed once — by the phax planning skill
-to produce a `plan.md`, and by the executing agents to write tests — then it is archived. The
-durable source of truth after that is the code and its tests, never a spec file kept in sync
-by hand.
+This skill is phax's **contract** for a spec: the rules phax enforces, whatever else you
+follow. How to write a good spec is the **doctrine**. The project doctrine for writing a spec
+is `.phax/doctrine/spec.md`: when that file exists, follow it; otherwise follow the
+`phax-spec-doctrine` skill. Where either contradicts this contract, the contract applies.
 
 ## Where the spec sits in the phax pipeline
 
@@ -20,12 +20,27 @@ spec (this skill)  →  plan.md (phax-planning)  →  phax plans lint  →  phax
    what & why            how, decomposed            mechanical check        executable enforcement
 ```
 
-A spec is **functional behavior and consumption surface**: the _what_ and the _why_, never
-the _how_. Technology choices, file layout, module names, and phase decomposition belong to
-the plan, not the spec. The one part of the visible shape that DOES belong here is the
-**surface** — what the consumer sees and touches (commands, config keys, endpoints, screens);
-see the Surface section below. If you find yourself naming functions or sketching internals,
-you have left the spec layer.
+A spec states the change's functional behavior and its consumption surface: what a consumer
+sees and touches once the change ships (commands, config keys, endpoints, screens), which the
+spec pins in its Surface section.
+
+## Security floor
+
+An option whose loss weakens a security boundary is always a question for the person: it stays
+open even when only one option seems viable, and it is never a settled arbitration or a loss
+accepted in silence.
+
+What counts as a security loss:
+
+- a command granted to a session;
+- a wider write scope;
+- a wider sandbox or network path;
+- a process that runs outside the sandbox;
+- a file an agent can edit that decides what another command runs;
+- a credential or token within reach.
+
+In a spec, such a question is one of the open questions, with its options and a
+recommendation, and the Implementation-planning note never lists it as settled.
 
 ## Lifecycle
 
@@ -46,14 +61,12 @@ Draft ──▶ Approved ──▶ Completed
 - **Abandoned** — dropped before it shipped (terminal). The file moves to
   `docs/specs/archive/`.
 - **Completed** — consumed. The spec has produced a plan and tests; it moves to
-  `docs/specs/archive/`. From here on, code + tests are the source of truth. A readable spec
-  _view_ can be regenerated from the tests on demand — it is a derived report, not a file to
-  maintain.
+  `docs/specs/archive/`.
 
 Move status through its legal transitions with the `phax artifact` command group
 (`phax artifact approve|abandon|complete <path>`) rather than hand-editing — it
 validates the transition and, on a terminal one, moves the file into `archive/`
-for you. Record the status in the frontmatter block (below) and keep it accurate.
+for you. Record the status in the frontmatter block and keep it accurate.
 
 `phax artifact approve` also stamps an `approved: { date, baseline }` block into the
 frontmatter and writes the spec's own record file, `docs/specs/approvals/<spec file name>.json`. Both are **written by phax,
@@ -70,7 +83,7 @@ been edited since.
 
 **Approval needs an empty `## 9. Open questions` section.** `phax artifact approve` refuses
 (exit 12) while a question is open, headless or hand-authored, and names `phax artifact decide`;
-a hand-authored §9 that does not follow the §9 format (below) is refused too. `phax artifact
+a hand-authored §9 that does not follow the §9 format is refused too. `phax artifact
 decide <spec>` answers the open questions with the operator and moves them to `## 9b`.
 
 ## File and naming convention
@@ -81,17 +94,42 @@ decide <spec>` answers the open questions with the operator and moves them to `#
   stamp: `docs/plans/<YYMMDDHHMM>-<slug>-plan.md`, stamped at its own creation.
 - Never compute the stamp yourself. Create the file with
   `phax artifact new spec <slug>` — it names the file from the clock and writes the
-  frontmatter block below; you fill in the body. Every artifact command refuses a
+  frontmatter block; you fill in the body. Every artifact command refuses a
   file whose name is off-grammar.
-- Refer to a spec by its slug in prose, commits and pull requests ("the `plan-prune`
-  spec"), never by its stamp. The stamp only orders the directory.
-- Keep a spec to **1–3 pages**. If it grows past that, the feature is too big — split it into
-  separate specs. A bounded spec is what makes the `Draft → Approved` gate meaningful.
 
+## What a spec holds
+
+A spec has a title, then these sections, in this order:
+
+- **§1 Context** — the situation today: what exists, and what a reader needs to know to
+  understand the change.
+- **§2 Problem** — what is wrong or missing, and why the current state is unacceptable.
+- **§3 Product goal** — the change, stated as the outcome it brings, closed by a guiding rule:
+  the one sentence a reader can hold the whole spec against.
+- **§4 Terminology** — each domain term the spec uses, with its definition.
+- **§5 Functional requirements** — the behavioral contract: each requirement is one EARS
+  statement under a title.
+- **§6 Surface** — the consumption interface of the change, element by element.
+- **§7 Non-goals** — what is explicitly not in scope.
+- **§8 Acceptance criteria** — testable Given/When/Then criteria, each tracing back to the
+  requirements it proves.
+- **§9 Open questions** — the ambiguities the author could not resolve: each a question with
+  two or more options, each option naming what choosing it abandons, and a recommendation
+  naming one option, with its rationale.
+- **§9b Arbitrated questions** — the questions that have been decided, each with its decision.
+- **§10 Implementation-planning note** — the handoff to the planner: what is settled, what is
+  deliberately left open, and any constraint the plan must respect.
+- **§11 Docs page** — the documentation page the change writes or updates, its reader and an
+  example, or why the change needs none.
+
+`other` is a reserved option id, implicit on every question: never list an option with the id
+`other`, and never recommend it. A decision may choose it.
+
+<!-- BEGIN layout -->
 ## Canonical spec structure
 
-Start every spec with this frontmatter block, then the ten numbered sections. This is the
-shape phax specs converge on; follow it so specs stop drifting. The four authored keys are
+Start every hand-authored spec with this frontmatter block, then the numbered sections. This is
+the shape phax specs converge on; follow it so specs stop drifting. The four authored keys are
 exact — an unknown or missing one fails validation. `approved` is the one optional key: it is
 written by phax on approval (see Lifecycle), never authored by hand — omit it until the spec
 is first approved.
@@ -111,30 +149,25 @@ approved:                 # written by phax on approval, never by hand; absent u
 
 ## 1. Context
 
-<The situation today. What exists, what the reader needs to know to understand the change.
-Quote the relevant config/artifact/behavior. No problem statement yet — just the ground.>
+<The situation today.>
 
 ## 2. Problem
 
-<What is wrong or missing. Why the current state is unacceptable. Concrete, specific, and
-honest — the problem motivates every requirement below.>
+<What is wrong or missing, and why.>
 
 ## 3. Product goal
 
-<The change, stated as outcome (what & why), not solution (how). Close with a guiding rule
-as a blockquote — the single principle a reader can hold the whole spec against.>
+<The change, stated as outcome. Close with the guiding rule as a blockquote.>
 
 > <One-sentence guiding rule.>
 
 ## 4. Terminology
 
-<Define every domain term the spec uses unambiguously. A reader and an agent must read each
-term the same way. Omit only if the spec introduces no terms worth pinning.>
+<Each term and its definition.>
 
 ## 5. Functional requirements
 
-<The behavioral contract, as numbered subsections (§5.1, §5.2, …). Each requirement is an
-EARS statement (see EARS below). Behavior only — no technology, no file names, no code.>
+<Numbered subsections (§5.1, §5.2, …), each an EARS requirement.>
 
 ### 5.1 <Requirement title>
 
@@ -143,14 +176,7 @@ with an actionable message naming the offending field.
 
 ## 6. Surface
 
-<The consumption interface of the change, MATERIALIZED — show the artifact, never describe
-it in prose. Config: a before → after block with the real fields. API: the actual example
-request and response payloads. CLI: the invocation line and an output sketch. Visual UI:
-screens/states in text plus a committed design annex. Never internals (modules, functions,
-file layout). Mark each block or field **normative** (the name/shape IS the contract; tests
-verify it verbatim) or **indicative** (intent binds, the planner may adjust the final
-spelling) — an indicative sketch with real fields beats an accurate abstraction. Omit only
-if the change has no consumer-visible surface, and say so in one line.>
+<One subsection per element, marked normative or indicative.>
 
 ### <kind>: <name> — normative | indicative
 
@@ -160,14 +186,11 @@ Summary: <one sentence: what the consumer can now do or sees differently>
 
 ## 7. Non-goals
 
-<What is explicitly NOT in scope. Bounds the agent's exploration and the plan's surface.
-A spec without Non-goals is unbounded — always write this section.>
+<What is explicitly NOT in scope.>
 
 ## 8. Acceptance criteria
 
-<Testable Given/When/Then criteria, one per meaningful behavior, each tracing back to a §5
-requirement. Name normative §6 surface elements verbatim in the criteria. These are the seed
-of the E2E tests the plan will produce (see Traceability).>
+<One subsection per criterion, Given/When/Then, citing the §5 requirements it proves.>
 
 ### <Criterion name>
 
@@ -175,15 +198,25 @@ Given <precondition>, when <action>, then <observable outcome>. (refs §5.1)
 
 ## 9. Open questions
 
-<Ambiguities you could not resolve, with a recommended default for each. This is the Clarify
-gate: surface every unknown here rather than letting the planner guess. When a question is an
-arbitration between options, frame each option by its dominant loss (see Arbitration below) —
-never a symmetric pros/cons list. Write each question in the §9 format (below), or `None.`
-when there are none. Resolve or default each before marking the spec Approved.>
+<Each question in the §9 format (below), or `None.` when there are none.>
 
 ## 9b. Arbitrated questions
 
 <Questions that have been decided, each with its Decision block, or `None.`.>
+
+## 10. Implementation-planning note
+
+<What is settled, what is deliberately left open, and the constraints the plan must respect.>
+
+## 11. Docs page
+
+<The page the change writes or updates, its reader and an example, or why there is none.>
+```
+
+Group related EARS requirements under a titled `### 5.N` subsection.
+
+In a hand-authored spec the `Summary:` line under a §6 element heading is guidance phax does
+not check; the headless sidecar's `summary` is what phax requires.
 
 ### The §9 format
 
@@ -195,13 +228,13 @@ heading inside it departs. `None.` alone is an empty section.
 ```markdown
 ### <id> — <question>
 
-- <option id> — <label> — abandons: <loss>
-- <option id> — <label> — abandons: <loss>
+- <option id> — <label> — abandons: <the strongest thing this option gives up>
+- <option id> — <label> — abandons: <the strongest thing this option gives up>
 
 Recommendation: <option id> — <rationale>
 ```
 
-Ids are runs of characters without whitespace; use short kebab-case ones (`q-keep`, `keep-10`).
+Ids are runs of characters without whitespace.
 Give every option an id: `phax artifact decide` records a verdict by option id, and a
 hand-authored §9 without them departs from the format.
 The `Recommendation:` and `Decision:` lines name one of the question's own option ids.
@@ -217,21 +250,12 @@ A decision that was lifted from an older spec reads `Decision: <option id> — l
 <date>`. Earlier decisions follow as `Earlier decision: …` lines, and the decision log is
 `## 12. Decision log`, which phax does not read back. A `Decision:` block in `## 9. Open questions`,
 an arbitrated question without one, or a bold `**Q2 — …**` heading departs from the format.
-
-## 10. Implementation-planning note
-
-<The handoff to phax-planning: what is settled, what is deliberately left open, and any
-constraint the plan must respect. Keep it to the contract — do not start planning here.>
-```
-
-In a hand-authored spec the `Summary:` line under a §6 element heading is guidance phax does
-not check; the headless sidecar's `summary` is what phax requires.
+<!-- END layout -->
 
 ## EARS — required for every functional requirement
 
 Every requirement in §5 must follow one of the five EARS (Easy Approach to Requirements
-Syntax) patterns. EARS forces each requirement to be atomic and testable — one trigger, one
-behavior — which is exactly what makes the acceptance criteria and tests fall out cleanly.
+Syntax) patterns: one trigger, one behavior.
 
 | Pattern          | Template                           | Example                                                               |
 | ---------------- | ---------------------------------- | --------------------------------------------------------------------- |
@@ -245,53 +269,17 @@ Rules:
 
 - One requirement = one EARS sentence. If you need "and also", split it into two requirements.
 - The subject is the system (phax) or a named component — never "we" or "the developer".
-- State the **observable** behavior, not the mechanism. `WHEN config is invalid THE system
-SHALL reject it` — not `THE system SHALL call validateConfig()`.
-- Group related EARS requirements under a titled `### 5.N` subsection.
 
 ## Surface — the consumption contract
 
 **Surface** is the consumption interface of the change: everything a consumer can see or
-touch once it ships. It is NOT the _how_ — it is the most observable part of the _what_.
-The "what, not how" rule bans **internals** (modules, functions, algorithms, file layout);
-it does not ban the surface. Without §6, the acceptance criteria quietly reference an
-interface nobody pinned ("when publish is invoked" — invoked _how_?), the planner invents
-it, and the `Draft → Approved` gate approves something vaguer than what ships — even though
-the surface is exactly the part a human is best placed to judge.
+touch once it ships. Each §6 element names its kind and its name, and shows the element as the
+consumer meets it.
 
-What belongs in §6, by kind of change — and the form it must take:
-
-| Change ships as | Materialize as                                                            |
-| --------------- | ------------------------------------------------------------------------- |
-| CLI             | the invocation line(s) and an output sketch; config as a before → after block with real keys |
-| API             | example request and response payloads (error payload included), real field names |
-| UI              | screens/states/actions in text, plus the committed design annex           |
-| File format     | an example of the emitted/consumed file, at its user-visible location     |
-
-What never belongs: module paths, function names, internal interfaces, storage layout — an
-element earns its place in §6 only if a consumer can observe it from outside.
-
-Rules:
-
-- **Show, don't describe.** Every element appears as the artifact the consumer will see —
-  a config block with real field names, a real payload, a command line with its output
-  sketch. "The config gains a key (exact name indicative)" in prose, with no block, is the
-  vagueness this section exists to kill: write the sketch with real fields and mark it
-  indicative instead. When the change replaces an existing surface, show **before → after**,
-  quoting the current shape as it really is today.
 - **Mark every element normative or indicative.** Normative: the exact name/shape is the
-  contract — acceptance criteria cite it verbatim and tests verify it as written. Indicative:
-  the intent binds but the planner may adjust the final name/shape. This marking is the
-  guard against over-specification — freezing a flag name early is sometimes premature, but
-  that must be an explicit choice, never vagueness by omission.
-- **Visual UI: text carries structure, an annex carries design.** The section lists screens,
-  states, and actions in text; the visual design lives in a design artifact (image, wireframe,
-  Figma export) committed next to the spec and referenced from §6, with the same
-  normative/indicative marking. The annex is part of the spec — archived with it, spent fuel
-  like the rest.
-- **No surface, no section?** If the change genuinely has no consumer-visible surface (a pure
-  behavioral fix behind an existing interface), say so in one line rather than omitting the
-  section silently.
+  contract — acceptance criteria cite it verbatim (``when `phax publish` runs…``, not "when
+  publish is invoked") and tests verify it as written. Indicative: the intent binds but the
+  planner may adjust the final name/shape.
 
 ### The summary of each element
 
@@ -321,101 +309,22 @@ and `complete` refuse the spec until they do.
 Acceptance criteria are the contract made executable. Treat them as the **specification of the
 E2E tests** the plan will write.
 
-- Write each criterion in **Given / When / Then** form, against observable behavior. Where a
-  §6 surface element is normative, cite it verbatim (``when `phax publish` runs…``), not by
-  paraphrase ("when publish is invoked").
+- Write each criterion in **Given / When / Then** form.
 - Every criterion **traces back** to a §5 requirement with a `(refs §5.N)` citation. Every §5
-  requirement should be covered by at least one criterion — an uncovered requirement is either
-  untestable (rewrite it) or unowned (add a criterion).
+  requirement is referenced by at least one acceptance criterion.
 - A criterion id cannot be `acceptance` or `in-phase` (the test-line loop words) nor the
   retired `oracle`: a plan's test line names the criterion in the same position, and
   `phax plans lint`, extraction and the plan-document schema refuse such an id.
 - The plan that consumes this spec **cites these criteria and §5 requirements** in its phases
-  (`refs spec §5.2, AC "…"`), and the agents turn the criteria into E2E tests. This is the
-  chain that lets the spec be archived safely: the behavior now lives in tests, and a spec
-  _view_ can be decompiled from those tests later. The original intent/rationale that does not
-  fit a test (perf budget, security posture, UX feel) lives in the spec's Context/Product goal
-  and, after archival, in commits/PRs — not in a maintained spec file.
-
-## Arbitration — decide on the dominant loss
-
-When a spec must choose between viable options, do not weigh symmetric pros/cons lists:
-both columns fill endlessly, everything appears to weigh the same, and the list ends up
-justifying whichever preference came first. Instead, name — per option — the **dominant
-loss**: the strongest thing you abandon by choosing it. The decision becomes a comparison
-of losses, and the recommendation states which loss is acceptable and why.
-
-Format, inside a §9 question (the §9 format above):
-
-```markdown
-### <id> — <the arbitration>
-
-- <option-a> — <label> — abandons: <the strongest thing this choice gives up>
-- <option-b> — <label> — abandons: <the strongest thing this choice gives up>
-
-Recommendation: <option-a> — <why its loss is the acceptable one>.
-```
-
-One line per option is enough. If you cannot name what an option abandons, you have not
-understood the option yet — that, not a longer pros list, is the signal to dig further.
-
-## Doctrine
-
-- **What, not how.** Functional requirements describe behavior. The moment a requirement names
-  a function, a module, a library, or a phase order, it has crossed into the plan's territory —
-  move it to the Implementation-planning note as a constraint, or drop it.
-- **The surface is what, not how.** Commands, config keys, endpoints, screens are the contract
-  the consumer touches — pin them in §6 (normative or indicative), never leave them for the
-  planner to invent. "No internals" and "no surface" are different rules; only the first holds.
-- **One feature, one spec, 1–3 pages.** Bounded scope is what makes approval meaningful and
-  keeps the agent's exploration tight.
-- **Every behavior is gate- or test-verifiable.** If an acceptance criterion cannot be checked
-  by a test or a gate, the requirement is too vague — sharpen it until it can.
-- **No back-compat shims in persisted behavior.** Consistent with phax's schema policy: new
-  fields/behaviors are required, removed ones are removed (rejected at validation), not retained
-  as ignored-optional. Say so in the spec when it applies.
-- **Explicit over permissive.** Prefer per-variant enums and named cases over a permissive
-  superset that admits nonsense combinations. Specify the exact allowed set.
-- **Arbitrate on what you abandon.** A trade-off is decided by comparing dominant losses,
-  not by counting advantages. Name, per option, the strongest thing given up; recommend
-  the option whose loss you accept.
-- **The spec is spent fuel.** It is consumed once to produce the plan and the tests, then
-  archived. Do not design it to be maintained alongside the code.
-
-## Anti-patterns to avoid
-
-- **Over-specification.** "When a spec becomes pseudo-code, you've written the program twice."
-  If a requirement reads like an implementation, it is in the wrong layer.
-- **Implementation detail in §5.** File names, function signatures, module paths, phase
-  ordering — all belong to the plan, not the spec.
-- **Untestable acceptance criteria.** "The system should be fast/robust/intuitive" — restate
-  as an observable, checkable outcome or cut it.
-- **Missing Non-goals.** An unbounded spec invites scope creep in the plan and the run.
-- **Unstated surface.** Acceptance criteria that say "when publish is invoked" against a §6
-  that never pinned the command: the planner ends up inventing the interface the human never
-  approved. Pin it in §6 — or mark it indicative, explicitly.
-- **Internals dressed as surface.** Module paths, function signatures, or internal interfaces
-  listed in §6. If a consumer cannot observe it from outside, it is not surface — cut it.
-- **Prose surface.** A §6 made of descriptions ("a registration exists, form indicative")
-  with no materialized block. Described-only surface is still unstated surface — the planner
-  ends up inventing the artifact anyway.
-- **Unresolved ambiguity smuggled into §5.** Ambiguities go in §9 (Open questions) with a
-  recommended default — never hidden as a vague requirement.
-- **Symmetric pros/cons.** An advantages/disadvantages list where everything weighs the
-  same and the recommendation appears from nowhere. Restate each option as its dominant
-  loss and arbitrate on that.
-- **False confidence.** Matching a wrong spec satisfies no real requirement. The value is the
-  thinking done while writing the spec, not the document itself — interrogate the problem.
-- **Free-floating requirements.** A §5 requirement with no acceptance criterion, or a criterion
-  with no `refs §`, breaks the traceability chain that lets the spec be archived.
+  (`refs spec §5.2, AC "…"`), and the agents turn the criteria into E2E tests.
 
 ## Headless authoring
 
-Everything above describes the Markdown spec you write in an interactive session. When the
-session is spawned by `phax artifact new spec <slug> --headless --brief <file|->`, the
-deliverable changes: you return the **spec document** — a JSON object — and phax renders it
-deterministically to the canonical structure above, writes the `.md` with its JSON sidecar
-beside it, and commits both. The doctrine does not change; only the container does.
+When the session is spawned by `phax artifact new spec <slug> --headless --brief <file|->`, or
+revises a headless spec under `phax artifact revise`, the deliverable is the **spec document**
+— a JSON object — and phax renders it deterministically to the sections above, writes the `.md`
+with its JSON sidecar beside it, and commits both. The rules of this contract do not change;
+only the container does.
 
 - **The JSON object is your final message**, alone: no code fence, no commentary before or
   after it. The prompt carries the authoritative JSON Schema; `phax artifact schema spec`
@@ -460,9 +369,8 @@ The constrained shapes:
 - **`before` / `after`** — the materialized element: `after` is the invocation, block or
   payload the consumer sees; `before` is its current form, or `null` for a new element.
 - **Open questions** — each has two or more `options` of `{ id, label, abandons }`
-  (`abandons` is the option's dominant loss — see Arbitration), and `recommendation` is the
-  `id` of one of them, argued in `rationale`. `other` is a reserved id, implicit on every
-  question: never list it among the options and never recommend it. A decision may choose it.
+  (`abandons` is the strongest thing choosing the option gives up), and `recommendation` is the
+  `id` of one of them, argued in `rationale`, never the reserved `other`.
 - **`arbitratedQuestions`** — required and always `[]`: an authoring session leaves every
   question open, and a non-empty array is refused as an invalid document. Each question renders
   under its id, with option ids on its bullets and its recommendation.
@@ -473,25 +381,7 @@ requirement, question and per-question option ids are unique; every acceptance c
 criterion; every `recommendation` names one of its question's options. Requirement ids are
 yours to choose — phax numbers the §5 headings by position and rewrites refs to match.
 
-## Reviewing a spec
-
-When asked to review rather than write, check, in order:
-
-1. **Layer** — is anything in §5 actually _how_ (implementation)? Move or cut it.
-2. **EARS** — does every §5 requirement follow a pattern, atomically?
-3. **Surface** — is §6 present (or explicitly declared empty)? Is every element MATERIALIZED
-   (before → after config block, example payload, invocation + output sketch) rather than
-   described in prose, consumer-observable, and marked normative/indicative? Does a visual UI
-   reference a committed design annex? Do the acceptance criteria cite normative elements
-   verbatim?
-4. **Coverage** — does every §5 requirement have an acceptance criterion, and does every
-   criterion `refs §`?
-5. **Bounds** — are Non-goals present and honest? Is the spec ≤ 3 pages?
-6. **Clarity gate** — are all §9 open questions resolved or defaulted before `Approved`?
-   Does every arbitration name the dominant loss per option, rather than listing pros/cons?
-7. **Testability** — could an agent turn every acceptance criterion into a passing test
-   without inventing intent the spec did not state?
-
+<!-- BEGIN layout -->
 ## Example well-formed slice
 
 ```markdown
@@ -562,3 +452,4 @@ a pull request exists whose body is the run review handoff. (refs §5.2)
 Given a run already published, when `phax publish <run-id>` runs again, then the existing
 pull request is updated and no duplicate is created. (refs §5.3)
 ```
+<!-- END layout -->

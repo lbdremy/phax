@@ -6,7 +6,6 @@
 // `--json`); its warnings are progress lines, and the record's and push's warnings notes. Revise
 // never prompts: it commits without asking.
 import { configErrorText } from "../commands/reportConfigError.js";
-import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { loadConfig } from "../../app/loadConfig.js";
@@ -15,7 +14,6 @@ import { effectiveStateRoot } from "../../app/projectContext.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import { reviseArtifact } from "../../app/reviseArtifact.js";
 import { revisionRecordPushWarning, revisionRecordWarning } from "../../app/writeRevisionRecord.js";
-import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { AgentInvocationError } from "../../domain/errors.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
@@ -25,12 +23,12 @@ import { NodeGitHubLayer } from "../../infra/github.js";
 import { makeNodeSessionLayer } from "../../infra/session.js";
 import { NodeTerminalLayer } from "../../infra/terminal.js";
 import type { Backend } from "../../ports/backend.js";
-import { FileSystem } from "../../ports/fs.js";
 import type { GitHub } from "../../ports/github.js";
 import type { Session } from "../../ports/session.js";
 import type { Terminal } from "../../ports/terminal.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { reject, type StdinDocument, strip, Written } from "../commandLibrary/contract/index.js";
+import { readAuthoringInstructions } from "../commands/bundledInstructions.js";
 import {
   makeProviderBackendLayer,
   makeRepoRootedFileSystemLayer,
@@ -41,7 +39,6 @@ import {
   renderSessionFailure,
   retryCommandLine,
 } from "../commands/sessionFailureOutput.js";
-import { defaultBundleRoot } from "./skills.js";
 import {
   exposeMessage,
   usableHomeOf,
@@ -65,11 +62,6 @@ export interface ArtifactReviseDeps {
   readonly terminalLayer?: Layer.Layer<Terminal>;
   readonly githubLayer?: Layer.Layer<GitHub>;
 }
-
-const SKILL_SOURCE_DIR_FOR_KIND: Readonly<Record<ArtifactKind, string>> = {
-  spec: "phax-spec",
-  plan: "phax-planning",
-};
 
 const PathArg = reject(
   Schema.Tuple([
@@ -221,6 +213,9 @@ interface ReviseCall {
   readonly providerVariables: ProviderVariablesValue;
 }
 
+/** A contract skill whose layout markers are malformed: refused before any session. */
+const refused = (reason: string) => sessionCommandRefusal(12, `✗ Revise refused: ${reason}`);
+
 function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
   return Effect.gen(function* () {
     const { pathArg, flags, amendment, home } = call;
@@ -267,13 +262,24 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
         ...(flags.effort === undefined ? [] : ["--effort", flags.effort]),
       ]) + (source === "-" ? " (pipe the same amendment again)" : "");
 
+    // What the writer reads first, for either kind: the artifact's kind is the use case's to read.
+    const read = yield* Effect.result(
+      Effect.all({
+        spec: readAuthoringInstructions("spec"),
+        plan: readAuthoringInstructions("plan"),
+      }).pipe(Effect.provide(fsLayer)),
+    );
+    if (Result.isFailure(read)) {
+      return yield* Effect.fail(yield* sessionFailure(read.failure, causeLines(retry), repoRoot));
+    }
+    const { spec, plan } = read.success;
+    if (Result.isFailure(spec)) return yield* Effect.fail(refused(spec.failure));
+    if (Result.isFailure(plan)) return yield* Effect.fail(refused(plan.failure));
+    const instructions = { spec: spec.success, plan: plan.success };
+
     const revised = yield* Effect.result(
       Effect.gen(function* () {
         const routing = yield* loadModelRouting(home);
-        const fs = yield* FileSystem;
-        const skillText = (kind: ArtifactKind) =>
-          fs.readText(join(defaultBundleRoot(), SKILL_SOURCE_DIR_FOR_KIND[kind], "SKILL.md"));
-        const skills = { spec: yield* skillText("spec"), plan: yield* skillText("plan") };
         return yield* reviseArtifact({
           path: repoPaths(pathArg, repoRoot).repoRelPath,
           amendment: { text: amendment.text, label: labelOf(amendment) },
@@ -284,7 +290,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
           routing,
           providerConfig: providerConfig.success,
           providersPath: phaxHomeFile(home, "providers.json"),
-          skills,
+          instructions,
           gateProfiles: definedGateProfiles(config.raw, undefined),
           security: config.security,
           repoRoot,

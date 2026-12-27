@@ -172,7 +172,7 @@ function setup(first: string | undefined, retry?: string) {
     model: "claude-opus-5-5",
     effort: "high",
     resolution,
-    skillText: "# phax-spec skill\n",
+    instructions: "# phax-spec skill\n",
     security,
     repoRoot: REPO_ROOT,
     stateRoot: STATE_ROOT,

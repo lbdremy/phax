@@ -111,8 +111,13 @@ export interface ReviseArtifactInput {
   readonly providerConfig: ProviderConfig;
   /** The providers.json the catalog came from, named by a routing refusal. */
   readonly providersPath: string;
-  /** The bundled `phax-spec` and `phax-planning` `SKILL.md` texts, verbatim. */
-  readonly skills: Readonly<Record<ArtifactKind, string>>;
+  /**
+   * What the writer reads first, per kind, resolved by the caller from the skill bundle: for a
+   * spec, the `sessionInstructions` of the headless `phax-spec` contract and the default spec
+   * doctrine; for a plan, the `phax-planning` SKILL.md, verbatim. Sent on a new session and on
+   * a resumed authoring session alike.
+   */
+  readonly instructions: Readonly<Record<ArtifactKind, string>>;
   /** The gate profiles phax.json defines, read by the caller; only a plan's prompt lists them. */
   readonly gateProfiles: readonly DefinedGateProfile[];
   readonly security: ResolvedSecurityConfig;
@@ -274,7 +279,8 @@ function modelLine(input: {
  * git identity, the writer's model through routing — and writes nothing on a
  * refusal. Then runs one read-only writer session on the provider routing
  * selects (the kept authoring session resumed when it ran on that provider in
- * this checkout, otherwise a new one; one corrective resume), checks its
+ * this checkout, otherwise a new one; either way its first turn carries the
+ * kind's instructions; one corrective resume), checks its
  * answer, ends with no commit when the body renders the same, and otherwise
  * writes and commits the artifact and its sidecar (re-seeding a plan's
  * extraction cache first) with no prompt. The artifact stays Draft. Every end
@@ -388,7 +394,7 @@ export function reviseArtifact(
       kind,
       artifactPath: path,
       session: session.kind,
-      skillText: input.skills[kind],
+      instructions: input.instructions[kind],
       brief,
       document: authored.document,
       amendment: input.amendment.text,

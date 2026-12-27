@@ -156,7 +156,7 @@ describe("a headless authoring session that ends with exhausted structured-outpu
       model: "claude-opus-5-5",
       effort: "high",
       resolution,
-      skillText: "# phax-spec skill\n",
+      instructions: "# phax-spec skill\n",
       security,
       repoRoot,
       stateRoot: join(root, "state"),
