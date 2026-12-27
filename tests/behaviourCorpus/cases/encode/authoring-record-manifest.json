@@ -4,7 +4,7 @@
     {
       "name": "accepts a typical document",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
+        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.52.0.json",
         "kind": "authoring",
         "authoringId": "authoring-0001",
         "artifact": "docs/specs/example.md",
@@ -29,6 +29,13 @@
           },
           "relationship": "exact"
         },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-spec-doctrine",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
         "outcome": "committed",
         "retry": "none",
         "usage": {
@@ -45,10 +52,15 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
+          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.52.0.json",
+          "kind": "authoring",
+          "authoringId": "authoring-0001",
           "artifact": "docs/specs/example.md",
           "artifactKind": "spec",
-          "authoringId": "authoring-0001",
+          "shape": "skeleton",
+          "sourceSha": "def5678",
+          "provider": "codex-cli",
+          "model": "example-model",
           "effort": "medium",
           "routing": {
             "requested": {
@@ -65,20 +77,22 @@
             },
             "relationship": "exact"
           },
-          "kind": "authoring",
-          "model": "example-model",
+          "doctrine": [
+            {
+              "kind": "default",
+              "name": "phax-spec-doctrine",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
           "outcome": "committed",
-          "provider": "codex-cli",
           "retry": "none",
-          "shape": "skeleton",
-          "sourceSha": "def5678",
           "usage": {
             "available": true,
             "usage": {
-              "cachedInputTokens": 100,
-              "inputTokens": 500,
-              "outputTokens": 50,
               "provider": "codex-cli",
+              "inputTokens": 500,
+              "cachedInputTokens": 100,
+              "outputTokens": 50,
               "reasoningOutputTokens": 10
             }
           }
@@ -88,7 +102,7 @@
     {
       "name": "accepts a document setting every field",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
+        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.52.0.json",
         "kind": "authoring",
         "authoringId": "authoring-0001",
         "artifact": "docs/specs/example.md",
@@ -119,6 +133,18 @@
           },
           "relationship": "upgrade"
         },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".phax/doctrine/spec.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "kind": "file",
+            "path": "docs/doctrine/session.md",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
         "outcome": "committed",
         "retry": "none",
         "usage": {
@@ -136,10 +162,15 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
+          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.52.0.json",
+          "kind": "authoring",
+          "authoringId": "authoring-0001",
           "artifact": "docs/specs/example.md",
           "artifactKind": "spec",
-          "authoringId": "authoring-0001",
+          "shape": "skeleton",
+          "sourceSha": "def5678",
+          "provider": "codex-cli",
+          "model": "example-model",
           "effort": "medium",
           "routing": {
             "requested": {
@@ -162,21 +193,28 @@
             },
             "relationship": "upgrade"
           },
-          "kind": "authoring",
-          "model": "example-model",
+          "doctrine": [
+            {
+              "kind": "project",
+              "path": ".phax/doctrine/spec.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            {
+              "kind": "file",
+              "path": "docs/doctrine/session.md",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ],
           "outcome": "committed",
-          "provider": "codex-cli",
           "retry": "none",
-          "shape": "skeleton",
-          "sourceSha": "def5678",
           "usage": {
             "available": true,
             "usage": {
+              "provider": "claude-code",
+              "inputTokens": 500,
               "cacheCreationInputTokens": 1,
               "cacheReadInputTokens": 1,
-              "inputTokens": 500,
               "outputTokens": 50,
-              "provider": "claude-code",
               "totalCostUsd": 1
             }
           }
@@ -186,7 +224,7 @@
     {
       "name": "accepts a document setting every field, variant 2",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
+        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.52.0.json",
         "kind": "authoring",
         "authoringId": "authoring-0001",
         "artifact": "docs/specs/example.md",
@@ -211,6 +249,18 @@
           },
           "relationship": "exact"
         },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-spec-doctrine",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "kind": "file",
+            "path": "docs/doctrine/session.md",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
         "outcome": "committed",
         "retry": "none",
         "usage": {
@@ -227,10 +277,15 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
+          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.52.0.json",
+          "kind": "authoring",
+          "authoringId": "authoring-0001",
           "artifact": "docs/specs/example.md",
           "artifactKind": "spec",
-          "authoringId": "authoring-0001",
+          "shape": "skeleton",
+          "sourceSha": "def5678",
+          "provider": "codex-cli",
+          "model": "example-model",
           "effort": "medium",
           "routing": {
             "requested": {
@@ -247,21 +302,28 @@
             },
             "relationship": "exact"
           },
-          "kind": "authoring",
-          "model": "example-model",
+          "doctrine": [
+            {
+              "kind": "default",
+              "name": "phax-spec-doctrine",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "kind": "file",
+              "path": "docs/doctrine/session.md",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ],
           "outcome": "committed",
-          "provider": "codex-cli",
           "retry": "none",
-          "shape": "skeleton",
-          "sourceSha": "def5678",
           "usage": {
             "available": true,
             "usage": {
-              "cachedInputTokens": 100,
-              "costUsd": 1,
+              "provider": "mistral-vibe",
               "inputTokens": 500,
+              "cachedInputTokens": 100,
               "outputTokens": 50,
-              "provider": "mistral-vibe"
+              "costUsd": 1
             }
           }
         }
@@ -270,7 +332,7 @@
     {
       "name": "accepts a document with only its required fields",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
+        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.52.0.json",
         "kind": "authoring",
         "authoringId": "authoring-0001",
         "artifact": "docs/specs/example.md",
@@ -300,6 +362,7 @@
           },
           "relationship": "upgrade"
         },
+        "doctrine": [],
         "outcome": "committed",
         "retry": "none",
         "usage": {
@@ -317,10 +380,14 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
+          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.52.0.json",
+          "kind": "authoring",
+          "authoringId": "authoring-0001",
           "artifact": "docs/specs/example.md",
           "artifactKind": "spec",
-          "authoringId": "authoring-0001",
+          "shape": "skeleton",
+          "provider": "codex-cli",
+          "model": "example-model",
           "effort": "medium",
           "routing": {
             "requested": {
@@ -343,20 +410,17 @@
             },
             "relationship": "upgrade"
           },
-          "kind": "authoring",
-          "model": "example-model",
+          "doctrine": [],
           "outcome": "committed",
-          "provider": "codex-cli",
           "retry": "none",
-          "shape": "skeleton",
           "usage": {
             "available": true,
             "usage": {
+              "provider": "claude-code",
+              "inputTokens": 500,
               "cacheCreationInputTokens": 1,
               "cacheReadInputTokens": 1,
-              "inputTokens": 500,
               "outputTokens": 50,
-              "provider": "claude-code",
               "totalCostUsd": 1
             }
           }

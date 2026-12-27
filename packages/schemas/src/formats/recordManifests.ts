@@ -8,6 +8,7 @@
 import {
   AuthoringRecordManifestFileSchema,
   decodeAuthoringRecordManifestFile,
+  withUnrecordedAuthoringDoctrine,
   withUnrecordedAuthoringRouting,
   type AuthoringRecordManifest,
   type AuthoringRecordManifestFile,
@@ -34,6 +35,7 @@ import {
 import {
   RevisionRecordManifestFileSchema,
   decodeRevisionRecordManifestFile,
+  withUnrecordedRevisionDoctrine,
   withUnrecordedRevisionRouting,
   type RevisionRecordManifest,
   type RevisionRecordManifestFile,
@@ -43,6 +45,11 @@ import {
   decodeReviewRecordManifestV0_29_0,
   type ReviewRecordManifestV0_29_0,
 } from "../../../../src/schemas/history/review-record-manifest/0.29.0.js";
+import {
+  RevisionRecordManifestV0_45_0Schema,
+  decodeRevisionRecordManifestV0_45_0,
+  type RevisionRecordManifestV0_45_0,
+} from "../../../../src/schemas/history/revision-record-manifest/0.45.0.js";
 import {
   RevisionRecordManifestV0_38_0Schema,
   decodeRevisionRecordManifestV0_38_0,
@@ -78,6 +85,11 @@ import {
   decodeAuthoringRecordManifestV0_30_0,
   type AuthoringRecordManifestV0_30_0,
 } from "../../../../src/schemas/history/authoring-record-manifest/0.30.0.js";
+import {
+  AuthoringRecordManifestV0_45_0Schema,
+  decodeAuthoringRecordManifestV0_45_0,
+  type AuthoringRecordManifestV0_45_0,
+} from "../../../../src/schemas/history/authoring-record-manifest/0.45.0.js";
 import {
   AuthoringRecordManifestPreSchemaSchema,
   decodeAuthoringRecordManifestPreSchema,
@@ -290,6 +302,7 @@ export type AuthoringRecordManifestShapes = {
   "0.17.0": AuthoringRecordManifestV0_17_0;
   "0.23.0": AuthoringRecordManifestV0_23_0;
   "0.30.0": AuthoringRecordManifestV0_30_0;
+  "0.45.0": AuthoringRecordManifestV0_45_0;
 } & {
   [K in CurrentShapeName<"authoring-record-manifest">]: AuthoringRecordManifestFile;
 };
@@ -326,6 +339,13 @@ export const authoringRecordManifestFormat = defineFormat<AuthoringRecordManifes
         decode: decodeAuthoringRecordManifestV0_30_0,
       },
     ],
+    [
+      "0.45.0",
+      {
+        schema: AuthoringRecordManifestV0_45_0Schema,
+        decode: decodeAuthoringRecordManifestV0_45_0,
+      },
+    ],
   ],
   current: {
     name: CURRENT_SHAPES["authoring-record-manifest"],
@@ -352,9 +372,11 @@ export type LatestAuthoringRecordManifest = AuthoringRecordManifest;
  * Upgrades a parsed authoring manifest in memory. Keeps every recorded fact;
  * never invents one: a shape older than `retry` gets `retry: "none"`, because
  * no phax that wrote it ever resumed a headless session. No shape older than
- * the current one recorded the session's routing: every one gets
- * `routing: null` (not recorded) after `effort`, as phax's reader gives it,
- * never a guessed route. A Vibe usage a shape older than 0.30.0 recorded
+ * 0.45.0 recorded the session's routing: every one gets `routing: null` (not
+ * recorded) after `effort`, as phax's reader gives it, never a guessed route.
+ * No shape older than the current one recorded the doctrine the session
+ * followed: every one gets `doctrine: null` (not recorded) after `routing`,
+ * never a guessed source. A Vibe usage a shape older than 0.30.0 recorded
  * counted a whole session from the session's `meta.json`: it becomes
  * `{ available: false }`.
  */
@@ -364,11 +386,16 @@ export function toLatestAuthoringRecordManifest(
     | AuthoringRecordManifestV0_17_0
     | AuthoringRecordManifestV0_23_0
     | AuthoringRecordManifestV0_30_0
+    | AuthoringRecordManifestV0_45_0
     | AuthoringRecordManifestFile,
 ): LatestAuthoringRecordManifest {
-  if ("routing" in value) {
+  if ("doctrine" in value) {
     const { $schema: _schema, ...recorded } = value;
     return recorded;
+  }
+  if ("routing" in value) {
+    const { $schema: _schema, ...recorded } = value;
+    return withUnrecordedAuthoringDoctrine(recorded);
   }
   if ("retry" in value) {
     const { $schema: _schema, usage, ...recorded } = value;
@@ -524,10 +551,12 @@ export function toLatestReviewRecordManifest(
 // ── revision record manifest
 
 // Born with `$schema`: a manifest without `$schema` is unreadable. The 0.38.0
-// shape the format was born with is frozen: it recorded no routing.
+// shape the format was born with is frozen: it recorded no routing. The 0.45.0
+// shape is frozen too: it recorded no doctrine.
 
 export type RevisionRecordManifestShapes = {
   "0.38.0": RevisionRecordManifestV0_38_0;
+  "0.45.0": RevisionRecordManifestV0_45_0;
 } & {
   [K in CurrentShapeName<"revision-record-manifest">]: RevisionRecordManifestFile;
 };
@@ -543,6 +572,10 @@ export const revisionRecordManifestFormat = defineFormat<RevisionRecordManifestS
     [
       "0.38.0",
       { schema: RevisionRecordManifestV0_38_0Schema, decode: decodeRevisionRecordManifestV0_38_0 },
+    ],
+    [
+      "0.45.0",
+      { schema: RevisionRecordManifestV0_45_0Schema, decode: decodeRevisionRecordManifestV0_45_0 },
     ],
   ],
   current: {
@@ -566,14 +599,19 @@ export type LatestRevisionRecordManifest = RevisionRecordManifest;
  * Upgrades a parsed revision manifest in memory: drops `$schema`, keeps every
  * other fact. A 0.38.0 manifest recorded no routing: it gets `routing: null`
  * (not recorded) after `effort`, as phax's reader gives it, never a guessed
- * route.
+ * route. A 0.38.0 or 0.45.0 manifest recorded no doctrine: it gets
+ * `doctrine: null` (not recorded) after `routing`, never a guessed source.
  */
 export function toLatestRevisionRecordManifest(
-  value: RevisionRecordManifestV0_38_0 | RevisionRecordManifestFile,
+  value: RevisionRecordManifestV0_38_0 | RevisionRecordManifestV0_45_0 | RevisionRecordManifestFile,
 ): LatestRevisionRecordManifest {
-  if ("routing" in value) {
+  if ("doctrine" in value) {
     const { $schema: _schema, ...recorded } = value;
     return recorded;
+  }
+  if ("routing" in value) {
+    const { $schema: _schema, ...recorded } = value;
+    return withUnrecordedRevisionDoctrine(recorded);
   }
   const { $schema: _schema, ...recorded } = value;
   return withUnrecordedRevisionRouting(recorded);

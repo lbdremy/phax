@@ -87,8 +87,10 @@ import type { FormatId } from "../../src/schemas/schemaUrl.js";
 import { decodeAuthoringRecordManifestV0_17_0 } from "../../src/schemas/history/authoring-record-manifest/0.17.0.js";
 import { decodeAuthoringRecordManifestV0_23_0 } from "../../src/schemas/history/authoring-record-manifest/0.23.0.js";
 import { decodeAuthoringRecordManifestV0_30_0 } from "../../src/schemas/history/authoring-record-manifest/0.30.0.js";
+import { decodeAuthoringRecordManifestV0_45_0 } from "../../src/schemas/history/authoring-record-manifest/0.45.0.js";
 import { decodeReviewRecordManifestV0_29_0 } from "../../src/schemas/history/review-record-manifest/0.29.0.js";
 import { decodeRevisionRecordManifestV0_38_0 } from "../../src/schemas/history/revision-record-manifest/0.38.0.js";
+import { decodeRevisionRecordManifestV0_45_0 } from "../../src/schemas/history/revision-record-manifest/0.45.0.js";
 import { decodeAuthoringRecordManifestPreSchema } from "../../src/schemas/history/authoring-record-manifest/pre-schema.js";
 import { decodeBriefRecordV0_20_0 } from "../../src/schemas/history/brief-record/0.20.0.js";
 import { decodeCodeReviewV0_29_0 } from "../../src/schemas/history/code-review/0.29.0.js";
@@ -583,6 +585,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("authoring-record-manifest/0.17.0", decodeAuthoringRecordManifestV0_17_0, "first"),
   frozen("authoring-record-manifest/0.23.0", decodeAuthoringRecordManifestV0_23_0, "first"),
   frozen("authoring-record-manifest/0.30.0", decodeAuthoringRecordManifestV0_30_0, "first"),
+  frozen("authoring-record-manifest/0.45.0", decodeAuthoringRecordManifestV0_45_0, "first"),
   frozen("authoring-record-manifest/pre-schema", decodeAuthoringRecordManifestPreSchema, "first"),
   frozen("brief-record/0.20.0", decodeBriefRecordV0_20_0, "package"),
   frozen("code-review/0.29.0", decodeCodeReviewV0_29_0, "first"),
@@ -662,6 +665,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("review-record-manifest/0.29.0", decodeReviewRecordManifestV0_29_0, "first"),
   frozen("review-stop/0.26.0", decodeReviewStopV0_26_0, "first"),
   frozen("revision-record-manifest/0.38.0", decodeRevisionRecordManifestV0_38_0, "first"),
+  frozen("revision-record-manifest/0.45.0", decodeRevisionRecordManifestV0_45_0, "first"),
   frozen("run-list/0.26.0", decodeRunListV0_26_0, "package"),
   frozen("run-list/0.30.0", decodeRunListV0_30_0, "package"),
   frozen("run-status/0.17.0", decodeRunStatusV0_17_0, "first"),

@@ -43,6 +43,7 @@ import {
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
+import { defaultDoctrine } from "../helpers/doctrineRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
@@ -1847,6 +1848,7 @@ describe("records explain and list (real git)", () => {
             model: "claude-opus-5-5",
             effort: "high",
             routing: directRouting(),
+            doctrine: defaultDoctrine(),
             outcome: "committed",
             retry: "none",
             records: IN_REPO_CONFIG,
@@ -2376,6 +2378,7 @@ describe("records explain and list (real git)", () => {
             requestedModel: "claude-opus-5-5",
             effort: "high",
             routing: directRouting(),
+            doctrine: defaultDoctrine(),
             end,
             retried: false,
             turnSessionIds: [],

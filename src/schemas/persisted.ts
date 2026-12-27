@@ -142,6 +142,7 @@ import {
 import {
   decodeAuthoringRecordManifestFile,
   decodeRecordManifestFile,
+  withUnrecordedAuthoringDoctrine,
   withUnrecordedAuthoringRouting,
   type RecordManifest,
   type RecordManifestFile,
@@ -206,12 +207,14 @@ import { decodeDecisionRecordManifestFile, liftFrozenDecisionManifest } from "./
 import { decodeReviewRecordManifestFile } from "./reviewRecord.js";
 import { decodeReviewRecordManifestV0_29_0 } from "./history/review-record-manifest/0.29.0.js";
 import { decodeRevisionRecordManifestV0_38_0 } from "./history/revision-record-manifest/0.38.0.js";
+import { decodeRevisionRecordManifestV0_45_0 } from "./history/revision-record-manifest/0.45.0.js";
 import {
   decodeFindingFateRecordManifestFile,
   type FindingFateRecordManifest,
 } from "./findingFateRecord.js";
 import {
   decodeRevisionRecordManifestFile,
+  withUnrecordedRevisionDoctrine,
   withUnrecordedRevisionRouting,
 } from "./revisionRecord.js";
 import { decodeFirstReadingFile, type FirstReadingFile } from "./firstReading.js";
@@ -231,6 +234,7 @@ import {
 import { decodeAuthoringRecordManifestV0_17_0 } from "./history/authoring-record-manifest/0.17.0.js";
 import { decodeAuthoringRecordManifestV0_23_0 } from "./history/authoring-record-manifest/0.23.0.js";
 import { decodeAuthoringRecordManifestV0_30_0 } from "./history/authoring-record-manifest/0.30.0.js";
+import { decodeAuthoringRecordManifestV0_45_0 } from "./history/authoring-record-manifest/0.45.0.js";
 import { decodeAuthoringRecordManifestPreSchema } from "./history/authoring-record-manifest/pre-schema.js";
 import { decodeComplianceReviewV0_17_0 } from "./history/compliance-review/0.17.0.js";
 import { decodeComplianceReviewV0_32_0 } from "./history/compliance-review/0.32.0.js";
@@ -2998,18 +3002,31 @@ function fromRecordManifestFile({ $schema: _schema, ...manifest }: RecordManifes
 }
 
 // An authoring manifest stamped below the format's current stamp is read by
-// the frozen 0.30.0 decoder when stamped 0.30.0 or later, by the frozen 0.23.0
-// decoder when stamped 0.23.0 or later, else by the frozen 0.17.0 decoder. One
-// written before `retry` (pre-schema, or read by the 0.17.0 decoder) is
-// upgraded with `retry: "none"`: no phax before it ever resumed a headless
-// session. No older shape recorded the session's routing: every lift inserts
-// `routing: null` (not recorded) after `effort`, never a guessed route. Every
-// lift turns a frozen Vibe usage into unavailable. An absent `sourceSha` stays
-// absent.
+// the frozen 0.45.0 decoder when stamped 0.45.0 or later, by the frozen 0.30.0
+// decoder when stamped 0.30.0 or later, by the frozen 0.23.0 decoder when
+// stamped 0.23.0 or later, else by the frozen 0.17.0 decoder. One written
+// before `retry` (pre-schema, or read by the 0.17.0 decoder) is upgraded with
+// `retry: "none"`: no phax before it ever resumed a headless session. No shape
+// below 0.45.0 recorded the session's routing: every lift of one inserts
+// `routing: null` (not recorded) after `effort`, never a guessed route. No
+// frozen shape recorded the doctrine the session followed: every lift inserts
+// `doctrine: null` (not recorded) after `routing`, never a guessed source.
+// Every lift turns a frozen Vibe usage into unavailable. An absent `sourceSha`
+// stays absent.
 const readAuthoringRecordManifest: Reader<RecordManifest> = (file, input) => {
   if (isDocumentObject(input) && isStampedBelowCurrent("authoring-record-manifest", input)) {
     // `isStampedBelowCurrent` has parsed the stamp, so the release is there.
     const release = parseSchemaUrl(input["$schema"])?.release ?? "0.0.0";
+    if (compareReleases(release, "0.45.0") >= 0) {
+      const older = decodeAuthoringRecordManifestV0_45_0(input);
+      if (Result.isFailure(older)) {
+        return Result.fail(
+          readError(file, "authoring-record-manifest", formatFirstViolation(older.failure)),
+        );
+      }
+      const { $schema: _schema, ...manifest } = older.success;
+      return Result.succeed(withUnrecordedAuthoringDoctrine(manifest));
+    }
     if (compareReleases(release, "0.30.0") >= 0) {
       const older = decodeAuthoringRecordManifestV0_30_0(input);
       if (Result.isFailure(older)) {
@@ -3300,12 +3317,24 @@ const readReviewRecordManifest: Reader<RecordManifest> = (file, input) => {
 };
 
 // Born with `$schema`: a revision manifest without one is unreadable. One
-// stamped below the format's current stamp is read by the frozen 0.38.0
-// decoder, the shape the format was born with, which recorded no routing: its
-// lift inserts `routing: null` (not recorded) after `effort`, never a guessed
-// route.
+// stamped below the format's current stamp is read by the frozen 0.45.0
+// decoder when stamped 0.45.0 or later, else by the frozen 0.38.0 decoder, the
+// shape the format was born with, which recorded no routing: its lift inserts
+// `routing: null` (not recorded) after `effort`, never a guessed route. Neither
+// frozen shape recorded the doctrine the session followed: every lift inserts
+// `doctrine: null` (not recorded) after `routing`, never a guessed source.
 const readRevisionRecordManifest: Reader<RecordManifest> = (file, input) => {
   if (isDocumentObject(input) && isStampedBelowCurrent("revision-record-manifest", input)) {
+    if (isStampedAtOrAbove("revision-record-manifest", input, "0.45.0")) {
+      const frozen = decodeRevisionRecordManifestV0_45_0(input);
+      if (Result.isFailure(frozen)) {
+        return Result.fail(
+          readError(file, "revision-record-manifest", formatFirstViolation(frozen.failure)),
+        );
+      }
+      const { $schema: _schema, ...manifest } = frozen.success;
+      return Result.succeed(withUnrecordedRevisionDoctrine(manifest));
+    }
     const older = decodeRevisionRecordManifestV0_38_0(input);
     if (Result.isFailure(older)) {
       return Result.fail(

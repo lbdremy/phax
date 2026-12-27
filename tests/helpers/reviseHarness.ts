@@ -70,6 +70,7 @@ import {
 } from "./decideVerdictsHarness.js";
 import { isolateGit } from "./isolateGit.js";
 import { isolatePhaxHome } from "./isolatePhaxHome.js";
+import { sentInstructions } from "./doctrineRecord.js";
 import { removeTempDir } from "./tempGit.js";
 import { initTestRepo } from "./testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
@@ -80,7 +81,7 @@ import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
 // authoring session and brief, and every state revise refuses. Every spec, plan,
 // operator and amendment is made up.
 
-export { AMENDMENT, KEPT_BRIEF, KEPT_SESSION, OPERATOR, RECORDS_ON };
+export { AMENDMENT, KEPT_BRIEF, KEPT_SESSION, OPERATOR, RECORDS_ON, SKILL_PLAN };
 
 const SKILL_SPEC = "# Author a spec (bundled)\n\n- Write requirements as EARS statements.\n";
 const SKILL_PLAN = "# Author a plan (bundled)\n\n- Split by shippable surface.\n";
@@ -394,7 +395,10 @@ function harnessIn(world: ReviseRepo, opts: HarnessOptions) {
           routing: DEFAULT_MODEL_ROUTING,
           providerConfig: DEFAULT_PROVIDER_CONFIG,
           providersPath: "/phax-home/providers.json",
-          instructions: { spec: SKILL_SPEC, plan: SKILL_PLAN },
+          instructions: {
+            spec: sentInstructions(SKILL_SPEC, "phax-spec-doctrine"),
+            plan: sentInstructions(SKILL_PLAN, "phax-planning-doctrine"),
+          },
           gateProfiles: [],
           security: SECURITY,
           repoRoot: world.repoDir,

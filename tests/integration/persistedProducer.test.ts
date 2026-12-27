@@ -89,9 +89,11 @@ import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { FORMAT_IDS, schemaUrl, type FormatId } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { defaultDoctrine } from "../helpers/doctrineRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { testHome } from "../helpers/testHome.js";
+import { sentInstructions } from "../helpers/doctrineRecord.js";
 
 const STATE_ROOT = "/state";
 const REPO_ROOT = "/work/example-repo";
@@ -595,7 +597,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
         model: "example-model",
         effort: "high",
         resolution,
-        instructions: "# example skill\n",
+        instructions: sentInstructions("# example skill\n"),
         security,
         repoRoot: REPO_ROOT,
         stateRoot: STATE_ROOT,
@@ -816,6 +818,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
       model: "example-model",
       requestedModel: "example-model",
       routing: directRouting("example-model"),
+      doctrine: defaultDoctrine(),
       effort: "medium",
       end: { outcome: "unchanged", commit: null },
       retried: false,

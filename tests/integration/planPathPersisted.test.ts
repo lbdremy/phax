@@ -34,6 +34,7 @@ import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
+import { sentInstructions } from "../helpers/doctrineRecord.js";
 
 const security: ResolvedSecurityConfig = {
   profile: "secure",
@@ -139,7 +140,7 @@ describe("ac-document-refuses: headless plan authoring that keeps answering a no
       model: "claude-opus-5-5",
       effort: "high",
       resolution,
-      instructions: "# phax-planning skill\n",
+      instructions: sentInstructions("# phax-planning skill\n"),
       security,
       repoRoot: "/repo",
       stateRoot: "/state",

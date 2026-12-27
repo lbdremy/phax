@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import type { ArtifactKind } from "../domain/artifact/status.js";
+import type { DoctrineSource } from "../domain/doctrine/sources.js";
 import { RETRY_PROMPT_FILENAME, RETRY_TRANSCRIPT_FILENAME } from "../domain/authoring/retry.js";
 import { selectRecordArtifacts } from "../domain/records/assemble.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -60,6 +61,8 @@ export interface WriteAuthoringRecordInput {
   readonly effort: string;
   /** The routing the session ran on: `routingRecordOf` its resolution. */
   readonly routing: RoutingRecord;
+  /** The doctrine sources the session followed: `doctrineSourcesOf` what it was sent. */
+  readonly doctrine: readonly DoctrineSource[];
   readonly outcome: AuthoringRecordOutcome;
   /** Whether the session was resumed to retry a refused document. */
   readonly retry: AuthoringRecordRetry;
@@ -128,6 +131,7 @@ export function writeAuthoringRecord(
       model: input.model,
       effort: input.effort,
       routing: input.routing,
+      doctrine: input.doctrine,
       outcome: input.outcome,
       retry: input.retry,
       usage,

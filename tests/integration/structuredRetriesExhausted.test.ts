@@ -54,6 +54,7 @@ import {
 import { silentOutput } from "../helpers/silentOutput.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
+import { sentInstructions } from "../helpers/doctrineRecord.js";
 
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
@@ -156,7 +157,7 @@ describe("a headless authoring session that ends with exhausted structured-outpu
       model: "claude-opus-5-5",
       effort: "high",
       resolution,
-      instructions: "# phax-spec skill\n",
+      instructions: sentInstructions("# phax-spec skill\n"),
       security,
       repoRoot,
       stateRoot: join(root, "state"),

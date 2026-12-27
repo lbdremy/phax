@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { parseArbiterDeclaration } from "../domain/artifact/arbiter.js";
 import type { SidecarDocument } from "../domain/artifact/sidecar.js";
 import type { ArtifactKind } from "../domain/artifact/status.js";
+import type { SentInstructions } from "../domain/doctrine/sources.js";
 import { type RevisionRefusal, renderRevisedArtifact } from "../domain/decide/revision.js";
 import {
   type AgentInvocationError,
@@ -114,9 +115,10 @@ export interface ReviseArtifactInput {
   /**
    * What the writer reads first, per kind, resolved by the caller from the skill bundle: the
    * `sessionInstructions` of the kind's headless contract (`phax-spec` or `phax-planning`) and
-   * its default doctrine. Sent on a new session and on a resumed authoring session alike.
+   * its default doctrine, with the doctrine sources that text holds, which the record names.
+   * Sent on a new session and on a resumed authoring session alike.
    */
-  readonly instructions: Readonly<Record<ArtifactKind, string>>;
+  readonly instructions: Readonly<Record<ArtifactKind, SentInstructions>>;
   /** The gate profiles phax.json defines, read by the caller; only a plan's prompt lists them. */
   readonly gateProfiles: readonly DefinedGateProfile[];
   readonly security: ResolvedSecurityConfig;
@@ -393,7 +395,7 @@ export function reviseArtifact(
       kind,
       artifactPath: path,
       session: session.kind,
-      instructions: input.instructions[kind],
+      instructions: input.instructions[kind].text,
       brief,
       document: authored.document,
       amendment: input.amendment.text,
@@ -466,6 +468,7 @@ export function reviseArtifact(
       requestedModel: selection.model,
       effort,
       routing: routingRecordOf(outcome.resolution),
+      doctrine: input.instructions[kind].doctrine,
       end,
       retried: observed.retried,
       turnSessionIds: observed.sessionIds,

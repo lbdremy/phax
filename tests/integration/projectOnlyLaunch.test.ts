@@ -48,6 +48,7 @@ import {
 import { silentOutput } from "../helpers/silentOutput.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 import { FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
+import { sentInstructions } from "../helpers/doctrineRecord.js";
 
 // The harness runs' phase model: no active Codex spoke anchors Opus 4.8, so the
 // harness (Codex enabled and first) keeps it on Claude Code.
@@ -159,7 +160,7 @@ async function driveAuthoring(): Promise<void> {
     model: "claude-opus-5-5",
     effort: "high",
     resolution: resolutionOn("claude-opus-5-5"),
-    instructions: "# phax-spec skill\n",
+    instructions: sentInstructions("# phax-spec skill\n"),
     security: authoringSecurity,
     repoRoot,
     stateRoot: join(fake.root, "state"),

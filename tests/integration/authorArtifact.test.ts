@@ -43,6 +43,7 @@ import {
   decodeSpecDocumentFile,
 } from "../../src/schemas/specDocument.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
+import { sentInstructions } from "../helpers/doctrineRecord.js";
 
 const NOW = "2026-09-23T08:35:12.000Z";
 const STATE_ROOT = "/state";
@@ -211,7 +212,7 @@ function input(overrides: Partial<AuthorArtifactInput> = {}): AuthorArtifactInpu
     model: "claude-opus-5-5",
     effort: "high",
     resolution: fakeResolution,
-    instructions: "# phax-spec skill\n\nWrite specs.\n",
+    instructions: sentInstructions("# phax-spec skill\n\nWrite specs.\n"),
     security: fakeSecurity,
     repoRoot: REPO_ROOT,
     stateRoot: STATE_ROOT,

@@ -24,6 +24,7 @@ import { serializeSidecar, sidecarPathFor } from "../domain/artifact/sidecar.js"
 import type { ArtifactKind } from "../domain/artifact/status.js";
 import { formatStamp } from "../domain/artifact/name.js";
 import { AUTHORING_PROMPT_FILENAME, buildAuthoringPrompt } from "../domain/authoring/prompt.js";
+import type { SentInstructions } from "../domain/doctrine/sources.js";
 import type { DefinedGateProfile } from "../domain/gate/gateProfile.js";
 import {
   RETRY_PROMPT_FILENAME,
@@ -90,9 +91,9 @@ export interface AuthorArtifactInput {
   /**
    * What the session reads first, resolved by the caller from the skill bundle: the
    * `sessionInstructions` of the kind's headless contract (`phax-spec` or `phax-planning`) and
-   * its default doctrine.
+   * its default doctrine, with the doctrine sources that text holds, which the record names.
    */
-  readonly instructions: string;
+  readonly instructions: SentInstructions;
   readonly security: ResolvedSecurityConfig;
   readonly repoRoot: string;
   readonly stateRoot: string;
@@ -497,7 +498,7 @@ export function authorArtifact(
           };
     const prompt = buildAuthoringPrompt({
       kind: input.kind,
-      instructions: input.instructions,
+      instructions: input.instructions.text,
       jsonSchema: answerJsonSchema(`${input.kind}-document`),
       brief: input.brief.text,
       sourceSpec,
@@ -589,6 +590,7 @@ function recordSession(
     model: session.binding.model,
     effort: session.binding.effort,
     routing: routingRecordOf(input.resolution),
+    doctrine: input.instructions.doctrine,
     outcome: session.sourceSha === undefined ? "failed" : "committed",
     retry,
     records: input.records,

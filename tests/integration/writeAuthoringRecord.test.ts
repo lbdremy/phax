@@ -16,6 +16,7 @@ import {
 import { decodeAuthoringRecordManifestFile } from "../../src/schemas/authoringRecord.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import { defaultDoctrine } from "../helpers/doctrineRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
@@ -117,6 +118,7 @@ describe("writeAuthoringRecord (real git)", () => {
       model: "claude-opus-5-5",
       effort: "high",
       routing: directRouting(),
+      doctrine: defaultDoctrine(),
       outcome: "committed",
       retry: "none",
       records: inRepoConfig(true),
@@ -177,6 +179,7 @@ describe("writeAuthoringRecord (real git)", () => {
       model: "claude-opus-5-5",
       effort: "high",
       routing: directRouting(),
+      doctrine: defaultDoctrine(),
       outcome: "committed",
       retry: "none",
       usage: {

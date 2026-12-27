@@ -18,6 +18,7 @@ import {
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { decodeRevisionRecordManifestFile } from "../../src/schemas/revisionRecord.js";
+import { defaultDoctrine } from "../helpers/doctrineRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
@@ -105,6 +106,7 @@ describe("writeRevisionRecord (real git)", () => {
       requestedModel: "claude-sonnet-5-5",
       effort: "medium",
       routing: directRouting("claude-sonnet-5-5", "medium"),
+      doctrine: defaultDoctrine(),
       end: { outcome: "committed", commit: "def5678" },
       retried: false,
       turnSessionIds: [FIRST_SESSION],
@@ -168,6 +170,7 @@ describe("writeRevisionRecord (real git)", () => {
       commit: "def5678",
       shape: "full",
       routing: directRouting("claude-sonnet-5-5", "medium"),
+      doctrine: defaultDoctrine(),
       usage: {
         available: true,
         usage: { provider: "claude-code", inputTokens: 1200, outputTokens: 450 },

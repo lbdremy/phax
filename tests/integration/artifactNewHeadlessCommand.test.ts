@@ -8,8 +8,9 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClaudeSessionId } from "../../src/domain/branded.js";
 import {
@@ -37,6 +38,15 @@ vi.mock("node:os", async (importOriginal) =>
 // pipe.
 
 const BRIEF = "Prune archived runs.\nFree their slugs.\n";
+
+/** A bundled skill's SKILL.md, as the command reads it. */
+function bundledSkill(name: string): string {
+  return readFileSync(
+    resolve(import.meta.dirname, "../../.claude/skills", name, "SKILL.md"),
+    "utf8",
+  );
+}
+const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 const SESSION_ID = "sess-authoring" as ClaudeSessionId;
 
 /** `phax artifact new <kind> …argv`, the brief file as the repo holds it. */
@@ -288,6 +298,13 @@ describe("artifact new spec --headless (command)", () => {
       sourceSha: artifactCommit,
       shape: "skeleton",
     });
+    // The record names the doctrine the session followed: the default spec doctrine skill, with
+    // the sha256 of its SKILL.md, which the prompt the session was sent holds verbatim.
+    const doctrine = bundledSkill("phax-spec-doctrine");
+    expect(manifest.doctrine).toEqual([
+      { kind: "default", name: "phax-spec-doctrine", sha256: sha256(doctrine) },
+    ]);
+    expect(git("show", `phax/records/v1:${key}/prompt.md`)).toContain(doctrine);
     // The artifact commit's Authoring-Id trailer names the record's key.
     const body = git("log", "-1", "--format=%B", "HEAD");
     expect(body).toContain(`Authoring-Id: ${key.slice("authoring/".length)}`);
@@ -419,6 +436,20 @@ describe("artifact new plan --headless (command)", () => {
     const promptPath = git("ls-tree", "-r", "--name-only", "phax/records/v1")
       .split("\n")
       .find((p) => p.endsWith("/prompt.md"));
+    // A failed session records the doctrine it followed too: the default planning doctrine.
+    const recordPath = git("ls-tree", "-r", "--name-only", "phax/records/v1")
+      .split("\n")
+      .find((p) => p.endsWith("/record.json"));
+    expect(JSON.parse(git("show", `phax/records/v1:${recordPath}`))).toMatchObject({
+      outcome: "failed",
+      doctrine: [
+        {
+          kind: "default",
+          name: "phax-planning-doctrine",
+          sha256: sha256(bundledSkill("phax-planning-doctrine")),
+        },
+      ],
+    });
     expect(git("show", `phax/records/v1:${promptPath}`)).toContain(
       "## Gate profiles defined in phax.json\n\nDeclare exactly one of them as `run.gateProfile`; phax renders it as the plan's `## Gate profile` section.\n\nstandard\n  every-phase  pnpm typecheck\nlight\n  every-phase  pnpm lint\n",
     );
