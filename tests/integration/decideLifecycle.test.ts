@@ -37,6 +37,7 @@ import type {
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
+import { decideInstructions } from "../helpers/decideVerdictsHarness.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
@@ -346,7 +347,7 @@ function decide(answers: readonly string[], overrides: Partial<DecideArtifactInp
         doctrinePath: null,
         model: undefined,
         effort: undefined,
-        bundledSkills: { spec: SKILL_SPEC, plan: SKILL_PLAN },
+        instructions: decideInstructions(SKILL_SPEC, SKILL_PLAN),
         security: SECURITY,
         repoRoot: repoDir,
         stateRoot,

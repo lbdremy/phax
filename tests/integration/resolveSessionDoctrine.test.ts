@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveSessionDoctrine } from "../../src/app/resolveSessionDoctrine.js";
-import { DoctrineRefusedError } from "../../src/domain/errors.js";
+import { DecideRefusedError, DoctrineRefusedError } from "../../src/domain/errors.js";
 import { makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
@@ -226,5 +226,124 @@ describe("the --doctrine session file", () => {
     put(PLACE, "   ");
     put("notes/this-feature.md", "Giraffe note.\n");
     expect((await refused("notes/this-feature.md")).path).toBe(PLACE);
+  });
+});
+
+// Decide: the same places, plus the ids a verdict may cite and the decide rules on the session
+// file. Moved from tests/integration/resolveDoctrine.test.ts when resolveDoctrine gave way to
+// resolveSessionDoctrine; a decide skill copy under .claude/skills/ is no longer read.
+describe("a decide session", () => {
+  const DECIDE_DEFAULT = {
+    name: "phax-decide-spec-doctrine",
+    text: "# Default decide doctrine\n\n- `S1` **Adopt the default.**\n",
+  };
+  const DECIDE_PROJECT =
+    "# Project decide doctrine\n\n- `S1` **Adopt it.**\n- `C4` **Condition.**\n";
+
+  function decide(sessionFile: string | null, kind: "decide-spec" | "decide-plan" = "decide-spec") {
+    return Effect.runPromise(
+      Effect.result(
+        resolveSessionDoctrine({
+          kind,
+          defaultDoctrine: DECIDE_DEFAULT,
+          sessionFile,
+          at: { kind: "working-tree" },
+        }),
+      ).pipe(Effect.provide(makeRootedNodeFileSystemLayer(repo))),
+    );
+  }
+
+  it("follows the default decide doctrine, ignoring a skill copy under .claude/skills/", async () => {
+    put(".claude/skills/phax-decide-spec/SKILL.md", "- `Z9` A stale copy.\n");
+    const result = await decide(null);
+    if (Result.isFailure(result)) throw result.failure;
+    expect(result.success).toEqual({
+      doctrine: { kind: "default", ...DECIDE_DEFAULT },
+      sessionFile: null,
+      principleIds: new Set(["S1"]),
+    });
+  });
+
+  it("follows the project doctrine, then the session file, and answers both's ids", async () => {
+    put(".phax/doctrine/decide-spec.md", DECIDE_PROJECT);
+    put("docs/doctrine/spec.md", "- `X1` **Project rule.**\n");
+    const result = await decide("docs/doctrine/spec.md");
+    if (Result.isFailure(result)) throw result.failure;
+    expect(result.success.doctrine).toEqual({
+      kind: "project",
+      path: ".phax/doctrine/decide-spec.md",
+      text: DECIDE_PROJECT,
+    });
+    expect(result.success.sessionFile?.path).toBe("docs/doctrine/spec.md");
+    expect([...result.success.principleIds]).toEqual(["S1", "C4", "X1"]);
+  });
+
+  it("reads the plan's project doctrine at .phax/doctrine/decide-plan.md, not the spec's", async () => {
+    put(".phax/doctrine/decide-spec.md", DECIDE_PROJECT);
+    const result = await decide(null, "decide-plan");
+    if (Result.isFailure(result)) throw result.failure;
+    expect(result.success.doctrine.kind).toBe("default");
+  });
+
+  it("answers no id for a project doctrine that defines none", async () => {
+    put(".phax/doctrine/decide-spec.md", "Adopt the recommendation.\n");
+    const result = await decide(null);
+    if (Result.isFailure(result)) throw result.failure;
+    expect([...result.success.principleIds]).toEqual([]);
+  });
+
+  it("refuses a folder at the project place as not a regular file", async () => {
+    mkdirSync(join(repo, ".phax/doctrine/decide-spec.md"), { recursive: true });
+    const result = await decide(null);
+    if (Result.isSuccess(result)) throw new Error("expected a refusal");
+    expect(result.failure).toBeInstanceOf(DoctrineRefusedError);
+    expect(result.failure).toMatchObject({ reason: "not-regular" });
+  });
+
+  it("refuses a session file it cannot read", async () => {
+    const result = await decide("docs/doctrine/missing.md");
+    if (Result.isSuccess(result)) throw new Error("expected a refusal");
+    expect(result.failure).toMatchObject({ _tag: "DoctrineRefusedError", reason: "unreadable" });
+    expect(result.failure.message).toContain("docs/doctrine/missing.md");
+  });
+
+  // The decide rules on the session file, by kind of session and file: decide refuses a file with
+  // no id or one that redefines an id of the doctrine in force; spec and plan accept both.
+  it.each([
+    { kind: "decide-spec", file: "- `S1` **Mine.**\n", refusal: "redefines `S1`" },
+    { kind: "decide-spec", file: "Only prose, `X1` inline.\n", refusal: "defines no principle id" },
+    { kind: "decide-plan", file: "Only prose, `X1` inline.\n", refusal: "defines no principle id" },
+    { kind: "spec", file: "Only prose, `X1` inline.\n", refusal: null },
+    { kind: "plan", file: "Only prose, `X1` inline.\n", refusal: null },
+    { kind: "plan", file: "- `S1` **Mine.**\n", refusal: null },
+  ] as const)("$kind with the session file $file → $refusal", async ({ kind, file, refusal }) => {
+    put("docs/doctrine/file.md", file);
+    const result = await Effect.runPromise(
+      Effect.result(
+        kind === "decide-spec" || kind === "decide-plan"
+          ? resolveSessionDoctrine({
+              kind,
+              defaultDoctrine: DECIDE_DEFAULT,
+              sessionFile: "docs/doctrine/file.md",
+              at: { kind: "working-tree" },
+            })
+          : resolveSessionDoctrine({
+              kind,
+              defaultDoctrine: DECIDE_DEFAULT,
+              sessionFile: "docs/doctrine/file.md",
+              at: { kind: "working-tree" },
+            }),
+      ).pipe(Effect.provide(makeRootedNodeFileSystemLayer(repo))),
+    );
+    if (refusal === null) {
+      if (Result.isFailure(result)) throw result.failure;
+      expect(result.success.sessionFile).toEqual({ path: "docs/doctrine/file.md", text: file });
+      return;
+    }
+    if (Result.isSuccess(result)) throw new Error("expected a refusal");
+    expect(result.failure).toBeInstanceOf(DecideRefusedError);
+    expect(result.failure).toMatchObject({ reason: "doctrine" });
+    expect(result.failure.message).toContain("`docs/doctrine/file.md`");
+    expect(result.failure.message).toContain(refusal);
   });
 });

@@ -4,9 +4,14 @@ import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { headlessContract } from "../../domain/doctrine/contract.js";
 import type {
   BundledInstructions,
+  DecideInstructions,
   ReviewInstructions,
 } from "../../domain/doctrine/instructions.js";
-import { type DoctrineKind, DOCTRINE_SKILLS } from "../../domain/doctrine/kinds.js";
+import {
+  type DecideKind,
+  type DoctrineKind,
+  DOCTRINE_SKILLS,
+} from "../../domain/doctrine/kinds.js";
 import { FileSystem, type FsError } from "../../ports/fs.js";
 import type { OutputPort } from "../../ports/output.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
@@ -68,8 +73,28 @@ export function readReviewInstructions(): Effect.Effect<
   FsError,
   FileSystem
 > {
+  return readBothContracts("review");
+}
+
+/**
+ * What a decide session of `kind` reads from the bundle: the decide contract
+ * whole (less its frontmatter) for an interactive session on a hand-authored
+ * artifact and without its Markdown layout for every other, and the default
+ * decide doctrine skill, by name, with its text verbatim. The use case
+ * resolves the doctrine in force from them. Fails as `readReviewInstructions`.
+ */
+export function readDecideInstructions(
+  kind: DecideKind,
+): Effect.Effect<Result.Result<DecideInstructions, string>, FsError, FileSystem> {
+  return readBothContracts(kind);
+}
+
+/** A kind's contract, whole and headless, and its default doctrine skill. */
+function readBothContracts(
+  kind: DoctrineKind,
+): Effect.Effect<Result.Result<ReviewInstructions, string>, FsError, FileSystem> {
   return Effect.gen(function* () {
-    const { contractSkill, defaultDoctrine } = yield* readBundledInstructions("review");
+    const { contractSkill, defaultDoctrine } = yield* readBundledInstructions(kind);
     return Result.match(headlessContract(contractSkill.text), {
       onFailure: (reason) => Result.fail(malformed(contractSkill.path, reason)),
       onSuccess: (headless) =>

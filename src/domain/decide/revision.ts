@@ -320,7 +320,7 @@ export interface RevisionDocuments {
 }
 
 export interface RevisionCheckInput extends RevisionDocuments {
-  /** The ids the loaded doctrine defines (`Doctrine.principleIds`). */
+  /** The ids the loaded doctrine defines: those of the doctrine text the session was sent. */
   readonly principleIds: ReadonlySet<string>;
 }
 

@@ -1,6 +1,6 @@
 import { Effect, absurd } from "effect";
 import type { ArtifactKind } from "../domain/artifact/status.js";
-import type { Doctrine } from "../domain/decide/doctrine.js";
+import type { DoctrineSource } from "../domain/doctrine/sources.js";
 import { selectRecordArtifacts } from "../domain/records/assemble.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { type Git, type GitError } from "../ports/git.js";
@@ -93,7 +93,13 @@ interface DecisionRecordFields {
   readonly artifact: string;
   readonly artifactKind: ArtifactKind;
   readonly session: "new" | "resumed-authoring";
-  readonly doctrine: Doctrine["sources"];
+  /**
+   * The doctrine sources the session followed, `doctrineSourcesOf` what it was
+   * sent: the default decide doctrine by name (`phax-decide-<kind>-doctrine`)
+   * or the project's `.phax/doctrine/decide-<kind>.md` by path, then the
+   * `--doctrine` file, each with the sha256 of its text.
+   */
+  readonly doctrine: readonly DoctrineSource[];
   /** The question ids presented, in presentation order. */
   readonly questions: readonly string[];
   readonly arbitrated: number;

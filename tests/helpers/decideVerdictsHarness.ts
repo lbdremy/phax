@@ -27,6 +27,8 @@ import { makeFakeTerminal } from "../../src/infra/fakes/terminal.js";
 import { makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import type { Backend } from "../../src/ports/backend.js";
+import type { ArtifactKind } from "../../src/domain/artifact/status.js";
+import type { DecideInstructions } from "../../src/domain/doctrine/instructions.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import { SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
@@ -68,6 +70,33 @@ const SKILL_PLAN = [
   "- `P1` Split by shippable surface.",
   "",
 ].join("\n");
+
+/** A made-up decide contract, whole for an interactive session and headless for every other. */
+export const MADE_UP_CONTRACT = {
+  interactive:
+    "# Made-up decide contract\n\nA verdict cites loaded ids.\n\n## Made-up layout\n\nThe §9 format.",
+  headless: "# Made-up decide contract\n\nA verdict cites loaded ids.",
+} as const;
+
+/**
+ * What decide reads from the bundle, with made-up contracts and the given texts as each kind's
+ * default decide doctrine, under its real name.
+ */
+export function decideInstructions(
+  spec: string,
+  plan: string,
+): Readonly<Record<ArtifactKind, DecideInstructions>> {
+  return {
+    spec: {
+      contract: MADE_UP_CONTRACT,
+      defaultDoctrine: { name: "phax-decide-spec-doctrine", text: spec },
+    },
+    plan: {
+      contract: MADE_UP_CONTRACT,
+      defaultDoctrine: { name: "phax-decide-plan-doctrine", text: plan },
+    },
+  };
+}
 
 const SECURITY: ResolvedSecurityConfig = {
   profile: "secure",
@@ -246,7 +275,7 @@ function harnessIn(world: DecideRepo, opts: HarnessOptions) {
           routing: DEFAULT_MODEL_ROUTING,
           providerConfig: DEFAULT_PROVIDER_CONFIG,
           providersPath: "/phax-home/providers.json",
-          bundledSkills: { spec: SKILL_SPEC, plan: SKILL_PLAN },
+          instructions: decideInstructions(SKILL_SPEC, SKILL_PLAN),
           security: SECURITY,
           repoRoot: world.repoDir,
           stateRoot: world.stateRoot,

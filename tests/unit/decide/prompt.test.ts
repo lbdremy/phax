@@ -1,7 +1,15 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import type { SidecarDocument } from "../../../src/domain/artifact/sidecar.js";
-import { type Doctrine, assembleDoctrine } from "../../../src/domain/decide/doctrine.js";
+import { headlessContract } from "../../../src/domain/doctrine/contract.js";
+import {
+  type DoctrineInForce,
+  type SessionDoctrineFile,
+  sessionInstructions,
+} from "../../../src/domain/doctrine/instructions.js";
+import { decidePrincipleIds } from "../../../src/domain/doctrine/principles.js";
 import {
   FRAMING_QUESTIONS,
   buildDecidePrompt,
@@ -85,24 +93,32 @@ const DOCUMENT: SpecDocument = {
 
 const SIDECAR: SidecarDocument = { kind: "spec", document: DOCUMENT };
 
-function doctrine(): Doctrine {
-  const assembled = assembleDoctrine({
-    skill: {
-      name: "phax-decide-spec",
-      source: "bundled",
-      text: "# Spec doctrine\n\n- `S1` **Adopt the recommendation.**\n- `S2` **Argue the other side.**\n",
-    },
-    file: { path: "docs/doctrine.md", text: "- `X1` Prefer the cheaper option.\n" },
-  });
-  if (Result.isFailure(assembled)) throw new Error(assembled.failure);
-  return assembled.success;
+const DOCTRINE: DoctrineInForce = {
+  kind: "default",
+  name: "phax-decide-spec-doctrine",
+  text: "# Spec doctrine\n\n- `S1` **Adopt the recommendation.**\n- `S2` **Argue the other side.**\n",
+};
+const SESSION_FILE = { path: "docs/doctrine.md", text: "- `X1` Prefer the cheaper option.\n" };
+
+/** What a decide session is sent first, and the ids it may cite, from a made-up contract. */
+function instructed(
+  doctrine: DoctrineInForce = DOCTRINE,
+  sessionFile: SessionDoctrineFile | null = SESSION_FILE,
+  contract = "# Made-up decide contract\n\nA verdict cites loaded ids.",
+): { readonly instructions: string; readonly principleIds: ReadonlySet<string> } {
+  const ids = decidePrincipleIds({ doctrine, sessionFile });
+  if (Result.isFailure(ids)) throw new Error(ids.failure);
+  return {
+    instructions: sessionInstructions({ contract, doctrine, sessionFile }),
+    principleIds: ids.success,
+  };
 }
 
 function prompt(scope: DecideScope, kind: "spec" = "spec"): string {
   return buildDecidePrompt({
     kind,
     artifactPath: "docs/specs/2609281200-log-rotation.md",
-    doctrine: doctrine(),
+    ...instructed(),
     scope,
     authoring: { variant: "headless", document: SIDECAR },
   });
@@ -134,7 +150,7 @@ function handPrompt(scope: DecideScope): string {
   return buildDecidePrompt({
     kind: "spec",
     artifactPath: "docs/specs/2609281200-log-rotation.md",
-    doctrine: doctrine(),
+    ...instructed(),
     scope,
     authoring: { variant: "hand", markdown: HAND_SPEC },
   });
@@ -155,8 +171,11 @@ describe("FRAMING_QUESTIONS", () => {
 describe("buildDecidePrompt", () => {
   const text = prompt({ presented: ["Q-new", "Q-old"], reArbitrated: null });
 
-  it("states the role before anything else", () => {
-    expect(text.indexOf("the operator decides")).toBeLessThan(text.indexOf("F1"));
+  it("starts with the instructions, then states the role", () => {
+    expect(text.startsWith("# Contract\n\n# Made-up decide contract\n")).toBe(true);
+    const roleAt = text.indexOf("the operator decides");
+    expect(roleAt).toBeGreaterThan(text.indexOf("## Session doctrine (docs/doctrine.md)"));
+    expect(roleAt).toBeLessThan(text.indexOf("F1"));
     expect(text).toContain("never run a command that changes the repository");
   });
 
@@ -183,13 +202,69 @@ describe("buildDecidePrompt", () => {
   });
 
   it("lists the citable principle ids and asks for revised sections on a departure", () => {
-    expect(text).toContain("(S1, S2, X1)");
+    expect(text).toContain("only ids the doctrine above defines (S1, S2, X1)");
     expect(text).toContain("requirements, surface, acceptance criteria, planning note");
     expect(text).not.toContain("- phase:");
   });
 
-  it("carries the doctrine text, the sidecar JSON and the answer's JSON Schema, in that order", () => {
-    const doctrineAt = text.indexOf("## Project doctrine (docs/doctrine.md)");
+  it("names none when the doctrine in force defines no id", () => {
+    const noIds = buildDecidePrompt({
+      kind: "spec",
+      artifactPath: "docs/specs/2609281200-log-rotation.md",
+      ...instructed(
+        { kind: "project", path: ".phax/doctrine/decide-spec.md", text: "Adopt it.\n" },
+        null,
+      ),
+      scope: { presented: ["Q-new"], reArbitrated: null },
+      authoring: { variant: "headless", document: SIDECAR },
+    });
+    expect(noIds).toContain("only ids the doctrine above defines (none)");
+  });
+
+  // ac-security-floor: the floor is the contract's, whatever the doctrine in force says.
+  it("states the escalation rule and the six security losses under a project doctrine silent on security", () => {
+    const contract = headlessContract(
+      readFileSync(
+        join(import.meta.dirname, "../../../.claude/skills/phax-decide-spec/SKILL.md"),
+        "utf8",
+      ),
+    );
+    if (Result.isFailure(contract)) throw new Error(contract.failure);
+    const project: DoctrineInForce = {
+      kind: "project",
+      path: ".phax/doctrine/decide-spec.md",
+      text: "# Our decisions\n\n- `H1` Prefer the smaller change.\n",
+    };
+    expect(project.text.toLowerCase()).not.toContain("security");
+    const built = buildDecidePrompt({
+      kind: "spec",
+      artifactPath: "docs/specs/2609281200-log-rotation.md",
+      ...instructed(project, null, contract.success),
+      scope: { presented: ["Q-new"], reArbitrated: null },
+      authoring: { variant: "headless", document: SIDECAR },
+    });
+    const flat = built.replace(/\s+/g, " ");
+    expect(flat).toContain(
+      "a question whose chosen option's loss weakens a security boundary is escalated to the person and never decided silently",
+    );
+    for (const loss of [
+      "a command granted to a session;",
+      "a wider write scope;",
+      "a wider sandbox or network path;",
+      "a process that runs outside the sandbox;",
+      "a file an agent can edit that decides what another command runs;",
+      "a credential or token within reach.",
+    ]) {
+      expect(built).toContain(`- ${loss}`);
+    }
+    // The floor comes before the doctrine, under the contract.
+    expect(built.indexOf("a wider write scope")).toBeLessThan(
+      built.indexOf("Prefer the smaller change"),
+    );
+  });
+
+  it("carries the session doctrine file, the sidecar JSON and the answer's JSON Schema, in that order", () => {
+    const doctrineAt = text.indexOf("## Session doctrine (docs/doctrine.md)");
     const sidecarAt = text.indexOf(
       `"$schema": "${schemaUrl("spec-document", CURRENT_STAMPS["spec-document"])}"`,
     );
@@ -239,7 +314,7 @@ describe("buildDecidePrompt — a hand-authored artifact", () => {
   });
 
   it("carries the doctrine, then the Markdown in a fence it cannot close, then the hand decision answer's JSON Schema", () => {
-    const doctrineAt = text.indexOf("## Project doctrine (docs/doctrine.md)");
+    const doctrineAt = text.indexOf("## Session doctrine (docs/doctrine.md)");
     const markdownAt = text.indexOf("`````markdown\n---\nstatus: Draft");
     const schemaAt = text.indexOf("## Hand decision answer JSON Schema");
     expect(doctrineAt).toBeGreaterThan(0);

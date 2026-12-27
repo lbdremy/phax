@@ -14,11 +14,22 @@ import {
   renderCatalogTable,
 } from "../../../scripts/generate-model-catalog.js";
 import { buildAuthoringPrompt } from "../../../src/domain/authoring/prompt.js";
+import { buildDecidePrompt } from "../../../src/domain/decide/prompt.js";
+import { buildVerdictsPrompt } from "../../../src/domain/decide/verdictsPrompt.js";
 import { headlessContract } from "../../../src/domain/doctrine/contract.js";
 import { buildRevisePrompt } from "../../../src/domain/revise/prompt.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../../src/domain/routing/defaults.js";
 import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
-import { PLAN, SPEC } from "../decide/verdictsFixtures.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
+import { citableIds } from "../../helpers/doctrineRecord.js";
+import {
+  BOUND_FOLLOW,
+  BOUND_PLAN_Q1,
+  HAND_SPEC_MD,
+  PLAN,
+  SPEC,
+  SPEC_PATH,
+} from "../decide/verdictsFixtures.js";
 
 const SKILLS_DIR = join(import.meta.dirname, "../../../.claude/skills");
 
@@ -254,6 +265,75 @@ const REVIEW_SPLIT: KindSplit = {
   ],
 };
 
+// The verdict's fields and the three modes, in both decide contracts.
+const DECIDE_RULES = [
+  "`{ id, question, options: [{ id, label, abandons }], recommendation, rationale }`",
+  "The framing questions `F1`–`F5` come from decide's prompt, not from the doctrine.",
+  "- **interactive** — the operator decides everything, and you facilitate.",
+  "every cited principle is an id of the loaded doctrine",
+  "phax shows the body diff and writes nothing unless the operator accepts it.",
+  "- **headless** — the agent decides within the menu and escalates what is off-menu.",
+  "- **verdicts** — `phax artifact decide --verdicts`: not the agent-decides `headless` mode above.",
+  "The writer never adds an option and never changes a choice.",
+  "phax checks the writer's answer against the verdicts file before it writes anything.",
+  "In the headless modes a proposal is **recorded** (`escalate` or `note`)",
+  "- The choice: `chosen` is an option `id`, or the reserved `other`, implicit on every question and never listed among the options; `abandoned` is exactly the other listed option ids",
+  "- The reasons: `why` says why; `advocate` is the strongest case for an abandoned option.",
+  "- The citations: `principles` lists ids that open list items in the loaded doctrine (the doctrine in force and any `--doctrine` file); an id named only in prose is not citable, and a doctrine that defines no id leaves nothing to cite.",
+  "- The cost of going back: `reversibility` is `cheap`, `costly` or `irreversible`.",
+  "- The attribution: phax sets `by` (the operator, by the committing git identity) and `at`",
+  "- The record: a re-arbitrated question keeps its previous verdict at the end of `history`.",
+  "the interactive verdict has no such field — the operator decides.",
+  "phax writes its question sections and its decision log itself, so an answer leaves them as they were.",
+  // The security floor, written for a decider.
+  "a question whose chosen option's loss weakens a security boundary is escalated to the person and never decided silently, whatever the doctrine in force says.",
+];
+
+// The §9 Markdown format of a hand-authored artifact: for the interactive session alone.
+const DECIDE_LAYOUT = [
+  "Recommendation: <option id> — <rationale>",
+  "Decision: <option id> — by operator (<name>), <YYYY-MM-DD>",
+  "Earlier decision: …",
+];
+
+const DECIDE_SPEC_SPLIT: KindSplit = {
+  contractSkill: "phax-decide-spec",
+  doctrineSkill: "phax-decide-spec-doctrine",
+  projectDoctrine: ".phax/doctrine/decide-spec.md",
+  work: "deciding a spec",
+  securityFloor: true,
+  rules: [
+    ...DECIDE_RULES,
+    "a decided question moves from the first to the second with its verdict",
+    "- The body: `revised` names the body sections the verdict changed, empty when none.",
+    "Every field is required; an empty `why` is invalid",
+    "Never edit the spec's requirements to make a question disappear.",
+  ],
+  layout: [...DECIDE_LAYOUT, "## 9b. Arbitrated questions", "## 12. Decision log"],
+};
+
+const DECIDE_PLAN_SPLIT: KindSplit = {
+  contractSkill: "phax-decide-plan",
+  doctrineSkill: "phax-decide-plan-doctrine",
+  projectDoctrine: ".phax/doctrine/decide-plan.md",
+  work: "deciding a plan",
+  securityFloor: true,
+  rules: [
+    ...DECIDE_RULES,
+    "(`preamble.openQuestions`) and **arbitrated** (`preamble.arbitratedQuestions`)",
+    "`phase` names a phase of the plan",
+    "- The body: `revised` names the plan sections the verdict changed, empty when none; a verdict that departs from the recommendation names at least one.",
+    "- The phase: `phase` is the `phase-NN` id of a phase the plan has, the one the decision concerns most.",
+    "keeps the plan's `sourceSpec` and `completesSpec` as they were",
+    "never record it as a technical arbitration",
+  ],
+  layout: [
+    ...DECIDE_LAYOUT,
+    "## Arbitrated questions",
+    "The plan is not approved while an open question remains.",
+  ],
+};
+
 const has = (text: string, fragment: string | RegExp): boolean =>
   typeof fragment === "string" ? text.includes(fragment) : fragment.test(text);
 
@@ -350,6 +430,107 @@ describe("review: phax-review and phax-review-doctrine", () => {
   // The ids themselves are checked against the answer schema in
   // tests/unit/review/codeReviewSkillIds.test.ts; here, each with its meaning.
   checkSplit(REVIEW_SPLIT);
+});
+
+/** Whether `text` names `id` as a word of its own. */
+const namesId = (text: string, id: string): boolean => new RegExp(`\\b${id}\\b`).test(text);
+
+const DECIDE_DOCTRINE_IDS = [
+  ...citableIds(readSkill(DECIDE_SPEC_SPLIT.doctrineSkill)),
+  ...citableIds(readSkill(DECIDE_PLAN_SPLIT.doctrineSkill)),
+];
+
+const DECIDE_DOCTRINE_HEADINGS = [
+  ...headingsOf(readSkill(DECIDE_SPEC_SPLIT.doctrineSkill)),
+  ...headingsOf(readSkill(DECIDE_PLAN_SPLIT.doctrineSkill)),
+];
+
+describe("decide-spec: phax-decide-spec and phax-decide-spec-doctrine", () => {
+  checkSplit(DECIDE_SPEC_SPLIT);
+});
+
+describe("decide-plan: phax-decide-plan and phax-decide-plan-doctrine", () => {
+  checkSplit(DECIDE_PLAN_SPLIT);
+});
+
+describe("decide: both contracts and both default doctrines", () => {
+  it("each default doctrine defines its citable ids", () => {
+    expect(DECIDE_DOCTRINE_IDS).toContain("E0");
+    expect(DECIDE_DOCTRINE_IDS).toContain("S10");
+    expect(DECIDE_DOCTRINE_IDS).toContain("P9");
+  });
+
+  it("names no principle id or heading of either default decide doctrine in either contract", () => {
+    for (const split of [DECIDE_SPEC_SPLIT, DECIDE_PLAN_SPLIT]) {
+      const whole = readSkill(split.contractSkill);
+      // `S0` is named only in the doctrine's prose: no contract names it either.
+      const named = [...DECIDE_DOCTRINE_IDS, "S0"].filter((id) => namesId(whole, id));
+      expect(named, split.contractSkill).toEqual([]);
+      const headings = DECIDE_DOCTRINE_HEADINGS.filter((heading) =>
+        whole.toLowerCase().includes(heading.toLowerCase()),
+      );
+      expect(headings, split.contractSkill).toEqual([]);
+    }
+  });
+
+  it("shares no line other than headings and fences between either contract and either doctrine", () => {
+    const doctrineLines = new Set([
+      ...proseLines(readSkill(DECIDE_SPEC_SPLIT.doctrineSkill)),
+      ...proseLines(readSkill(DECIDE_PLAN_SPLIT.doctrineSkill)),
+    ]);
+    for (const split of [DECIDE_SPEC_SPLIT, DECIDE_PLAN_SPLIT]) {
+      const shared = [...proseLines(readSkill(split.contractSkill))].filter((line) =>
+        doctrineLines.has(line),
+      );
+      expect(shared, split.contractSkill).toEqual([]);
+    }
+  });
+
+  it("leaves no heading or principle id of a default decide doctrine in the prompt text phax builds around it", () => {
+    const sent = { instructions: "", principleIds: new Set<string>() };
+    const built = [
+      ...(["headless", "hand"] as const).map((variant) =>
+        buildDecidePrompt({
+          kind: "spec",
+          artifactPath: SPEC_PATH,
+          ...sent,
+          scope: { presented: ["q-keep"], reArbitrated: null },
+          authoring:
+            variant === "headless"
+              ? { variant, document: SPEC }
+              : { variant, markdown: HAND_SPEC_MD },
+        }),
+      ),
+      buildDecidePrompt({
+        kind: "plan",
+        artifactPath: "docs/plans/2610250930-log-rotation-plan.md",
+        ...sent,
+        scope: { presented: ["Q1"], reArbitrated: null },
+        authoring: { variant: "headless", document: PLAN },
+      }),
+      buildVerdictsPrompt({
+        kind: "spec",
+        artifactPath: SPEC_PATH,
+        ...sent,
+        bound: BOUND_FOLLOW,
+        authoring: { variant: "headless", document: SPEC },
+        schemaUrl: currentSchemaUrl("spec-document"),
+      }),
+      buildVerdictsPrompt({
+        kind: "plan",
+        artifactPath: "docs/plans/2610250930-log-rotation-plan.md",
+        ...sent,
+        bound: BOUND_PLAN_Q1,
+        authoring: { variant: "headless", document: PLAN },
+        schemaUrl: currentSchemaUrl("plan-document"),
+      }),
+    ].join("\n");
+    const headings = DECIDE_DOCTRINE_HEADINGS.filter((heading) =>
+      built.toLowerCase().includes(heading.toLowerCase()),
+    );
+    expect(headings).toEqual([]);
+    expect(DECIDE_DOCTRINE_IDS.filter((id) => namesId(built, id))).toEqual([]);
+  });
 });
 
 describe("plan: phax-planning and phax-planning-doctrine", () => {

@@ -41,6 +41,15 @@ export interface ReviewInstructions {
   readonly defaultDoctrine: { readonly name: string; readonly text: string };
 }
 
+/**
+ * What a decide session reads from the bundle before its doctrine is resolved,
+ * in the review's shape: the decide contract of its kind whole (without its
+ * frontmatter, its layout kept) for an interactive session on a hand-authored
+ * artifact, and without its layout (`headlessContract`) for every other, and
+ * the default decide doctrine skill, by name, with its text verbatim.
+ */
+export type DecideInstructions = ReviewInstructions;
+
 /** What `sessionInstructions` places in a session's first message. */
 export interface SessionInstructionsInput {
   readonly contract: string;

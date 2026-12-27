@@ -1868,7 +1868,11 @@ Exit codes:
 
 ### interactive-mode
 
-In interactive mode the session first raises the framing questions F1–F5, then presents the open questions in document order; --question <id> presents that question alone, an open one or an arbitrated one to re-arbitrate (its previous verdict is kept in its history). The session follows the doctrine skill for the artifact's kind (phax-decide-spec or phax-decide-plan; a project copy under .claude/skills/ replaces the bundled one), with --doctrine <file> appended after it; a verdict may cite only the backticked ids that open list items in that doctrine. It resumes the artifact's headless authoring session when phax kept its id, and starts a new one otherwise, and says which.
+In interactive mode the session first raises the framing questions F1–F5, then presents the open questions in document order. With --question <id>, it presents that question alone, which is either an open question or an arbitrated one to re-arbitrate, and the previous verdict stays in the question's history. It resumes the artifact's headless authoring session when phax kept its id, and starts a new one otherwise, and says which.
+
+### doctrine
+
+Every decide session, interactive or verdicts, follows phax's decide contract of the artifact's kind (the phax-decide-spec or phax-decide-plan skill), then one doctrine. The doctrine is the project's .phax/doctrine/decide-spec.md or .phax/doctrine/decide-plan.md when the working tree holds one, and it replaces phax's default decide doctrine of the kind (the phax-decide-spec-doctrine or phax-decide-plan-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. A verdict may cite only the principle ids of the doctrines the session was sent, which are the backticked ids that open their list items. A doctrine that defines no id lets a verdict cite none. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file that is outside the repository, that defines no principle id, or that defines an id the doctrine in force already defines. The decision record names each doctrine the session followed, with the sha256 of its text.
 
 ### interactive-session
 
@@ -1876,7 +1880,7 @@ Interactive decide runs on Claude Code only: the model is --model and --effort, 
 
 ### refusals
 
-Before any session it refuses, writing nothing: a live sidecar not yet migrated (`phax artifact migrate-documents`), an artifact that is not Draft (an Approved or Stale one names `phax artifact reopen <path>`), a diverged or invalid sidecar, a hand-authored §9 that does not parse (naming its first departing line), uncommitted changes on the artifact or its sidecar, an unknown --question (naming the artifact's question ids), no terminal (interactive mode needs one), a model outside Claude Code (interactive mode), a doctrine file that is unreadable, defines no principle id or redefines a skill id, and no committing git identity. With no open question and no --question it says there is nothing to decide and exits 0. Inside a phase worktree the phase guard refuses it.
+Before any session it refuses, writing nothing: a live sidecar not yet migrated (`phax artifact migrate-documents`), an artifact that is not Draft (an Approved or Stale one names `phax artifact reopen <path>`), a diverged or invalid sidecar, a hand-authored §9 that does not parse (naming its first departing line), uncommitted changes on the artifact or its sidecar, an unknown --question (naming the artifact's question ids), no terminal (interactive mode needs one), a model outside Claude Code (interactive mode), a doctrine it cannot follow (as the doctrine topic says), and no committing git identity. With no open question and no --question it says there is nothing to decide and exits 0. Inside a phase worktree the phase guard refuses it.
 
 ### interactive-exit-codes
 
@@ -1896,7 +1900,7 @@ Side effects: in interactive mode, spawns an interactive and then a headless Cla
 ### Flags
 - **`--question <id>`** — Present this question alone, an open one or one to re-arbitrate
 - **`--by <arbiter>`** — Credit the verdicts to operator, required with --verdicts when there is no terminal
-- **`--doctrine <file>`** — Append this doctrine file after the decide skill
+- **`--doctrine <file>`** — Append this doctrine file after the doctrine in force
 - **`--model <model>`** — Override the decide model, a Claude Code model in an interactive session
 - **`--effort <effort>`** — Override the decide effort
 - **`--verdicts <file|->`** — Decide from a verdicts file, or - for stdin, without an interactive session
@@ -1919,7 +1923,7 @@ phax artifact decide docs/specs/2609251400-plan-prune.md --question Q1
 ```
 
 ```
-phax artifact decide docs/plans/2609261000-plan-prune-store-plan.md --doctrine docs/doctrine/plan.md --model claude-sonnet-5-5 --effort medium
+phax artifact decide docs/plans/2609261000-plan-prune-store-plan.md --doctrine notes/plan-prune-decisions.md --model claude-sonnet-5-5 --effort medium
 ```
 
 ```
@@ -2887,7 +2891,7 @@ Print the help of phax artifact decide, or one of its topics
 ### Arguments
 - **`[topic]`** — The topic to print
 
-  **Choices:** `interactive-mode`, `interactive-session`, `refusals`, `interactive-exit-codes`, `verdicts-mode`, `side-effects`
+  **Choices:** `interactive-mode`, `doctrine`, `interactive-session`, `refusals`, `interactive-exit-codes`, `verdicts-mode`, `side-effects`
 
 ## `phax help artifact revise`
 

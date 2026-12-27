@@ -1,3 +1,4 @@
+import type { ArtifactKind } from "../artifact/status.js";
 import {
   PHAX_DECIDE_PLAN_SKILL,
   PHAX_DECIDE_SPEC_SKILL,
@@ -24,6 +25,15 @@ export const DOCTRINE_SKILLS: Readonly<
   review: { contract: PHAX_REVIEW_SKILL, defaultDoctrine: "phax-review-doctrine" },
   "decide-spec": { contract: PHAX_DECIDE_SPEC_SKILL, defaultDoctrine: "phax-decide-spec-doctrine" },
   "decide-plan": { contract: PHAX_DECIDE_PLAN_SKILL, defaultDoctrine: "phax-decide-plan-doctrine" },
+};
+
+/** The kinds of work of `phax artifact decide`: one per kind of artifact it decides. */
+export type DecideKind = Extract<DoctrineKind, "decide-spec" | "decide-plan">;
+
+/** The decide kind of work for an artifact of each kind. */
+export const DECIDE_KIND_FOR: Readonly<Record<ArtifactKind, DecideKind>> = {
+  spec: "decide-spec",
+  plan: "decide-plan",
 };
 
 /** Where a project keeps its own doctrine of `kind`, from the repository root. */

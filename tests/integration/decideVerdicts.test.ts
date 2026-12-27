@@ -1308,7 +1308,7 @@ describe("decide --verdicts — the decision record", { timeout: 30_000 }, () =>
       artifactKind: "spec",
       mode: "verdicts",
       session: "resumed-authoring",
-      doctrine: [{ kind: "default", name: "phax-decide-spec" }],
+      doctrine: [{ kind: "default", name: "phax-decide-spec-doctrine" }],
       questions: ["q-keep", "q-scope"],
       arbitrated: 2,
       departed: 1,
