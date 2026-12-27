@@ -23,6 +23,7 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { isolateGit } from "../helpers/isolateGit.js";
+import { defaultReviewDoctrine } from "../helpers/doctrineRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
@@ -98,7 +99,9 @@ describe("readRunReviews (real git)", () => {
         publishRemote: "origin",
         runId: RUN_ID,
         runPath: runFolder,
-        review,
+        ...(review === "code-review"
+          ? { review, doctrine: defaultReviewDoctrine() }
+          : { review: review }),
         routing: directRouting(),
       }).pipe(Effect.provide(layers)),
     );

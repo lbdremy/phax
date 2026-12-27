@@ -109,12 +109,23 @@ const authoring: Frozen = (stamp, usage) =>
     usage,
   );
 
+// A frozen decision manifest (before 0.52.0) names its doctrine as a `skill` or a `file` source with
+// a `fingerprint`; it lifts to the current document's `default` and `file` sources, hash for hash.
+const frozenDecisionDoctrine = [
+  { kind: "skill", name: "phax-decide-spec", source: "bundled", fingerprint: "a".repeat(64) },
+  { kind: "file", path: "docs/doctrine/spec.md", fingerprint: "b".repeat(64) },
+];
+
 const decision: Frozen = (stamp, usage) =>
   withKey(
     withKey(
-      validDocuments["decision-record-manifest"],
-      "$schema",
-      schemaUrl("decision-record-manifest", stamp),
+      withKey(
+        validDocuments["decision-record-manifest"],
+        "$schema",
+        schemaUrl("decision-record-manifest", stamp),
+      ),
+      "doctrine",
+      frozenDecisionDoctrine,
     ),
     "usage",
     usage,

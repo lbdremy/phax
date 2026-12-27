@@ -250,17 +250,9 @@ const AuthoringExplained = Schema.Struct({
 });
 
 const Doctrine = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("skill"),
-    name: Schema.String,
-    source: Schema.Literals(["bundled", "project"]),
-    fingerprint: Schema.String,
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("file"),
-    path: Schema.String,
-    fingerprint: Schema.String,
-  }),
+  Schema.Struct({ kind: Schema.Literal("default"), name: Schema.String, sha256: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("project"), path: Schema.String, sha256: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("file"), path: Schema.String, sha256: Schema.String }),
 ]);
 
 const DecisionExplained = Schema.Struct({
@@ -526,14 +518,9 @@ function decisionFacts(record: ExplainedDecisionRecord, flags: Flags): DecisionF
     arbitrated: manifest.arbitrated,
     departed: manifest.departed,
     doctrine: manifest.doctrine.map((source) =>
-      source.kind === "skill"
-        ? {
-            kind: "skill" as const,
-            name: source.name,
-            source: source.source,
-            fingerprint: source.fingerprint,
-          }
-        : { kind: "file" as const, path: source.path, fingerprint: source.fingerprint },
+      source.kind === "default"
+        ? { kind: "default" as const, name: source.name, sha256: source.sha256 }
+        : { kind: source.kind, path: source.path, sha256: source.sha256 },
     ),
     carries: {
       prompt: artifacts.has("prompt.md"),
@@ -866,9 +853,9 @@ function renderDecision(facts: DecisionFacts): string[] {
     `source   ${facts.sourceSha} (${reachability(facts.sourceReachable)})`,
     `questions ${facts.questions.join(", ")}   arbitrated: ${facts.arbitrated}   departed: ${facts.departed}`,
     ...facts.doctrine.map((source) =>
-      source.kind === "skill"
-        ? `doctrine skill ${source.name} (${source.source})   ${source.fingerprint}`
-        : `doctrine file ${source.path}   ${source.fingerprint}`,
+      source.kind === "default"
+        ? `doctrine default ${source.name}   ${source.sha256}`
+        : `doctrine ${source.kind} ${source.path}   ${source.sha256}`,
     ),
     `prompt   ${filePath("prompt.md", facts.carries.prompt)}   document  ${filePath("document.json", facts.carries.document)}   diff  ${filePath("body.diff", facts.carries.diff)}`,
     `files    ${facts.files.join(", ")}`,

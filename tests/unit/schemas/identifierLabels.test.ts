@@ -107,8 +107,8 @@ const rows: ReadonlyArray<{
   },
   {
     format: "decision-record-manifest",
-    leaf: "doctrine[].fingerprint",
-    path: ["doctrine", 0, "fingerprint"],
+    leaf: "doctrine[].sha256",
+    path: ["doctrine", 0, "sha256"],
     label: "Sha256",
   },
   {

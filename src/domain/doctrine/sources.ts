@@ -20,7 +20,7 @@ export interface SentInstructions {
 }
 
 /** The sha256, in lowercase hex, of `text` encoded as UTF-8. */
-function sha256Of(text: string): string {
+export function sha256Of(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 

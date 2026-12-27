@@ -2097,10 +2097,9 @@ describe("records explain and list (real git)", () => {
             session: "new",
             doctrine: [
               {
-                kind: "skill",
-                name: "phax-decide-spec",
-                source: "project",
-                fingerprint: SKILL_FINGERPRINT,
+                kind: "project",
+                path: ".claude/skills/phax-decide-spec/SKILL.md",
+                sha256: SKILL_FINGERPRINT,
               },
             ],
             questions: ["Q1", "Q2"],
@@ -2237,13 +2236,72 @@ describe("records explain and list (real git)", () => {
         expect(explained.text).toContain(`outcome  committed   commit  ${sha}`);
         expect(explained.text).toContain("questions Q1, Q2   arbitrated: 2   departed: 1");
         expect(explained.text).toContain(
-          `doctrine skill phax-decide-spec (project)   ${SKILL_FINGERPRINT}`,
+          `doctrine project .claude/skills/phax-decide-spec/SKILL.md   ${SKILL_FINGERPRINT}`,
         );
         expect(explained.text).toContain(
           `prompt   decision/${DECISION_ID}/prompt.md   document  decision/${DECISION_ID}/document.json`,
         );
         expect(explained.text).toContain("tokens unavailable");
         expect(explained.text).toContain("+new line");
+      } finally {
+        process.chdir(originalCwd);
+      }
+    });
+
+    it("names each doctrine source on its own line, and as a member under --json", async () => {
+      const sha = commitDecision(DECISION_ID);
+      await recordDecision(DECISION_ID, {
+        doctrine: [
+          { kind: "default", name: "phax-decide-spec", sha256: "a".repeat(64) },
+          {
+            kind: "project",
+            path: ".claude/skills/phax-decide-spec/SKILL.md",
+            sha256: "b".repeat(64),
+          },
+          { kind: "file", path: "docs/doctrine/spec.md", sha256: "c".repeat(64) },
+        ],
+      });
+      writeFileSync(
+        join(repoDir, "phax.json"),
+        JSON.stringify({
+          $schema: currentSchemaUrl("phax-config"),
+          name: "test",
+          beforeGate: [],
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            },
+          },
+          records: { transcript: true, destination: { kind: "in-repo" }, autoPush: false },
+        }),
+      );
+      const originalCwd = process.cwd();
+      process.chdir(repoDir);
+      try {
+        const text = await records(["explain", sha]);
+        expect(text.code).toBe(0);
+        expect(text.logs.filter((line) => line.startsWith("doctrine "))).toEqual([
+          `doctrine default phax-decide-spec   ${"a".repeat(64)}`,
+          `doctrine project .claude/skills/phax-decide-spec/SKILL.md   ${"b".repeat(64)}`,
+          `doctrine file docs/doctrine/spec.md   ${"c".repeat(64)}`,
+        ]);
+        expect(text.text).not.toContain("fingerprint");
+
+        const json = await records(["explain", sha, "--json"]);
+        expect(json.code).toBe(0);
+        expect(JSON.parse(json.text)).toMatchObject({
+          doctrine: [
+            { kind: "default", name: "phax-decide-spec", sha256: "a".repeat(64) },
+            {
+              kind: "project",
+              path: ".claude/skills/phax-decide-spec/SKILL.md",
+              sha256: "b".repeat(64),
+            },
+            { kind: "file", path: "docs/doctrine/spec.md", sha256: "c".repeat(64) },
+          ],
+        });
       } finally {
         process.chdir(originalCwd);
       }

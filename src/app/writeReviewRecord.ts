@@ -4,12 +4,14 @@ import { type Git } from "../ports/git.js";
 import { type GitHub } from "../ports/github.js";
 import type { RecordsBranchReading } from "../domain/records/branchState.js";
 import { withSchemaUrl } from "../schemas/persisted.js";
+import type { CodeReviewDoctrineSource } from "../schemas/doctrineSource.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
 import type { RoutingRecord } from "../schemas/routeRecord.js";
 import {
   encodeReviewRecordManifest,
   REVIEW_RECORD_FILES,
   type ReviewRecordKind,
+  type WrittenReviewRecordManifest,
 } from "../schemas/reviewRecord.js";
 import {
   commitRecordTree,
@@ -20,7 +22,20 @@ import {
 import { describeRecordsPushFailure } from "./recordsBranch.js";
 import type { RecordsPushResult } from "./recordsSync.js";
 
-export interface WriteReviewRecordInput {
+/**
+ * Which review an entry records, with what only that review has: a code review
+ * names the doctrine it followed (the default review skill, or the project's
+ * doctrine at the run base); a compliance review follows none.
+ */
+export type ReviewRecordSubject =
+  | { readonly review: "compliance-review" }
+  | {
+      readonly review: "code-review";
+      /** Each doctrine the review followed, with the sha256 of the text sent. */
+      readonly doctrine: readonly CodeReviewDoctrineSource[];
+    };
+
+export type WriteReviewRecordInput = {
   /** The source repository; receives the commit for an `in-repo` destination. */
   readonly repoRoot: string;
   /** The local records clone, required for a dedicated `repo` destination. */
@@ -31,10 +46,9 @@ export interface WriteReviewRecordInput {
   readonly runId: string;
   /** The run folder, which holds the review's file. */
   readonly runPath: string;
-  readonly review: ReviewRecordKind;
   /** The routing the review's session ran on: `routingRecordOf` its resolution. */
   readonly routing: RoutingRecord;
-}
+} & ReviewRecordSubject;
 
 /**
  * What became of a review entry. A review entry never fails its review: an I/O
@@ -75,7 +89,8 @@ export function reviewRecordKey(runId: string, review: ReviewRecordKind): string
 /**
  * Write one run-level review file as one commit on `phax/records/v1`, keyed
  * `<runId>/<review>`: the review's file, byte for byte, and a review manifest
- * naming the routing the review ran on.
+ * naming the routing the review ran on and, for a code review, the doctrine it
+ * followed.
  * Same destination policy and tree-only plumbing as every record; records off
  * is a total no-op. Never fails: the error channel is `never`.
  */
@@ -102,20 +117,29 @@ export function writeReviewRecord(
       `Review: ${input.review}`,
     ].join("\n");
 
+    const manifest: WrittenReviewRecordManifest =
+      input.review === "code-review"
+        ? {
+            kind: "review",
+            runId: input.runId,
+            review: input.review,
+            routing: input.routing,
+            doctrine: input.doctrine,
+          }
+        : {
+            kind: "review",
+            runId: input.runId,
+            review: input.review,
+            routing: input.routing,
+          };
+
     const { commitSha, branch, fileCount, branchState, branchNote } = yield* commitRecordTree({
       repo: destination.repo,
       remote: destination.remote,
       folder: input.runPath,
       key,
       artifactPaths: [REVIEW_RECORD_FILES[input.review]],
-      manifest: encodeReviewRecordManifest(
-        withSchemaUrl("review-record-manifest", {
-          kind: "review",
-          runId: input.runId,
-          review: input.review,
-          routing: input.routing,
-        }),
-      ),
+      manifest: encodeReviewRecordManifest(withSchemaUrl("review-record-manifest", manifest)),
       message,
     });
 

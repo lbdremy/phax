@@ -1428,9 +1428,20 @@ describe("format readers", () => {
     );
     const stamped = decisionManifestStampedAt;
 
-    it("reads a manifest stamped 0.30.0 unchanged but for $schema", () => {
-      const old = stamped(withKey(failed, "failure", "usage-limit"), "0.30.0");
-      expect(right(readRecordManifestFile(file, old))).toEqual(withoutKey(old, "$schema"));
+    it("reads a manifest stamped 0.30.0 unchanged but for $schema and its doctrine, lifted", () => {
+      // The frozen shape names its doctrine as a skill or a file with a fingerprint.
+      const frozenDoctrine = [
+        { kind: "skill", name: "phax-decide-spec", source: "bundled", fingerprint: "a".repeat(64) },
+        { kind: "file", path: "docs/doctrine/spec.md", fingerprint: "b".repeat(64) },
+      ];
+      const old = stamped(
+        withKey(withKey(failed, "failure", "usage-limit"), "doctrine", frozenDoctrine),
+        "0.30.0",
+      );
+      expect(right(readRecordManifestFile(file, old))).toEqual({
+        ...withoutKey(old, "$schema"),
+        doctrine: failed["doctrine"],
+      });
     });
 
     it("reads not-authenticated in a current manifest and refuses it in a 0.30.0 one", () => {

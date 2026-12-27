@@ -14,34 +14,50 @@ import {
   isReviewRecordManifest,
   type ReviewRecordKind,
   type ReviewRecordManifest,
+  type WrittenReviewRecordManifest,
 } from "../../src/schemas/reviewRecord.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { defaultReviewDoctrine } from "../helpers/doctrineRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
 
 // The review record manifest (spec headless-code-review §5.25): born with
-// `$schema`, every key required, one shape for both reviews. It names the
-// routing the review ran on; the 0.29.0 shape it was born with is frozen.
+// `$schema`, every key required. It names the routing the review ran on and,
+// for a code review, the doctrine it followed; the 0.29.0 and 0.45.0 shapes
+// are frozen.
 
 const REVIEWS: readonly ReviewRecordKind[] = ["compliance-review", "code-review"];
 
+const RUN = { kind: "review", runId: "2610270900-example" } as const;
+
+function written(review: ReviewRecordKind): WrittenReviewRecordManifest {
+  return review === "code-review"
+    ? { ...RUN, review, routing: directRouting(), doctrine: defaultReviewDoctrine() }
+    : { ...RUN, review, routing: directRouting() };
+}
+
 function manifest(review: ReviewRecordKind): ReviewRecordManifest {
-  return { kind: "review", runId: "2610270900-example", review, routing: directRouting() };
+  return written(review);
 }
 
 function file(review: ReviewRecordKind): Record<string, unknown> {
   return {
-    ...encodeReviewRecordManifest(
-      withSchemaUrl("review-record-manifest", { ...manifest(review), routing: directRouting() }),
-    ),
+    ...encodeReviewRecordManifest(withSchemaUrl("review-record-manifest", written(review))),
   };
 }
 
 describe("the review record manifest", () => {
   it.each(REVIEWS)("decodes a %s manifest and writes $schema first", (review) => {
-    const written = file(review);
-    expect(Object.keys(written)).toEqual(["$schema", "kind", "runId", "review", "routing"]);
-    expect(written["$schema"]).toBe(currentSchemaUrl("review-record-manifest"));
-    expect(Result.isSuccess(decodeReviewRecordManifestFile(written))).toBe(true);
+    const fileOf = file(review);
+    expect(Object.keys(fileOf)).toEqual([
+      "$schema",
+      "kind",
+      "runId",
+      "review",
+      "routing",
+      ...(review === "code-review" ? ["doctrine"] : []),
+    ]);
+    expect(fileOf["$schema"]).toBe(currentSchemaUrl("review-record-manifest"));
+    expect(Result.isSuccess(decodeReviewRecordManifestFile(fileOf))).toBe(true);
   });
 
   it("refuses a current manifest without its routing", () => {

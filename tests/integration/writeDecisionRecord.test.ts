@@ -101,8 +101,8 @@ describe("writeDecisionRecord (real git)", () => {
       artifactKind: "spec",
       session: "resumed-authoring",
       doctrine: [
-        { kind: "skill", name: "phax-decide-spec", source: "bundled", fingerprint: "a".repeat(64) },
-        { kind: "file", path: "docs/doctrine/spec.md", fingerprint: "b".repeat(64) },
+        { kind: "default", name: "phax-decide-spec", sha256: "a".repeat(64) },
+        { kind: "file", path: "docs/doctrine/spec.md", sha256: "b".repeat(64) },
       ],
       questions: ["Q1", "Q2"],
       arbitrated: 1,

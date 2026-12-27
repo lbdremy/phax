@@ -6,8 +6,10 @@ import { unfilteredRouting } from "../../src/domain/routing/resolve.js";
 // Real git in a temporary repository; nothing reaches GitHub or a provider.
 import { Effect, Layer, Result } from "effect";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { defaultReviewDoctrine } from "../helpers/doctrineRecord.js";
+import { createHash } from "node:crypto";
 import { mkdtempSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -35,11 +37,14 @@ import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js
 import { isolateGit } from "../helpers/isolateGit.js";
 import { resolvedModel, withProviderEnabled } from "../helpers/resolution.js";
 import { directRouting } from "../helpers/routingRecord.js";
+import { phaseStatus } from "../helpers/phaseStatusFixture.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
 const ML4 = "mistral-large-4-0";
 const RUN_ID = "2610270900-by-hand";
+/** The skill the review is handed as the bundled one, and so the doctrine its record names. */
+const BUNDLED_REVIEW_SKILL = "# phax review\n";
 const KEY = `${RUN_ID}/code-review`;
 
 const RECORDS: ResolvedRecordsConfig = {
@@ -120,7 +125,8 @@ describe("code review entry (real git)", () => {
     restoreGit();
   });
 
-  function info(): RunReviewInfo {
+  /** The run's info; with a `base`, its first phase was cut from that commit. */
+  function info(base: string | null = null): RunReviewInfo {
     return {
       namespace: "test-project",
       shortName: "by-hand",
@@ -136,7 +142,23 @@ describe("code review entry (real git)", () => {
       worktreePath,
       claudeSessionId: undefined,
       gateProfileId: "full",
-      phaseStatuses: [],
+      phaseStatuses:
+        base === null
+          ? []
+          : [
+              phaseStatus({
+                phaseId: "phase-01",
+                phaseIndex: 0,
+                state: "review_open",
+                model: "example-model",
+                effort: "medium",
+                createdAt: "2026-10-27T12:00:00.000Z",
+                updatedAt: "2026-10-27T12:00:00.000Z",
+                branchName: "feature/by-hand--phase-01",
+                base,
+                worktreePath,
+              }),
+            ],
       planPhases: [{ id: "phase-01", title: "Phase One" }],
       updatedAt: "2026-10-27T12:00:00.000Z",
       stoppedReason: undefined,
@@ -153,6 +175,7 @@ describe("code review entry (real git)", () => {
     records: ResolvedRecordsConfig = RECORDS,
     warnings: string[] = [],
     ranOn: RoutingResolution = resolution,
+    base: string | null = null,
   ) {
     const backend = makeFakeBackend();
     backend.impl.addRunResponse({
@@ -169,13 +192,13 @@ describe("code review entry (real git)", () => {
     );
     return Effect.runPromise(
       reviewCodeAndRecord(
-        info(),
+        info(base),
         { enabled: false, model: ranOn.requested.model, effort: "high" },
         ranOn,
         security,
         { kind: "project", records, repoRoot: repoDir, publishRemote: "origin", push: null },
         {
-          bundledReviewSkill: "# phax review\n",
+          bundledReviewSkill: BUNDLED_REVIEW_SKILL,
           nowIso: "2026-10-27T12:30:00.000Z",
           output: { log() {}, warn: (m: string) => void warnings.push(m), error() {} },
         },
@@ -226,6 +249,7 @@ describe("code review entry (real git)", () => {
           runPath: olderRun,
           review: "code-review",
           routing: directRouting(),
+          doctrine: defaultReviewDoctrine(),
         }).pipe(
           Effect.provide(Layer.mergeAll(NodeFileSystemLayer, NodeGitLayer, fakeGitHub.layer)),
         ),
@@ -400,12 +424,39 @@ describe("code review entry (real git)", () => {
       kind: "review",
       runId: RUN_ID,
       review: "code-review",
+      doctrine: defaultReviewDoctrine(BUNDLED_REVIEW_SKILL),
       routing: {
         requested: { model: "claude-opus-5-5", effort: "high" },
         route: { kind: "direct" },
         selected: { provider: "claude-code", model: "claude-opus-5-5", effort: "high" },
         relationship: "exact",
       },
+    });
+  });
+
+  it("names the project copy at the run base, by its full sha, when the review followed it", async () => {
+    const skillPath = ".claude/skills/phax-review/SKILL.md";
+    const projectSkill = "---\nname: phax-review\n---\n\n# Our review doctrine\n";
+    await mkdir(join(repoDir, ".claude/skills/phax-review"), { recursive: true });
+    await writeFile(join(repoDir, skillPath), projectSkill);
+    runGit(["add", "."], repoDir);
+    runGit(["commit", "-m", "chore: project review skill"], repoDir);
+    const base = runGit(["rev-parse", "HEAD"], repoDir).trim();
+    expect(base).toMatch(/^[0-9a-f]{40}$/);
+
+    const outcome = await reviewAnswering(["on our doctrine"], RECORDS, [], resolution, base);
+    expect(outcome.record.kind).toBe("written");
+    // Only the project copy is named: the bundled skill was not followed.
+    expect(recordedManifest()).toMatchObject({
+      review: "code-review",
+      doctrine: [
+        {
+          kind: "project",
+          path: skillPath,
+          base,
+          sha256: createHash("sha256").update(projectSkill).digest("hex"),
+        },
+      ],
     });
   });
 
@@ -431,6 +482,7 @@ describe("code review entry (real git)", () => {
       kind: "review",
       runId: RUN_ID,
       review: "code-review",
+      doctrine: defaultReviewDoctrine(BUNDLED_REVIEW_SKILL),
       routing: {
         requested: { model: ML4, effort: "high" },
         route: {
@@ -465,6 +517,7 @@ describe("code review entry (real git)", () => {
       kind: "review",
       runId: RUN_ID,
       review: "code-review",
+      doctrine: defaultReviewDoctrine(BUNDLED_REVIEW_SKILL),
       routing: {
         requested: { model: ML4, effort: "high" },
         route: {

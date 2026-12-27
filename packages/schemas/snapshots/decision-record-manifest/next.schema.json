@@ -1,0 +1,1749 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax decision record manifest",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/decision-record-manifest\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The decision-record-manifest format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/decision-record-manifest/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "decision"
+          ]
+        },
+        "decisionId": {
+          "type": "string",
+          "pattern": "^[^/\\s]+\\/\\d{2,}$",
+          "description": "`<stamp>-<slug>/<NN>`, the Decision-Id trailer."
+        },
+        "artifact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifactKind": {
+          "type": "string",
+          "enum": [
+            "spec",
+            "plan"
+          ]
+        },
+        "session": {
+          "type": "string",
+          "enum": [
+            "new",
+            "resumed-authoring"
+          ]
+        },
+        "doctrine": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "default"
+                    ]
+                  },
+                  "name": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "project"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "file"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "arbitrated": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "departed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sourceSha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "full",
+            "skeleton"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "interactive"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "committed"
+          ]
+        },
+        "commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "usage": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "claude-code"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cacheCreationInputTokens": {
+                          "type": "number"
+                        },
+                        "cacheReadInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "totalCostUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cacheCreationInputTokens",
+                        "cacheReadInputTokens",
+                        "outputTokens",
+                        "totalCostUsd"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "codex-cli"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "reasoningOutputTokens": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "reasoningOutputTokens"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "mistral-vibe"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "costUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "costUsd"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "available",
+                "usage"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    false
+                  ]
+                }
+              },
+              "required": [
+                "available"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "decisionId",
+        "artifact",
+        "artifactKind",
+        "session",
+        "doctrine",
+        "questions",
+        "arbitrated",
+        "departed",
+        "sourceSha",
+        "shape",
+        "provider",
+        "model",
+        "effort",
+        "mode",
+        "outcome",
+        "commit",
+        "usage"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/decision-record-manifest\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The decision-record-manifest format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/decision-record-manifest/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "decision"
+          ]
+        },
+        "decisionId": {
+          "type": "string",
+          "pattern": "^[^/\\s]+\\/\\d{2,}$",
+          "description": "`<stamp>-<slug>/<NN>`, the Decision-Id trailer."
+        },
+        "artifact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifactKind": {
+          "type": "string",
+          "enum": [
+            "spec",
+            "plan"
+          ]
+        },
+        "session": {
+          "type": "string",
+          "enum": [
+            "new",
+            "resumed-authoring"
+          ]
+        },
+        "doctrine": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "default"
+                    ]
+                  },
+                  "name": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "project"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "file"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "arbitrated": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "departed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sourceSha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "full",
+            "skeleton"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "interactive"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "declined",
+            "undecided"
+          ]
+        },
+        "commit": {
+          "type": "null"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "usage": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "claude-code"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cacheCreationInputTokens": {
+                          "type": "number"
+                        },
+                        "cacheReadInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "totalCostUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cacheCreationInputTokens",
+                        "cacheReadInputTokens",
+                        "outputTokens",
+                        "totalCostUsd"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "codex-cli"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "reasoningOutputTokens": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "reasoningOutputTokens"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "mistral-vibe"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "costUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "costUsd"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "available",
+                "usage"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    false
+                  ]
+                }
+              },
+              "required": [
+                "available"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "decisionId",
+        "artifact",
+        "artifactKind",
+        "session",
+        "doctrine",
+        "questions",
+        "arbitrated",
+        "departed",
+        "sourceSha",
+        "shape",
+        "provider",
+        "model",
+        "effort",
+        "mode",
+        "outcome",
+        "commit",
+        "usage"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/decision-record-manifest\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The decision-record-manifest format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/decision-record-manifest/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "decision"
+          ]
+        },
+        "decisionId": {
+          "type": "string",
+          "pattern": "^[^/\\s]+\\/\\d{2,}$",
+          "description": "`<stamp>-<slug>/<NN>`, the Decision-Id trailer."
+        },
+        "artifact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifactKind": {
+          "type": "string",
+          "enum": [
+            "spec",
+            "plan"
+          ]
+        },
+        "session": {
+          "type": "string",
+          "enum": [
+            "new",
+            "resumed-authoring"
+          ]
+        },
+        "doctrine": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "default"
+                    ]
+                  },
+                  "name": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "project"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "file"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "arbitrated": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "departed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sourceSha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "full",
+            "skeleton"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "interactive"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "failed"
+          ]
+        },
+        "commit": {
+          "type": "null"
+        },
+        "failure": {
+          "type": "string",
+          "enum": [
+            "network",
+            "rate-limit",
+            "usage-limit",
+            "not-authenticated",
+            "provider-error",
+            "max-turns",
+            "killed",
+            "unknown",
+            "answer-refused",
+            "artifact-changed",
+            "commit-failed"
+          ]
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "usage": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "claude-code"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cacheCreationInputTokens": {
+                          "type": "number"
+                        },
+                        "cacheReadInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "totalCostUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cacheCreationInputTokens",
+                        "cacheReadInputTokens",
+                        "outputTokens",
+                        "totalCostUsd"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "codex-cli"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "reasoningOutputTokens": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "reasoningOutputTokens"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "mistral-vibe"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "costUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "costUsd"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "available",
+                "usage"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    false
+                  ]
+                }
+              },
+              "required": [
+                "available"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "decisionId",
+        "artifact",
+        "artifactKind",
+        "session",
+        "doctrine",
+        "questions",
+        "arbitrated",
+        "departed",
+        "sourceSha",
+        "shape",
+        "provider",
+        "model",
+        "effort",
+        "mode",
+        "outcome",
+        "commit",
+        "failure",
+        "usage"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/decision-record-manifest\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The decision-record-manifest format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/decision-record-manifest/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "decision"
+          ]
+        },
+        "decisionId": {
+          "type": "string",
+          "pattern": "^[^/\\s]+\\/\\d{2,}$",
+          "description": "`<stamp>-<slug>/<NN>`, the Decision-Id trailer."
+        },
+        "artifact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifactKind": {
+          "type": "string",
+          "enum": [
+            "spec",
+            "plan"
+          ]
+        },
+        "session": {
+          "type": "string",
+          "enum": [
+            "new",
+            "resumed-authoring"
+          ]
+        },
+        "doctrine": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "default"
+                    ]
+                  },
+                  "name": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "project"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "file"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "arbitrated": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "departed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sourceSha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "full",
+            "skeleton"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestedModel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "verdicts"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "committed"
+          ]
+        },
+        "commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "usage": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "claude-code"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cacheCreationInputTokens": {
+                          "type": "number"
+                        },
+                        "cacheReadInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "totalCostUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cacheCreationInputTokens",
+                        "cacheReadInputTokens",
+                        "outputTokens",
+                        "totalCostUsd"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "codex-cli"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "reasoningOutputTokens": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "reasoningOutputTokens"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "mistral-vibe"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "costUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "costUsd"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "available",
+                "usage"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    false
+                  ]
+                }
+              },
+              "required": [
+                "available"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "decisionId",
+        "artifact",
+        "artifactKind",
+        "session",
+        "doctrine",
+        "questions",
+        "arbitrated",
+        "departed",
+        "sourceSha",
+        "shape",
+        "provider",
+        "model",
+        "effort",
+        "requestedModel",
+        "mode",
+        "outcome",
+        "commit",
+        "usage"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/decision-record-manifest\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The decision-record-manifest format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/decision-record-manifest/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "decision"
+          ]
+        },
+        "decisionId": {
+          "type": "string",
+          "pattern": "^[^/\\s]+\\/\\d{2,}$",
+          "description": "`<stamp>-<slug>/<NN>`, the Decision-Id trailer."
+        },
+        "artifact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifactKind": {
+          "type": "string",
+          "enum": [
+            "spec",
+            "plan"
+          ]
+        },
+        "session": {
+          "type": "string",
+          "enum": [
+            "new",
+            "resumed-authoring"
+          ]
+        },
+        "doctrine": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "default"
+                    ]
+                  },
+                  "name": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "project"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "file"
+                    ]
+                  },
+                  "path": {
+                    "$ref": "#/$defs/NonEmptyString"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 hex of the source's text."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "arbitrated": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "departed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sourceSha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "full",
+            "skeleton"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestedModel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "verdicts"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "failed"
+          ]
+        },
+        "commit": {
+          "type": "null"
+        },
+        "failure": {
+          "type": "string",
+          "enum": [
+            "network",
+            "rate-limit",
+            "usage-limit",
+            "not-authenticated",
+            "provider-error",
+            "max-turns",
+            "killed",
+            "unknown",
+            "answer-refused",
+            "artifact-changed",
+            "commit-failed"
+          ]
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "usage": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "claude-code"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cacheCreationInputTokens": {
+                          "type": "number"
+                        },
+                        "cacheReadInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "totalCostUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cacheCreationInputTokens",
+                        "cacheReadInputTokens",
+                        "outputTokens",
+                        "totalCostUsd"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "codex-cli"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "reasoningOutputTokens": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "reasoningOutputTokens"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "mistral-vibe"
+                          ]
+                        },
+                        "inputTokens": {
+                          "type": "number"
+                        },
+                        "cachedInputTokens": {
+                          "type": "number"
+                        },
+                        "outputTokens": {
+                          "type": "number"
+                        },
+                        "costUsd": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "inputTokens",
+                        "cachedInputTokens",
+                        "outputTokens",
+                        "costUsd"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "available",
+                "usage"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "enum": [
+                    false
+                  ]
+                }
+              },
+              "required": [
+                "available"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "decisionId",
+        "artifact",
+        "artifactKind",
+        "session",
+        "doctrine",
+        "questions",
+        "arbitrated",
+        "departed",
+        "sourceSha",
+        "shape",
+        "provider",
+        "model",
+        "effort",
+        "requestedModel",
+        "mode",
+        "outcome",
+        "commit",
+        "failure",
+        "usage"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "NonEmptyString": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$"
+    }
+  }
+}

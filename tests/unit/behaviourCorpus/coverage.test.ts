@@ -571,8 +571,15 @@ describe("behaviour corpus coverage", () => {
           expect(c.expected?.ok, `${c.name}: encoded value must be accepted`).toBe(true);
           if (c.expected?.ok === true) values.push(c.expected.value);
         }
+        // A path the released snapshot has and `next` dropped is one phax no longer writes
+        // (a source's `fingerprint` once it became a `sha256`), so no encoded value can set
+        // it: only the paths `next` keeps are held to the released snapshot.
+        const moved = snapshotsOf(id).includes("next") && snapshot !== "next";
+        const kept = moved ? new Set(schemaPaths(readSnapshot(id, "next"))) : undefined;
         expect(
-          unsetPaths(readSnapshot(id, snapshot), values),
+          unsetPaths(readSnapshot(id, snapshot), values).filter(
+            (unset) => kept === undefined || kept.has(unset),
+          ),
           unsetEncodedPathsMessage(id, snapshot),
         ).toEqual([]);
       });

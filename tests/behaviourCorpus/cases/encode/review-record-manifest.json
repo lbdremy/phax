@@ -156,6 +156,266 @@
           "runId": "2610270900-example"
         }
       }
+    },
+    {
+      "name": "accepts a code review naming its default doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-review",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "doctrine": [
+            {
+              "kind": "default",
+              "name": "phax-review",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "kind": "review",
+          "review": "code-review",
+          "routing": {
+            "relationship": "exact",
+            "requested": {
+              "effort": "high",
+              "model": "example-model"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "example-model",
+              "provider": "claude-code"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
+    },
+    {
+      "name": "accepts a code review naming the project doctrine at the run base",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "base": "0123456789abcdef0123456789abcdef01234567",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "doctrine": [
+            {
+              "base": "0123456789abcdef0123456789abcdef01234567",
+              "kind": "project",
+              "path": ".claude/skills/phax-review/SKILL.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "kind": "review",
+          "review": "code-review",
+          "routing": {
+            "relationship": "exact",
+            "requested": {
+              "effort": "high",
+              "model": "example-model"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "example-model",
+              "provider": "claude-code"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
+    },
+    {
+      "name": "accepts a compliance review that follows no doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "kind": "review",
+          "review": "compliance-review",
+          "routing": {
+            "relationship": "exact",
+            "requested": {
+              "effort": "high",
+              "model": "example-model"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "example-model",
+              "provider": "claude-code"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
+    },
+    {
+      "name": "accepts a code review routed through an anchor and naming its doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-review",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "base": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "doctrine": [
+            {
+              "kind": "default",
+              "name": "phax-review",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "base": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "kind": "project",
+              "path": ".claude/skills/phax-review/SKILL.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "kind": "review",
+          "review": "code-review",
+          "routing": {
+            "relationship": "upgrade",
+            "requested": {
+              "effort": "high",
+              "model": "mistral-large-4-0"
+            },
+            "route": {
+              "anchor": {
+                "effort": "high",
+                "model": "claude-haiku-5-5"
+              },
+              "fromAnchor": "equivalent",
+              "kind": "anchor",
+              "toAnchor": "upgrade"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "gpt-6-luna",
+              "provider": "codex-cli"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
     }
   ]
 }

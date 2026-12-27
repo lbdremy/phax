@@ -29,8 +29,12 @@ const MANIFEST: DecisionRecordManifest = {
   mode: "interactive",
   session: "resumed-authoring",
   doctrine: [
-    { kind: "skill", name: "phax-decide-spec", source: "project", fingerprint: "a".repeat(64) },
-    { kind: "file", path: "docs/doctrine/spec.md", fingerprint: "b".repeat(64) },
+    {
+      kind: "project",
+      path: ".claude/skills/phax-decide-spec/SKILL.md",
+      sha256: "a".repeat(64),
+    },
+    { kind: "file", path: "docs/doctrine/spec.md", sha256: "b".repeat(64) },
   ],
   questions: ["Q1", "Q2"],
   arbitrated: 2,
@@ -44,6 +48,13 @@ const MANIFEST: DecisionRecordManifest = {
   commit: "def5678",
   usage: { available: false },
 };
+
+// A frozen manifest (before 0.52.0) names its doctrine as a skill or a file with a fingerprint; it
+// reads as the project copy at the skill's path, and the file, hash for hash.
+const FROZEN_DOCTRINE = [
+  { kind: "skill", name: "phax-decide-spec", source: "project", fingerprint: "a".repeat(64) },
+  { kind: "file", path: "docs/doctrine/spec.md", fingerprint: "b".repeat(64) },
+];
 
 const FILE = withSchemaUrl("decision-record-manifest", MANIFEST) as Record<string, unknown>;
 
@@ -91,6 +102,7 @@ describe("decision record manifest", () => {
       const old = {
         ...FILE,
         $schema: schemaUrl("decision-record-manifest", release),
+        doctrine: FROZEN_DOCTRINE,
         outcome: "failed",
         commit: null,
       };
@@ -229,7 +241,11 @@ describe("decision record manifest", () => {
   });
 
   it("reads a 0.25.0-stamped manifest through the frozen decoder, unchanged", () => {
-    const old = { ...FILE, $schema: schemaUrl("decision-record-manifest", "0.25.0") };
+    const old = {
+      ...FILE,
+      $schema: schemaUrl("decision-record-manifest", "0.25.0"),
+      doctrine: FROZEN_DOCTRINE,
+    };
     expect(Result.isSuccess(decodeDecisionRecordManifestV0_25_0(old))).toBe(true);
     expect(readRecordManifestFile("sha:decision/x/01/record.json", old)).toEqual(
       Result.succeed(MANIFEST),
