@@ -355,6 +355,9 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
 - [ ] **`customizable-authoring-skills`** — `docs/briefs/customizable-authoring-skills.md`: each
       skill splits into phax's contract and a doctrine that a project replaces. Moved up from Later
       on 2026-12-27 (operator), ahead of `brief-config-root`. Spec approved the same day.
+- [ ] **`init-gate-commands`** — `docs/briefs/init-gate-commands.md` (2026-12-27), straight to a
+      plan with no spec: `phax init` writes `npm lint`, which npm refuses, and assumes pnpm when
+      `package.json` has no `packageManager` field. After `customizable-authoring-skills`, for 0.52.0.
 - [ ] **`brief-config-root`** — `docs/briefs/brief-config-root.md`: SEC-03. `phax brief` and
       `phax architecture` take their config only from the run's main checkout, and the acceptance
       test replays the audit's proof. Chosen on 2026-12-22 for the holidays; SEC-01 waits for
