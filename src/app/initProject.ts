@@ -4,7 +4,7 @@ import type { PhaxConfig } from "../schemas/phaxConfig.js";
 import { encodePhaxConfigFile } from "../schemas/phaxConfigFormat.js";
 import { currentSchemaUrl, withSchemaUrl } from "../schemas/persisted.js";
 
-export type InitResult =
+type InitResult =
   | { kind: "already_initialized"; configPath: string }
   | { kind: "created"; configPath: string; schemaReference: string };
 

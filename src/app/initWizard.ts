@@ -8,13 +8,30 @@ import { decodePackageJson, type PackageJson } from "../schemas/packageJson.js";
 import { currentSchemaUrl, readPhaxConfigFile } from "../schemas/persisted.js";
 import { resolveRecordsConfig } from "../schemas/recordsConfig.js";
 import { decodeNamespace } from "../domain/branded.js";
-import { detectName, detectPackageManager, suggestGateCommands } from "../domain/init/detect.js";
+import {
+  detectName,
+  detectPackageManager,
+  LOCK_FILES,
+  packageManagerNote,
+  suggestGateCommands,
+  type PackageManagerDetection,
+} from "../domain/init/detect.js";
 import { buildPhaxConfig, type WizardAnswers } from "../domain/init/buildConfig.js";
 import { askRecordsAnswers } from "./configureRecords.js";
 import { reconcileRecordsSync } from "./recordsSync.js";
 import { effectiveStateRoot } from "./projectContext.js";
 import type { UsableHome } from "./phaxHome.js";
-import { serializePhaxConfig, type InitResult } from "./initProject.js";
+import { serializePhaxConfig } from "./initProject.js";
+
+/** What runInitWizard answers: phax.json already there, or created with the manager it wrote commands for. */
+export type InitWizardResult =
+  | { readonly kind: "already_initialized"; readonly configPath: string }
+  | {
+      readonly kind: "created";
+      readonly configPath: string;
+      readonly schemaReference: string;
+      readonly packageManager: PackageManagerDetection & { readonly note: string | null };
+    };
 
 function safeParseJson(text: string): unknown {
   try {
@@ -31,7 +48,7 @@ export function runInitWizard(input: {
   /** The command's phax home: where the runs live, as phax init writes no state.root. */
   home: UsableHome;
 }): Effect.Effect<
-  InitResult,
+  InitWizardResult,
   FsError | GitError | GitHubError | PromptError | PromptCancelled,
   Prompt | FileSystem | Git | GitHub
 > {
@@ -75,9 +92,17 @@ export function runInitWizard(input: {
       (): PackageJson => ({}),
     );
 
-    const pm = detectPackageManager(pkg);
+    const lockFiles: string[] = [];
+    for (const lock of LOCK_FILES) {
+      if (yield* fs.exists(join(cwd, lock.name))) lockFiles.push(lock.name);
+    }
+    const detection = detectPackageManager(pkg, lockFiles);
+    const pm = detection.name;
     const detectedName = existingName ?? detectName(pkg, basename(cwd));
     const suggestions = suggestGateCommands(pkg, pm);
+    const note = suggestions.length > 0 ? packageManagerNote(detection) : null;
+    const exampleTest =
+      suggestGateCommands({ scripts: { test: "" } }, pm)[0]?.command ?? "npm run test";
 
     let answers: WizardAnswers;
 
@@ -97,6 +122,7 @@ export function runInitWizard(input: {
 
       let gateCommands: ReadonlyArray<string>;
       if (suggestions.length > 0) {
+        if (note !== null) yield* prompt.note(note, "Package manager");
         gateCommands = yield* prompt.multiselect({
           message: "Select gate commands (run before merge)",
           options: suggestions.map((s) => ({
@@ -108,8 +134,8 @@ export function runInitWizard(input: {
         });
       } else {
         const cmd = yield* prompt.text({
-          message: "Gate command (e.g. pnpm test)",
-          placeholder: "pnpm test",
+          message: `Gate command (e.g. ${exampleTest})`,
+          placeholder: exampleTest,
         });
         gateCommands = cmd ? [cmd] : [];
       }
@@ -183,6 +209,11 @@ export function runInitWizard(input: {
       });
     }
 
-    return { kind: "created" as const, configPath, schemaReference };
+    return {
+      kind: "created" as const,
+      configPath,
+      schemaReference,
+      packageManager: { ...detection, note },
+    };
   });
 }

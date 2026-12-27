@@ -25,13 +25,57 @@ export function detectName(pkg: PackageJson, cwdBasename: string): string {
   return "project";
 }
 
-export function detectPackageManager(pkg: PackageJson): "pnpm" | "npm" | "yarn" {
-  const pm = pkg.packageManager;
-  if (!pm) return "pnpm";
-  if (pm.startsWith("pnpm")) return "pnpm";
-  if (pm.startsWith("yarn")) return "yarn";
-  if (pm.startsWith("npm")) return "npm";
-  return "pnpm";
+export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
+
+/** The lock files phax init looks for at the project root, each with the manager that writes it. */
+export const LOCK_FILES: ReadonlyArray<{
+  readonly name: string;
+  readonly manager: PackageManager;
+}> = [
+  { name: "package-lock.json", manager: "npm" },
+  { name: "npm-shrinkwrap.json", manager: "npm" },
+  { name: "yarn.lock", manager: "yarn" },
+  { name: "pnpm-lock.yaml", manager: "pnpm" },
+  { name: "bun.lock", manager: "bun" },
+  { name: "bun.lockb", manager: "bun" },
+];
+
+export type PackageManagerDetection = {
+  readonly name: PackageManager;
+  readonly from: "field" | "lock-file" | "assumed";
+  readonly lockFiles: ReadonlyArray<string>;
+};
+
+const FIELD_PREFIXES: ReadonlyArray<PackageManager> = ["pnpm", "yarn", "npm", "bun"];
+
+export function detectPackageManager(
+  pkg: PackageJson,
+  lockFiles: ReadonlyArray<string>,
+): PackageManagerDetection {
+  const found = LOCK_FILES.filter((l) => lockFiles.includes(l.name));
+  const echoed = found.map((l) => l.name);
+  const field = pkg.packageManager;
+  if (field) {
+    const named = FIELD_PREFIXES.find((m) => field.startsWith(m));
+    if (named) return { name: named, from: "field", lockFiles: echoed };
+  }
+  const first = found[0];
+  if (first && found.every((l) => l.manager === first.manager)) {
+    return { name: first.manager, from: "lock-file", lockFiles: echoed };
+  }
+  return { name: "npm", from: "assumed", lockFiles: echoed };
+}
+
+const FIX_CLAUSE =
+  "If the project uses pnpm, yarn or bun, set packageManager in package.json and run phax init --force, or edit the commands in phax.json.";
+
+/** The sentence phax init shows when it assumed npm, or null when something named the manager. */
+export function packageManagerNote(detection: PackageManagerDetection): string | null {
+  if (detection.from !== "assumed") return null;
+  if (detection.lockFiles.length === 0) {
+    return `phax init found no packageManager field it knows in package.json and no lock file, so it wrote npm commands. ${FIX_CLAUSE}`;
+  }
+  return `phax init found lock files of several package managers (${detection.lockFiles.join(", ")}), so it wrote npm commands, which run the scripts whichever manager installed the dependencies. ${FIX_CLAUSE}`;
 }
 
 export type GateCommandSuggestion = {
@@ -54,7 +98,7 @@ const RECOMMENDED_SCRIPTS = new Set<string>(["typecheck", "lint", "test:unit", "
 
 export function suggestGateCommands(
   pkg: PackageJson,
-  pm: "pnpm" | "npm" | "yarn",
+  pm: PackageManager,
 ): ReadonlyArray<GateCommandSuggestion> {
   const scripts = pkg.scripts ?? {};
   const hasTestUnit = Object.prototype.hasOwnProperty.call(scripts, "test:unit");
@@ -64,7 +108,8 @@ export function suggestGateCommands(
     if (!Object.prototype.hasOwnProperty.call(scripts, script)) continue;
     let recommended = RECOMMENDED_SCRIPTS.has(script);
     if (script === "test" && hasTestUnit) recommended = false;
-    results.push({ script, command: `${pm} ${script}`, recommended });
+    const command = pm === "npm" || pm === "bun" ? `${pm} run ${script}` : `${pm} ${script}`;
+    results.push({ script, command, recommended });
   }
 
   return results;

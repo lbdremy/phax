@@ -4,8 +4,11 @@ import { decodeNamespace } from "../../src/domain/branded.js";
 import {
   detectName,
   detectPackageManager,
+  packageManagerNote,
   slugify,
   suggestGateCommands,
+  type PackageManager,
+  type PackageManagerDetection,
 } from "../../src/domain/init/detect.js";
 import { decodePackageJson } from "../../src/schemas/packageJson.js";
 
@@ -72,27 +75,93 @@ describe("detectName", () => {
   });
 });
 
+const d = (
+  name: PackageManager,
+  from: PackageManagerDetection["from"],
+  lockFiles: ReadonlyArray<string>,
+): PackageManagerDetection => ({ name, from, lockFiles });
+
 describe("detectPackageManager", () => {
-  it("returns pnpm when packageManager starts with pnpm", () => {
-    expect(detectPackageManager({ packageManager: "pnpm@10.0.0" })).toBe("pnpm");
-    expect(detectPackageManager({ packageManager: "pnpm" })).toBe("pnpm");
+  const rows: ReadonlyArray<{
+    readonly label: string;
+    readonly field?: string;
+    readonly locks: ReadonlyArray<string>;
+    readonly expected: PackageManagerDetection;
+  }> = [
+    { label: "pnpm field", field: "pnpm@10", locks: [], expected: d("pnpm", "field", []) },
+    { label: "yarn field", field: "yarn@4", locks: [], expected: d("yarn", "field", []) },
+    { label: "npm field", field: "npm@10", locks: [], expected: d("npm", "field", []) },
+    { label: "bun field", field: "bun@1.2", locks: [], expected: d("bun", "field", []) },
+    {
+      label: "field wins over another manager's lock file",
+      field: "pnpm@10",
+      locks: ["yarn.lock"],
+      expected: d("pnpm", "field", ["yarn.lock"]),
+    },
+    {
+      label: "unknown field falls back to the lock file",
+      field: "deno@2",
+      locks: ["yarn.lock"],
+      expected: d("yarn", "lock-file", ["yarn.lock"]),
+    },
+    {
+      label: "package-lock.json",
+      locks: ["package-lock.json"],
+      expected: d("npm", "lock-file", ["package-lock.json"]),
+    },
+    {
+      label: "npm-shrinkwrap.json",
+      locks: ["npm-shrinkwrap.json"],
+      expected: d("npm", "lock-file", ["npm-shrinkwrap.json"]),
+    },
+    { label: "yarn.lock", locks: ["yarn.lock"], expected: d("yarn", "lock-file", ["yarn.lock"]) },
+    {
+      label: "pnpm-lock.yaml",
+      locks: ["pnpm-lock.yaml"],
+      expected: d("pnpm", "lock-file", ["pnpm-lock.yaml"]),
+    },
+    { label: "bun.lock", locks: ["bun.lock"], expected: d("bun", "lock-file", ["bun.lock"]) },
+    { label: "bun.lockb", locks: ["bun.lockb"], expected: d("bun", "lock-file", ["bun.lockb"]) },
+    {
+      label: "two npm lock files",
+      locks: ["npm-shrinkwrap.json", "package-lock.json"],
+      expected: d("npm", "lock-file", ["package-lock.json", "npm-shrinkwrap.json"]),
+    },
+    {
+      label: "two bun lock files",
+      locks: ["bun.lockb", "bun.lock"],
+      expected: d("bun", "lock-file", ["bun.lock", "bun.lockb"]),
+    },
+    {
+      label: "lock files of several managers",
+      locks: ["pnpm-lock.yaml", "yarn.lock"],
+      expected: d("npm", "assumed", ["yarn.lock", "pnpm-lock.yaml"]),
+    },
+    { label: "nothing at all", locks: [], expected: d("npm", "assumed", []) },
+  ];
+
+  it.each(rows)("$label", ({ field, locks, expected }) => {
+    const pkg = field === undefined ? {} : { packageManager: field };
+    expect(detectPackageManager(pkg, locks)).toEqual(expected);
+  });
+});
+
+describe("packageManagerNote", () => {
+  it("is null when the field or a lock file named the manager", () => {
+    expect(packageManagerNote(d("pnpm", "field", []))).toBeNull();
+    expect(packageManagerNote(d("yarn", "lock-file", ["yarn.lock"]))).toBeNull();
   });
 
-  it("returns npm when packageManager starts with npm", () => {
-    expect(detectPackageManager({ packageManager: "npm@9.0.0" })).toBe("npm");
+  it("says npm was assumed when nothing names a manager", () => {
+    const note = packageManagerNote(d("npm", "assumed", []));
+    expect(note).toContain("no lock file, so it wrote npm commands");
+    expect(note).toContain("phax init --force");
   });
 
-  it("returns yarn when packageManager starts with yarn", () => {
-    expect(detectPackageManager({ packageManager: "yarn@3.0.0" })).toBe("yarn");
-  });
-
-  it("falls back to pnpm when packageManager is missing", () => {
-    expect(detectPackageManager({})).toBe("pnpm");
-    expect(detectPackageManager({ packageManager: undefined })).toBe("pnpm");
-  });
-
-  it("falls back to pnpm for unknown package manager", () => {
-    expect(detectPackageManager({ packageManager: "bun@1.0.0" })).toBe("pnpm");
+  it("names the lock files when several managers were found", () => {
+    const note = packageManagerNote(d("npm", "assumed", ["yarn.lock", "pnpm-lock.yaml"]));
+    expect(note).toContain("(yarn.lock, pnpm-lock.yaml)");
+    expect(note).toContain("so it wrote npm commands");
   });
 });
 
@@ -110,9 +179,20 @@ describe("suggestGateCommands", () => {
     expect(result.map((r) => r.script)).toEqual(["typecheck", "build"]);
   });
 
-  it("prefixes command with the package manager", () => {
-    const result = suggestGateCommands({ scripts: { typecheck: "tsc" } }, "npm");
-    expect(result[0]?.command).toBe("npm typecheck");
+  it.each([
+    ["npm", "npm run"],
+    ["bun", "bun run"],
+    ["pnpm", "pnpm"],
+    ["yarn", "yarn"],
+  ] as const)("writes the command form %s runs", (pm, prefix) => {
+    const scripts = { typecheck: "x", lint: "x", test: "x", "test:unit": "x" };
+    const result = suggestGateCommands({ scripts }, pm);
+    expect(result.map((r) => r.command)).toEqual([
+      `${prefix} typecheck`,
+      `${prefix} lint`,
+      `${prefix} test:unit`,
+      `${prefix} test`,
+    ]);
   });
 
   it("marks typecheck and lint as recommended", () => {
