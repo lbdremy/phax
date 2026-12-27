@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { Result } from "effect";
 import type { ArtifactKind } from "../artifact/status.js";
+import { sha256Of, type DoctrineSource } from "../doctrine/sources.js";
 import { PHAX_DECIDE_PLAN_SKILL, PHAX_DECIDE_SPEC_SKILL } from "../skills/catalog.js";
 
 /** The doctrine skill a decide session loads, by the kind of artifact it decides. */
@@ -9,20 +9,13 @@ export const DECIDE_SKILL_FOR_KIND: Readonly<Record<ArtifactKind, string>> = {
   plan: PHAX_DECIDE_PLAN_SKILL,
 };
 
-type DoctrineSource =
-  | {
-      readonly kind: "skill";
-      readonly name: string;
-      readonly source: "bundled" | "project";
-      readonly fingerprint: string;
-    }
-  | { readonly kind: "file"; readonly path: string; readonly fingerprint: string };
-
 /**
  * The instructions a decide session follows: the doctrine skill's text, then
  * the `--doctrine` file under its own heading. `principleIds` are the ids a
  * verdict may cite; `sources` say where the text came from, each with the
- * sha256 of its text.
+ * sha256 of its text: the bundled skill is a `default` source named by the
+ * skill, a project copy a `project` source at its
+ * `.claude/skills/<name>/SKILL.md` path, and the file a `file` source.
  */
 export interface Doctrine {
   readonly text: string;
@@ -74,10 +67,6 @@ export function principleIdsOf(text: string): readonly string[] {
   return ids;
 }
 
-function fingerprint(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
-}
-
 /**
  * Assembles a decide session's doctrine from the skill and the optional
  * `--doctrine` file. Refuses a file that defines no principle id, or one that
@@ -89,12 +78,14 @@ export function assembleDoctrine(input: {
 }): Result.Result<Doctrine, string> {
   const { skill, file } = input;
   const skillIds = principleIdsOf(skill.text);
-  const skillSource: DoctrineSource = {
-    kind: "skill",
-    name: skill.name,
-    source: skill.source,
-    fingerprint: fingerprint(skill.text),
-  };
+  const skillSource: DoctrineSource =
+    skill.source === "bundled"
+      ? { kind: "default", name: skill.name, sha256: sha256Of(skill.text) }
+      : {
+          kind: "project",
+          path: `.claude/skills/${skill.name}/SKILL.md`,
+          sha256: sha256Of(skill.text),
+        };
   if (file === null) {
     return Result.succeed({
       text: skill.text,
@@ -119,6 +110,6 @@ export function assembleDoctrine(input: {
   return Result.succeed({
     text: `${skill.text}${separator}## Project doctrine (${file.path})\n\n${file.text}`,
     principleIds: new Set([...skillIds, ...fileIds]),
-    sources: [skillSource, { kind: "file", path: file.path, fingerprint: fingerprint(file.text) }],
+    sources: [skillSource, { kind: "file", path: file.path, sha256: sha256Of(file.text) }],
   });
 }

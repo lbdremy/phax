@@ -139,7 +139,15 @@ function documentsOf(format: JsonSchemaFormatId): ReadonlyArray<unknown> {
         { ...decisionManifest, outcome: "failed", commit: null, failure: "network" },
       ];
     case "review-record-manifest":
-      return [reviewManifest, { ...reviewManifest, review: "code-review" }];
+      // A code review names its doctrine; a compliance review takes none.
+      return [
+        reviewManifest,
+        {
+          ...reviewManifest,
+          review: "code-review",
+          doctrine: [{ kind: "default", name: "phax-review", sha256: "c".repeat(64) }],
+        },
+      ];
     case "revision-record-manifest":
       return [
         revisionManifest,

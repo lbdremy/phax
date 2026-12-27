@@ -89,6 +89,7 @@ import { decodeAuthoringRecordManifestV0_23_0 } from "../../src/schemas/history/
 import { decodeAuthoringRecordManifestV0_30_0 } from "../../src/schemas/history/authoring-record-manifest/0.30.0.js";
 import { decodeAuthoringRecordManifestV0_45_0 } from "../../src/schemas/history/authoring-record-manifest/0.45.0.js";
 import { decodeReviewRecordManifestV0_29_0 } from "../../src/schemas/history/review-record-manifest/0.29.0.js";
+import { decodeReviewRecordManifestV0_45_0 } from "../../src/schemas/history/review-record-manifest/0.45.0.js";
 import { decodeRevisionRecordManifestV0_38_0 } from "../../src/schemas/history/revision-record-manifest/0.38.0.js";
 import { decodeRevisionRecordManifestV0_45_0 } from "../../src/schemas/history/revision-record-manifest/0.45.0.js";
 import { decodeAuthoringRecordManifestPreSchema } from "../../src/schemas/history/authoring-record-manifest/pre-schema.js";
@@ -103,6 +104,7 @@ import { decodeCostLedgerV0_26_0 } from "../../src/schemas/history/cost-ledger/0
 import { decodeDecisionRecordManifestV0_25_0 } from "../../src/schemas/history/decision-record-manifest/0.25.0.js";
 import { decodeDecisionRecordManifestV0_28_0 } from "../../src/schemas/history/decision-record-manifest/0.28.0.js";
 import { decodeDecisionRecordManifestV0_30_0 } from "../../src/schemas/history/decision-record-manifest/0.30.0.js";
+import { decodeDecisionRecordManifestV0_34_0 } from "../../src/schemas/history/decision-record-manifest/0.34.0.js";
 import { decodeFindingListV0_40_0 } from "../../src/schemas/history/finding-list/0.40.0.js";
 import { decodeFirstReadingV0_26_0 } from "../../src/schemas/history/first-reading/0.26.0.js";
 import { decodeGateAttributionV0_17_0 } from "../../src/schemas/history/gate-attribution/0.17.0.js";
@@ -610,6 +612,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("decision-record-manifest/0.25.0", decodeDecisionRecordManifestV0_25_0, "first"),
   frozen("decision-record-manifest/0.28.0", decodeDecisionRecordManifestV0_28_0, "first"),
   frozen("decision-record-manifest/0.30.0", decodeDecisionRecordManifestV0_30_0, "first"),
+  frozen("decision-record-manifest/0.34.0", decodeDecisionRecordManifestV0_34_0, "first"),
   frozen("finding-list/0.40.0", decodeFindingListV0_40_0, "package"),
   frozen("first-reading/0.26.0", decodeFirstReadingV0_26_0, "package"),
   frozen("gate-attribution/0.17.0", decodeGateAttributionV0_17_0, "package"),
@@ -663,6 +666,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("registry/0.17.0", decodeRegistryV0_17_0, "first"),
   frozen("registry/pre-schema", decodeRegistryPreSchema, "first"),
   frozen("review-record-manifest/0.29.0", decodeReviewRecordManifestV0_29_0, "first"),
+  frozen("review-record-manifest/0.45.0", decodeReviewRecordManifestV0_45_0, "first"),
   frozen("review-stop/0.26.0", decodeReviewStopV0_26_0, "first"),
   frozen("revision-record-manifest/0.38.0", decodeRevisionRecordManifestV0_38_0, "first"),
   frozen("revision-record-manifest/0.45.0", decodeRevisionRecordManifestV0_45_0, "first"),

@@ -89,7 +89,7 @@ import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { FORMAT_IDS, schemaUrl, type FormatId } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import { processOutput } from "../helpers/processOutput.js";
-import { defaultDoctrine } from "../helpers/doctrineRecord.js";
+import { defaultDoctrine, defaultReviewDoctrine } from "../helpers/doctrineRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { testHome } from "../helpers/testHome.js";
@@ -779,9 +779,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
       artifact: "docs/specs/2601011100-decided.md",
       artifactKind: "spec",
       session: "new",
-      doctrine: [
-        { kind: "skill", name: "phax-decide-spec", source: "bundled", fingerprint: "c".repeat(64) },
-      ],
+      doctrine: [{ kind: "default", name: "phax-decide-spec", sha256: "c".repeat(64) }],
       questions: ["Q1"],
       arbitrated: 0,
       departed: 0,
@@ -936,6 +934,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
       runPath: RUN_PATH,
       review: "code-review",
       routing: directRouting(),
+      doctrine: defaultReviewDoctrine(),
     }),
   );
   if (Result.isFailure(codeReviewEntry) || codeReviewEntry.success.kind !== "written") {

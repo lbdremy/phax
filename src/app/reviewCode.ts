@@ -54,7 +54,9 @@ import {
   type ReviewRecordTarget,
   type ReviewRecordUnresolved,
 } from "./reviewEntry.js";
+import { sha256Of } from "../domain/doctrine/sources.js";
 import { PHAX_REVIEW_SKILL } from "../domain/skills/catalog.js";
+import type { CodeReviewDoctrineSource } from "../schemas/doctrineSource.js";
 import {
   encodeCodeReviewSessionFile,
   type CodeReviewSession,
@@ -431,15 +433,29 @@ export interface CodeReviewSkillFact {
 function resolveReviewSkill(
   info: RunReviewInfo,
   bundledReviewSkill: string,
-): Effect.Effect<{ doctrine: CodeReviewDoctrine; skill: CodeReviewSkillFact }, never, Git> {
+): Effect.Effect<
+  {
+    doctrine: CodeReviewDoctrine;
+    skill: CodeReviewSkillFact;
+    doctrineSource: CodeReviewDoctrineSource;
+  },
+  never,
+  Git
+> {
   return Effect.gen(function* () {
     const git = yield* Git;
     const base = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex)[0]?.base;
     const bundled: CodeReviewDoctrine = { source: "bundled", text: bundledReviewSkill };
+    const bundledSource: CodeReviewDoctrineSource = {
+      kind: "default",
+      name: PHAX_REVIEW_SKILL,
+      sha256: sha256Of(bundledReviewSkill),
+    };
     if (base === undefined || base === null || base === "") {
       return {
         doctrine: bundled,
         skill: { source: "bundled", baseShort: null, changedByRun: false, baseReadable: true },
+        doctrineSource: bundledSource,
       };
     }
     // A failed read is not an absent entry: it says "unreadable", never "no project skill".
@@ -469,6 +485,17 @@ function resolveReviewSkill(
     const tipEntry = Result.isSuccess(tipRead) ? tipRead.success : null;
     return {
       doctrine,
+      // What the record names is what the session followed: the project's copy
+      // at the run base, by the base's full sha, else the bundled skill.
+      doctrineSource:
+        doctrine.source === "project"
+          ? {
+              kind: "project",
+              path: REVIEW_SKILL_PATH,
+              base,
+              sha256: sha256Of(doctrine.text),
+            }
+          : bundledSource,
       skill: {
         source: doctrine.source,
         baseShort: base.slice(0, 7),
@@ -489,6 +516,8 @@ export interface CodeReviewWorklist {
   readonly complianceMissing: boolean;
   readonly doctrine: CodeReviewDoctrine;
   readonly skill: CodeReviewSkillFact;
+  /** The doctrine as the review's record names it, with the sha256 of its text. */
+  readonly doctrineSource: CodeReviewDoctrineSource;
 }
 
 /**
@@ -564,7 +593,7 @@ export function loadCodeReviewWorklist(
       }
     }
 
-    const { doctrine, skill } = yield* resolveReviewSkill(info, bundledReviewSkill);
+    const { doctrine, skill, doctrineSource } = yield* resolveReviewSkill(info, bundledReviewSkill);
 
     return Result.succeed({
       attentionPoints,
@@ -572,6 +601,7 @@ export function loadCodeReviewWorklist(
       complianceMissing,
       doctrine,
       skill,
+      doctrineSource,
     });
   });
 }
@@ -594,6 +624,8 @@ export type HeadlessCodeReviewResult =
       readonly sessionPath: string;
       readonly session: CodeReviewSession;
       readonly skill: CodeReviewSkillFact;
+      /** The doctrine the review followed, as its record names it. */
+      readonly doctrine: readonly CodeReviewDoctrineSource[];
     }
   | {
       readonly kind: "failed";
@@ -827,6 +859,7 @@ export function reviewCodeHeadless(
       sessionPath,
       session,
       skill: worklist.skill,
+      doctrine: [worklist.doctrineSource],
     } satisfies HeadlessCodeReviewResult;
   }).pipe(
     Effect.tap((result) =>
@@ -916,6 +949,7 @@ export function reviewCodeAndRecord(
       runPath: info.runPath,
       review: "code-review",
       routing: routingRecordOf(resolution),
+      doctrine: review.doctrine,
     });
     return { review, ...entry };
   });

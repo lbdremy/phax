@@ -1621,6 +1621,1038 @@
         "ok": false,
         "refusal": "routing.selected.provider: is missing"
       }
+    },
+    {
+      "name": "accepts a code review naming its default doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-review",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "doctrine": [
+            {
+              "kind": "default",
+              "name": "phax-review",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "kind": "review",
+          "review": "code-review",
+          "routing": {
+            "relationship": "exact",
+            "requested": {
+              "effort": "high",
+              "model": "example-model"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "example-model",
+              "provider": "claude-code"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
+    },
+    {
+      "name": "accepts a code review naming the project doctrine at the run base",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "base": "0123456789abcdef0123456789abcdef01234567",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "doctrine": [
+            {
+              "base": "0123456789abcdef0123456789abcdef01234567",
+              "kind": "project",
+              "path": ".claude/skills/phax-review/SKILL.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "kind": "review",
+          "review": "code-review",
+          "routing": {
+            "relationship": "exact",
+            "requested": {
+              "effort": "high",
+              "model": "example-model"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "example-model",
+              "provider": "claude-code"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
+    },
+    {
+      "name": "accepts a code review naming a project doctrine at a 64-hex base",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "base": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "doctrine": [
+            {
+              "base": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "kind": "project",
+              "path": ".claude/skills/phax-review/SKILL.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "kind": "review",
+          "review": "code-review",
+          "routing": {
+            "relationship": "exact",
+            "requested": {
+              "effort": "high",
+              "model": "example-model"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "example-model",
+              "provider": "claude-code"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
+    },
+    {
+      "name": "accepts a code review naming no doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": []
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "doctrine": [],
+          "kind": "review",
+          "review": "code-review",
+          "routing": {
+            "relationship": "exact",
+            "requested": {
+              "effort": "high",
+              "model": "example-model"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "example-model",
+              "provider": "claude-code"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
+    },
+    {
+      "name": "accepts a compliance review that follows no doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "kind": "review",
+          "review": "compliance-review",
+          "routing": {
+            "relationship": "exact",
+            "requested": {
+              "effort": "high",
+              "model": "example-model"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "example-model",
+              "provider": "claude-code"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
+    },
+    {
+      "name": "refuses a code review without doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine: is missing"
+      }
+    },
+    {
+      "name": "refuses a compliance review that names a doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-review",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "review: Expected \"code-review\", actual \"compliance-review\""
+      }
+    },
+    {
+      "name": "refuses a code review naming a doctrine file",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "file",
+            "path": "docs/doctrine/session.md",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.kind: Expected \"default\" | \"project\", actual \"file\""
+      }
+    },
+    {
+      "name": "refuses a project doctrine without the run base it was read at",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.base: is missing"
+      }
+    },
+    {
+      "name": "refuses a run base that is not a commit sha",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "base": "main",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.base: Expected RunBase, actual \"main\""
+      }
+    },
+    {
+      "name": "refuses a run base abbreviated to 7 hex characters",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "base": "0123456",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.base: Expected RunBase, actual \"0123456\""
+      }
+    },
+    {
+      "name": "refuses a sha256 of 63 hex characters",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-review",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.sha256: Expected Sha256, actual \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+      }
+    },
+    {
+      "name": "refuses a sha256 in capitals",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-review",
+            "sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.sha256: Expected Sha256, actual \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\""
+      }
+    },
+    {
+      "name": "accepts a code review routed through an anchor and naming its doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-review",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "base": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+          "doctrine": [
+            {
+              "kind": "default",
+              "name": "phax-review",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "base": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "kind": "project",
+              "path": ".claude/skills/phax-review/SKILL.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "kind": "review",
+          "review": "code-review",
+          "routing": {
+            "relationship": "upgrade",
+            "requested": {
+              "effort": "high",
+              "model": "mistral-large-4-0"
+            },
+            "route": {
+              "anchor": {
+                "effort": "high",
+                "model": "claude-haiku-5-5"
+              },
+              "fromAnchor": "equivalent",
+              "kind": "anchor",
+              "toAnchor": "upgrade"
+            },
+            "selected": {
+              "effort": "high",
+              "model": "gpt-6-luna",
+              "provider": "codex-cli"
+            }
+          },
+          "runId": "2610270900-example"
+        }
+      }
+    },
+    {
+      "name": "constraint doctrine required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine: is missing"
+      }
+    },
+    {
+      "name": "constraint doctrine[].base pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "base": "main",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.base: Expected RunBase, actual \"main\""
+      }
+    },
+    {
+      "name": "constraint doctrine[].base required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": ".claude/skills/phax-review/SKILL.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.base: is missing"
+      }
+    },
+    {
+      "name": "constraint doctrine[].kind enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "skill",
+            "name": "phax-review",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.kind: Expected \"default\" | \"project\", actual \"skill\""
+      }
+    },
+    {
+      "name": "constraint doctrine[].kind required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "name": "phax-review",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.kind: is missing"
+      }
+    },
+    {
+      "name": "constraint doctrine[].name pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.name: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint doctrine[].name required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.name: is missing"
+      }
+    },
+    {
+      "name": "constraint doctrine[].path pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "path": "",
+            "base": "0123456789abcdef0123456789abcdef01234567",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.path: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint doctrine[].path required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "project",
+            "base": "0123456789abcdef0123456789abcdef01234567",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.path: is missing"
+      }
+    },
+    {
+      "name": "constraint doctrine[].sha256 pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-review",
+            "sha256": "not-a-sha256"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.sha256: Expected Sha256, actual \"not-a-sha256\""
+      }
+    },
+    {
+      "name": "constraint doctrine[].sha256 required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.52.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "code-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-review"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "doctrine.0.sha256: is missing"
+      }
     }
   ],
   "shapes": {
@@ -1842,6 +2874,1603 @@
         "expected": {
           "ok": false,
           "refusal": "runId: is missing"
+        }
+      }
+    ],
+    "0.45.0": [
+      {
+        "name": "accepts a record routed directly",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+            "kind": "review",
+            "review": "compliance-review",
+            "routing": {
+              "relationship": "exact",
+              "requested": {
+                "effort": "high",
+                "model": "example-model"
+              },
+              "route": {
+                "kind": "direct"
+              },
+              "selected": {
+                "effort": "high",
+                "model": "example-model",
+                "provider": "claude-code"
+              }
+            },
+            "runId": "2610270900-example"
+          }
+        }
+      },
+      {
+        "name": "accepts a record routed through an anchor",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+            "kind": "review",
+            "review": "compliance-review",
+            "routing": {
+              "relationship": "upgrade",
+              "requested": {
+                "effort": "high",
+                "model": "mistral-large-4-0"
+              },
+              "route": {
+                "anchor": {
+                  "effort": "high",
+                  "model": "claude-haiku-5-5"
+                },
+                "fromAnchor": "equivalent",
+                "kind": "anchor",
+                "toAnchor": "upgrade"
+              },
+              "selected": {
+                "effort": "high",
+                "model": "gpt-6-luna",
+                "provider": "codex-cli"
+              }
+            },
+            "runId": "2610270900-example"
+          }
+        }
+      },
+      {
+        "name": "accepts a next-shaped typical document",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+            "kind": "review",
+            "review": "compliance-review",
+            "routing": {
+              "relationship": "upgrade",
+              "requested": {
+                "effort": "high",
+                "model": "mistral-large-4-0"
+              },
+              "route": {
+                "anchor": {
+                  "effort": "high",
+                  "model": "claude-haiku-5-5"
+                },
+                "fromAnchor": "equivalent",
+                "kind": "anchor",
+                "toAnchor": "upgrade"
+              },
+              "selected": {
+                "effort": "high",
+                "model": "gpt-6-luna",
+                "provider": "codex-cli"
+              }
+            },
+            "runId": "2610270900-example"
+          }
+        }
+      },
+      {
+        "name": "accepts a next-shaped document setting every field",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+            "kind": "review",
+            "review": "compliance-review",
+            "routing": {
+              "relationship": "exact",
+              "requested": {
+                "effort": "high",
+                "model": "example-model"
+              },
+              "route": {
+                "kind": "direct"
+              },
+              "selected": {
+                "effort": "high",
+                "model": "example-model",
+                "provider": "claude-code"
+              }
+            },
+            "runId": "2610270900-example"
+          }
+        }
+      },
+      {
+        "name": "accepts a next-shaped document with only its required fields",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+            "kind": "review",
+            "review": "compliance-review",
+            "routing": {
+              "relationship": "upgrade",
+              "requested": {
+                "effort": "high",
+                "model": "mistral-large-4-0"
+              },
+              "route": {
+                "anchor": {
+                  "effort": "high",
+                  "model": "claude-haiku-5-5"
+                },
+                "fromAnchor": "equivalent",
+                "kind": "anchor",
+                "toAnchor": "upgrade"
+              },
+              "selected": {
+                "effort": "high",
+                "model": "gpt-6-luna",
+                "provider": "codex-cli"
+              }
+            },
+            "runId": "2610270900-example"
+          }
+        }
+      },
+      {
+        "name": "refuses a next-shaped record without routing",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing: is missing"
+        }
+      },
+      {
+        "name": "refuses a routing whose relationship is not a relation",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "sideways"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.relationship: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"sideways\""
+        }
+      },
+      {
+        "name": "refuses a routing whose requested model is empty",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.requested.model: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "refuses a routing whose route kind is unknown",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "guessed"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.kind: Expected \"direct\" | \"anchor\", actual \"guessed\""
+        }
+      },
+      {
+        "name": "refuses a routing that names no selection",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.selected: is missing"
+        }
+      },
+      {
+        "name": "refuses a routing whose selected provider is unknown",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "some-cli",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.selected.provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"some-cli\""
+        }
+      },
+      {
+        "name": "refuses an anchor route without its anchor",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "toAnchor": "upgrade",
+              "fromAnchor": "exact"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.anchor: is missing"
+        }
+      },
+      {
+        "name": "constraint routing required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.relationship enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "not-a-value"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.relationship: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"not-a-value\""
+        }
+      },
+      {
+        "name": "constraint routing.relationship required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.relationship: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.requested required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.requested: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.requested.effort minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": ""
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.requested.effort: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint routing.requested.effort required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.requested.effort: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.requested.model minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.requested.model: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint routing.requested.model required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.requested.model: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.route required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.route.anchor required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.anchor: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.route.anchor.effort minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": ""
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.anchor.effort: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint routing.route.anchor.effort required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.anchor.effort: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.route.anchor.model minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.anchor.model: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint routing.route.anchor.model required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.anchor.model: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.route.fromAnchor enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "not-a-value"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.fromAnchor: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"not-a-value\""
+        }
+      },
+      {
+        "name": "constraint routing.route.fromAnchor required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.fromAnchor: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.route.kind enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "not-a-value",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.kind: Expected \"direct\" | \"anchor\", actual \"not-a-value\""
+        }
+      },
+      {
+        "name": "constraint routing.route.kind required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.kind: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.route.toAnchor enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "not-a-value",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.toAnchor: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"not-a-value\""
+        }
+      },
+      {
+        "name": "constraint routing.route.toAnchor required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.route.toAnchor: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.selected required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.selected: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.selected.effort minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": ""
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.selected.effort: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint routing.selected.effort required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.selected.effort: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.selected.model minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.selected.model: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint routing.selected.model required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.selected.model: is missing"
+        }
+      },
+      {
+        "name": "constraint routing.selected.provider enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "not-a-value",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.selected.provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"not-a-value\""
+        }
+      },
+      {
+        "name": "constraint routing.selected.provider required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "routing.selected.provider: is missing"
+        }
+      },
+      {
+        "name": "refuses a stamp naming another format",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/registry/0.17.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "code-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: Expected a string matching the pattern ^https:\\/\\/docs\\.phax\\.run\\/schemas\\/review-record-manifest\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$, actual \"https://docs.phax.run/schemas/registry/0.17.0.json\""
+        }
+      },
+      {
+        "name": "constraint $schema pattern",
+        "input": {
+          "$schema": "not a schema url",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "code-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: Expected a string matching the pattern ^https:\\/\\/docs\\.phax\\.run\\/schemas\\/review-record-manifest\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$, actual \"not a schema url\""
+        }
+      },
+      {
+        "name": "constraint $schema required",
+        "input": {
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "code-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: is missing"
+        }
+      },
+      {
+        "name": "constraint kind enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "phase",
+          "runId": "2610270900-example",
+          "review": "code-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "kind: Expected \"review\", actual \"phase\""
+        }
+      },
+      {
+        "name": "constraint kind required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "runId": "2610270900-example",
+          "review": "code-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "kind: is missing"
+        }
+      },
+      {
+        "name": "constraint review enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "other-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "review: Expected \"compliance-review\" | \"code-review\", actual \"other-review\""
+        }
+      },
+      {
+        "name": "constraint review required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "review: is missing"
+        }
+      },
+      {
+        "name": "constraint runId minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "",
+          "review": "code-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint runId required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "review": "code-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: is missing"
+        }
+      },
+      {
+        "name": "refuses a document that names a doctrine",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "code-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          },
+          "doctrine": []
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "doctrine: is unexpected, expected: \"$schema\" | \"kind\" | \"runId\" | \"review\" | \"routing\""
         }
       }
     ]

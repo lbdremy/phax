@@ -15,6 +15,7 @@ import {
   reviewRecordWarning,
   writeReviewRecord,
   type ReviewRecordPush,
+  type ReviewRecordSubject,
   type ReviewRecordStatus,
 } from "./writeReviewRecord.js";
 
@@ -56,14 +57,15 @@ export const NO_REVIEW_ENTRY: ReviewEntryOutcome = {
  * own project. A records concern never fails the review: the outcome reports
  * it for the caller to warn about.
  */
-export function recordReviewEntry(input: {
-  readonly target: ReviewRecordTarget | ReviewRecordUnresolved;
-  readonly runId: string;
-  readonly runPath: string;
-  readonly review: ReviewRecordKind;
-  /** The routing the review's session ran on. */
-  readonly routing: RoutingRecord;
-}): Effect.Effect<ReviewEntryOutcome, never, Git | FileSystem | GitHub> {
+export function recordReviewEntry(
+  input: {
+    readonly target: ReviewRecordTarget | ReviewRecordUnresolved;
+    readonly runId: string;
+    readonly runPath: string;
+    /** The routing the review's session ran on. */
+    readonly routing: RoutingRecord;
+  } & ReviewRecordSubject,
+): Effect.Effect<ReviewEntryOutcome, never, Git | FileSystem | GitHub> {
   return Effect.gen(function* () {
     const { target } = input;
     if (target.kind === "unresolved") {
@@ -72,16 +74,21 @@ export function recordReviewEntry(input: {
         push: { kind: "no-record" },
       } satisfies ReviewEntryOutcome;
     }
-    const record = yield* writeReviewRecord({
+    const entry = {
       repoRoot: target.repoRoot,
       recordsClonePath: target.recordsClonePath,
       records: target.records,
       publishRemote: target.publishRemote,
       runId: input.runId,
       runPath: input.runPath,
-      review: input.review,
       routing: input.routing,
-    });
+    };
+    // Each member is written with its own fields: only a code review names a doctrine.
+    const record = yield* writeReviewRecord(
+      input.review === "code-review"
+        ? { ...entry, review: input.review, doctrine: input.doctrine }
+        : { ...entry, review: input.review },
+    );
     let push: ReviewRecordPush = { kind: "no-record" };
     if (record.kind === "written") {
       push =

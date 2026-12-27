@@ -1520,10 +1520,9 @@ describe("decide — the decision record", { timeout: 30_000 }, () => {
       session: "resumed-authoring",
       doctrine: [
         {
-          kind: "skill",
+          kind: "default",
           name: "phax-decide-spec",
-          source: "bundled",
-          fingerprint: createHash("sha256").update(SKILL_SPEC).digest("hex"),
+          sha256: createHash("sha256").update(SKILL_SPEC).digest("hex"),
         },
       ],
       questions: ["Q1", "Q2"],

@@ -70,7 +70,7 @@ describe("assembleDoctrine", () => {
     expect(result.success.text).toBe(SKILL);
     expect([...result.success.principleIds]).toEqual(["G0", "G1", "K1", "K2", "K3", "K4"]);
     expect(result.success.sources).toEqual([
-      { kind: "skill", name: "phax-decide-spec", source: "bundled", fingerprint: sha(SKILL) },
+      { kind: "default", name: "phax-decide-spec", sha256: sha(SKILL) },
     ]);
   });
 
@@ -87,8 +87,12 @@ describe("assembleDoctrine", () => {
     expect(result.success.principleIds.has("X1")).toBe(true);
     expect(result.success.principleIds.has("K1")).toBe(true);
     expect(result.success.sources).toEqual([
-      { kind: "skill", name: "phax-decide-spec", source: "project", fingerprint: sha(SKILL) },
-      { kind: "file", path: "docs/doctrine/spec.md", fingerprint: sha(fileText) },
+      {
+        kind: "project",
+        path: ".claude/skills/phax-decide-spec/SKILL.md",
+        sha256: sha(SKILL),
+      },
+      { kind: "file", path: "docs/doctrine/spec.md", sha256: sha(fileText) },
     ]);
   });
 

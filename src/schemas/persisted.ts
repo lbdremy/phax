@@ -203,9 +203,14 @@ import {
   type PersistedComplianceReview,
 } from "./complianceReview.js";
 import { decodeCostLedgerFile, type CostLedger } from "./costLedger.js";
-import { decodeDecisionRecordManifestFile, liftFrozenDecisionManifest } from "./decisionRecord.js";
-import { decodeReviewRecordManifestFile } from "./reviewRecord.js";
+import {
+  decodeDecisionRecordManifestFile,
+  liftFrozenDecisionDoctrine,
+  liftFrozenDecisionManifest,
+} from "./decisionRecord.js";
+import { decodeReviewRecordManifestFile, withUnrecordedReviewDoctrine } from "./reviewRecord.js";
 import { decodeReviewRecordManifestV0_29_0 } from "./history/review-record-manifest/0.29.0.js";
+import { decodeReviewRecordManifestV0_45_0 } from "./history/review-record-manifest/0.45.0.js";
 import { decodeRevisionRecordManifestV0_38_0 } from "./history/revision-record-manifest/0.38.0.js";
 import { decodeRevisionRecordManifestV0_45_0 } from "./history/revision-record-manifest/0.45.0.js";
 import {
@@ -247,6 +252,7 @@ import { decodeCostLedgerV0_26_0 } from "./history/cost-ledger/0.26.0.js";
 import { decodeDecisionRecordManifestV0_25_0 } from "./history/decision-record-manifest/0.25.0.js";
 import { decodeDecisionRecordManifestV0_28_0 } from "./history/decision-record-manifest/0.28.0.js";
 import { decodeDecisionRecordManifestV0_30_0 } from "./history/decision-record-manifest/0.30.0.js";
+import { decodeDecisionRecordManifestV0_34_0 } from "./history/decision-record-manifest/0.34.0.js";
 import { decodeGateAttributionV0_26_0 } from "./history/gate-attribution/0.26.0.js";
 import { decodeGateAttributionV0_31_0 } from "./history/gate-attribution/0.31.0.js";
 import { decodeGateAttributionV0_33_0 } from "./history/gate-attribution/0.33.0.js";
@@ -3250,26 +3256,45 @@ const readPhaseRecordManifest = readPhaseRecordManifestAs("phase record manifest
 const readAnyRecordManifest = readPhaseRecordManifestAs("record manifest");
 
 // Born with `$schema`: a decision manifest without one is unreadable. One
-// stamped below the format's current stamp is read by the frozen 0.30.0
-// decoder when stamped 0.30.0 or later (lifted as it is, but for `$schema`:
-// its failure kinds are a subset of the current ones), by the frozen 0.28.0
-// decoder when stamped 0.28.0 or later, else by the frozen 0.25.0 decoder; an
-// 0.25.0 manifest is an interactive record, valid as it is. Every lift of a
-// shape below 0.30.0 turns a Vibe usage into unavailable, and a failed record,
-// which named no failure before 0.30.0, gets `failure: null`.
+// stamped below the format's current stamp is read by the frozen 0.34.0
+// decoder when stamped 0.34.0 or later, by the frozen 0.30.0 decoder when
+// stamped 0.30.0 or later (its failure kinds are a subset of the current ones),
+// by the frozen 0.28.0 decoder when stamped 0.28.0 or later, else by the frozen
+// 0.25.0 decoder; an 0.25.0 manifest is an interactive record. Every lift turns
+// the doctrine sources a frozen shape recorded (a `skill`, bundled or project,
+// or a `file`, each with a `fingerprint`) into `default`, `project` and `file`
+// sources with the same text's `sha256`, as `liftFrozenDecisionDoctrine` says.
+// Every lift of a shape below 0.30.0 turns a Vibe usage into unavailable, and a
+// failed record, which named no failure before 0.30.0, gets `failure: null`.
 const readDecisionRecordManifest: Reader<RecordManifest> = (file, input) => {
   if (isDocumentObject(input) && isStampedBelowCurrent("decision-record-manifest", input)) {
     // `isStampedBelowCurrent` has parsed the stamp, so the release is there.
     const release = parseSchemaUrl(input["$schema"])?.release ?? "0.0.0";
-    if (compareReleases(release, "0.30.0") >= 0) {
-      const current = decodeDecisionRecordManifestV0_30_0(input);
-      if (Result.isFailure(current)) {
+    if (compareReleases(release, "0.34.0") >= 0) {
+      const frozen = decodeDecisionRecordManifestV0_34_0(input);
+      if (Result.isFailure(frozen)) {
         return Result.fail(
-          readError(file, "decision-record-manifest", formatFirstViolation(current.failure)),
+          readError(file, "decision-record-manifest", formatFirstViolation(frozen.failure)),
         );
       }
-      const { $schema: _schema, ...manifest } = current.success;
-      return Result.succeed(manifest);
+      const { $schema: _schema, ...manifest } = frozen.success;
+      return Result.succeed({
+        ...manifest,
+        doctrine: liftFrozenDecisionDoctrine(manifest.doctrine),
+      });
+    }
+    if (compareReleases(release, "0.30.0") >= 0) {
+      const frozen = decodeDecisionRecordManifestV0_30_0(input);
+      if (Result.isFailure(frozen)) {
+        return Result.fail(
+          readError(file, "decision-record-manifest", formatFirstViolation(frozen.failure)),
+        );
+      }
+      const { $schema: _schema, ...manifest } = frozen.success;
+      return Result.succeed({
+        ...manifest,
+        doctrine: liftFrozenDecisionDoctrine(manifest.doctrine),
+      });
     }
     const older =
       compareReleases(release, "0.28.0") >= 0
@@ -3293,11 +3318,25 @@ const readDecisionRecordManifest: Reader<RecordManifest> = (file, input) => {
 };
 
 // Born with `$schema`: a review manifest without one is unreadable. One
-// stamped below the format's current stamp is read by the frozen 0.29.0
-// decoder, the shape the format was born with, which recorded no routing: its
-// lift gets `routing: null` (not recorded), never a guessed route.
+// stamped below the format's current stamp is read by the frozen 0.45.0
+// decoder when stamped 0.45.0 or later, else by the frozen 0.29.0 decoder, the
+// shape the format was born with, which recorded no routing: its lift gets
+// `routing: null` (not recorded), never a guessed route. Neither frozen shape
+// recorded the doctrine a code review followed: a lifted code-review entry
+// gets `doctrine: null` (not recorded), never a guessed source, and a
+// compliance-review entry, which follows no doctrine, gets none.
 const readReviewRecordManifest: Reader<RecordManifest> = (file, input) => {
   if (isDocumentObject(input) && isStampedBelowCurrent("review-record-manifest", input)) {
+    if (isStampedAtOrAbove("review-record-manifest", input, "0.45.0")) {
+      const frozen = decodeReviewRecordManifestV0_45_0(input);
+      if (Result.isFailure(frozen)) {
+        return Result.fail(
+          readError(file, "review-record-manifest", formatFirstViolation(frozen.failure)),
+        );
+      }
+      const { $schema: _schema, ...manifest } = frozen.success;
+      return Result.succeed(withUnrecordedReviewDoctrine(manifest));
+    }
     const older = decodeReviewRecordManifestV0_29_0(input);
     if (Result.isFailure(older)) {
       return Result.fail(
@@ -3305,7 +3344,7 @@ const readReviewRecordManifest: Reader<RecordManifest> = (file, input) => {
       );
     }
     const { $schema: _schema, ...manifest } = older.success;
-    return Result.succeed({ ...manifest, routing: null });
+    return Result.succeed(withUnrecordedReviewDoctrine({ ...manifest, routing: null }));
   }
   return readSchemaBornPersisted(input, {
     format: "review-record-manifest",

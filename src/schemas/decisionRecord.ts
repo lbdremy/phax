@@ -1,4 +1,5 @@
 import { Schema, type Types } from "effect";
+import { SessionDoctrineSourceSchema, type SessionDoctrineSource } from "./doctrineSource.js";
 import { ProviderIdSchema } from "./providerId.js";
 import {
   liftFrozenTokenUsage,
@@ -76,25 +77,6 @@ export const DecisionRecordModeSchema = Schema.Literals(["interactive", "verdict
 /** Whether the session resumed the artifact's kept authoring session or started a new one. */
 const DecisionRecordSessionSchema = Schema.Literals(["new", "resumed-authoring"]);
 
-const FingerprintSchema = Schema.String.check(
-  isExportedPattern(/^[0-9a-f]{64}$/, refusalLabel("Sha256")),
-).pipe(Schema.annotate({ description: "The sha256 hex of the source's text." }));
-
-/** Where the session's doctrine came from: the doctrine skill, then the `--doctrine` file. */
-const DoctrineSourceSchema = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("skill"),
-    name: Schema.NonEmptyString,
-    source: Schema.Literals(["bundled", "project"]),
-    fingerprint: FingerprintSchema,
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("file"),
-    path: Schema.NonEmptyString,
-    fingerprint: FingerprintSchema,
-  }),
-]);
-
 const CountSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
 /**
@@ -115,7 +97,12 @@ const decisionRecordManifestFields = {
   artifact: Schema.NonEmptyString,
   artifactKind: Schema.Literals(["spec", "plan"]),
   session: DecisionRecordSessionSchema,
-  doctrine: Schema.Array(DoctrineSourceSchema),
+  /**
+   * Each doctrine source the session followed, in the order sent: the default
+   * doctrine skill or the project's doctrine, then the `--doctrine` file, each
+   * with the sha256 of the exact text sent.
+   */
+  doctrine: Schema.Array(SessionDoctrineSourceSchema),
   /** The question ids presented (interactive) or named by the verdicts file (verdicts), in order. */
   questions: Schema.Array(Schema.NonEmptyString),
   /** How many questions the session arbitrated, and how many of those verdicts departed. */
@@ -254,18 +241,63 @@ export function isDecisionRecordManifest(manifest: object): manifest is Decision
 }
 
 /**
- * Lifts a manifest a frozen shape (below 0.30.0) described into the current
- * in-memory one: its Vibe usage becomes unavailable, and a failed record,
- * which named no failure, gets `failure: null`. The frozen shapes differ from
- * the current one in these two fields alone, so the lifted value is a
+ * A doctrine source a frozen decision shape recorded: a `skill` (the bundled
+ * skill or the project's copy of it, by name) or a `file`, each with a
+ * `fingerprint` of its text.
+ */
+type FrozenDecisionDoctrineSource =
+  | {
+      readonly kind: "skill";
+      readonly name: string;
+      readonly source: "bundled" | "project";
+      readonly fingerprint: string;
+    }
+  | { readonly kind: "file"; readonly path: string; readonly fingerprint: string };
+
+/**
+ * Lifts the doctrine sources a frozen decision shape recorded, faithfully: a
+ * `skill` source from `bundled` becomes `default`, named by the skill; one from
+ * `project` becomes `project` at the path phax read it from,
+ * `.claude/skills/<name>/SKILL.md`; a `file` keeps its path. Each `fingerprint`
+ * becomes the `sha256` it was. The one lift every frozen shape (0.25.0, 0.28.0,
+ * 0.30.0, 0.34.0) goes through.
+ */
+export function liftFrozenDecisionDoctrine(
+  sources: readonly FrozenDecisionDoctrineSource[],
+): readonly SessionDoctrineSource[] {
+  return sources.map((source): SessionDoctrineSource => {
+    if (source.kind === "file") {
+      return { kind: "file", path: source.path, sha256: source.fingerprint };
+    }
+    return source.source === "bundled"
+      ? { kind: "default", name: source.name, sha256: source.fingerprint }
+      : {
+          kind: "project",
+          path: `.claude/skills/${source.name}/SKILL.md`,
+          sha256: source.fingerprint,
+        };
+  });
+}
+
+/**
+ * Lifts a manifest a frozen shape below 0.30.0 described into the current
+ * in-memory one: its Vibe usage becomes unavailable, a failed record, which
+ * named no failure, gets `failure: null`, and its doctrine sources lift
+ * through `liftFrozenDecisionDoctrine`. The frozen shapes differ from the
+ * current one in these fields alone, so the lifted value is a
  * `DecisionRecordManifest`.
  */
 export function liftFrozenDecisionManifest(
-  manifest: Omit<DecisionRecordManifest, "usage" | "failure"> & {
+  manifest: Omit<DecisionRecordManifest, "usage" | "failure" | "doctrine"> & {
     readonly usage: FrozenTokenUsage;
+    readonly doctrine: readonly FrozenDecisionDoctrineSource[];
   },
 ): DecisionRecordManifest {
-  const lifted = { ...manifest, usage: liftFrozenTokenUsage(manifest.usage) };
+  const lifted = {
+    ...manifest,
+    usage: liftFrozenTokenUsage(manifest.usage),
+    doctrine: liftFrozenDecisionDoctrine(manifest.doctrine),
+  };
   return (
     manifest.outcome === "failed" ? { ...lifted, failure: null } : lifted
   ) as DecisionRecordManifest;

@@ -175,8 +175,14 @@ describe("the decision record manifest", () => {
   });
 
   it("parses a 0.30.0 failed manifest as shape 0.30.0 and upgrades it by dropping $schema", () => {
+    // The frozen shape names its doctrine as a skill or a file with a fingerprint; it upgrades to
+    // the default skill and the file the written manifest names, hash for hash.
     const failed = {
       ...withKey(writtenDecision, "$schema", schemaUrl("decision-record-manifest", "0.30.0")),
+      doctrine: [
+        { kind: "skill", name: "phax-decide-spec", source: "bundled", fingerprint: "a".repeat(64) },
+        { kind: "file", path: "docs/doctrine/spec.md", fingerprint: "b".repeat(64) },
+      ],
       outcome: "failed",
       commit: null,
       failure: "usage-limit",
@@ -184,7 +190,10 @@ describe("the decision record manifest", () => {
     const result = parseDecisionRecordManifest(failed);
     if (!result.ok) throw new Error("document rejected");
     expect(result.shape).toBe("0.30.0");
-    expect(toLatestDecisionRecordManifest(result.value)).toEqual(withoutKey(failed, "$schema"));
+    expect(toLatestDecisionRecordManifest(result.value)).toEqual({
+      ...withoutKey(failed, "$schema"),
+      doctrine: writtenDecision["doctrine"],
+    });
   });
 
   it("refuses not-authenticated in a 0.30.0 manifest and reads it in a current one", () => {

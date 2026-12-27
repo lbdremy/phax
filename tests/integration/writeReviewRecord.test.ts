@@ -26,6 +26,7 @@ import {
   decodeReviewRecordManifestFile,
   type ReviewRecordKind,
 } from "../../src/schemas/reviewRecord.js";
+import { defaultReviewDoctrine } from "../helpers/doctrineRecord.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { directRouting } from "../helpers/routingRecord.js";
 import { removeTempDir } from "../helpers/tempGit.js";
@@ -78,23 +79,24 @@ describe("writeReviewRecord (real git)", () => {
     restoreGit();
   });
 
-  function input(
-    review: ReviewRecordKind,
-    overrides: Partial<WriteReviewRecordInput> = {},
-  ): WriteReviewRecordInput {
+  type InputOverrides = Partial<Omit<WriteReviewRecordInput, "review" | "doctrine">>;
+
+  function input(review: ReviewRecordKind, overrides: InputOverrides = {}): WriteReviewRecordInput {
     return {
       repoRoot: repoDir,
       records: inRepoConfig(),
       publishRemote: "origin",
       runId: RUN_ID,
       runPath,
-      review,
+      ...(review === "code-review"
+        ? { review, doctrine: defaultReviewDoctrine() }
+        : { review: review }),
       routing: directRouting(),
       ...overrides,
     };
   }
 
-  function write(review: ReviewRecordKind, overrides: Partial<WriteReviewRecordInput> = {}) {
+  function write(review: ReviewRecordKind, overrides: InputOverrides = {}) {
     return Effect.runPromise(Effect.provide(writeReviewRecord(input(review, overrides)), LAYER));
   }
 
@@ -250,10 +252,14 @@ describe("writeReviewRecord (real git)", () => {
     const b = shapeOf(code, "code-review");
 
     expect(a.names).toEqual(b.names);
-    expect(a.keys).toEqual(b.keys);
+    // A code review also names its doctrine, after its routing; a compliance review takes none.
+    expect(b.keys).toEqual([...a.keys, "doctrine"]);
+    expect(b.manifest["doctrine"]).toEqual(defaultReviewDoctrine());
+    expect(a.manifest).not.toHaveProperty("doctrine");
     expect(a.fileCount).toBe(b.fileCount);
     expect(a.message).toBe(b.message);
-    expect(a.manifest).toEqual({ ...b.manifest, review: "compliance-review" });
+    const { doctrine: _doctrine, ...codeWithoutDoctrine } = b.manifest;
+    expect(a.manifest).toEqual({ ...codeWithoutDoctrine, review: "compliance-review" });
     expect(treeOf(code.commitSha)).toContain(`${RUN_ID}/code-review/code-review.json`);
     expect(git(["show", `${code.commitSha}:${code.key}/code-review.json`], repoDir)).toBe(
       CODE_FILE,

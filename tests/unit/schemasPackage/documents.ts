@@ -794,8 +794,8 @@ const decisionRecordManifest: DecisionRecordManifest = {
   mode: "interactive",
   session: "new",
   doctrine: [
-    { kind: "skill", name: "phax-decide-spec", source: "bundled", fingerprint: "a".repeat(64) },
-    { kind: "file", path: "docs/doctrine/spec.md", fingerprint: "b".repeat(64) },
+    { kind: "default", name: "phax-decide-spec", sha256: "a".repeat(64) },
+    { kind: "file", path: "docs/doctrine/spec.md", sha256: "b".repeat(64) },
   ],
   questions: ["q-retention", "q-scope"],
   arbitrated: 2,

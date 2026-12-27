@@ -5,6 +5,7 @@
 // src/schemas/history/; each current shape, named by `CURRENT_SHAPES` (`next`
 // until a release renames it), is phax's own file schema and decoder. The
 // package declares none of its own.
+import { Schema } from "effect";
 import {
   AuthoringRecordManifestFileSchema,
   decodeAuthoringRecordManifestFile,
@@ -16,6 +17,7 @@ import {
 import {
   DecisionRecordManifestFileSchema,
   decodeDecisionRecordManifestFile,
+  liftFrozenDecisionDoctrine,
   liftFrozenDecisionManifest,
   type DecisionRecordManifest,
   type DecisionRecordManifestFile,
@@ -29,6 +31,7 @@ import {
 import {
   ReviewRecordManifestFileSchema,
   decodeReviewRecordManifestFile,
+  withUnrecordedReviewDoctrine,
   type ReviewRecordManifest,
   type ReviewRecordManifestFile,
 } from "../../../../src/schemas/reviewRecord.js";
@@ -45,6 +48,11 @@ import {
   decodeReviewRecordManifestV0_29_0,
   type ReviewRecordManifestV0_29_0,
 } from "../../../../src/schemas/history/review-record-manifest/0.29.0.js";
+import {
+  ReviewRecordManifestV0_45_0Schema,
+  decodeReviewRecordManifestV0_45_0,
+  type ReviewRecordManifestV0_45_0,
+} from "../../../../src/schemas/history/review-record-manifest/0.45.0.js";
 import {
   RevisionRecordManifestV0_45_0Schema,
   decodeRevisionRecordManifestV0_45_0,
@@ -70,6 +78,11 @@ import {
   decodeDecisionRecordManifestV0_30_0,
   type DecisionRecordManifestV0_30_0,
 } from "../../../../src/schemas/history/decision-record-manifest/0.30.0.js";
+import {
+  DecisionRecordManifestV0_34_0Schema,
+  decodeDecisionRecordManifestV0_34_0,
+  type DecisionRecordManifestV0_34_0,
+} from "../../../../src/schemas/history/decision-record-manifest/0.34.0.js";
 import {
   AuthoringRecordManifestV0_17_0Schema,
   decodeAuthoringRecordManifestV0_17_0,
@@ -423,13 +436,16 @@ export function toLatestAuthoringRecordManifest(
 // is unreadable. The 0.25.0 shape is frozen: every manifest it describes is an
 // interactive record, valid as it is in the current shape but for a Vibe usage.
 // The 0.28.0 shape is frozen too, for the Vibe usage alone, and the 0.30.0
-// shape for the failure kinds it admits (no `not-authenticated`): valid as it
-// is in the current shape.
+// shape for the failure kinds it admits (no `not-authenticated`). The 0.34.0
+// shape is frozen for its doctrine sources: a `skill` or a `file`, each with
+// a `fingerprint`. Every one of them reads with its sources lifted to
+// `default`, `project` and `file` sources with a `sha256`.
 
 export type DecisionRecordManifestShapes = {
   "0.25.0": DecisionRecordManifestV0_25_0;
   "0.28.0": DecisionRecordManifestV0_28_0;
   "0.30.0": DecisionRecordManifestV0_30_0;
+  "0.34.0": DecisionRecordManifestV0_34_0;
 } & {
   [K in CurrentShapeName<"decision-record-manifest">]: DecisionRecordManifestFile;
 };
@@ -454,6 +470,10 @@ export const decisionRecordManifestFormat = defineFormat<DecisionRecordManifestS
       "0.30.0",
       { schema: DecisionRecordManifestV0_30_0Schema, decode: decodeDecisionRecordManifestV0_30_0 },
     ],
+    [
+      "0.34.0",
+      { schema: DecisionRecordManifestV0_34_0Schema, decode: decodeDecisionRecordManifestV0_34_0 },
+    ],
   ],
   current: {
     name: CURRENT_SHAPES["decision-record-manifest"],
@@ -474,30 +494,46 @@ export type LatestDecisionRecordManifest = DecisionRecordManifest;
 
 /**
  * Upgrades a parsed decision manifest in memory: drops `$schema`, keeps every
- * other fact. A 0.25.0 manifest is an interactive record, valid as it is. A
- * Vibe usage a shape older than 0.30.0 recorded counted a whole session from
- * the session's `meta.json`: it becomes `{ available: false }`.
+ * other fact. A 0.25.0 manifest is an interactive record. A Vibe usage a shape
+ * older than 0.30.0 recorded counted a whole session from the session's
+ * `meta.json`: it becomes `{ available: false }`. Every frozen shape recorded
+ * its doctrine sources as `skill` and `file` sources with a `fingerprint`:
+ * a bundled skill becomes a `default` source, a project copy a `project`
+ * source at `.claude/skills/<name>/SKILL.md`, and each fingerprint the
+ * `sha256` it was.
  */
 export function toLatestDecisionRecordManifest(
   value:
     | DecisionRecordManifestFile
     | DecisionRecordManifestV0_25_0
     | DecisionRecordManifestV0_28_0
-    | DecisionRecordManifestV0_30_0,
+    | DecisionRecordManifestV0_30_0
+    | DecisionRecordManifestV0_34_0,
 ): LatestDecisionRecordManifest {
+  if (isCurrentDecisionManifestFile(value)) {
+    const { $schema: _current, ...current } = value;
+    return current;
+  }
   const { $schema: _schema, ...recorded } = value;
-  // A current failed record already names its failure; a frozen one never does.
-  if ("failure" in recorded) return recorded;
+  // A failed record of 0.30.0 or later already names its failure; an older one never does.
+  if ("failure" in recorded) {
+    return { ...recorded, doctrine: liftFrozenDecisionDoctrine(recorded.doctrine) };
+  }
   return liftFrozenDecisionManifest(recorded);
 }
+
+/** Whether a decision manifest is the current shape: its doctrine sources carry a `sha256`. */
+const isCurrentDecisionManifestFile = Schema.is(DecisionRecordManifestFileSchema);
 
 // ── review record manifest
 
 // Born with `$schema`: a manifest without `$schema` is unreadable. The 0.29.0
-// shape the format was born with is frozen: it recorded no routing.
+// shape the format was born with is frozen: it recorded no routing. The 0.45.0
+// shape is frozen too: it recorded no doctrine.
 
 export type ReviewRecordManifestShapes = {
   "0.29.0": ReviewRecordManifestV0_29_0;
+  "0.45.0": ReviewRecordManifestV0_45_0;
 } & {
   [K in CurrentShapeName<"review-record-manifest">]: ReviewRecordManifestFile;
 };
@@ -513,6 +549,10 @@ export const reviewRecordManifestFormat = defineFormat<ReviewRecordManifestShape
     [
       "0.29.0",
       { schema: ReviewRecordManifestV0_29_0Schema, decode: decodeReviewRecordManifestV0_29_0 },
+    ],
+    [
+      "0.45.0",
+      { schema: ReviewRecordManifestV0_45_0Schema, decode: decodeReviewRecordManifestV0_45_0 },
     ],
   ],
   current: {
@@ -535,17 +575,18 @@ export type LatestReviewRecordManifest = ReviewRecordManifest;
 /**
  * Upgrades a parsed review manifest in memory: drops `$schema`, keeps every
  * other fact. A 0.29.0 manifest recorded no routing: it gets `routing: null`
- * (not recorded), as phax's reader gives it, never a guessed route.
+ * (not recorded), as phax's reader gives it, never a guessed route. A 0.29.0 or
+ * 0.45.0 code-review entry recorded no doctrine: it gets `doctrine: null` (not
+ * recorded), never a guessed source; a compliance-review entry follows no
+ * doctrine and gets none.
  */
 export function toLatestReviewRecordManifest(
-  value: ReviewRecordManifestV0_29_0 | ReviewRecordManifestFile,
+  value: ReviewRecordManifestV0_29_0 | ReviewRecordManifestV0_45_0 | ReviewRecordManifestFile,
 ): LatestReviewRecordManifest {
-  if ("routing" in value) {
-    const { $schema: _schema, ...recorded } = value;
-    return recorded;
-  }
   const { $schema: _schema, ...recorded } = value;
-  return { ...recorded, routing: null };
+  if ("doctrine" in recorded) return recorded;
+  if ("routing" in recorded) return withUnrecordedReviewDoctrine(recorded);
+  return withUnrecordedReviewDoctrine({ ...recorded, routing: null });
 }
 
 // ── revision record manifest

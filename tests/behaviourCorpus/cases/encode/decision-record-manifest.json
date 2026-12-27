@@ -4,7 +4,7 @@
     {
       "name": "accepts a typical document",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
         "kind": "decision",
         "decisionId": "2610160930-example/01",
         "artifact": "docs/specs/2610160930-example.md",
@@ -12,15 +12,14 @@
         "session": "new",
         "doctrine": [
           {
-            "kind": "skill",
+            "kind": "default",
             "name": "phax-decide-spec",
-            "source": "bundled",
-            "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           {
             "kind": "file",
             "path": "docs/doctrine/spec.md",
-            "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
           }
         ],
         "questions": [
@@ -44,7 +43,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
           "arbitrated": 2,
           "artifact": "docs/specs/2610160930-example.md",
           "artifactKind": "spec",
@@ -53,15 +52,14 @@
           "departed": 1,
           "doctrine": [
             {
-              "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "kind": "skill",
+              "kind": "default",
               "name": "phax-decide-spec",
-              "source": "bundled"
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             },
             {
-              "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
               "kind": "file",
-              "path": "docs/doctrine/spec.md"
+              "path": "docs/doctrine/spec.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
             }
           ],
           "effort": "high",
@@ -86,7 +84,7 @@
     {
       "name": "accepts a document setting every field",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
         "kind": "decision",
         "decisionId": "2610160930-example/01",
         "artifact": "docs/specs/2610160930-example.md",
@@ -94,10 +92,9 @@
         "session": "new",
         "doctrine": [
           {
-            "kind": "skill",
+            "kind": "default",
             "name": "phax-decide-spec",
-            "source": "bundled",
-            "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           }
         ],
         "questions": [
@@ -130,7 +127,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
           "arbitrated": 2,
           "artifact": "docs/specs/2610160930-example.md",
           "artifactKind": "spec",
@@ -139,10 +136,9 @@
           "departed": 1,
           "doctrine": [
             {
-              "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "kind": "skill",
+              "kind": "default",
               "name": "phax-decide-spec",
-              "source": "bundled"
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             }
           ],
           "effort": "high",
@@ -176,7 +172,7 @@
     {
       "name": "accepts a document setting every field, variant 2",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
         "kind": "decision",
         "decisionId": "2610160930-example/01",
         "artifact": "docs/specs/2610160930-example.md",
@@ -184,10 +180,9 @@
         "session": "new",
         "doctrine": [
           {
-            "kind": "skill",
+            "kind": "default",
             "name": "phax-decide-spec",
-            "source": "bundled",
-            "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           }
         ],
         "questions": [
@@ -217,7 +212,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
           "arbitrated": 2,
           "artifact": "docs/specs/2610160930-example.md",
           "artifactKind": "spec",
@@ -226,10 +221,9 @@
           "departed": 1,
           "doctrine": [
             {
-              "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "kind": "skill",
+              "kind": "default",
               "name": "phax-decide-spec",
-              "source": "bundled"
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             }
           ],
           "effort": "high",
@@ -260,7 +254,7 @@
     {
       "name": "accepts a document setting every field, variant 3",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
         "kind": "decision",
         "decisionId": "2610160930-example/01",
         "artifact": "docs/specs/2610160930-example.md",
@@ -268,10 +262,9 @@
         "session": "new",
         "doctrine": [
           {
-            "kind": "skill",
+            "kind": "default",
             "name": "phax-decide-spec",
-            "source": "bundled",
-            "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           }
         ],
         "questions": [
@@ -301,7 +294,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
           "arbitrated": 2,
           "artifact": "docs/specs/2610160930-example.md",
           "artifactKind": "spec",
@@ -310,10 +303,9 @@
           "departed": 1,
           "doctrine": [
             {
-              "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "kind": "skill",
+              "kind": "default",
               "name": "phax-decide-spec",
-              "source": "bundled"
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             }
           ],
           "effort": "high",
@@ -344,7 +336,7 @@
     {
       "name": "accepts a document with only its required fields",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
         "kind": "decision",
         "decisionId": "2610160930-example/01",
         "artifact": "docs/specs/2610160930-example.md",
@@ -352,10 +344,9 @@
         "session": "new",
         "doctrine": [
           {
-            "kind": "skill",
+            "kind": "default",
             "name": "phax-decide-spec",
-            "source": "bundled",
-            "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           }
         ],
         "questions": [
@@ -388,7 +379,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.34.0.json",
+          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
           "arbitrated": 2,
           "artifact": "docs/specs/2610160930-example.md",
           "artifactKind": "spec",
@@ -397,10 +388,9 @@
           "departed": 1,
           "doctrine": [
             {
-              "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "kind": "skill",
+              "kind": "default",
               "name": "phax-decide-spec",
-              "source": "bundled"
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             }
           ],
           "effort": "high",
@@ -427,6 +417,96 @@
               "provider": "claude-code",
               "totalCostUsd": 1
             }
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts a document naming every kind of doctrine",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
+        "kind": "decision",
+        "decisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "doctrine": [
+          {
+            "kind": "default",
+            "name": "phax-decide-spec",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "kind": "project",
+            "path": ".phax/doctrine/decide-spec.md",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "kind": "file",
+            "path": "docs/doctrine/session.md",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
+        "questions": [
+          "q-retention",
+          "q-scope"
+        ],
+        "arbitrated": 2,
+        "departed": 1,
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "effort": "high",
+        "mode": "interactive",
+        "outcome": "committed",
+        "commit": "def5678",
+        "usage": {
+          "available": false
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/decision-record-manifest/0.52.0.json",
+          "arbitrated": 2,
+          "artifact": "docs/specs/2610160930-example.md",
+          "artifactKind": "spec",
+          "commit": "def5678",
+          "decisionId": "2610160930-example/01",
+          "departed": 1,
+          "doctrine": [
+            {
+              "kind": "default",
+              "name": "phax-decide-spec",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "kind": "project",
+              "path": ".phax/doctrine/decide-spec.md",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            {
+              "kind": "file",
+              "path": "docs/doctrine/session.md",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ],
+          "effort": "high",
+          "kind": "decision",
+          "mode": "interactive",
+          "model": "example-model",
+          "outcome": "committed",
+          "provider": "claude-code",
+          "questions": [
+            "q-retention",
+            "q-scope"
+          ],
+          "session": "new",
+          "shape": "skeleton",
+          "sourceSha": "abc1234",
+          "usage": {
+            "available": false
           }
         }
       }

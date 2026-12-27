@@ -38,7 +38,7 @@ describe("resolveDoctrine", () => {
     if (Result.isFailure(result)) throw result.failure;
     expect(result.success.text).toBe(BUNDLED);
     expect(result.success.sources).toEqual([
-      expect.objectContaining({ kind: "skill", name: "phax-decide-spec", source: "bundled" }),
+      expect.objectContaining({ kind: "default", name: "phax-decide-spec" }),
     ]);
   });
 
@@ -54,10 +54,11 @@ describe("resolveDoctrine", () => {
       text.indexOf("Project copy"),
     );
     expect([...principleIds]).toEqual(["S1", "C4", "X1"]);
-    expect(sources.map((s) => (s.kind === "skill" ? s.source : s.path))).toEqual([
-      "project",
+    expect(sources.map((s) => (s.kind === "default" ? s.name : s.path))).toEqual([
+      ".claude/skills/phax-decide-spec/SKILL.md",
       "docs/doctrine/spec.md",
     ]);
+    expect(sources.map((s) => s.kind)).toEqual(["project", "file"]);
   });
 
   it("reads the plan's project copy under phax-decide-plan", async () => {
@@ -65,7 +66,7 @@ describe("resolveDoctrine", () => {
     const result = await run(null, "plan");
     if (Result.isFailure(result)) throw result.failure;
     expect(result.success.sources).toEqual([
-      expect.objectContaining({ name: "phax-decide-plan", source: "bundled" }),
+      expect.objectContaining({ kind: "default", name: "phax-decide-plan" }),
     ]);
   });
 
