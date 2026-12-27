@@ -67,7 +67,7 @@ interface KindSplit {
   readonly projectDoctrine: string;
   /** Binding rules the headless contract states, as phrases (whitespace flattened). */
   readonly rules: readonly string[];
-  /** Fragments of the Markdown layout: in the whole skill, never in the headless contract. */
+  /** Fragments of the layout blocks: in the whole skill, never in the headless contract. */
   readonly layout: readonly (string | RegExp)[];
 }
 
@@ -99,9 +99,8 @@ const SPEC_SPLIT: KindSplit = {
     "Every requirement in §5 must follow one of the five EARS",
     "prefixed by one of `cli: `, `config: `, `file: `, `api: `, `package: `, `internal: `",
     "Every surface element carries a `summary`",
-    // The criterion id rule and the approval rule.
+    // The criterion id rule.
     "A criterion id cannot be `acceptance` or `in-phase`",
-    "**Approval needs an empty `## 9. Open questions` section.**",
   ],
   layout: [
     "status: Draft | Approved | Abandoned | Completed",
@@ -109,6 +108,10 @@ const SPEC_SPLIT: KindSplit = {
     "Recommendation: <option id> — <rationale>",
     "Decision: <option id> — by operator (<name>), <YYYY-MM-DD>",
     "# Push Branch and Create Pull Request",
+    // What phax does itself for a headless spec: its status, its approval and its file name.
+    "Draft ──▶ Approved ──▶ Completed",
+    "**Approval needs an empty `## 9. Open questions` section.**",
+    "Never compute the stamp yourself.",
   ],
 };
 
@@ -151,7 +154,7 @@ function checkSplit(split: KindSplit): void {
   });
 
   // ac-no-layout: each layout fragment sits inside a layout block.
-  it("keeps the Markdown layout in the whole skill and out of the headless contract", () => {
+  it("keeps the layout blocks in the whole skill and out of the headless contract", () => {
     for (const fragment of split.layout) {
       expect(has(whole, fragment), String(fragment)).toBe(true);
       expect(has(contract, fragment), String(fragment)).toBe(false);

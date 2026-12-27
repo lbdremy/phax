@@ -9,9 +9,12 @@ A skill is split three ways:
 - `contract`: phax's rules, which hold whatever the doctrine says. The block stays in the
   contract skill, under its old name, outside any layout block, and every headless session of
   that kind receives it.
-- `layout`: the Markdown an interactive agent writes by hand. The block stays in the contract
-  skill, between a `<!-- BEGIN layout -->` line and a `<!-- END layout -->` line, and no
-  headless session receives it.
+- `layout`: what only an interactive agent needs. That is the Markdown it writes by hand, and
+  the steps that phax carries out itself for a headless session: creating and naming the file,
+  setting its status, approving and archiving it. The block stays in the contract skill, between
+  a `<!-- BEGIN layout -->` line and a `<!-- END layout -->` line, and no headless session
+  receives it. A rule on what a headless session answers or does stays in `contract`, even when
+  it names one of those steps, such as the rule that no phase of a plan runs a lifecycle command.
 - `doctrine`: phax's habits, which a project may replace. The block moves to the default
   doctrine skill, `<old name>-doctrine`.
 
@@ -38,19 +41,19 @@ Split into `.claude/skills/phax-spec/SKILL.md` (contract and layout) and
 | 16 | `## Where the spec sits in the phax pipeline` | contract | |
 | 18–21 | Fenced pipeline diagram `spec (this skill) → plan.md` | contract | |
 | 23–28 | A spec is **functional behavior and consumption surface** | doctrine | Split: the rule is rewritten into the contract, after the diagram ("A spec states the change's functional behavior and its consumption surface: what a consumer sees and touches once the change ships …"); "never the _how_ … Technology choices … If you find yourself naming functions" is under "What, not how". |
-| 30 | `## Lifecycle` | contract | |
-| 32–35 | Every spec carries a `status` key | contract | |
-| 37–41 | Fenced state diagram `Draft ──▶ Approved` | contract | |
-| 43 | `- **Draft**` | contract | |
-| 44–45 | `- **Approved**` | contract | |
-| 46–47 | `- **Abandoned**` | contract | |
-| 48–51 | `- **Completed** — consumed.` | contract | Split: "From here on, code + tests are the source of truth. A readable spec _view_ …" is rewritten "Once a spec is Completed, code and tests are the source of truth …", under "What a spec is for". |
-| 53–56 | Move status through its legal transitions | contract | "(below)" dropped. |
-| 58–69 | `phax artifact approve` also stamps | contract | |
-| 71–74 | **Approval needs an empty `## 9. Open questions` section.** | contract | "(below)" dropped. |
-| 76 | `## File and naming convention` | contract | |
-| 78–81 | `- One feature = one spec file` | contract | |
-| 82–85 | `- Never compute the stamp yourself` | contract | "below" dropped. |
+| 30 | `## Lifecycle` | layout | phax sets the status of a headless spec, so only an interactive agent needs this section. |
+| 32–35 | Every spec carries a `status` key | layout | |
+| 37–41 | Fenced state diagram `Draft ──▶ Approved` | layout | |
+| 43 | `- **Draft**` | layout | |
+| 44–45 | `- **Approved**` | layout | |
+| 46–47 | `- **Abandoned**` | layout | |
+| 48–51 | `- **Completed** — consumed.` | layout | Split: "From here on, code + tests are the source of truth. A readable spec _view_ …" is rewritten "Once a spec is Completed, code and tests are the source of truth …", under "What a spec is for". |
+| 53–56 | Move status through its legal transitions | layout | "(below)" dropped. |
+| 58–69 | `phax artifact approve` also stamps | layout | |
+| 71–74 | **Approval needs an empty `## 9. Open questions` section.** | layout | "(below)" dropped. |
+| 76 | `## File and naming convention` | layout | phax names and creates the file of a headless spec. |
+| 78–81 | `- One feature = one spec file` | layout | |
+| 82–85 | `- Never compute the stamp yourself` | layout | "below" dropped. |
 | 86–87 | `- Refer to a spec by its slug` | doctrine | Under "Size and naming". |
 | 88–89 | `- Keep a spec to **1–3 pages**` | doctrine | Under "Size and naming". |
 | 91 | `## Canonical spec structure` | layout | |
