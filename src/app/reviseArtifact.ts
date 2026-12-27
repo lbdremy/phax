@@ -3,7 +3,12 @@ import { join } from "node:path";
 import { parseArbiterDeclaration } from "../domain/artifact/arbiter.js";
 import type { SidecarDocument } from "../domain/artifact/sidecar.js";
 import type { ArtifactKind } from "../domain/artifact/status.js";
-import type { SentInstructions } from "../domain/doctrine/sources.js";
+import {
+  type BundledInstructions,
+  type SessionInstructionsInput,
+  sessionInstructions,
+} from "../domain/doctrine/instructions.js";
+import { doctrineSourcesOf } from "../domain/doctrine/sources.js";
 import { type RevisionRefusal, renderRevisedArtifact } from "../domain/decide/revision.js";
 import {
   type AgentInvocationError,
@@ -11,6 +16,7 @@ import {
   type AgentSessionIdMissingError,
   ArtifactArbiterRefusedError,
   type ArtifactCommitFailedError,
+  type DoctrineRefusedError,
   type ArtifactValidationError,
   type DocumentMigrationRequiredError,
   type FailureWithFollowUpsError,
@@ -69,6 +75,7 @@ import {
 import { pushRecordsBranch } from "./recordsSync.js";
 import { refuseUnmigratedDocuments } from "./unmigratedDocuments.js";
 import { resolveArbiter } from "./resolveArbiter.js";
+import { resolveSessionDoctrine } from "./resolveSessionDoctrine.js";
 import { revisionFailureOf } from "./reviseFailure.js";
 import {
   REVISE_AFTER_FILENAME,
@@ -113,13 +120,17 @@ export interface ReviseArtifactInput {
   /** The providers.json the catalog came from, named by a routing refusal. */
   readonly providersPath: string;
   /**
-   * What the writer reads first, per kind, resolved by the caller from the skill bundle: the
-   * `sessionInstructions` of the kind's headless contract (`phax-spec` or `phax-planning`) and
-   * its default doctrine, with the doctrine sources that text holds, which the record names.
-   * Sent on a new session and on a resumed authoring session alike.
+   * Per kind, its headless contract (`phax-spec` or `phax-planning`) and its default doctrine
+   * skill, read by the caller from the skill bundle. The writer reads their
+   * `sessionInstructions` first, with the project doctrine in place of the default when the
+   * working tree holds one (`resolveSessionDoctrine`), on a new session and on a resumed
+   * authoring session alike, and the record names each source.
    */
-  readonly instructions: Readonly<Record<ArtifactKind, SentInstructions>>;
-  /** `--doctrine`: a session doctrine file to append after the doctrine in force; null without. */
+  readonly instructions: Readonly<Record<ArtifactKind, BundledInstructions>>;
+  /**
+   * `--doctrine`: the session doctrine file appended after the doctrine in force, by its
+   * repository-relative path; null without.
+   */
   readonly doctrinePath: string | null;
   /** The gate profiles phax.json defines, read by the caller; only a plan's prompt lists them. */
   readonly gateProfiles: readonly DefinedGateProfile[];
@@ -177,6 +188,7 @@ export interface ReviseArtifactResult {
 export type ReviseArtifactError =
   | ReviseRefusedError
   | RoutingRefusedError
+  | DoctrineRefusedError
   | ReviseDocumentError
   | DocumentMigrationRequiredError
   | ArtifactValidationError
@@ -279,8 +291,8 @@ function modelLine(input: {
  * headless-authored spec or plan from an amendment. Checks every precondition
  * before any session — the migration, a Draft artifact whose sidecar is in
  * sync, no uncommitted change on its write set, the requester, a committing
- * git identity, the writer's model through routing — and writes nothing on a
- * refusal. Then runs one read-only writer session on the provider routing
+ * git identity, the writer's model through routing, the doctrine in force and
+ * the `--doctrine` file — and writes nothing on a refusal. Then runs one read-only writer session on the provider routing
  * selects (the kept authoring session resumed when it ran on that provider in
  * this checkout, otherwise a new one; either way its first turn carries the
  * kind's instructions; one corrective resume), checks its
@@ -375,6 +387,18 @@ export function reviseArtifact(
     const modelSource: ReviseSource = input.model === undefined ? configuredSource : "flag";
     const effortSource: ReviseSource = input.effort === undefined ? configuredSource : "flag";
 
+    // The doctrine, the last precondition: decided before anything is written or the writer starts.
+    const bundled = input.instructions[kind];
+    const resolved = yield* resolveSessionDoctrine({
+      kind,
+      defaultDoctrine: bundled.defaultDoctrine,
+      sessionFile: input.doctrinePath,
+      at: { kind: "working-tree" },
+    });
+    // The text sent and the sources recorded come from the one input, so they agree.
+    const sentInput: SessionInstructionsInput = { contract: bundled.contract, ...resolved };
+    const sent = { text: sessionInstructions(sentInput), doctrine: doctrineSourcesOf(sentInput) };
+
     // The session and its revision folder.
     const session = yield* chooseWriterSession({
       stateRoot: input.stateRoot,
@@ -397,7 +421,7 @@ export function reviseArtifact(
       kind,
       artifactPath: path,
       session: session.kind,
-      instructions: input.instructions[kind].text,
+      instructions: sent.text,
       brief,
       document: authored.document,
       amendment: input.amendment.text,
@@ -470,7 +494,7 @@ export function reviseArtifact(
       requestedModel: selection.model,
       effort,
       routing: routingRecordOf(outcome.resolution),
-      doctrine: input.instructions[kind].doctrine,
+      doctrine: sent.doctrine,
       end,
       retried: observed.retried,
       turnSessionIds: observed.sessionIds,

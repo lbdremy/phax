@@ -10,6 +10,7 @@ import {
   ArtifactCommitFailedError,
   ArtifactCreationError,
   AuthoringDocumentError,
+  type DoctrineRefusedError,
   type AgentInvocationError,
   type AgentSessionFailedError,
   type AgentSessionIdMissingError,
@@ -24,7 +25,12 @@ import { serializeSidecar, sidecarPathFor } from "../domain/artifact/sidecar.js"
 import type { ArtifactKind } from "../domain/artifact/status.js";
 import { formatStamp } from "../domain/artifact/name.js";
 import { AUTHORING_PROMPT_FILENAME, buildAuthoringPrompt } from "../domain/authoring/prompt.js";
-import type { SentInstructions } from "../domain/doctrine/sources.js";
+import {
+  type BundledInstructions,
+  type SessionInstructionsInput,
+  sessionInstructions,
+} from "../domain/doctrine/instructions.js";
+import { doctrineSourcesOf, type SentInstructions } from "../domain/doctrine/sources.js";
 import type { DefinedGateProfile } from "../domain/gate/gateProfile.js";
 import {
   RETRY_PROMPT_FILENAME,
@@ -59,6 +65,7 @@ import {
 import { seedPlanCache } from "./planCacheStore.js";
 import { readSpecCriteria } from "./sourceSpecCriteria.js";
 import { pushRecordsBranch, type RecordsPushResult } from "./recordsSync.js";
+import { resolveSessionDoctrine } from "./resolveSessionDoctrine.js";
 import { writeAuthoringRecord, type WriteAuthoringRecordResult } from "./writeAuthoringRecord.js";
 import { routingRecordOf } from "../schemas/routeRecord.js";
 import { describeRecordsPushFailure } from "./recordsBranch.js";
@@ -89,12 +96,16 @@ export interface AuthorArtifactInput {
   /** The routing resolution of `model`/`effort`: which provider and concrete model run. */
   readonly resolution: RoutingResolution;
   /**
-   * What the session reads first, resolved by the caller from the skill bundle: the
-   * `sessionInstructions` of the kind's headless contract (`phax-spec` or `phax-planning`) and
-   * its default doctrine, with the doctrine sources that text holds, which the record names.
+   * The kind's headless contract (`phax-spec` or `phax-planning`) and its default doctrine
+   * skill, read by the caller from the skill bundle. The session reads their
+   * `sessionInstructions` first, with the project doctrine in place of the default when the
+   * working tree holds one (`resolveSessionDoctrine`), and the record names each source.
    */
-  readonly instructions: SentInstructions;
-  /** `--doctrine`: a session doctrine file to append after the doctrine in force; null without. */
+  readonly instructions: BundledInstructions;
+  /**
+   * `--doctrine`: the session doctrine file appended after the doctrine in force, by its
+   * repository-relative path; null without.
+   */
   readonly doctrinePath: string | null;
   readonly security: ResolvedSecurityConfig;
   readonly repoRoot: string;
@@ -158,6 +169,7 @@ export interface AuthorArtifactResult {
 export type AuthorArtifactError =
   | ArtifactCreationError
   | AuthoringDocumentError
+  | DoctrineRefusedError
   | ArtifactCommitFailedError
   | AgentInvocationError
   | AgentSessionFailedError
@@ -465,10 +477,10 @@ function runAuthoringSession(
  * that ran — committed or failed — then writes one authoring record on
  * `phax/records/v1`, pushed when `records.autoPush` is on.
  *
- * Every refusal (the interactive path's, plus an existing sidecar) precedes the
- * session and records nothing; a document failure writes nothing to the
- * repository. The use case
- * never reads `phax.json`, stdin or the skill bundle: the caller resolves them.
+ * Every refusal (the interactive path's, an existing sidecar, and a refused
+ * doctrine) precedes the session and records nothing; a document failure writes
+ * nothing to the repository. The use case never reads `phax.json`, stdin or the
+ * skill bundle: the caller resolves them.
  */
 export function authorArtifact(
   input: AuthorArtifactInput,
@@ -483,6 +495,23 @@ export function authorArtifact(
         new ArtifactCreationError({ message: `\`${sidecarPath}\` already exists` }),
       );
     }
+
+    // The doctrine is decided before anything is written or any agent starts.
+    const resolved = yield* resolveSessionDoctrine({
+      kind: input.kind,
+      defaultDoctrine: input.instructions.defaultDoctrine,
+      sessionFile: input.doctrinePath,
+      at: { kind: "working-tree" },
+    });
+    // The text sent and the sources recorded come from the one input, so they agree.
+    const sentInput: SessionInstructionsInput = {
+      contract: input.instructions.contract,
+      ...resolved,
+    };
+    const sent: SentInstructions = {
+      text: sessionInstructions(sentInput),
+      doctrine: doctrineSourcesOf(sentInput),
+    };
 
     const authoringId = `${formatStamp(input.nowIso)}-${input.slug}`;
     const folder = authoringSessionFolder(input.stateRoot, authoringId);
@@ -500,7 +529,7 @@ export function authorArtifact(
           };
     const prompt = buildAuthoringPrompt({
       kind: input.kind,
-      instructions: input.instructions.text,
+      instructions: sent.text,
       jsonSchema: answerJsonSchema(`${input.kind}-document`),
       brief: input.brief.text,
       sourceSpec,
@@ -536,6 +565,7 @@ export function authorArtifact(
       artifact: target.path,
       binding,
       observed,
+      sent,
       sourceSha: Result.isSuccess(outcome) ? outcome.success.commit.hash : undefined,
     });
     // A written record is shared like publish shares phase records.
@@ -576,6 +606,8 @@ function recordSession(
     readonly artifact: string;
     readonly binding: SessionBinding;
     readonly observed: ObservedSession;
+    /** What the session was sent first, and the doctrine sources the record names. */
+    readonly sent: SentInstructions;
     /** The artifact commit, or undefined when the session did not commit. */
     readonly sourceSha: string | undefined;
   },
@@ -592,7 +624,7 @@ function recordSession(
     model: session.binding.model,
     effort: session.binding.effort,
     routing: routingRecordOf(input.resolution),
-    doctrine: input.instructions.doctrine,
+    doctrine: session.sent.doctrine,
     outcome: session.sourceSha === undefined ? "failed" : "committed",
     retry,
     records: input.records,

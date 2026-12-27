@@ -2,11 +2,7 @@ import { Effect, Result } from "effect";
 import { join } from "node:path";
 import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { headlessContract } from "../../domain/doctrine/contract.js";
-import {
-  sessionInstructions,
-  type SessionInstructionsInput,
-} from "../../domain/doctrine/instructions.js";
-import { doctrineSourcesOf, type SentInstructions } from "../../domain/doctrine/sources.js";
+import type { BundledInstructions } from "../../domain/doctrine/instructions.js";
 import { type DoctrineKind, DOCTRINE_SKILLS } from "../../domain/doctrine/kinds.js";
 import { FileSystem, type FsError } from "../../ports/fs.js";
 // From the definition, not a kept run function's module, as bundledReviewSkill.ts does.
@@ -46,16 +42,16 @@ function readBundledInstructions(
 }
 
 /**
- * What a headless authoring or revision session of `kind` reads first
- * (`sessionInstructions`): its contract without the Markdown layout, the
- * contract-wins sentence, then the kind's default doctrine, with the doctrine
- * sources that text holds, for the session's record. Fails (the
- * Result's failure, a sentence naming the skill file) when the contract's
- * layout markers are malformed; a read failure is the effect's error.
+ * What a headless authoring or revision session of `kind` reads from the
+ * bundle: its contract without the Markdown layout, and the kind's default
+ * doctrine skill, by name, with its text verbatim. The use case resolves the
+ * doctrine in force from them. Fails (the Result's failure, a sentence naming
+ * the skill file) when the contract's layout markers are malformed; a read
+ * failure is the effect's error.
  */
 export function readAuthoringInstructions(
   kind: ArtifactKind,
-): Effect.Effect<Result.Result<SentInstructions, string>, FsError, FileSystem> {
+): Effect.Effect<Result.Result<BundledInstructions, string>, FsError, FileSystem> {
   return Effect.gen(function* () {
     const { contractSkill, defaultDoctrine } = yield* readBundledInstructions(kind);
     return Result.match(headlessContract(contractSkill.text), {
@@ -63,17 +59,11 @@ export function readAuthoringInstructions(
         Result.fail(
           `the contract skill ${contractSkill.path} has a malformed layout block: ${reason}`,
         ),
-      onSuccess: (contract) => {
-        // The text sent and the sources recorded come from the one input, so they agree.
-        const input: SessionInstructionsInput = {
+      onSuccess: (contract) =>
+        Result.succeed({
           contract,
-          doctrine: { kind: "default", name: defaultDoctrine.name, text: defaultDoctrine.text },
-        };
-        return Result.succeed({
-          text: sessionInstructions(input),
-          doctrine: doctrineSourcesOf(input),
-        });
-      },
+          defaultDoctrine: { name: defaultDoctrine.name, text: defaultDoctrine.text },
+        }),
     });
   });
 }

@@ -26,8 +26,18 @@ export function sha256Of(text: string): string {
 
 /**
  * The doctrine sources `sessionInstructions(input)` sent, in the order it sent
- * them (the doctrine in force first), each with the sha256 of the text sent.
+ * them: the doctrine in force (`default` by name, `project` by path), then the
+ * session doctrine file (`file`, by path) when there is one, each with the
+ * sha256 of the text sent.
  */
 export function doctrineSourcesOf(input: SessionInstructionsInput): readonly DoctrineSource[] {
-  return [{ kind: "default", name: input.doctrine.name, sha256: sha256Of(input.doctrine.text) }];
+  const { doctrine } = input;
+  const inForce: DoctrineSource =
+    doctrine.kind === "default"
+      ? { kind: "default", name: doctrine.name, sha256: sha256Of(doctrine.text) }
+      : { kind: "project", path: doctrine.path, sha256: sha256Of(doctrine.text) };
+  const sessionFile = input.sessionFile ?? null;
+  return sessionFile === null
+    ? [inForce]
+    : [inForce, { kind: "file", path: sessionFile.path, sha256: sha256Of(sessionFile.text) }];
 }

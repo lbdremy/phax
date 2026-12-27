@@ -14,7 +14,7 @@ import { effectiveStateRoot } from "../../app/projectContext.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import { reviseArtifact } from "../../app/reviseArtifact.js";
 import { revisionRecordPushWarning, revisionRecordWarning } from "../../app/writeRevisionRecord.js";
-import { AgentInvocationError } from "../../domain/errors.js";
+import { AgentInvocationError, DoctrineRefusedError } from "../../domain/errors.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
@@ -220,7 +220,7 @@ interface ReviseCall {
   readonly providerVariables: ProviderVariablesValue;
 }
 
-/** A contract skill whose layout markers are malformed: refused before any session. */
+/** A contract skill whose layout markers are malformed, or a refused doctrine: before any session. */
 const refused = (reason: string) => sessionCommandRefusal(12, `✗ Revise refused: ${reason}`);
 
 function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
@@ -299,7 +299,8 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
           providerConfig: providerConfig.success,
           providersPath: phaxHomeFile(home, "providers.json"),
           instructions,
-          doctrinePath: flags.doctrine ?? null,
+          doctrinePath:
+            flags.doctrine === undefined ? null : repoPaths(flags.doctrine, repoRoot).repoRelPath,
           gateProfiles: definedGateProfiles(config.raw, undefined),
           security: config.security,
           repoRoot,
@@ -317,6 +318,10 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
       }).pipe(Effect.provide(layer)),
     );
     if (Result.isFailure(revised)) {
+      // A refused doctrine is a refusal before any session, like the use case's own.
+      if (revised.failure instanceof DoctrineRefusedError) {
+        return yield* Effect.fail(refused(revised.failure.message));
+      }
       return yield* Effect.fail(
         yield* sessionFailure(revised.failure, causeLines(retry), repoRoot),
       );
@@ -363,7 +368,11 @@ const REVISE_TOPICS = [
   },
   {
     name: "refusals",
-    text: "Before any session it refuses, writing nothing (exit 12): a live sidecar not yet migrated (`phax artifact migrate-documents`), an artifact that is not Draft (an Approved or Stale one names `phax artifact reopen <path>`), a hand-authored, diverged or invalid sidecar, uncommitted changes on the artifact or its sidecar, an unusable --by, no committing git identity, and a model or effort it cannot use.",
+    text: "Before any session it refuses, writing nothing (exit 12): a live sidecar not yet migrated (`phax artifact migrate-documents`), an artifact that is not Draft (an Approved or Stale one names `phax artifact reopen <path>`), a hand-authored, diverged or invalid sidecar, uncommitted changes on the artifact or its sidecar, an unusable --by, no committing git identity, and a model or effort it cannot use. It refuses a doctrine it cannot follow the same way, as the doctrine topic says.",
+  },
+  {
+    name: "doctrine",
+    text: "The writer follows phax's contract of the artifact's kind (the phax-spec or phax-planning skill), then one doctrine, in its first turn whether the session is new or resumed. The doctrine is the project's .phax/doctrine/spec.md or .phax/doctrine/plan.md when the working tree holds one, and it replaces phax's default doctrine of the kind (the phax-spec-doctrine or phax-planning-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The revision record names each doctrine the writer followed, with the sha256 of its text.",
   },
   {
     name: "json-output",

@@ -1,23 +1,58 @@
 // The instructions every session phax starts receives first: its kind's
-// contract, the sentence saying the contract wins, then the doctrine in force.
-// Pure text.
+// contract, the sentence saying the contract wins, the doctrine in force, then
+// the session doctrine file when one was given. Pure text.
 
 const CONTRACT_WINS_LINE =
   "Where the doctrine or the session doctrine file contradicts the contract, the contract applies.";
 
-/** What `sessionInstructions` places in a session's first message. */
-export interface SessionInstructionsInput {
-  readonly contract: string;
-  /** The doctrine in force: the default doctrine skill, by name, and its text verbatim. */
-  readonly doctrine: { readonly kind: "default"; readonly name: string; readonly text: string };
+/**
+ * The doctrine a session follows: the default doctrine skill, by name, or the
+ * project's own doctrine, by its repository-relative path; each with its text
+ * verbatim.
+ */
+export type DoctrineInForce =
+  | { readonly kind: "default"; readonly name: string; readonly text: string }
+  | { readonly kind: "project"; readonly path: string; readonly text: string };
+
+/** The `--doctrine` file: its repository-relative path and its text verbatim. */
+export interface SessionDoctrineFile {
+  readonly path: string;
+  readonly text: string;
 }
 
 /**
- * `# Contract`, the contract, the contract-wins sentence, then
- * `# Doctrine — default (`<skill>`)` and the doctrine text verbatim. The
- * sources it places are `doctrineSourcesOf(input)`, in this order.
+ * What a headless session of a kind reads before its doctrine is resolved: the
+ * kind's contract without its Markdown layout, and its default doctrine skill,
+ * by name, with its text verbatim.
+ */
+export interface BundledInstructions {
+  readonly contract: string;
+  readonly defaultDoctrine: { readonly name: string; readonly text: string };
+}
+
+/** What `sessionInstructions` places in a session's first message. */
+export interface SessionInstructionsInput {
+  readonly contract: string;
+  /** The doctrine in force. */
+  readonly doctrine: DoctrineInForce;
+  /** The session doctrine file, placed after the doctrine in force; none when absent or null. */
+  readonly sessionFile?: SessionDoctrineFile | null | undefined;
+}
+
+const doctrineHeading = (doctrine: DoctrineInForce): string =>
+  doctrine.kind === "default"
+    ? `# Doctrine — default (\`${doctrine.name}\`)`
+    : `# Doctrine — project (\`${doctrine.path}\`)`;
+
+/**
+ * `# Contract`, the contract, the contract-wins sentence, then the `# Doctrine`
+ * heading naming its source (`default (`<skill>`)` or `project (`<path>`)`) and
+ * the doctrine text verbatim, then, with a session file,
+ * `## Session doctrine (<path>)` and the file's text verbatim. The sources it
+ * places are `doctrineSourcesOf(input)`, in this order.
  */
 export function sessionInstructions(input: SessionInstructionsInput): string {
+  const sessionFile = input.sessionFile ?? null;
   return [
     "# Contract",
     "",
@@ -25,8 +60,11 @@ export function sessionInstructions(input: SessionInstructionsInput): string {
     "",
     CONTRACT_WINS_LINE,
     "",
-    `# Doctrine — default (\`${input.doctrine.name}\`)`,
+    doctrineHeading(input.doctrine),
     "",
     input.doctrine.text,
+    ...(sessionFile === null
+      ? []
+      : ["", `## Session doctrine (${sessionFile.path})`, "", sessionFile.text]),
   ].join("\n");
 }

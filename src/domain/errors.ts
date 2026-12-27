@@ -864,6 +864,22 @@ export class ReviseRefusedError extends Data.TaggedError("ReviseRefusedError")<{
 }> {}
 
 /**
+ * The doctrine a session would follow was refused before any agent started:
+ * the project's `.phax/doctrine/<kind>.md` or the `--doctrine` file. `path` is
+ * the doctrine's repository-relative path, as the reader names it; `reason`
+ * says why: its text is only whitespace (`empty`), it or a folder on its path
+ * is a symbolic link, a folder or another entry that is not a regular file
+ * (`not-regular`), it cannot be read (`unreadable`), or the `--doctrine` path
+ * leaves the repository (`outside-repository`). `message` is the
+ * operator-facing refusal, naming the file. Nothing was written or committed.
+ */
+export class DoctrineRefusedError extends Data.TaggedError("DoctrineRefusedError")<{
+  path: string;
+  reason: "empty" | "not-regular" | "unreadable" | "outside-repository";
+  message: string;
+}> {}
+
+/**
  * A revise session handed back no usable document, twice: its answer was not
  * JSON, not stamped with the current shape, refused by the decoder, or broke
  * the question freeze. `path` is the first violation's document-relative path
