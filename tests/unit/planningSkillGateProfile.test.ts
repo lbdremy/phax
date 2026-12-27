@@ -1,8 +1,11 @@
-// The planning skill names a plan's gate profile once, in the run-level
-// `## Gate profile` declaration, and no longer in a phase's Verification.
+// The planning contract names a plan's gate profile once, in the run-level
+// `## Gate profile` declaration, and no longer in a phase's Verification. The
+// declaration's rules reach a headless session; its Markdown example is layout.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Result } from "effect";
 import { describe, expect, it } from "vitest";
+import { headlessContract } from "../../src/domain/doctrine/contract.js";
 
 const skill = readFileSync(
   join(import.meta.dirname, "../../.claude/skills/phax-planning/SKILL.md"),
@@ -11,7 +14,17 @@ const skill = readFileSync(
 
 const flat = (text: string): string => text.replace(/\s+/g, " ");
 
-describe("phax-planning skill — gate profile", () => {
+describe("phax-planning contract — gate profile", () => {
+  it("sends the declaration's rules to a headless session, without its Markdown example", () => {
+    const contract = headlessContract(skill);
+    if (Result.isFailure(contract)) throw new Error(contract.failure);
+    expect(flat(contract.success)).toContain(
+      "Every plan declares, before its first phase, exactly one gate profile of `phax.json`",
+    );
+    expect(flat(contract.success)).toContain("`run.gateProfile` in a plan document");
+    expect(contract.success).not.toContain("```markdown\n## Gate profile\n\n`standard`\n```");
+  });
+
   it("documents the run-level declaration, made before the first phase", () => {
     const start = skill.indexOf("\n## Gate profile declaration\n");
     const end = skill.indexOf("\n## Required commands declaration\n");

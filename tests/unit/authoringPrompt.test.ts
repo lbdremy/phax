@@ -10,7 +10,9 @@ import {
   renderGateProfileList,
 } from "../../src/domain/authoring/prompt.js";
 import type { SpecCriteria } from "../../src/domain/plan/criterionCoverage.js";
+import { buildRevisePrompt } from "../../src/domain/revise/prompt.js";
 import { GATE_PROFILES, GATE_PROFILE_SECTION } from "../helpers/gateProfilePrompt.js";
+import { PLAN } from "./decide/verdictsFixtures.js";
 
 const JSON_SCHEMA = { title: "phax spec document (experimental)", type: "object" };
 
@@ -151,7 +153,7 @@ describe("buildAuthoringPrompt", () => {
 
   it("a plan prompt states whether an acceptance provider is configured, a spec prompt neither", () => {
     expect(planPrompt(true, false, false, true)).toContain(
-      '- An acceptance provider is configured ("acceptance" in phax config): you may declare an acceptance phase and its passing phase, as the skill\'s acceptance-phase section says.',
+      '- An acceptance provider is configured ("acceptance" in phax config): you may declare an acceptance phase and its passing phase, under the contract\'s acceptance rules.',
     );
     expect(planPrompt(true, false, false, false)).toContain(
       "- No acceptance provider is configured: declare no acceptance phase; every phase's `acceptance` is null.",
@@ -401,5 +403,114 @@ describe("the headless spec prompt built from the bundle", () => {
 
   it("sends the default spec doctrine verbatim", () => {
     expect(prompt).toContain(`${doctrineHeading}\n\n${readSkill("phax-spec-doctrine").trimEnd()}`);
+  });
+});
+
+// The plan instructions as the CLI builds them from the bundle: the headless phax-planning
+// contract, the contract-wins sentence, then the default planning doctrine.
+function bundledPlanInstructions(): string {
+  const contract = headlessContract(readSkill("phax-planning"));
+  if (Result.isFailure(contract)) throw new Error(contract.failure);
+  return sessionInstructions({
+    contract: contract.success,
+    doctrine: {
+      kind: "default",
+      name: "phax-planning-doctrine",
+      text: readSkill("phax-planning-doctrine"),
+    },
+  });
+}
+
+describe("the headless plan prompts built from the bundle", () => {
+  const instructions = bundledPlanInstructions();
+  const authoring = buildAuthoringPrompt({
+    kind: "plan",
+    instructions,
+    jsonSchema: JSON_SCHEMA,
+    brief: "BRIEF-MARKER",
+    sourceSpec: null,
+    completesSpec: null,
+    slug: "plan-prune",
+    architectureProvider: false,
+    assignmentBounds: false,
+    acceptanceProvider: true,
+    gateProfiles: GATE_PROFILES,
+  });
+  const revise = buildRevisePrompt({
+    kind: "plan",
+    artifactPath: "docs/plans/2610250900-log-rotation-plan.md",
+    session: "new",
+    instructions,
+    brief: null,
+    document: PLAN,
+    amendment: "AMENDMENT-MARKER",
+    schemaUrl: "https://example.test/plan-document.json",
+    gateProfiles: GATE_PROFILES,
+  });
+  const doctrineHeading = "# Doctrine — default (`phax-planning-doctrine`)";
+  const winsLine =
+    "Where the doctrine or the session doctrine file contradicts the contract, the contract applies.";
+
+  // ac-contract-rules, ac-security-floor-plan: the §5.7 rules and the floor, before the doctrine.
+  it("starts with the contract and holds its rules and the security floor before the doctrine", () => {
+    expect(authoring.startsWith("# Contract\n")).toBe(true);
+    const flat = authoring.replace(/\s+/g, " ");
+    const doctrine = flat.indexOf(doctrineHeading);
+    expect(doctrine).toBeGreaterThan(0);
+    for (const rule of [
+      "Each acceptance test file is one of its phase's planned files",
+      "Declare every skill file the phase writes",
+      "A phase outside its governing bound says why: its `assignmentReason`",
+      "A criterion id is never `acceptance`, `in-phase` (the test-line loop words) or the retired `oracle`",
+      "Never instruct a phase to approve, complete or abandon an artifact, or to run, resume, archive or publish.",
+      "An option whose loss weakens a security boundary is always a question for the person: it stays open even when only one option seems viable",
+      "a credential or token within reach.",
+    ]) {
+      const at = flat.indexOf(rule);
+      expect(at, rule).toBeGreaterThan(0);
+      expect(at, rule).toBeLessThan(doctrine);
+    }
+  });
+
+  it("states that the contract wins, after the contract and before the doctrine", () => {
+    for (const prompt of [authoring, revise]) {
+      const wins = prompt.indexOf(winsLine);
+      expect(wins).toBeGreaterThan(prompt.indexOf("## Security floor"));
+      expect(wins).toBeLessThan(prompt.indexOf(doctrineHeading));
+    }
+    expect(authoring.indexOf(doctrineHeading)).toBeLessThan(authoring.indexOf("## Brief"));
+  });
+
+  it("sends the model catalog in the contract and the model policy in the doctrine", () => {
+    const doctrine = authoring.indexOf(doctrineHeading);
+    expect(authoring.indexOf("<!-- BEGIN generated: model-catalog -->")).toBeGreaterThan(0);
+    expect(authoring.indexOf("<!-- BEGIN generated: model-catalog -->")).toBeLessThan(doctrine);
+    expect(authoring.indexOf("<!-- BEGIN generated: phase-model-policy -->")).toBeGreaterThan(
+      doctrine,
+    );
+  });
+
+  // ac-no-layout: none of the plan's Markdown layout reaches a headless plan session.
+  it("holds no frontmatter block, phase skeleton or worked example, new or revised", () => {
+    for (const prompt of [authoring, revise]) {
+      expect(prompt).not.toContain("completes-spec: false");
+      expect(prompt).not.toMatch(/^## phase-NN — <Title> \{#phase-NN-<slug>\}$/m);
+      expect(prompt).not.toContain("<Objective — one short paragraph");
+      expect(prompt).not.toContain("## phase-03 — Run folder model and atomic writes");
+      expect(prompt).not.toContain("<!-- BEGIN layout -->");
+      expect(prompt).not.toContain("name: phax-planning\n");
+    }
+  });
+
+  it("sends the default planning doctrine verbatim", () => {
+    expect(authoring).toContain(
+      `${doctrineHeading}\n\n${readSkill("phax-planning-doctrine").trimEnd()}`,
+    );
+  });
+
+  it("names no section of a skill in the acceptance line", () => {
+    const line = authoring.split("\n").find((l) => l.includes("An acceptance provider is"));
+    expect(line).toBeDefined();
+    expect(line).not.toMatch(/section/);
   });
 });

@@ -1,16 +1,26 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   BEGIN_MARKER,
   BEGIN_POLICY_MARKER,
+  CATALOG_MARKERS,
   END_MARKER,
   END_POLICY_MARKER,
+  GENERATED_REGIONS,
+  PLANNING_CONTRACT_FILE,
+  PLANNING_DOCTRINE_FILE,
   POLICY_MARKERS,
-  applyToContent,
+  type RenderedRegion,
+  checkRegions,
   hasStaleRegion,
   renderCatalogTable,
   renderPhaseModelPolicy,
+  renderedRegions,
   rewriteMarkerRegion,
+  writeRegions,
 } from "../../scripts/generate-model-catalog.js";
+import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { PHASE_MODEL_POLICY } from "../../src/domain/routing/phaseModelPolicy.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 
@@ -140,29 +150,93 @@ describe("rewriteMarkerRegion", () => {
   });
 });
 
-describe("applyToContent", () => {
-  const LEGACY = `# Skill\n\n## Model IDs\n\nold content\n\n## Required commands declaration\n`;
-  const WITH_MARKERS = `# Skill\n\n${BEGIN_MARKER}\nold table\n${END_MARKER}\n\n## Next\n`;
+// Each region lives in the one file it is declared with: the catalog in the planning contract,
+// the policy in the default planning doctrine.
+describe("generated regions, one per file", () => {
+  const regions: RenderedRegion[] = [
+    { file: PLANNING_CONTRACT_FILE, markers: CATALOG_MARKERS, text: "catalog table" },
+    { file: PLANNING_DOCTRINE_FILE, markers: POLICY_MARKERS, text: "policy bullets" },
+  ];
+  const contract = `# Contract\n\n${BEGIN_MARKER}\ncatalog table\n${END_MARKER}\n`;
+  const doctrine = `# Doctrine\n\n${BEGIN_POLICY_MARKER}\npolicy bullets\n${END_POLICY_MARKER}\n`;
+  const files = (contractText: string, doctrineText: string): Map<string, string> =>
+    new Map([
+      [PLANNING_CONTRACT_FILE, contractText],
+      [PLANNING_DOCTRINE_FILE, doctrineText],
+    ]);
 
-  it("rewrites existing markers when present", () => {
-    const result = applyToContent(WITH_MARKERS, "new table");
-    expect(result).toContain("new table");
-    expect(result).not.toContain("old table");
+  it("declares the model catalog in the contract and the policy in the doctrine", () => {
+    expect(GENERATED_REGIONS).toEqual([
+      { file: ".claude/skills/phax-planning/SKILL.md", markers: CATALOG_MARKERS },
+      { file: ".claude/skills/phax-planning-doctrine/SKILL.md", markers: POLICY_MARKERS },
+    ]);
   });
 
-  it("replaces the legacy sections when markers are absent", () => {
-    const result = applyToContent(LEGACY, "generated table");
-    expect(result).toContain(BEGIN_MARKER);
-    expect(result).toContain(END_MARKER);
-    expect(result).toContain("generated table");
-    expect(result).toContain("## Model catalog");
-    expect(result).not.toContain("## Model IDs");
+  it("reports nothing when each region is current in its own file", () => {
+    expect(checkRegions(files(contract, doctrine), regions)).toEqual([]);
   });
 
-  it("throws when neither markers nor legacy anchor are found", () => {
-    expect(() => applyToContent("no known structure", "t")).toThrow(
-      "Cannot locate model catalog section",
+  it("names the file of a stale region", () => {
+    const stale = contract.replace("catalog table", "old table");
+    expect(checkRegions(files(stale, doctrine), regions)).toEqual([
+      "✗ model-catalog region stale in .claude/skills/phax-planning/SKILL.md — run: pnpm gen:model-catalog",
+    ]);
+  });
+
+  it("names the file a region is missing from", () => {
+    expect(checkRegions(files(contract, "# Doctrine\n"), regions)).toEqual([
+      `✗ phase-model-policy region missing from .claude/skills/phax-planning-doctrine/SKILL.md — add ${BEGIN_POLICY_MARKER} / ${END_POLICY_MARKER}`,
+    ]);
+  });
+
+  it("refuses a region found in the other file, in check mode and in write mode", () => {
+    const doubled = `${contract}\n${BEGIN_POLICY_MARKER}\npolicy bullets\n${END_POLICY_MARKER}\n`;
+    const error =
+      "✗ phase-model-policy region found in .claude/skills/phax-planning/SKILL.md: it belongs in .claude/skills/phax-planning-doctrine/SKILL.md only";
+    expect(checkRegions(files(doubled, doctrine), regions)).toEqual([error]);
+    expect(writeRegions(files(doubled, doctrine), regions)).toEqual({
+      kind: "refused",
+      errors: [error],
+    });
+  });
+
+  it("refuses a single stray marker of a region in the other file", () => {
+    const stray = `${doctrine}\n${END_MARKER}\n`;
+    expect(checkRegions(files(contract, stray), regions)).toEqual([
+      "✗ model-catalog region found in .claude/skills/phax-planning-doctrine/SKILL.md: it belongs in .claude/skills/phax-planning/SKILL.md only",
+    ]);
+  });
+
+  it("rewrites each region in its own file, idempotently", () => {
+    const stale = files(
+      contract.replace("catalog table", "old table"),
+      doctrine.replace("policy bullets", "old bullets"),
     );
+    const once = writeRegions(stale, regions);
+    expect(once).toEqual({ kind: "written", contents: files(contract, doctrine) });
+    expect(writeRegions(files(contract, doctrine), regions)).toEqual(once);
+  });
+
+  it("refuses to write a region missing from its file", () => {
+    expect(writeRegions(files("# Contract\n", doctrine), regions)).toEqual({
+      kind: "refused",
+      errors: [
+        `✗ model-catalog region missing from .claude/skills/phax-planning/SKILL.md — add ${BEGIN_MARKER} / ${END_MARKER}`,
+      ],
+    });
+  });
+
+  // ac-generated: the committed skills hold each block in its own file, current with the code.
+  it("finds the committed catalog in the contract and the committed policy in the doctrine, both current", () => {
+    const root = join(import.meta.dirname, "../..");
+    const committed = new Map(
+      GENERATED_REGIONS.map(
+        (region) => [region.file, readFileSync(join(root, region.file), "utf8")] as const,
+      ),
+    );
+    expect(
+      checkRegions(committed, renderedRegions(DEFAULT_PROVIDER_CONFIG, PHASE_MODEL_POLICY)),
+    ).toEqual([]);
   });
 });
 

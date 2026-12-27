@@ -1,7 +1,10 @@
-// Generates two marker-delimited regions of the phax-planning skill: the
-// model-catalog table from DEFAULT_PROVIDER_CONFIG, and the phase model policy
-// bullets from PHASE_MODEL_POLICY. Both modes first refuse a policy that names
-// a model or effort the catalog does not list, and write nothing.
+// Generates two marker-delimited regions, each in its own file: the model-catalog
+// table from DEFAULT_PROVIDER_CONFIG in the planning contract
+// (.claude/skills/phax-planning/SKILL.md), and the phase model policy bullets
+// from PHASE_MODEL_POLICY in the default planning doctrine
+// (.claude/skills/phax-planning-doctrine/SKILL.md). Both modes first refuse a
+// policy that names a model or effort the catalog does not list, and a region
+// whose markers sit in the other file, and write nothing.
 // Run with: pnpm gen:model-catalog
 // Check for drift: pnpm gen:model-catalog -- --check
 import { fileURLToPath } from "node:url";
@@ -20,26 +23,46 @@ export const END_MARKER = "<!-- END generated: model-catalog -->";
 export const BEGIN_POLICY_MARKER = "<!-- BEGIN generated: phase-model-policy -->";
 export const END_POLICY_MARKER = "<!-- END generated: phase-model-policy -->";
 
-/** A marker pair delimiting one generated region, labelled for errors. */
+/** A marker pair delimiting one generated region: its name, and a label for errors. */
 interface RegionMarkers {
+  readonly name: string;
   readonly begin: string;
   readonly end: string;
   readonly label: string;
 }
 
-const CATALOG_MARKERS: RegionMarkers = {
+export const CATALOG_MARKERS: RegionMarkers = {
+  name: "model-catalog",
   begin: BEGIN_MARKER,
   end: END_MARKER,
   label: "Model catalog",
 };
 
 export const POLICY_MARKERS: RegionMarkers = {
+  name: "phase-model-policy",
   begin: BEGIN_POLICY_MARKER,
   end: END_POLICY_MARKER,
   label: "Phase model policy",
 };
 
-const SKILL_FILES = [".claude/skills/phax-planning/SKILL.md"];
+/** A generated region, declared with the one repository file it lives in. */
+interface GeneratedRegion {
+  readonly file: string;
+  readonly markers: RegionMarkers;
+}
+
+export const PLANNING_CONTRACT_FILE = ".claude/skills/phax-planning/SKILL.md";
+export const PLANNING_DOCTRINE_FILE = ".claude/skills/phax-planning-doctrine/SKILL.md";
+
+export const GENERATED_REGIONS: readonly GeneratedRegion[] = [
+  { file: PLANNING_CONTRACT_FILE, markers: CATALOG_MARKERS },
+  { file: PLANNING_DOCTRINE_FILE, markers: POLICY_MARKERS },
+];
+
+/** A region with the text it must hold between its markers. */
+export interface RenderedRegion extends GeneratedRegion {
+  readonly text: string;
+}
 
 /**
  * Render the catalog table from a ProviderConfig. Rows are grouped in the
@@ -64,8 +87,8 @@ export function renderCatalogTable(providerConfig: ProviderConfig): string {
 }
 
 /**
- * Render the phase model policy as the three bullets of the skill's
- * "Choosing a model and effort" section, ids interpolated from the policy.
+ * Render the phase model policy as the three bullets of the default planning
+ * doctrine's model-choice section, ids interpolated from the policy.
  */
 export function renderPhaseModelPolicy(policy: PhaseModelPolicy): string {
   const { defaultAssignment, stronger, lighter } = policy;
@@ -100,7 +123,7 @@ export function rewriteMarkerRegion(
 /**
  * Returns true when the committed region between `markers` (the catalog
  * markers by default) does not match `tableContent` (i.e. the file is stale
- * and needs regenerating).
+ * and needs regenerating), or when either marker is missing.
  */
 export function hasStaleRegion(
   content: string,
@@ -114,57 +137,97 @@ export function hasStaleRegion(
   return current !== `\n${tableContent}\n`;
 }
 
-// Anchor used when the file has not yet been migrated to the marker format.
-// The generator replaces the entire block from this heading through the end of
-// the "## Effort values" section with the marker-delimited catalog section.
-const LEGACY_START = "## Model IDs\n";
-const LEGACY_END = "\n\n## Required commands declaration";
-const CATALOG_HEADING = "## Model catalog\n\n";
+const hasMarkers = (content: string, markers: RegionMarkers): boolean =>
+  content.includes(markers.begin) && content.includes(markers.end);
 
 /**
- * Apply the catalog table to `content`. If markers already exist, delegates to
- * `rewriteMarkerRegion`. When the file still has the legacy hand-maintained
- * sections (## Model IDs / ## Effort values), replaces those with the
- * marker-delimited catalog block. Throws when neither the markers nor the
- * legacy anchor are found.
+ * One error per region whose begin or end marker sits in another region's
+ * file: a region lives only in the file it is declared with. `contents` maps
+ * each region's file to its text; a file absent from it is not read.
  */
-export function applyToContent(content: string, tableContent: string): string {
-  if (content.includes(BEGIN_MARKER)) {
-    return rewriteMarkerRegion(content, tableContent);
-  }
-  const startIdx = content.indexOf(LEGACY_START);
-  const endIdx = content.indexOf(LEGACY_END);
-  if (startIdx === -1 || endIdx === -1) {
-    throw new Error(
-      `Cannot locate model catalog section in file — add ${BEGIN_MARKER} / ${END_MARKER} markers or restore the legacy ## Model IDs heading`,
-    );
-  }
-  const markerBlock = `${CATALOG_HEADING}${BEGIN_MARKER}\n${tableContent}\n${END_MARKER}`;
-  return content.slice(0, startIdx) + markerBlock + content.slice(endIdx);
+export function misplacedRegionErrors(
+  contents: ReadonlyMap<string, string>,
+  regions: readonly GeneratedRegion[],
+): string[] {
+  const files = [...new Set(regions.map((region) => region.file))];
+  return regions.flatMap((region) =>
+    files
+      .filter((file) => file !== region.file)
+      .filter((file) => {
+        const content = contents.get(file) ?? "";
+        return content.includes(region.markers.begin) || content.includes(region.markers.end);
+      })
+      .map(
+        (file) =>
+          `✗ ${region.markers.name} region found in ${file}: it belongs in ${region.file} only`,
+      ),
+  );
 }
 
-// ─── Phase-04 prose patches ──────────────────────────────────────────────────
-// This one-time prose update is applied (idempotently) when running without
-// --check. It wires the phax-planning prose to the catalog/equivalence model
-// that replaced the tier scale. The model-routing skill
-// (.claude/skills/model-routing/SKILL.md) is hand-maintained: this script
-// neither writes nor checks it.
+/**
+ * What check mode reports, one line per finding: a region in the wrong file,
+ * then each region missing from its file or stale there, naming the file.
+ * Empty when every region is in its file and current.
+ */
+export function checkRegions(
+  contents: ReadonlyMap<string, string>,
+  regions: readonly RenderedRegion[],
+): string[] {
+  const stale = regions.flatMap((region) => {
+    const content = contents.get(region.file) ?? "";
+    if (!hasMarkers(content, region.markers)) {
+      return [
+        `✗ ${region.markers.name} region missing from ${region.file} — add ${region.markers.begin} / ${region.markers.end}`,
+      ];
+    }
+    return hasStaleRegion(content, region.text, region.markers)
+      ? [`✗ ${region.markers.name} region stale in ${region.file} — run: pnpm gen:model-catalog`]
+      : [];
+  });
+  return [...misplacedRegionErrors(contents, regions), ...stale];
+}
 
-const PLANNING_SKILL_CATALOG_INTRO =
-  `## Model catalog\n\n` +
-  `Each entry below is a versioned model id from the provider catalog with its effort set and status. ` +
-  `Plan phases reference concrete model ids (e.g. \`claude-sonnet-4-6\`); phax resolves them natively ` +
-  `when the execution provider serves the same family, or translates through the Claude-hub equivalence ` +
-  `table otherwise. The catalog is the source of truth — the run-start preflight rejects any phase ` +
-  `whose id or effort is not listed here.\n\n`;
+/**
+ * What write mode does: the errors that refuse the whole write (a region in
+ * the wrong file, a region missing from its file), or each file's new text
+ * with every region rewritten in it.
+ */
+export function writeRegions(
+  contents: ReadonlyMap<string, string>,
+  regions: readonly RenderedRegion[],
+):
+  | { readonly kind: "refused"; readonly errors: readonly string[] }
+  | { readonly kind: "written"; readonly contents: ReadonlyMap<string, string> } {
+  const missing = regions
+    .filter((region) => !hasMarkers(contents.get(region.file) ?? "", region.markers))
+    .map(
+      (region) =>
+        `✗ ${region.markers.name} region missing from ${region.file} — add ${region.markers.begin} / ${region.markers.end}`,
+    );
+  const errors = [...misplacedRegionErrors(contents, regions), ...missing];
+  if (errors.length > 0) return { kind: "refused", errors };
+  const updated = new Map(contents);
+  for (const region of regions) {
+    updated.set(
+      region.file,
+      rewriteMarkerRegion(updated.get(region.file) ?? "", region.text, region.markers),
+    );
+  }
+  return { kind: "written", contents: updated };
+}
 
-const OLD_PLANNING_CATALOG_HEADING = `## Model catalog\n\n<!-- BEGIN generated: model-catalog -->`;
-const NEW_PLANNING_CATALOG_SECTION =
-  PLANNING_SKILL_CATALOG_INTRO + `<!-- BEGIN generated: model-catalog -->`;
-
-function applyPlanningSkillProse(content: string): string {
-  if (!content.includes(OLD_PLANNING_CATALOG_HEADING)) return content;
-  return content.replace(OLD_PLANNING_CATALOG_HEADING, NEW_PLANNING_CATALOG_SECTION);
+/** Each generated region with the text the shipped catalog and policy give it. */
+export function renderedRegions(
+  providerConfig: ProviderConfig,
+  policy: PhaseModelPolicy,
+): RenderedRegion[] {
+  return GENERATED_REGIONS.map((region) => ({
+    ...region,
+    text:
+      region.markers === CATALOG_MARKERS
+        ? renderCatalogTable(providerConfig)
+        : renderPhaseModelPolicy(policy),
+  }));
 }
 
 const isMain = process.argv[1] === fileURLToPath(import.meta.url);
@@ -179,37 +242,30 @@ if (isMain) {
     process.exit(1);
   }
 
-  const tableContent = renderCatalogTable(DEFAULT_PROVIDER_CONFIG);
-  const policyContent = renderPhaseModelPolicy(PHASE_MODEL_POLICY);
+  const regions = renderedRegions(DEFAULT_PROVIDER_CONFIG, PHASE_MODEL_POLICY);
+  const files = [...new Set(regions.map((region) => region.file))];
+  const contents = new Map(
+    files.map((file) => [file, readFileSync(join(repoRoot, file), "utf8")] as const),
+  );
 
-  let stale = false;
-  for (const relPath of SKILL_FILES) {
-    const filePath = join(repoRoot, relPath);
-    const content = readFileSync(filePath, "utf8");
-
-    if (checkMode) {
-      if (hasStaleRegion(content, tableContent)) {
-        console.error(`Stale model catalog in ${relPath} — run: pnpm gen:model-catalog`);
-        stale = true;
-      }
-      if (hasStaleRegion(content, policyContent, POLICY_MARKERS)) {
-        console.error(`Stale phase-model-policy block in ${relPath} — run: pnpm gen:model-catalog`);
-        stale = true;
-      }
-    } else {
-      // Apply prose patches first (idempotent), then the catalog table and the
-      // phase model policy.
-      const withProse = applyPlanningSkillProse(content);
-      const withCatalog = applyToContent(withProse, tableContent);
-      const updated = rewriteMarkerRegion(withCatalog, policyContent, POLICY_MARKERS);
-      if (updated !== content) {
-        writeFileSync(filePath, updated, "utf8");
-        console.log(`Updated: ${relPath}`);
+  if (checkMode) {
+    const errors = checkRegions(contents, regions);
+    for (const error of errors) console.error(error);
+    if (errors.length > 0) process.exit(1);
+  } else {
+    const result = writeRegions(contents, regions);
+    if (result.kind === "refused") {
+      for (const error of result.errors) console.error(error);
+      process.exit(1);
+    }
+    for (const file of files) {
+      const updated = result.contents.get(file) ?? "";
+      if (updated !== contents.get(file)) {
+        writeFileSync(join(repoRoot, file), updated, "utf8");
+        console.log(`Updated: ${file}`);
       } else {
-        console.log(`Already up to date: ${relPath}`);
+        console.log(`Already up to date: ${file}`);
       }
     }
   }
-
-  if (stale) process.exit(1);
 }

@@ -10,6 +10,7 @@
     "dist",
     "phax.usage.kdl",
     ".claude/skills/phax-planning",
+    ".claude/skills/phax-planning-doctrine",
     ".claude/skills/phax-cli",
     ".claude/skills/phax-spec",
     ".claude/skills/phax-spec-doctrine",

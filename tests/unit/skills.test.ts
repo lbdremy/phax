@@ -17,7 +17,7 @@ function readSkill(name: string): string {
   return readFileSync(join(SKILLS_DIR, name), "utf-8");
 }
 
-describe("phax-planning skill", () => {
+describe("phax-planning skill — the plan contract", () => {
   const content = readSkill("phax-planning/SKILL.md");
 
   it("exists and is non-empty", () => {
@@ -35,7 +35,7 @@ describe("phax-planning skill", () => {
     expect(content).toContain("## Per-phase field set");
     expect(content).toContain("## Heading format");
     expect(content).toContain("## Planning constraints");
-    expect(content).toContain("## Anti-patterns to avoid");
+    expect(content).toContain("## Headless authoring");
   });
 
   it("documents extracted fields", () => {
@@ -74,34 +74,8 @@ describe("phax-planning skill", () => {
     expect(content).toContain("openai-gpt");
   });
 
-  describe("choosing a model and effort", () => {
-    const section = sectionOf(content, "### Choosing a model and effort");
-
-    it("writes every phase first and assigns its model last", () => {
-      expect(section).toContain(
-        "Cut and write every phase first. Choose its model and effort last, from what the written phase asks for.",
-      );
-    });
-
-    it("carries the generated policy block", () => {
-      const begin = section.indexOf(BEGIN_POLICY_MARKER);
-      const end = section.indexOf(END_POLICY_MARKER);
-      expect(begin).toBeGreaterThan(-1);
-      expect(section.slice(begin + BEGIN_POLICY_MARKER.length, end)).toBe(
-        `\n${renderPhaseModelPolicy(PHASE_MODEL_POLICY)}\n`,
-      );
-    });
-
-    it("no longer makes Opus 5.5 the default phase model", () => {
-      expect(content).not.toContain("The default phase model is `claude-opus-5-5`");
-    });
-
-    it("names when to go stronger and when to go lighter", () => {
-      expect(section).toContain("a new state machine");
-      expect(section).toContain("an adapter to a system the code does not reach yet");
-      expect(section).toContain("a choice that crosses several parts of the architecture");
-      expect(section).toMatch(/Lighter \(`claude-haiku-5-5`\).*a configured gate checks it/);
-    });
+  describe("assignment bounds", () => {
+    const section = sectionOf(content, "## Assignment bounds");
 
     it("reads the bounds through phax architecture, even on its no-provider exit", () => {
       expect(section).toContain("Read the assignment bounds before assigning");
@@ -111,7 +85,7 @@ describe("phax-planning skill", () => {
 
     it("lets the first matching bound govern, with the default as the fallback", () => {
       expect(section).toContain("The first bound that matches any file the phase plans to");
-      expect(section).toContain("With no match, the default above stands in.");
+      expect(section).toContain("With no match, phax's default assignment stands in");
     });
 
     it("defines conformity and when a reason is due", () => {
@@ -139,35 +113,16 @@ describe("phax-planning skill", () => {
   });
 
   it("never lets a security loss be accepted silently", () => {
-    const section = sectionOf(content, "## Technical arbitrations");
-    expect(section).toContain("Never accept a security loss silently");
-    expect(section).toContain("always a question for the human");
-    expect(section).toContain("`openQuestions`");
+    const section = sectionOf(content, "## Security floor");
+    expect(section).toContain("is always a question for the person");
+    expect(section).toContain(
+      "it never appears among the technical arbitrations as a loss accepted",
+    );
+    expect(section).toContain("`preamble.openQuestions`");
   });
 
-  it("names no layer in the planning doctrine bullets", () => {
-    const doctrine = sectionOf(content, "## Planning doctrine");
-    const bullets = doctrine.slice(0, doctrine.indexOf("\n### "));
-    expect(bullets).toContain("Plan outside-in");
-    for (const word of ["view-model", "port", "adapter", "domain"]) {
-      expect(bullets).not.toMatch(new RegExp(`\\b${word}\\b`, "i"));
-    }
-  });
-
-  it("presents the layer chain and boundary list as the example architecture", () => {
-    const example = sectionOf(content, "### One example architecture");
-    expect(example).toContain("page → view-model → command → domain → port → adapter");
-    expect(example).toContain("Use it only where the repository is built this way.");
-
-    const boundaries = sectionOf(content, "## Boundary contracts (informational)");
-    expect(boundaries).toMatch(/in the example\s+architecture: page\/cli\/surface → view-model/);
-  });
-
-  it("keys test defaults on the kind of code, one line per guarantee on four coordinates", () => {
+  it("writes one line per guarantee on four coordinates", () => {
     const tests = sectionOf(content, "## Test strategy");
-    expect(tests).toContain("Read the kind from the repository's architecture");
-    expect(tests).toMatch(/\| Kind of code\s+\|/);
-    expect(tests).not.toMatch(/\| Layer\s+\|/);
     expect(tests).toContain(
       "- <guarantee> — <size> · <technique> · <oracle> · <acceptance | in-phase>[ · <acceptance criterion id>]",
     );
@@ -202,16 +157,80 @@ describe("phax-planning skill", () => {
       expect(reading.lines.length).toBeGreaterThan(0);
     }
   });
+});
+
+describe("phax-planning-doctrine skill — the default planning doctrine", () => {
+  const content = readSkill("phax-planning-doctrine/SKILL.md");
+
+  describe("choosing a model and effort", () => {
+    const section = sectionOf(content, "## Choosing a model and effort");
+
+    it("writes every phase first and assigns its model last", () => {
+      expect(section).toContain(
+        "Cut and write every phase first. Choose its model and effort last, from what the written phase asks for.",
+      );
+    });
+
+    it("carries the generated policy block", () => {
+      const begin = section.indexOf(BEGIN_POLICY_MARKER);
+      const end = section.indexOf(END_POLICY_MARKER);
+      expect(begin).toBeGreaterThan(-1);
+      expect(section.slice(begin + BEGIN_POLICY_MARKER.length, end)).toBe(
+        `\n${renderPhaseModelPolicy(PHASE_MODEL_POLICY)}\n`,
+      );
+    });
+
+    it("no longer makes Opus 5.5 the default phase model", () => {
+      expect(content).not.toContain("The default phase model is `claude-opus-5-5`");
+    });
+
+    it("names when to go stronger and when to go lighter", () => {
+      expect(section).toContain("a new state machine");
+      expect(section).toContain("an adapter to a system the code does not reach yet");
+      expect(section).toContain("a choice that crosses several parts of the architecture");
+      expect(section).toMatch(/Lighter \(`claude-haiku-5-5`\).*a configured gate checks it/);
+    });
+  });
+
+  it("no longer names the old model reason", () => {
+    expect(content).not.toContain("modelReason");
+    expect(content).not.toContain("**Model reason:**");
+  });
+
+  it("names no layer in the outside-in, inside-out bullets", () => {
+    const doctrine = sectionOf(content, "## Outside-in, inside-out");
+    const bullets = doctrine.slice(0, doctrine.indexOf("\n### "));
+    expect(bullets).toContain("Plan outside-in");
+    for (const word of ["view-model", "port", "adapter", "domain"]) {
+      expect(bullets).not.toMatch(new RegExp(`\\b${word}\\b`, "i"));
+    }
+  });
+
+  it("presents the layer chain and boundary list as the example architecture", () => {
+    const example = sectionOf(content, "### One example architecture");
+    expect(example).toContain("page → view-model → command → domain → port → adapter");
+    expect(example).toContain("Use it only where the repository is built this way.");
+
+    const boundaries = sectionOf(content, "### Describing a boundary");
+    expect(boundaries).toMatch(/in the example\s+architecture: page\/cli\/surface → view-model/);
+  });
+
+  it("keys test defaults on the kind of code", () => {
+    const tests = sectionOf(content, "## Test defaults by kind of code");
+    expect(tests).toContain("Read the kind from the repository's architecture");
+    expect(tests).toMatch(/\| Kind of code\s+\|/);
+    expect(tests).not.toMatch(/\| Layer\s+\|/);
+  });
 
   it("holds acceptance tests to the acceptance loop", () => {
-    const section = sectionOf(content, "### What makes a good acceptance test");
+    const section = sectionOf(content, "## What makes a good acceptance test");
     expect(section).toContain("the acceptance loop, not test-driven development");
     expect(section).toContain("**It fails for the reason it states.**");
     expect(section).toContain("**Not every test is an acceptance test.**");
   });
 
   it("reads the repository's architecture from `phax architecture`, or from its code and documentation", () => {
-    const section = sectionOf(content, "### The repository's architecture");
+    const section = sectionOf(content, "### Read the repository's architecture first");
     expect(section).toContain("`phax architecture`");
     expect(section).toContain("exits 1");
     expect(section).toContain("README");
@@ -313,12 +332,17 @@ describe("defaultBundleRoot", () => {
     expect(existsSync(join(defaultBundleRoot(), "phax-review", "SKILL.md"))).toBe(true);
   });
 
-  // A headless spec session reads the contract and the default doctrine from the bundle.
-  it("holds the spec contract and the default spec doctrine, both shipped in the package", () => {
+  // A headless spec or plan session reads the contract and the default doctrine from the bundle.
+  it("holds each authoring contract and its default doctrine, all shipped in the package", () => {
     const pkg = Schema.decodeUnknownSync(Schema.Struct({ files: Schema.Array(Schema.String) }))(
       JSON.parse(readFileSync(join(import.meta.dirname, "../../package.json"), "utf-8")),
     );
-    for (const skill of ["phax-spec", "phax-spec-doctrine"]) {
+    for (const skill of [
+      "phax-spec",
+      "phax-spec-doctrine",
+      "phax-planning",
+      "phax-planning-doctrine",
+    ]) {
       expect(existsSync(join(defaultBundleRoot(), skill, "SKILL.md"))).toBe(true);
       expect(pkg.files).toContain(`.claude/skills/${skill}`);
     }

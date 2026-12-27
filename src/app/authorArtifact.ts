@@ -88,9 +88,9 @@ export interface AuthorArtifactInput {
   /** The routing resolution of `model`/`effort`: which provider and concrete model run. */
   readonly resolution: RoutingResolution;
   /**
-   * What the session reads first, resolved by the caller from the skill bundle: for a spec, the
-   * `sessionInstructions` of the headless `phax-spec` contract and the default spec doctrine;
-   * for a plan, the `phax-planning` SKILL.md, verbatim.
+   * What the session reads first, resolved by the caller from the skill bundle: the
+   * `sessionInstructions` of the kind's headless contract (`phax-spec` or `phax-planning`) and
+   * its default doctrine.
    */
   readonly instructions: string;
   readonly security: ResolvedSecurityConfig;

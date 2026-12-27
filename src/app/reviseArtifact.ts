@@ -112,10 +112,9 @@ export interface ReviseArtifactInput {
   /** The providers.json the catalog came from, named by a routing refusal. */
   readonly providersPath: string;
   /**
-   * What the writer reads first, per kind, resolved by the caller from the skill bundle: for a
-   * spec, the `sessionInstructions` of the headless `phax-spec` contract and the default spec
-   * doctrine; for a plan, the `phax-planning` SKILL.md, verbatim. Sent on a new session and on
-   * a resumed authoring session alike.
+   * What the writer reads first, per kind, resolved by the caller from the skill bundle: the
+   * `sessionInstructions` of the kind's headless contract (`phax-spec` or `phax-planning`) and
+   * its default doctrine. Sent on a new session and on a resumed authoring session alike.
    */
   readonly instructions: Readonly<Record<ArtifactKind, string>>;
   /** The gate profiles phax.json defines, read by the caller; only a plan's prompt lists them. */

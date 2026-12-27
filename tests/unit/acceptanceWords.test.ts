@@ -343,6 +343,12 @@ export const ALLOWLIST: readonly AllowEntry[] = [
     file: ".claude/skills/phax-spec/SKILL.md",
     lines: [/retired `oracle`/],
   },
+  {
+    id: "criterion-reserved-planning-skill",
+    reason: "old-name refusal",
+    file: ".claude/skills/phax-planning/SKILL.md",
+    lines: [/retired `oracle`/],
+  },
 
   // ── The test line's fourth field.
   {
@@ -405,12 +411,16 @@ export const ALLOWLIST: readonly AllowEntry[] = [
     file: ".claude/skills/phax-planning/SKILL.md",
     lines: [
       /<oracle>/,
-      /technique, oracle and loop/,
       /technique, oracle, loop, criterion/,
       /\*\*Oracle — what judges the result\.\*\*/,
-      /whose oracle you/,
       /An oracle may hold/,
     ],
+  },
+  {
+    id: "field-planning-doctrine",
+    reason: "test line fourth field",
+    file: ".claude/skills/phax-planning-doctrine/SKILL.md",
+    lines: [/technique, oracle and loop/, /whose oracle you/],
   },
   {
     id: "field-review-skill",
