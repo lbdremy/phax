@@ -14,7 +14,9 @@ import { defineConfig, type UserConfig } from "@rspress/core";
 import { THEME_CSS, type SiteJson } from "./build/generate.js";
 import { renderLlmsTxt } from "./build/llms.js";
 import { SITE_ORIGIN, socialHead } from "./build/og.js";
+import { colourShellLine, isShell, type ShellNode } from "./build/shellColours.js";
 import { DARK_MODE } from "./theme/appearance.js";
+import { GITHUB_SVG } from "./theme/strokes.js";
 
 const SITE_JSON = resolve(import.meta.dirname, "generated/site.json");
 
@@ -45,11 +47,23 @@ export default defineConfig({
   markdown: {
     // Links are emitted as the sources wrote them; site/build checks its own.
     link: { checkDeadLinks: false, checkAnchors: false },
+    shiki: {
+      transformers: [
+        {
+          name: "phax-shell-colours",
+          line(node) {
+            if (isShell(this.options.lang)) colourShellLine(node as ShellNode);
+          },
+        },
+      ],
+    },
   },
   themeConfig: {
     nav: site.nav as NonNullable<NonNullable<UserConfig["themeConfig"]>["nav"]>,
     sidebar: site.sidebar as NonNullable<NonNullable<UserConfig["themeConfig"]>["sidebar"]>,
-    socialLinks: [...site.socialLinks],
+    socialLinks: site.socialLinks.map((link) =>
+      link.icon === "github" ? { ...link, icon: { svg: GITHUB_SVG } } : link,
+    ),
     lastUpdated: false,
     darkMode: DARK_MODE,
   },

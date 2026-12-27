@@ -1,0 +1,51 @@
+/*
+ * The boxes whose radius Rspress writes as a number rather than reading from
+ * --rp-radius: they take the logo's curve too (site/theme/tokens.ts, CURVE).
+ * What is truly round, the play button, stays round.
+ */
+html
+  :is(
+    .rp-home-feature__card,
+    .rp-hover-group,
+    .rp-search-panel__modal,
+    .rp-llms-button,
+    .rp-not-doc,
+    .rp-overview-item,
+    .rp-prev-next-page__item,
+    .rp-sidebar-item,
+    .rp-not-found__home-link
+  ) {
+  border-radius: var(--rp-radius);
+}
+
+/* The small labels: half the curve. */
+html :is(.rp-search-button__hotkey, .rp-badge, .rp-doc :not(pre) > code) {
+  border-radius: var(--phax-radius-label);
+}
+
+/*
+ * The theme switch shows what a click gives, as phax.run does: the sun while
+ * the page is dark, the moon while it is light.
+ */
+.rp-switch-appearance__icon {
+  width: 20px;
+  height: 20px;
+}
+
+html:not(.rp-dark) .rp-switch-appearance__icon--sun,
+html.rp-dark .rp-switch-appearance__icon--moon {
+  display: none;
+}
+
+html:not(.rp-dark) .rp-switch-appearance__icon--moon,
+html.rp-dark .rp-switch-appearance__icon--sun {
+  display: block;
+}
+
+/* The nav's logo in the theme's metal: the file, one flat colour, is its mask. */
+.rp-nav__title__logo-image {
+  background: var(--phax-bar);
+  mask: url("../public/logo.svg") center / contain no-repeat;
+  object-fit: none;
+  object-position: -100vw 0;
+}
