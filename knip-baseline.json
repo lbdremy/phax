@@ -957,12 +957,6 @@
       "reason": "debt"
     },
     {
-      "file": "src/domain/decide/doctrine.ts",
-      "type": "exports",
-      "name": "principleIdsOf",
-      "reason": "debt"
-    },
-    {
       "file": "src/domain/decide/handAuthored.ts",
       "type": "exports",
       "name": "stampHandVerdicts",
