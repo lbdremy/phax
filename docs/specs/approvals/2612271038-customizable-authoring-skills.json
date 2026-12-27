@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-approval-record/0.25.0.json",
+  "artifact": "docs/specs/2612271038-customizable-authoring-skills.md",
+  "specFingerprint": "5cc80cfb999e4624d5015ad82b957da89dbc66ae9b94ad6dc7eb4e61c0ce9cce",
+  "approvedAt": "2026-12-27T10:52:27.425Z",
+  "baseline": "35ecddf257e9025e2a4f7e01be4b5260c73284ad",
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
