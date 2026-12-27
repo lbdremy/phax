@@ -220,66 +220,10 @@
       "reason": "debt"
     },
     {
-      "file": "site/theme/InstallCommand.tsx",
-      "rule": "type-escapes/no-ambient-value",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "The test typecheck has no DOM library, so the site's theme declares the one browser global it reads."
-    },
-    {
-      "file": "site/theme/LiveRun.tsx",
-      "rule": "type-escapes/no-ambient-value",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "The test typecheck has no DOM library, so the site's theme declares the one browser global it reads."
-    },
-    {
-      "file": "site/theme/LiveRun.tsx",
-      "rule": "typescript/consistent-return",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "file": "site/theme/WatchVideo.tsx",
-      "rule": "type-escapes/no-type-predicate",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "file": "site/theme/WatchVideo.tsx",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
       "file": "site/theme/contrast.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 2,
-      "reason": "debt"
-    },
-    {
-      "file": "site/theme/playback.tsx",
-      "rule": "type-escapes/no-ambient-value",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "The test typecheck has no DOM library, so the site's theme declares the one browser global it reads."
-    },
-    {
-      "file": "site/theme/playback.tsx",
-      "rule": "typescript/consistent-return",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "file": "site/theme/playback.tsx",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "kind": "diagnostic",
-      "count": 1,
       "reason": "debt"
     },
     {
@@ -6796,14 +6740,14 @@
       "file": "tests/unit/site/generate.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 8,
+      "count": 4,
       "reason": "debt"
     },
     {
       "file": "tests/unit/site/generate.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
-      "count": 4,
+      "count": 1,
       "reason": "debt"
     },
     {

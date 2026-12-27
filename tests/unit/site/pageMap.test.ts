@@ -163,18 +163,10 @@ describe("checkPageMap", () => {
     ]);
   });
 
-  it("lets only / have a home, and only link to routes every build renders", () => {
+  it("lets only / have a home", () => {
     const home = {
-      name: "tool",
-      text: "Plans, gated.",
       tagline: "Runs plans.",
-      actions: [{ text: "Run", link: "/guide/run", theme: "brand" as const }],
-      install: "npm install -g tool",
-      video: { label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" },
-      features: [
-        { key: "post", title: "1.0", details: "Shipped.", link: "/blog/announcing-tool-1-0" },
-        { key: "gone", title: "Gone", details: "Missing.", link: "/guide/missing" },
-      ],
+      website: { text: "See the tool", url: "https://tool.example" },
     };
     const map: PageMap = {
       ...MAP,
@@ -191,16 +183,38 @@ describe("checkPageMap", () => {
       ],
     };
     expect(checkPageMap(map, SOURCES)).toEqual([
-      "✗ page map: the home links to /blog/announcing-tool-1-0, which is not a route every build renders",
-      "✗ page map: the home links to /guide/missing, which is not a route every build renders",
       "✗ page map: /guide/run has a home, which only / may have",
-      "✗ page map: the home links to /blog/announcing-tool-1-0, which is not a route every build renders",
-      "✗ page map: the home links to /guide/missing, which is not a route every build renders",
     ]);
+  });
+
+  it("wants every guide, reference and security page in exactly one topic", () => {
+    const topics = [
+      { text: "Run", about: "Runs.", routes: ["/guide/run", "/guide/gone"] },
+      { text: "Again", about: "Runs again.", routes: ["/guide/run"] },
+    ];
+    const findings = checkPageMap({ ...MAP, topics }, SOURCES);
+    expect(findings).toContain("✗ page map: /guide/run is in 2 topics");
+    expect(findings).toContain("✗ page map: a topic names /guide/gone, which is no page");
+    expect(findings).toContain("✗ page map: /security is in no topic");
+    expect(findings.join()).not.toContain("/blog/announcing-tool-1-0 is in no topic");
   });
 });
 
 describe("siteNavigation", () => {
+  it("groups the sidebar by topic, in the map's order, and leaves the home out", () => {
+    const topics = [
+      { text: "Stay safe", about: "Limits.", routes: ["/security"] },
+      { text: "Run it", about: "Runs.", routes: ["/guide/run"] },
+      { text: "Held", about: "Later.", routes: ["/blog/announcing-tool-1-0"] },
+    ];
+    const groups = siteNavigation({ ...MAP, topics }, "0.17.0").sidebar["/"] ?? [];
+    expect(groups.slice(0, 2).map((group) => group.text)).toEqual(["Stay safe", "Run it"]);
+    expect(groups.map((group) => group.text)).not.toContain("Held");
+    const links = groups.flatMap((group) => group.items.map((item) => item.link));
+    expect(links).not.toContain("/");
+    expect(new Set(links).size).toBe(links.length);
+  });
+
   it("shows the release, no blog and no held page before the hold's release", () => {
     const navigation = siteNavigation(MAP, "0.17.0");
     expect(navigation.nav.map((item) => item.text)).toEqual([

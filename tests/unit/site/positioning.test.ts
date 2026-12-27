@@ -12,7 +12,6 @@ import {
   CLAIMS,
   claimTexts,
   commandPaths,
-  HOME_FEATURES,
   llmsIntroduction,
   packageDescription,
   PERSON_PITCH,
@@ -215,7 +214,7 @@ describe("checkClaims", () => {
         ? claim.proof.route === "/guide/run"
         : ["phax run", "phax cost", "phax plans lint"].includes(claim.proof.command),
     );
-    expect(claims.length).toBeGreaterThan(3);
+    expect(claims.map((claim) => claim.proof.kind).toSorted()).toEqual(["command", "route"]);
     expect(checkClaims(claims, shipped, claimTexts())).toEqual([]);
     expect(
       checkClaims(
@@ -336,15 +335,6 @@ describe("readers", () => {
 });
 
 describe("the store", () => {
-  it("lists the four moments in order with their links", () => {
-    expect(HOME_FEATURES.map((feature) => [feature.key, feature.link])).toEqual([
-      ["author", "/guide/specs-and-plans"],
-      ["run", "/guide/run"],
-      ["review", "/guide/review-and-land"],
-      ["keep", "/guide/records"],
-    ]);
-  });
-
   it("has every claim said by what it backs", () => {
     const texts = claimTexts();
     const unsaid = CLAIMS.filter(
@@ -353,10 +343,7 @@ describe("the store", () => {
     expect(unsaid).toEqual([]);
   });
 
-  it("backs every home feature and every agent-detail item with a claim", () => {
-    for (const feature of HOME_FEATURES) {
-      expect(CLAIMS.some((claim) => claim.of === `home feature ${feature.key}`)).toBe(true);
-    }
+  it("backs every agent-detail item with a claim", () => {
     for (const item of AGENT_DETAIL) {
       expect(CLAIMS.some((claim) => claim.of === "agent detail" && claim.text === item)).toBe(true);
     }

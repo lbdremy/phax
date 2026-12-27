@@ -18,6 +18,8 @@ import {
   siteNavigation,
   type FilePage,
   type Home,
+  topicGroups,
+  type TopicGroup,
   type NavLink,
   type PageMap,
   type ReadmePage,
@@ -34,7 +36,6 @@ import {
   type SiteLink,
 } from "./links.js";
 import { robotsTxt, sitemapXml, type SitemapEntry } from "./discovery.js";
-import { liveRun } from "./liveRun.js";
 import {
   applyEdits,
   isBadgeParagraph,
@@ -142,7 +143,7 @@ export function pagePath(route: string): string {
 /**
  * A page's frontmatter: its title, its description (search results, link
  * previews and llms.txt; Rspress would otherwise take the site's or a long
- * first paragraph), and on the home its hero and cards.
+ * first paragraph), and on the home the mark the theme draws its index from.
  */
 function frontmatter(
   title: string | undefined,
@@ -152,41 +153,25 @@ function frontmatter(
   const lines = [
     ...(title === undefined ? [] : [`title: ${JSON.stringify(title)}`]),
     ...(description === undefined ? [] : [`description: ${JSON.stringify(description)}`]),
-    // JSON is YAML: the hero and features go in as single-line flow values.
-    ...(home === undefined ? [] : homeFrontmatter(home)),
+    ...(home === undefined ? [] : ["outline: false", "home: true"]),
   ];
   return lines.length === 0 ? "" : `---\n${lines.join("\n")}\n---\n\n`;
 }
 
-/**
- * The Rspress home's frontmatter: the hero, the feature cards, the install
- * command above the hero's actions, the video the control under them plays
- * (site/theme/WatchVideo.tsx), and the run the hero plays where Rspress
- * would show an image (site/theme/LiveRun.tsx).
- */
-function homeFrontmatter(home: Home): ReadonlyArray<string> {
-  const hero = {
-    name: home.name,
-    text: home.text,
-    tagline: home.tagline,
-    actions: home.actions,
-  };
-  const features = home.features.map((feature) => ({
-    icon: `<span class="phax-feature-key">${feature.key}</span>`,
-    title: feature.title,
-    details: feature.details,
-    link: feature.link,
-  }));
+/** The home's Markdown: the opening, then each topic with its pages, a list the theme lays out as cards. */
+function homeBody(home: Home, topics: ReadonlyArray<TopicGroup>): string {
+  const entries = topics.map((topic) =>
+    [
+      `- **${topic.text}**`,
+      `  ${topic.about}`,
+      topic.items.map((item) => `  - [${item.text}](${item.link})`).join("\n"),
+    ].join("\n\n"),
+  );
   return [
-    "pageType: home",
-    // The tab and preview title: "phax - The golden path, just facts".
-    `titleSuffix: ${JSON.stringify(home.text.replace(/\.$/, ""))}`,
-    `hero: ${JSON.stringify(hero)}`,
-    `features: ${JSON.stringify(features)}`,
-    `install: ${JSON.stringify(home.install)}`,
-    `video: ${JSON.stringify(home.video)}`,
-    `liveRun: ${JSON.stringify(liveRun())}`,
-  ];
+    home.tagline,
+    `New here? [${home.website.text}](${home.website.url})`,
+    entries.join("\n\n"),
+  ].join("\n\n");
 }
 
 interface RenderedPage {
@@ -205,6 +190,7 @@ function readmePage(
   sections: ReadonlyMap<string, ReadmeSection>,
   transform: MarkdownTransform,
   findings: Array<string>,
+  topics: ReadonlyArray<TopicGroup>,
 ): RenderedPage {
   const parts = page.sections.flatMap((name) => {
     const section = sections.get(name);
@@ -224,9 +210,10 @@ function readmePage(
       );
     }
   }
-  const body = parts
-    .map((part) => applyEdits(readme, transform.edits, part.start, part.end).trimEnd())
-    .join("\n\n");
+  const body = [
+    ...(page.home === undefined ? [] : [homeBody(page.home, topics)]),
+    ...parts.map((part) => applyEdits(readme, transform.edits, part.start, part.end).trimEnd()),
+  ].join("\n\n");
   return {
     route: page.route,
     content: `${frontmatter(
@@ -365,17 +352,6 @@ export function generateSite(input: GenerateInput): GeneratedSite {
   }
 
   const findings: Array<string> = [];
-  for (const page of readmePages) {
-    if (page.home !== undefined && !readme.includes(page.home.install)) {
-      findings.push(
-        `✗ page map: the home's install command "${page.home.install}" is not in README.md`,
-      );
-    }
-    const video = page.home === undefined ? [] : [page.home.video.src, page.home.video.poster];
-    for (const path of video.filter((file) => input.assets?.has(file) !== true)) {
-      findings.push(`✗ page map: the home's video names ${path}, which site/public does not hold`);
-    }
-  }
   const schemas = input.schemas === undefined ? undefined : publicSchemas(input.schemas, version);
   if (schemas !== undefined) findings.push(...schemas.findings);
   const publicFiles = new Map(schemas?.files ?? []);
@@ -433,7 +409,14 @@ export function generateSite(input: GenerateInput): GeneratedSite {
     const transform = withLinks(readmeTransform, links);
     const readmeIds = readmeTransform.headings.map((heading) => heading.id);
     for (const page of renderedReadme) {
-      const content = readmePage(page, readme, sectionsByName, transform, findings);
+      const content = readmePage(
+        page,
+        readme,
+        sectionsByName,
+        transform,
+        findings,
+        topicGroups(pageMap, version),
+      );
       rendered.push(
         page.generated === "served-schemas"
           ? withServedSchemas(content, schemas?.served, readmeIds, findings)

@@ -32,7 +32,7 @@
   ],
   // The ignore lists are checked by the default run, which reads the site and the tests that need them;
   // knip gives no configuration hint in production mode, which reads only part of the repository.
-  "ignoreDependencies": ["@fontsource/ibm-plex-sans", "@fontsource/ibm-plex-mono", "react"],
+  "ignoreDependencies": ["@fontsource/ibm-plex-sans", "@fontsource/ibm-plex-mono"],
   "ignoreFiles": ["tests/e2e/fixtures/**"],
   "ignoreBinaries": ["usage"],
   "treatConfigHintsAsErrors": true
