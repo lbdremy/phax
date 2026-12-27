@@ -79,6 +79,11 @@ jobs:
       - name: Architecture audit
         run: pnpm audit:architecture
 
+      # Type-checks the CLI as Deno compiles it for the binaries: nothing else
+      # runs Deno's checker, and five errors went unseen on main that way.
+      - name: Deno check
+        run: pnpm deno:check
+
       - name: Deno smoke
         run: pnpm deno:smoke
 
