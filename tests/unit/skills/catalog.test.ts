@@ -3,11 +3,16 @@ import {
   EXPOSED_SKILLS,
   EXPOSED_SKILL_NAMES,
   PHAX_CLI_SKILL,
+  PHAX_DECIDE_PLAN_DOCTRINE_SKILL,
   PHAX_DECIDE_PLAN_SKILL,
   PHAX_DECIDE_REVIEW_SKILL,
+  PHAX_DECIDE_SPEC_DOCTRINE_SKILL,
   PHAX_DECIDE_SPEC_SKILL,
+  PHAX_PLANNING_DOCTRINE_SKILL,
   PHAX_PLANNING_SKILL,
+  PHAX_REVIEW_DOCTRINE_SKILL,
   PHAX_REVIEW_SKILL,
+  PHAX_SPEC_DOCTRINE_SKILL,
   PHAX_SPEC_SKILL,
   findExposedSkill,
 } from "../../../src/domain/skills/catalog.js";
@@ -19,15 +24,20 @@ import {
 } from "../../../src/domain/skills/types.js";
 
 describe("EXPOSED_SKILLS", () => {
-  it("lists the seven skills in order, phax-review after phax-spec and the three decide doctrines last", () => {
-    expect(EXPOSED_SKILLS).toHaveLength(7);
+  it("lists each contract skill followed by its doctrine skill, phax-cli and phax-decide-review kept", () => {
+    expect(EXPOSED_SKILLS).toHaveLength(12);
     expect(EXPOSED_SKILLS.map((s) => s.name)).toEqual([
       "phax-planning",
+      "phax-planning-doctrine",
       "phax-cli",
       "phax-spec",
+      "phax-spec-doctrine",
       "phax-review",
+      "phax-review-doctrine",
       "phax-decide-spec",
+      "phax-decide-spec-doctrine",
       "phax-decide-plan",
+      "phax-decide-plan-doctrine",
       "phax-decide-review",
     ]);
   });
@@ -53,13 +63,23 @@ describe("EXPOSED_SKILLS", () => {
     expect(PHAX_DECIDE_SPEC_SKILL).toBe("phax-decide-spec");
     expect(PHAX_DECIDE_PLAN_SKILL).toBe("phax-decide-plan");
     expect(PHAX_DECIDE_REVIEW_SKILL).toBe("phax-decide-review");
+    expect(PHAX_SPEC_DOCTRINE_SKILL).toBe("phax-spec-doctrine");
+    expect(PHAX_PLANNING_DOCTRINE_SKILL).toBe("phax-planning-doctrine");
+    expect(PHAX_REVIEW_DOCTRINE_SKILL).toBe("phax-review-doctrine");
+    expect(PHAX_DECIDE_SPEC_DOCTRINE_SKILL).toBe("phax-decide-spec-doctrine");
+    expect(PHAX_DECIDE_PLAN_DOCTRINE_SKILL).toBe("phax-decide-plan-doctrine");
     expect(EXPOSED_SKILL_NAMES).toEqual([
       PHAX_PLANNING_SKILL,
+      PHAX_PLANNING_DOCTRINE_SKILL,
       PHAX_CLI_SKILL,
       PHAX_SPEC_SKILL,
+      PHAX_SPEC_DOCTRINE_SKILL,
       PHAX_REVIEW_SKILL,
+      PHAX_REVIEW_DOCTRINE_SKILL,
       PHAX_DECIDE_SPEC_SKILL,
+      PHAX_DECIDE_SPEC_DOCTRINE_SKILL,
       PHAX_DECIDE_PLAN_SKILL,
+      PHAX_DECIDE_PLAN_DOCTRINE_SKILL,
       PHAX_DECIDE_REVIEW_SKILL,
     ]);
   });

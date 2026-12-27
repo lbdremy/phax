@@ -1591,7 +1591,7 @@ Exit codes:
 - `2` plan or config validation
 
 ### Arguments
-- **`[skill]`** — Skill to install (phax-planning|phax-cli|phax-spec|phax-review|phax-decide-spec|phax-decide-plan|phax-decide-review), or every skill when omitted
+- **`[skill]`** — Skill to install (phax-planning|phax-planning-doctrine|phax-cli|phax-spec|phax-spec-doctrine|phax-review|phax-review-doctrine|phax-decide-spec|phax-decide-spec-doctrine|phax-decide-plan|phax-decide-plan-doctrine|phax-decide-review), or every skill when omitted
 
 ### Flags
 - **`--target <target>`** — Install for this agent target (claude|codex|agent)

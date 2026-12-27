@@ -363,7 +363,7 @@ cmd skills help="Manage PHAX skills" subcommand_required=#true {
         flag "--target <target>" help="Install for this agent target (claude|codex|agent)" required=#true
         flag "--scope <scope>" help="Install at this scope (project|user)" default="project"
         flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
-        arg "[skill]" help="Skill to install (phax-planning|phax-cli|phax-spec|phax-review|phax-decide-spec|phax-decide-plan|phax-decide-review), or every skill when omitted"
+        arg "[skill]" help="Skill to install (phax-planning|phax-planning-doctrine|phax-cli|phax-spec|phax-spec-doctrine|phax-review|phax-review-doctrine|phax-decide-spec|phax-decide-spec-doctrine|phax-decide-plan|phax-decide-plan-doctrine|phax-decide-review), or every skill when omitted"
     }
 }
 cmd schema help="Upgrade the configuration layers to the running phax" subcommand_required=#true {
