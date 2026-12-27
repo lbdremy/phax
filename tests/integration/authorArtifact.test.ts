@@ -213,6 +213,7 @@ function input(overrides: Partial<AuthorArtifactInput> = {}): AuthorArtifactInpu
     effort: "high",
     resolution: fakeResolution,
     instructions: sentInstructions("# phax-spec skill\n\nWrite specs.\n"),
+    doctrinePath: null,
     security: fakeSecurity,
     repoRoot: REPO_ROOT,
     stateRoot: STATE_ROOT,

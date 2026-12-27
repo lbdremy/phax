@@ -412,6 +412,10 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ["ls", "flag --linked "],
   ["ls", 'example "phax ls --all"'],
   ["ls", 'example "phax ls --linked"'],
+  // customizable-authoring-skills: `--doctrine` appends a session doctrine file to a headless
+  // authoring session.
+  ["artifact new spec", "flag --doctrine "],
+  ["artifact new plan", "flag --doctrine "],
 ];
 
 /** q-security-bare (refuse-bare): `security` and `security status` no longer declare their own

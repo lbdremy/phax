@@ -236,6 +236,7 @@ async function author(options: {
     effort: "high",
     resolution: resolutionOn(provider, model),
     instructions: sentInstructions("# phax-spec skill\n"),
+    doctrinePath: null,
     security: authoringSecurity,
     repoRoot,
     stateRoot: join(root, "state"),

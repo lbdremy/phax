@@ -158,6 +158,7 @@ describe("a headless authoring session that ends with exhausted structured-outpu
       effort: "high",
       resolution,
       instructions: sentInstructions("# phax-spec skill\n"),
+      doctrinePath: null,
       security,
       repoRoot,
       stateRoot: join(root, "state"),

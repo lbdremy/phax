@@ -103,6 +103,12 @@ const headlessFields = {
       description: "Override the authoring effort: low, medium or high",
     }),
   ),
+  doctrine: optional(
+    Schema.String.annotate({
+      identifier: "path",
+      description: "Append this doctrine file after the doctrine in force",
+    }),
+  ),
 };
 
 const SpecFlags = reject(Schema.Struct(headlessFields));
@@ -168,6 +174,7 @@ interface NewFlags {
   readonly headless?: boolean;
   readonly model?: string;
   readonly effort?: string;
+  readonly doctrine?: string;
 }
 
 interface NewContext {
@@ -234,6 +241,7 @@ function retryOf(context: NewContext, brief: string): string {
     brief,
     ...(flags.model === undefined ? [] : ["--model", flags.model]),
     ...(flags.effort === undefined ? [] : ["--effort", flags.effort]),
+    ...(flags.doctrine === undefined ? [] : ["--doctrine", flags.doctrine]),
   ]);
   return brief === "-" ? `${retry} (pipe the same brief again)` : retry;
 }
@@ -347,6 +355,7 @@ function author(context: NewContext) {
         effort: selection.effort,
         resolution,
         instructions,
+        doctrinePath: flags.doctrine ?? null,
         security: config.security,
         repoRoot,
         stateRoot: effectiveStateRoot(config, home),

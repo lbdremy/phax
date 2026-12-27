@@ -598,6 +598,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
         effort: "high",
         resolution,
         instructions: sentInstructions("# example skill\n"),
+        doctrinePath: null,
         security,
         repoRoot: REPO_ROOT,
         stateRoot: STATE_ROOT,
