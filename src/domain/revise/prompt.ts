@@ -14,9 +14,9 @@ export interface RevisePromptInput {
   /** `new` starts a session that holds nothing; `resume` continues the kept authoring session. */
   readonly session: "new" | "resume";
   /**
-   * What the session reads first, on a new session and on a resumed one alike: for a spec,
-   * `sessionInstructions` (the headless contract, the contract-wins sentence, then the
-   * doctrine); for a plan, the bundled skill's SKILL.md.
+   * What the session reads first, on a new session and on a resumed one alike:
+   * `sessionInstructions` (the kind's headless contract, the contract-wins sentence, then
+   * the doctrine).
    */
   readonly instructions: string;
   readonly brief: string | null;

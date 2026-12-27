@@ -42,22 +42,17 @@ function readBundledInstructions(
 }
 
 /**
- * What a headless authoring or revision session of `kind` reads first. A spec
- * gets `sessionInstructions`: its contract without the Markdown layout, the
- * contract-wins sentence, then the default spec doctrine. A plan still gets
- * the whole `phax-planning` skill. Fails (the Result's failure, a sentence
- * naming the skill file) when the contract's layout markers are malformed; a
- * read failure is the effect's error.
+ * What a headless authoring or revision session of `kind` reads first
+ * (`sessionInstructions`): its contract without the Markdown layout, the
+ * contract-wins sentence, then the kind's default doctrine. Fails (the
+ * Result's failure, a sentence naming the skill file) when the contract's
+ * layout markers are malformed; a read failure is the effect's error.
  */
 export function readAuthoringInstructions(
   kind: ArtifactKind,
 ): Effect.Effect<Result.Result<string, string>, FsError, FileSystem> {
   return Effect.gen(function* () {
-    if (kind === "plan") {
-      const fs = yield* FileSystem;
-      return Result.succeed(yield* fs.readText(bundledSkillPath(DOCTRINE_SKILLS.plan.contract)));
-    }
-    const { contractSkill, defaultDoctrine } = yield* readBundledInstructions("spec");
+    const { contractSkill, defaultDoctrine } = yield* readBundledInstructions(kind);
     return Result.match(headlessContract(contractSkill.text), {
       onFailure: (reason) =>
         Result.fail(

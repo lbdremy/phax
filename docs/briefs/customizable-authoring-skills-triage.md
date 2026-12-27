@@ -198,3 +198,289 @@ New blocks, with no old line:
 - In the doctrine, its introduction: it is phax's default way to write a spec, the `phax-spec`
   skill is the contract, and a project replaces the doctrine whole with
   `.phax/doctrine/spec.md`.
+
+## phax-planning
+
+Split into `.claude/skills/phax-planning/SKILL.md` (contract and layout) and
+`.claude/skills/phax-planning-doctrine/SKILL.md` (doctrine). Line numbers are those of the old
+`phax-planning/SKILL.md` at the base of phase-03, which is the file at the run's base: no
+earlier phase of the run changed it. The doctrine's section names are in quotes, and so are the
+contract's new ones. `pnpm gen:model-catalog` writes the `model-catalog` block into the contract
+and the `phase-model-policy` block into the doctrine.
+
+| Lines | First words | Destination | Note |
+| --- | --- | --- | --- |
+| 1–4 | `---` / `name: phax-planning` (the skill's frontmatter) | contract | Description rewritten to name the contract and the doctrine in force. `headlessContract` drops the frontmatter. |
+| 6 | `# phax planning skill` | contract | Renamed `# phax planning contract`. |
+| 8–9 | Use this skill when you are asked to write or review a `plan.md` | contract | |
+| 11 | `## What phax expects` | layout | The extraction of a hand-written plan.md: phax seeds the extraction cache of a headless plan itself. |
+| 13–14 | `phax run` performs the extraction | layout | |
+| 16–22 | `1. **Deterministic first.**` | layout | |
+| 23–28 | `2. **LLM fallback.**` | layout | |
+| 30–32 | Either way, extraction succeeds only when | layout | |
+| 34–37 | Each phase also declares the files it expects to touch | contract | Moved to open "Planned files and end-of-phase reconciliation", merged with row 254–261; the link to that section is dropped. |
+| 39 | `## Lint before you run` | layout | A step a person runs on a plan.md; a headless session writes no file to lint. |
+| 41–70 | `phax plans lint <plan>` reports every mechanical defect | layout | Split: the **files** check is rewritten as a contract rule in "Planned files…" ("`phax plans lint` walks the create and edit lists in phase order …"); the **structure** check's phase numbers as "numbered from `phase-01` without gaps" in "What a plan holds"; the **tests** check's acceptance-loop and criterion errors as the contract's Test strategy rule "A line in the `acceptance` loop sits only on an acceptance phase …". The other checks' rules are already stated in their contract sections (gate profile, required commands, model catalog, assignment bounds, interactive and acceptance phases). |
+| 72 | `## Run title and short name` | contract | |
+| 74–75 | The plan's single top-level `# ` heading is the run title | contract | Split: "A plan's title is the run title, and the extraction derives both run-level fields from it" stays; "single top-level `# ` heading" moves to a layout block after the list ("In a `plan.md`, the title is the plan's single top-level `# ` heading."). |
+| 77 | `- run.title — the heading text verbatim.` | contract | "the heading text" → "the title". |
+| 78–80 | `- run.shortName` | contract | |
+| 82–84 | Write exactly one `# ` heading per plan | layout | Split: "keep it short and descriptive — a long title becomes a long branch slug" is under "How to cut phases", in "Name the run and the plan briefly". |
+| 86 | `## Plan frontmatter block` | layout | phax creates, names and stamps a headless plan, and approves it. |
+| 88–94 | Create a repo-tracked plan with `phax artifact new plan` | layout | Split: "refer to a plan by its slug in prose, commits and pull requests, never by its stamp" is under "How to cut phases", in "Name the run and the plan briefly". |
+| 96 | Every plan carries a YAML frontmatter block at offset 0 | layout | |
+| 98–104 | Fenced frontmatter `status: Approved` / `source-spec:` | layout | |
+| 106–113 | `- **status**` | layout | |
+| 114–116 | `- **source-spec**` | layout | |
+| 117–122 | `- **completes-spec**` | layout | |
+| 123–125 | `- **approved**` | layout | |
+| 127–130 | This block is frontmatter, not preamble prose | layout | |
+| 132 | `## Per-phase field set` | layout | The Markdown placement of each field. What each part holds is stated in the contract's "What a plan holds" (new). |
+| 134–136 | Each phase section must contain all of the following | layout | |
+| 138–160 | Table `Field \| Location in section \| Extracted?` | layout | |
+| 162–164 | The run-level field `requiredCommands` | layout | |
+| 166–170 | `mode` and `acceptance` are read by phax from the header lines | layout | |
+| 172–175 | The three planned-file arrays are **required** | layout | Also stated in "What a plan holds": the three lists are "required, even when empty". |
+| 177 | `## Phase section structure` | layout | |
+| 179–184 | Skeleton: the fence, `## phase-NN — <Title> {#phase-NN-<slug>}` and the model, effort and reason lines | layout | |
+| 186–187 | `<Objective — one short paragraph` | layout | Also the Objective item of "What a plan holds". |
+| 189–191 | `### Detailed instructions` / `<what to implement` | layout | Also the Detailed instructions item. |
+| 193–203 | The three planned-file subsections and their placeholders | layout | |
+| 205–207 | `### Boundary contracts` / `<consumer/producer contracts` | layout | Also the Boundary contracts item. |
+| 209–211 | `### Test strategy` and its line template | layout | The template is also the contract's Test strategy format (row 380–382). |
+| 213–215 | `### Implementation order` / `<recommended order, usually core-to-surface>` | layout | Also the Implementation order item; "usually core-to-surface" is carried by the doctrine's "Implement inside-out", which gains "A phase's implementation order usually runs core to surface too." |
+| 217–219 | `### Excluded scope` | layout | Also the Excluded scope item. |
+| 221–223 | `### Verification` | layout | Also the Verification item. |
+| 225–228 | `### Expected handoff content` | layout | Also the Expected handoff content item. |
+| 230–236 | `### Commit subject` / `### Commit body` | layout | Also the Commit subject and Commit body item; "conventional-commit" is the doctrine's "Write the commit subject as a conventional commit", under "How to cut phases". |
+| 237 | The skeleton's closing fence | layout | |
+| 239 | `## Heading format` | layout | |
+| 241–243 | Fenced heading `## phase-NN — <Title>  {#phase-NN-<slug>}` | layout | |
+| 245 | `- NN is zero-padded to two digits.` | layout | Also in the id item of "What a plan holds". |
+| 246 | `- <slug> uses only lowercase letters and hyphens.` | layout | Also in the anchor item of "What a plan holds". |
+| 247 | `- The anchor must be on the same line as the heading.` | layout | |
+| 248–250 | `- The extraction derives id` | layout | |
+| 252 | `## Planned files and end-of-phase reconciliation {#end-of-phase-file-reconciliation}` | contract | |
+| 254–261 | After a phase commits, phax compares the files | contract | Opened by row 34–37. |
+| 263 | Write the file lists to make this signal useful: | doctrine | The lead-in is dropped from the contract: the list follows the paragraph directly. Its advice is "Accuracy beats optimism in the file lists", under "How to cut phases". |
+| 265–267 | `- List every file you genuinely expect` | contract | Split: "List every file you expect the phase to create or edit." stays; "genuinely" and "Accuracy beats optimism — an over-long list produces noise; an under-list produces false deviations." are under "How to cut phases". |
+| 268–269 | `- Use the optional list for files that may need a touch` | contract | Rewritten as the definition "The optional list holds the files that may need a touch …". |
+| 270 | `- Tests are files` | contract | |
+| 271 | `- Do not list files you only read.` | contract | |
+| 272 | `- Write each path in canonical form` | contract | |
+| 274–281 | The planned files to create and edit (not the optional list) also leave phax as facts | contract | |
+| 283 | `### Editing skill files` | contract | |
+| 285–290 | Claude Code protects `.claude/` | contract | |
+| 292 | `## Acceptance phases` | contract | |
+| 294–295 | An acceptance phase writes the tests that a later phase passes | contract | |
+| 297–300 | `- **Declare one only when an acceptance provider is configured.**` | contract | |
+| 301–303 | `- **Two header lines**` | layout | After the list, as "In a `plan.md`, **two header lines** sit …". |
+| 304–305 | `- **The acceptance test files are a subset**` | contract | Rewritten to lead with §5.7's wording: "**Each acceptance test file is one of its phase's planned files** to create or edit: the acceptance test files are a subset …". |
+| 306–307 | `- **The acceptance phase marks its tests.**` | contract | |
+| 308–309 | `- **The passing phase**` | contract | |
+| 310–311 | `- **No phase in between**` | contract | |
+| 313 | `### What makes a good acceptance test` | doctrine | As `## What makes a good acceptance test`. |
+| 315–317 | An acceptance pair is the acceptance loop, not test-driven development | doctrine | Split: "frozen once committed. The passing phase cannot adjust one it disagrees with; the run pauses instead." is phax's behaviour, rewritten as the contract bullet "**Acceptance tests are frozen once committed.**" under "Acceptance phases". |
+| 319–322 | `- **It tests the surface the spec shows, through a stable entry**` | doctrine | |
+| 323–324 | `- **It traces to an acceptance criterion**` | doctrine | |
+| 325–329 | `- **What it judges with is frozen with it.**` | doctrine | "go on the `**Acceptance test files:**` line too" → "are acceptance test files too": no Markdown line named. |
+| 330–334 | `- **It fails for the reason it states.**` | doctrine | |
+| 335–336 | `- **It is deterministic.**` | doctrine | |
+| 337–339 | `- **Not every test is an acceptance test.**` | doctrine | |
+| 341 | `## Interactive phases` | contract | |
+| 343–346 | An interactive phase stops the run after the phase | contract | |
+| 348–351 | `- **Declare one directly after the first phase that sets a pattern**` | doctrine | Under "When to stop for a review". Split: "the operator can hold any other phase at run time with `phax run --hold`" is also the contract bullet "**The operator may hold any other phase**"; "writes no `**Mode:**` line" → "declares no interactive phase". |
+| 352–353 | `- **One header line**, **Mode:** interactive` | layout | After the list, as "In a `plan.md`, **one header line** …". |
+| 354–356 | `- **It plans no file to create or edit.**` | contract | Split: "its Detailed instructions name what to review, the pattern at stake and the later phases that repeat it" is the doctrine's "Say what to review", under "When to stop for a review". |
+| 357–359 | `- **Placement.**` | contract | |
+| 360 | `- **Bounds.**` | contract | |
+| 361–362 | `- **Acceptance tests.**` | contract | |
+| 364 | `## Boundary contracts (informational)` | doctrine | As `### Describing a boundary`, under "How to cut phases". |
+| 366–371 | When a phase crosses a boundary of the repository's architecture | doctrine | Split: "These are not extracted (human-readable only)" is carried by the layout's field table (row 138–160); "Omit the section for a phase that crosses no boundary" → "Leave it out for a phase that crosses no boundary", and the contract's Boundary contracts item says "none for a phase that crosses no boundary". |
+| 373 | `## Test strategy` | contract | |
+| 375–378 | A phase's `### Test strategy` is data | contract | |
+| 380–382 | Fenced line format `- <guarantee> — <size> · …` | contract | |
+| 384 | For example: | contract | |
+| 386–390 | Fenced example test lines | contract | |
+| 392 | **The coordinates.** | contract | |
+| 394–397 | `- **Size — what the test touches.**` | contract | Split: "Size, not "unit" or "integration", decides speed and flakiness: pick the smallest size that still exercises the guarantee." is the doctrine's "Pick the smallest size …", under "Test defaults by kind of code". |
+| 398–404 | `- **Technique — how inputs are chosen.**` | contract | |
+| 405–407 | `- **Oracle — what judges the result.**` | contract | Split: "Name it: a test whose oracle you cannot name guarantees nothing." is the doctrine's "Name the judge.", under "Test defaults by kind of code". |
+| 408–414 | `- **Where — which loop owns the test.**` | contract | |
+| 416–417 | **Defaults by kind of code.** Read the kind from the repository's architecture | doctrine | As `## Test defaults by kind of code`. |
+| 419–427 | Table `Kind of code \| Size \| Technique \| Acceptance candidate` | doctrine | |
+| 429 | **The grammar's settled points.** | contract | |
+| 431–432 | `- Separators are exactly` | contract | |
+| 433–434 | `- An oracle may hold` | contract | |
+| 435–436 | `- The criterion is an id from the source spec's sidecar` | contract | |
+| 437 | `- A phase that tests nothing writes - (none)` | contract | |
+| 438–439 | `- A wrapped line (no blank line between) continues its entry` | contract | |
+| 441 | **Rules.** | contract | It keeps the contract's rules: row 448–449, and two new ones (see below). |
+| 443–445 | `- **A fake earns its place by a contract suite.**` | doctrine | Under "Test defaults by kind of code". |
+| 446–447 | `- **Randomized tests run on a fixed seed in the gate**` | doctrine | Under "Test defaults by kind of code". |
+| 448–449 | `- **Every acceptance criterion the phase serves appears on at least one line**` | contract | |
+| 450–452 | `- **A new technique is a planned dependency.**` | doctrine | Under "Test defaults by kind of code". |
+| 454 | `## Planning doctrine` | doctrine | Renamed "Outside-in, inside-out". |
+| 456–458 | `- **Plan outside-in.**` | doctrine | |
+| 459–461 | `- **Implement inside-out.**` | doctrine | Gains a sentence from row 213–215. |
+| 462–465 | `- **Verify outside-in.**` | doctrine | |
+| 467 | `### The repository's architecture` | doctrine | Renamed "Read the repository's architecture first". |
+| 469–475 | Read the repository's architecture before cutting phases | doctrine | |
+| 477–478 | Either way, plan against it | doctrine | |
+| 480 | `### One example architecture` | doctrine | |
+| 482–484 | A layered application: page → view-model | doctrine | |
+| 486 | `## Technical arbitrations` | doctrine | Renamed "Arbitrate on what you abandon". The contract gains "Questions and arbitrations" (new). |
+| 488–491 | Planning is where technical trade-offs get decided | doctrine | Split: "A phase's model and effort are not an arbitration: see "Choosing a model and effort"." is rewritten into the contract's "Questions and arbitrations": "A phase's model and effort are not an arbitration: a departure from its assignment is stated in its assignment reason, never among the arbitrations." |
+| 493–498 | `- **Surface real arbitrations as questions.**` | doctrine | |
+| 499–503 | `- **Never accept a security loss silently.**` | contract | Rewritten as the contract's `## Security floor` (new), in phase-01's floor sentence; "even when you would recommend it. It never appears as a "loss accepted" in `## Technical arbitrations`" → "even when you would recommend the loss: it never appears among the technical arbitrations as a loss accepted"; "A security loss is anything that lets an agent, or a process it starts, do more than it could before" follows the list. |
+| 504 | `- a command granted to a session;` | contract | |
+| 505 | `- a wider write scope, sandbox or network path;` | contract | Split into phase-01's two items, "a wider write scope;" and "a wider sandbox or network path;". |
+| 506 | `- a process that runs outside the sandbox;` | contract | |
+| 507–508 | `- a file an agent can edit that decides what another command runs, such as a config key naming a command;` | contract | The item is phase-01's; "such as a config key naming a command" → "a config key naming a command is one such file", after the list. |
+| 509 | `- a credential or token within reach.` | contract | |
+| 511–514 | In the option's `abandons`, say what an agent could do with the loss | contract | "Headless, put the question in `openQuestions`: approval then waits for the operator's decision." → "Headless, it goes in `preamble.openQuestions`, never in `preamble.technicalArbitrations`, and approval then waits for the operator's decision." |
+| 515–518 | `- **Frame every option by its dominant loss.**` | doctrine | |
+| 520–527 | Fenced `Question: <the arbitration>` block | doctrine | |
+| 529–530 | One line per option is enough | doctrine | |
+| 531–536 | `- **Record the outcome in the plan.**` | layout | The Markdown section, as "In a `plan.md`, add a `## Technical arbitrations` section …". Split: "each resolved arbitration in one or two lines: the decision and the loss knowingly accepted" is the contract's Technical arbitrations item of "What a plan holds" and the first sentence of "Questions and arbitrations"; "it lets the executing agent and the reviewer read a phase without re-litigating the choice" is the doctrine's "Record the outcome.". |
+| 537–543 | `- **Questions in the preamble are optional.**` | layout | |
+| 544–547 | `- **An arbitration you cannot settle stays an open question.**` | contract | Split: the first sentence stays, followed by the question's shape from row 827–837; "`phax artifact decide <plan>` answers … `phax artifact approve` refuses …" is layout, after it. |
+| 549 | `## Spike and discovery plans` | doctrine | |
+| 551–553 | phax is not only for feature work | doctrine | |
+| 555–556 | Such work fits awkwardly into the default model | doctrine | |
+| 558–563 | `- **Split deterministic scaffolding from real-world signal.**` | doctrine | |
+| 564–569 | `- **A spike plan declares its light gate profile.**` | doctrine | |
+| 570–573 | `- **State the execution-model caveat in the plan Overview.**` | doctrine | |
+| 575 | `## Model catalog` | contract | |
+| 577 | Each entry below is a versioned model id | contract | |
+| 579 | `### Choosing a model and effort` | doctrine | As `## Choosing a model and effort`. |
+| 581 | Cut and write every phase first | doctrine | Gains "You assign a phase only once it is written." from row 840–846. |
+| 583–587 | The generated `phase-model-policy` block | doctrine | `pnpm gen:model-catalog` now writes it into the doctrine. |
+| 589 | `- Any other catalog model only for a stated reason.` | doctrine | |
+| 590 | `- Read the assignment bounds before assigning` | contract | Under "Assignment bounds" (new heading). |
+| 591 | `- The first bound that matches any file` | contract | "With no match, the default above stands in." → "With no match, phax's default assignment stands in: the default model and effort of its phase model policy." The doctrine gains "The default above is phax's default assignment, which a phase with no governing bound is compared with." |
+| 592 | `- A phase conforms when` | contract | |
+| 593 | `- A conforming phase has assignmentReason: null` | contract | "Any other phase says why" → "A phase outside its governing bound says why", §5.7's wording, followed by "So does a phase that departs from the default." |
+| 594 | `- phax plans lint and the run's start preflight fail an unstated departure` | contract | |
+| 595 | `- A lighter model needs the detail` | doctrine | |
+| 596 | `- A plan that changes the catalog itself` | contract | A paragraph after the generated block. |
+| 598–630 | The generated `model-catalog` block | contract | |
+| 632 | `## Gate profile declaration` | contract | |
+| 634–635 | Every plan declares, before its first phase, exactly one gate profile | contract | Adds "(`run.gateProfile` in a plan document)". |
+| 637–641 | Fenced `## Gate profile` / `standard` | layout | |
+| 643–644 | `- phax plans lint and phax run refuse a missing, doubled or undefined declaration.` | contract | |
+| 645–646 | `- The declaration is part of the approved plan` | layout | A paragraph after the fence: approving the plan again is the operator's step. |
+| 647 | `- phax resume keeps the profile the run started with.` | contract | |
+| 648 | `- A phase cannot have a profile of its own.` | contract | |
+| 649 | `- The headless authoring prompt lists the defined profiles.` | contract | |
+| 651 | `## Required commands declaration` | contract | |
+| 653–655 | Every plan must include a top-level `## Required commands` section | contract | Rewritten: "Every plan lists the shell commands it needs the agent to be able to run, in a top-level `## Required commands` section before the first phase heading (`run.requiredCommands` in a plan document)", followed by the preflight sentence of row 664–668. |
+| 657–662 | Fenced `## Required commands` example | layout | |
+| 664–668 | Write `- (none)` when the plan introduces no new commands | layout | Split: "The preflight check in `phax run` fails the run early … (security config ∪ gate commands)." is contract, after row 653–655. |
+| 670 | `### When to declare required commands` | contract | |
+| 672–676 | Declare a required command whenever a phase introduces a tool | contract | |
+| 678–680 | Do **not** declare commands that are always available | contract | |
+| 682 | `### Broad vs narrow allowances` | contract | |
+| 684–685 | A _broad_ allowance is a single token | contract | |
+| 687–691 | A _narrow_ allowance is a command with sub-commands | contract | |
+| 693–695 | Prefer narrow allowances / Prefer broad allowances | doctrine | Under "Choosing an allowance". |
+| 697 | `### Required PHAX security configuration changes` | contract | |
+| 699–701 | When the plan declares new required commands, add a section | contract | Split: rewritten as the rule "When the plan declares new required commands, the plan tells the developer to add them to `security.agentCommands` … A plan document says so in its `requiredCommandsNote`."; "add a `## Required PHAX security configuration changes` section" is layout, before the fence. |
+| 703–714 | Fenced `## Required PHAX security configuration changes` example | layout | |
+| 716 | Omit this section if the plan's `## Required commands` is `(none)`. | layout | |
+| 718 | `### requiredCommands as a run-level extracted field` | contract | |
+| 720–725 | `requiredCommands` is a **run-level** field | contract | |
+| 727 | `## Planning constraints` | contract | |
+| 729–730 | `- **Sequential only.**` | contract | |
+| 731–735 | `- **No invented repo commands.**` | contract | |
+| 736–737 | `- **Small, committable phases.**` | doctrine | Under "How to cut phases". |
+| 738–739 | `- **Gate-verifiable outcomes.**` | doctrine | Under "How to cut phases". |
+| 740–741 | `- **Accurate file lists.**` | contract | |
+| 742–745 | `- **A phase reads its own section.**` | contract | |
+| 746 | `- put cross-phase decisions in the preamble, such as Technical arbitrations;` | contract | "Technical arbitrations" → "the technical arbitrations". |
+| 747 | `- make each section self-contained` | contract | |
+| 748 | `- rely on the planned file lists` | contract | |
+| 749–750 | `- give every phase a ## phase-NN — Title {#anchor} heading, numbered without gaps.` | contract | → "give every phase its id, title and anchor, numbered without gaps": the Markdown heading is the layout's "Heading format". |
+| 751–752 | `- **Handoff-complete.**` | doctrine | Under "How to cut phases". |
+| 753–754 | `- **Comprehensive instructions.**` | doctrine | Under "How to cut phases". |
+| 755–761 | `- **No phax lifecycle commands in a phase.**` | contract | |
+| 762–766 | `- **Briefs are already in the prompt.**` | contract | |
+| 768 | `## What makes a good phase boundary` | doctrine | As `### A good phase boundary`, under "How to cut phases". |
+| 770 | `- One clear outcome per phase` | doctrine | |
+| 771 | `- Gates from phax.json must be able to verify the outcome mechanically.` | doctrine | |
+| 772–773 | `- Phases that share state` | doctrine | |
+| 775 | `## Anti-patterns to avoid` | doctrine | |
+| 777 | `- Phases with no mechanical verification step` | doctrine | |
+| 778 | `- Vague commit subjects` | doctrine | |
+| 779–780 | `- Scope creep` | doctrine | |
+| 781–782 | `- Skipping the {#phase-NN-<slug>} anchor` | doctrine | |
+| 783–784 | `- Parallel or overlapping phase scope` | doctrine | |
+| 785–786 | `- Inaccurate file lists` | doctrine | |
+| 787 | `- Putting "maybe" files in the create/edit lists` | doctrine | |
+| 788–789 | `- A Test strategy in prose` | doctrine | |
+| 790–791 | `- An acceptance test that pins the code's internal design` | doctrine | |
+| 792–795 | `- Silently arbitrated trade-offs` | doctrine | "(see Technical arbitrations)" dropped. |
+| 797 | `## Headless authoring` | contract | |
+| 799–804 | Everything above describes the Markdown plan you write in an interactive session | contract | Rewritten: it names `phax artifact revise` too; "renders it deterministically to the phase structure above" → "to the plan's Markdown"; "The planning doctrine does not change; only the container does." → "The rules of this contract do not change; only the container does." |
+| 806–807 | Skill files follow the same rule | contract | |
+| 809–811 | `- **The JSON object is your final message**` | contract | |
+| 812 | `- **Write no files.**` | contract | |
+| 813 | `- **Every key is required.**` | contract | |
+| 814–816 | `- **Lists are plain arrays.**` | contract | |
+| 818 | Top-level keys: | contract | |
+| 820 | `- version: 1; kind: "plan".` | contract | |
+| 821–822 | `- sourceSpec` | contract | |
+| 823–824 | `- completesSpec` | contract | |
+| 825–826 | `- run: { shortName, title, requiredCommands, gateProfile }` | contract | "the extracted run fields (`# <Title>`, `## Required commands`, `## Gate profile`)" → "the run's short name and title, its required commands and its gate profile": no Markdown heading named. |
+| 827–837 | `- preamble: { summary, requiredCommandsNote, …}` | contract | "in the same shape as a spec's" moves to "Questions and arbitrations", with the `other` rule, which this item keeps as "never the reserved `other`"; "one string per arbitration" → "one string per settled arbitration". |
+| 838 | `- phases: a non-empty array` | contract | |
+| 840–846 | A phase's keys, in the document's order | contract | Split: "because you assign a phase only once it is written (see "Choosing a model and effort")" is the doctrine's "You assign a phase only once it is written.", under "Choosing a model and effort". |
+| 848–849 | Each phase carries the **extracted fields** | contract | |
+| 851–852 | `- id (phase-NN), planMarkdownAnchor` | contract | |
+| 853 | `- plannedFilesToCreate, plannedFilesToEdit, optionalFilesToEdit: string arrays.` | contract | |
+| 854–857 | `- mode, acceptance` | contract | |
+| 858 | `- commit: { subject, body }.` | contract | |
+| 859 | `- model, effort (see the model catalog).` | contract | |
+| 861 | and the fields that only render the phase: | contract | |
+| 863–864 | `- title` | contract | |
+| 865 | `- objective — the paragraph under the model/effort lines.` | contract | → "the phase's objective, rendered under its model and effort lines"; what it holds is in "What a plan holds". |
+| 866–867 | `- detailedInstructions, implementationOrder (rendered numbered), excludedScope` | contract | |
+| 868–869 | `- boundaryContracts` | contract | |
+| 870–872 | `- testStrategy: an array of test lines` | contract | |
+| 873 | `- verification, expectedHandoff: strings.` | contract | |
+| 874–878 | `- assignmentReason` | contract | |
+| 880 | `## Example well-formed phase` | layout | |
+| 882–938 | `markdown` worked example `## phase-03 — Run folder model and atomic writes` | layout | |
+
+New blocks, with no old line:
+
+- In the contract, the pointer paragraph after the introduction: the project doctrine for
+  writing a plan is `.phax/doctrine/plan.md`; when that file exists, follow it; otherwise follow
+  the `phax-planning-doctrine` skill; where either contradicts the contract, the contract
+  applies.
+- In the contract, `## Security floor`: phase-01's floor sentence and six security losses,
+  then the plan's own sentences rewritten from rows 499–514.
+- In the contract, `## What a plan holds`: the preamble's parts and each phase's parts with
+  what each holds, rewritten from the skeleton's placeholders, the heading format and the
+  field table (see their rows).
+- In the contract's "Acceptance phases", the bullet "**Acceptance tests are frozen once
+  committed.**" (from row 315–317); in its "Interactive phases", the bullet "**The operator may
+  hold any other phase** at run time with `phax run --hold`" (from row 348–351).
+- In the contract's Test strategy **Rules.**: "**A line in the `acceptance` loop sits only on an
+  acceptance phase**, and an acceptance phase has at least one. A criterion the line names is
+  one the source spec has." (from the lint's **tests** check, row 41–70), and "**A criterion id
+  is never `acceptance`, `in-phase` (the test-line loop words) or the retired `oracle`**", a
+  §5.7 rule phax enforces on a plan's test lines that the old skill did not state.
+- In the contract, `## Questions and arbitrations`, its first paragraph (from rows 488–491 and
+  531–536), and the bullet "**`other` is a reserved option id**" (from row 827–837).
+- In the contract, the `## Assignment bounds` heading over rows 590–594.
+- In the contract, the lead-ins "In a `plan.md`, …" of the layout blocks that follow a rule.
+- In the doctrine, its introduction: it is phax's default way to plan well, the
+  `phax-planning` skill is the contract, and a project replaces the doctrine whole with
+  `.phax/doctrine/plan.md`.
+- In the doctrine, the headings "How to cut phases", "Test defaults by kind of code", "When to
+  stop for a review" and "Choosing an allowance", and the lead-ins "**Accuracy beats optimism in
+  the file lists.**", "**Name the run and the plan briefly.**", "**Write the commit subject as a
+  conventional commit**", "**Pick the smallest size that still exercises the guarantee.**",
+  "**Name the judge.**", "**Say what to review.**" and "**Record the outcome.**" over the
+  advice their rows name.

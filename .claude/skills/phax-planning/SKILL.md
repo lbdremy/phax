@@ -1,13 +1,44 @@
 ---
 name: phax-planning
-description: Write or review a plan.md that `phax run` extracts and `phax plans lint` checks — phase structure, required fields, model/effort, commit metadata.
+description: The contract for writing or reviewing a plan.md that `phax run` extracts and `phax plans lint` checks, or the plan document of a headless session — what a plan holds, planned files and their reconciliation, skill files, acceptance and interactive phases, test lines, assignment bounds, the model catalog, the gate profile, required commands, the security floor and the headless plan document. Follow it with the doctrine in force, .phax/doctrine/plan.md or the phax-planning-doctrine skill.
 ---
 
-# phax planning skill
+# phax planning contract
 
 Use this skill when you are asked to write or review a `plan.md` that
 `phax run` will extract and `phax plans lint` will check.
 
+This skill is phax's **contract** for a plan: the rules phax enforces, whatever else you
+follow. How to plan well is the **doctrine**. The project doctrine for writing a plan
+is `.phax/doctrine/plan.md`: when that file exists, follow it; otherwise follow the
+`phax-planning-doctrine` skill. Where either contradicts this contract, the contract applies.
+
+## Security floor
+
+An option whose loss weakens a security boundary is always a question for the person: it stays
+open even when only one option seems viable, and it is never a settled arbitration or a loss
+accepted in silence.
+
+What counts as a security loss:
+
+- a command granted to a session;
+- a wider write scope;
+- a wider sandbox or network path;
+- a process that runs outside the sandbox;
+- a file an agent can edit that decides what another command runs;
+- a credential or token within reach.
+
+A security loss is anything that lets an agent, or a process it starts, do more than it could
+before; a config key naming a command is one such file. In a plan, such a question is one of
+the plan's open questions, with its options and a recommendation, even when you would recommend
+the loss: it never appears among the technical arbitrations as a loss accepted. Headless, it
+goes in `preamble.openQuestions`, never in `preamble.technicalArbitrations`, and approval then
+waits for the operator's decision. In the option's `abandons`, say what an agent could do with
+the loss, not only which mechanism changes. For example: "the session can edit
+`phax.local.json` and then run any command through the granted one", not "the granted command
+is not sandboxed".
+
+<!-- BEGIN layout -->
 ## What phax expects
 
 `phax run` performs the extraction, turning your `plan.md` into `phax-plan.json`
@@ -30,11 +61,6 @@ in two stages:
 Either way, extraction succeeds only when every required field is present and
 unambiguous, and it fails loudly when required data is missing — it never
 guesses.
-
-Each phase also declares the files it expects to touch. After a phase commits,
-phax reconciles those declarations against the actual git diff and asks the
-executing agent to explain any deviation in its handoff (see
-[End-of-phase file reconciliation](#end-of-phase-file-reconciliation)).
 
 ## Lint before you run
 
@@ -68,20 +94,21 @@ named and `phax resume` before its next phase starts ("Assignment preflight fail
 before any model call, naming the line and `phax plans lint`. To see a plan's shape before you approve
 or run it, `phax plans overview <plan>` lays it out phase by phase, with its planned files in the
 architecture's parts and its criterion coverage.
+<!-- END layout -->
 
 ## Run title and short name
 
-The plan's single top-level `# ` heading is the run title. The extraction
-derives both extracted run-level fields from it:
+A plan's title is the run title, and the extraction derives both run-level fields from it:
 
-- `run.title` — the heading text verbatim.
+- `run.title` — the title verbatim.
 - `run.shortName` — the same text slugified (lowercase, hyphen-separated). The
   short name is the run's identity: it names the run folder and the Git branch
   (`phax/<shortName>`).
 
-Write exactly one `# ` heading per plan and keep it short and descriptive — a
-long title becomes a long branch slug. Do not add a separate name or namespace
-field; the top-level heading is the sole source of the run's identity.
+<!-- BEGIN layout -->
+In a `plan.md`, the title is the plan's single top-level `# ` heading. Write exactly one `# `
+heading per plan. Do not add a separate name or namespace field; the top-level heading is the
+sole source of the run's identity.
 
 ## Plan frontmatter block
 
@@ -90,8 +117,7 @@ Create a repo-tracked plan with
 (omit all three when there is no source spec; both flags are refused without `--spec`): it names the file
 `docs/plans/<YYMMDDHHMM>-<slug>-plan.md` from the clock — the slug must equal the
 source spec's slug, which `phax plans lint` checks — and writes the frontmatter
-block; you fill in the body. Never compute the stamp yourself, and refer to a plan
-by its slug in prose, commits and pull requests, never by its stamp.
+block; you fill in the body. Never compute the stamp yourself.
 
 Every plan carries a YAML frontmatter block at offset 0, before the `# ` title:
 
@@ -128,7 +154,51 @@ This block is frontmatter, not preamble prose. It is **not** extracted into
 `phax-plan.json` — it governs the run gate and lineage, not phase structure — but
 the extractor skips the block before parsing the plan body, so keep it present
 and accurate on every plan.
+<!-- END layout -->
 
+## What a plan holds
+
+A plan has a title, a preamble, then its phases, in this order. The preamble holds:
+
+- **Summary** — the prose under the title.
+- **Gate profile** — the one gate profile of `phax.json` that verifies the whole run (see
+  [Gate profile declaration](#gate-profile-declaration)).
+- **Required commands** — the commands the run needs the agent to be able to run, then a note
+  (see [Required commands declaration](#required-commands-declaration)).
+- **Technical arbitrations** — each arbitration the plan settled, in one or two lines: the
+  decision and the loss knowingly accepted. None when the plan required no arbitration.
+- **Open questions** — each arbitration the plan cannot settle (see
+  [Questions and arbitrations](#questions-and-arbitrations)).
+
+Each phase holds:
+
+- its **id**, `phase-NN` with `NN` zero-padded to two digits, numbered from `phase-01` without
+  gaps; its **title**; and its **anchor**, `phase-NN-<slug>`, whose slug uses only lowercase
+  letters and hyphens;
+- its **model** and **effort**, and an **assignment reason** only when it departs from its
+  assignment (see [Assignment bounds](#assignment-bounds));
+- its **mode**: interactive only on a phase meant for a person's review, headless on every
+  other (see [Interactive phases](#interactive-phases));
+- its **acceptance** role, or none (see [Acceptance phases](#acceptance-phases));
+- **Objective** — one short paragraph: the user- or system-visible capability this phase adds.
+- **Detailed instructions** — what to implement, in enough detail for the chosen model and
+  effort to succeed.
+- **Planned files to create**, **Planned files to edit** and **Optional files that may be
+  edited** — required, even when empty (see
+  [Planned files](#end-of-phase-file-reconciliation)).
+- **Boundary contracts** — the consumer/producer contracts this phase crosses; none for a
+  phase that crosses no boundary.
+- **Test strategy** — its test lines (see [Test strategy](#test-strategy)).
+- **Implementation order** — the recommended order of the phase's work.
+- **Excluded scope** — what is explicitly not in this phase.
+- **Verification** — what proves this phase beyond the declared gate profile; never the
+  profile's name.
+- **Expected handoff content** — what the executing agent must record in its handoff,
+  including an explanation for any file-plan deviation phax flags.
+- **Commit subject** and **Commit body** — a single-line subject and a body explaining the
+  change. phax commits the phase with them.
+
+<!-- BEGIN layout -->
 ## Per-phase field set
 
 Each phase section must contain all of the following. Fields marked **extracted**
@@ -248,27 +318,27 @@ any file-plan deviation phax flags>
 - The extraction derives `id` as `"phase-NN"` (e.g. `"phase-01"`, matching
   `/^phase-\d{2}$/`) and `planMarkdownAnchor` from this line, and errors without
   the anchor.
+<!-- END layout -->
 
 ## Planned files and end-of-phase reconciliation {#end-of-phase-file-reconciliation}
 
-After a phase commits, phax compares the files it actually changed
-(`git diff --name-status HEAD^ HEAD` in the phase worktree) against the phase's
-`plannedFilesToCreate`, `plannedFilesToEdit`, and `optionalFilesToEdit`, and
+Each phase declares the files it expects to touch. After a phase commits, phax compares the
+files it actually changed (`git diff --name-status HEAD^ HEAD` in the phase worktree) against
+the phase's `plannedFilesToCreate`, `plannedFilesToEdit`, and `optionalFilesToEdit`, and
 writes a reconciliation report into the phase folder. phax computes this
 deterministically — the agent does not author it. Touching a file from the
 optional list is never flagged. Anything else that diverges — a planned file left
 untouched, or an unplanned file created or edited — is a deviation the executing
 agent must explain in `phase-handoff.md`.
 
-Write the file lists to make this signal useful:
-
-- List every file you genuinely expect the phase to create or edit. Accuracy
-  beats optimism — an over-long list produces noise; an under-list produces
-  false deviations.
-- Use the optional list for files that may need a touch depending on
+- List every file you expect the phase to create or edit.
+- The optional list holds the files that may need a touch depending on
   implementation details (test factories, barrel/`index` files, route tables).
 - Tests are files — list them in the create/edit sections too.
 - Do not list files you only read. Reconciliation is about writes.
+- `phax plans lint` walks the create and edit lists in phase order against the working tree:
+  a file to create does not exist before its phase, and a file to edit exists or an earlier
+  phase creates it.
 - Write each path in canonical form: repository-relative with `/` separators, no `./`, empty, `.` or `..` segment, no leading or trailing `/` and no backslash (`src/widget.ts`). phax rewrites another spelling it reads from a plan.md, refuses it in a plan document, and refuses everywhere a path that is empty, absolute, leaves the repository, names a directory or contains a backslash.
 
 The planned files to create and edit (not the optional list) also leave phax as
@@ -298,45 +368,23 @@ provider judges both gates.
   prompt says so; otherwise check `acceptance` in phax.json and its overlays by hand. Without a
   provider, keep tests and code in one phase: `phax plans lint` reports an `acceptance` error
   and exits 1, and `phax run` and `phax resume` refuse the plan with exit 11.
-- **Two header lines** sit after the model, effort and Assignment reason lines of the acceptance
-  phase: `**Acceptance phase:** yes` (the next phase passes it) or
-  `**Acceptance phase:** passed by phase-NN`, then `**Acceptance test files:** <paths>`.
-- **The acceptance test files are a subset of the acceptance phase's planned files** to create or edit.
-  The phase may plan stubs that are not acceptance test files.
+- **Each acceptance test file is one of its phase's planned files** to create or edit: the
+  acceptance test files are a subset of the acceptance phase's planned files. The phase may
+  plan stubs that are not acceptance test files.
 - **The acceptance phase marks its tests.** Every test it adds or modifies carries the test
   runner's expected-failure marker, so the test command stays green; it may delete tests.
 - **The passing phase** (the next phase, or the one named) removes the markers and writes
   the code. Removing the markers is its only change to the acceptance test files.
 - **No phase in between** plans an acceptance test file, an interactive phase may sit in between and
   never takes an acceptance role, and one phase passes one acceptance phase.
+- **Acceptance tests are frozen once committed.** The passing phase cannot adjust one it
+  disagrees with; the run pauses instead.
 
-### What makes a good acceptance test
-
-An acceptance pair is the acceptance loop, not test-driven development: every acceptance test is written
-before the code, in another phase, and frozen once committed. The passing phase cannot
-adjust one it disagrees with; the run pauses instead. So hold each acceptance test to these rules:
-
-- **It tests the surface the spec shows, through a stable entry**: a use case, a port, a
-  decoder, a command, a state transition. Never the code's internal design (helpers, private
-  modules, call order): the code does not exist yet, and a frozen test of its internals pauses
-  the run on a disagreement that is not one.
-- **It traces to an acceptance criterion** of the source spec. Name the criterion id on its
-  Test strategy line; a criterion with no acceptance test and no in-phase test is a gap in the plan.
-- **What it judges with is frozen with it.** Property generators, model or transition
-  tables, fixtures and expected files the acceptance test reads go on the `**Acceptance test files:**` line
-  too; otherwise the passing phase can narrow a generator or edit a table until the
-  acceptance test passes. A generator derived from a type or schema the passing phase may change
-  is not frozen: freeze the schema in an earlier phase, or write the generator by hand.
-- **It fails for the reason it states.** Against the acceptance phase's stubs, each acceptance test must
-  fail on its assertion, not because a module, export or type is missing. Plan the stubs the
-  tests compile and load against, and make them fail recognizably (a stub that throws a
-  not-implemented error). An acceptance test red for the wrong reason passes its marker, then cannot
-  be repaired by the passing phase.
-- **It is deterministic.** A randomized acceptance test (property, fuzz) runs on a fixed seed in the
-  gate, so a fix loop never chases a counterexample that moved.
-- **Not every test is an acceptance test.** The unit tests that drive the code's design are the
-  inner loop: the passing phase and ordinary phases write them freely, test-first where
-  the logic warrants it, and the gate judges them like any test.
+<!-- BEGIN layout -->
+In a `plan.md`, **two header lines** sit after the model, effort and Assignment reason lines of
+the acceptance phase: `**Acceptance phase:** yes` (the next phase passes it) or
+`**Acceptance phase:** passed by phase-NN`, then `**Acceptance test files:** <paths>`.
+<!-- END layout -->
 
 ## Interactive phases
 
@@ -345,30 +393,20 @@ correct the pattern before later phases repeat it. `phax run` sets the phase up,
 read-only first turn, then stops in `awaiting_review` (exit 13); `phax resume` closes the stop
 with the gate and a commit of the person's correction.
 
-- **Declare one directly after the first phase that sets a pattern at least one later phase
-  repeats**, and never by default. A plan with nothing to review writes no `**Mode:**` line:
-  the operator can hold any other phase at run time with `phax run --hold`, so a plan does
-  not declare a stop for a review the operator may or may not want.
-- **One header line**, `**Mode:** interactive`, sits after the model, effort and Assignment
-  reason lines of the phase.
-- **It plans no file to create or edit.** Its optional files name what the person may touch;
-  its Detailed instructions name what to review, the pattern at stake and the later phases
-  that repeat it. Lint reports a planned file to create or edit as an error.
+- **It plans no file to create or edit.** Its optional files name what the person may touch.
+  Lint reports a planned file to create or edit as an error.
 - **Placement.** It is never the first phase (no earlier phase has set a pattern), never the
   last (the final phase is already kept open for review), and never directly follows another
   interactive phase.
 - **Bounds.** It is held to the assignment bounds through its optional files, like any phase.
 - **Acceptance tests.** It may sit inside an acceptance pair, where a person reviews the acceptance tests before
   they are passed and phax judges them again, and it never takes an acceptance role.
+- **The operator may hold any other phase** at run time with `phax run --hold`.
 
-## Boundary contracts (informational)
-
-When a phase crosses a boundary of the repository's architecture (in the example
-architecture: page/cli/surface → view-model, view-model → application command,
-command → port, …), describe the contract in
-consumer/producer terms: who needs something, who provides it, and the stable
-shape between them. Be strict on the semantic need, adaptable on the exact
-interface shape. These are not extracted (human-readable only). Omit the section for a phase that crosses no boundary.
+<!-- BEGIN layout -->
+In a `plan.md`, **one header line**, `**Mode:** interactive`, sits after the model, effort and
+Assignment reason lines of the phase.
+<!-- END layout -->
 
 ## Test strategy
 
@@ -393,8 +431,7 @@ For example:
 
 - **Size — what the test touches.** `small`: one process and memory only. `medium`: one
   machine (disk, subprocesses, a local repository, localhost). `large`: anything beyond (the
-  network, a real provider or service). Size, not "unit" or "integration", decides speed
-  and flakiness: pick the smallest size that still exercises the guarantee.
+  network, a real provider or service).
 - **Technique — how inputs are chosen.** `example` (hand-picked cases), `boundary` (equivalence partitions and boundary values: the empty case, each limit, just outside it; not the code review's `boundary` lens), `table` (every case
   of a finite domain, such as every state × transition), `property` (generated inputs
   against an invariant: round-trip, idempotence, an invariant that must always hold),
@@ -403,8 +440,7 @@ For example:
   a model), `fuzz` (arbitrary or malformed input at a boundary), `contract` (one suite run
   against both a fake and the real adapter), `smoke` (the real entry, end to end).
 - **Oracle — what judges the result.** An expected value, an invariant, a reference table or
-  model, a relation between two runs, a typed refusal. Name it: a test whose oracle you
-  cannot name guarantees nothing.
+  model, a relation between two runs, a typed refusal.
 - **Where — which loop owns the test.** `acceptance`: written in an acceptance phase and frozen until
   its passing phase (the acceptance loop, see [Acceptance phases](#acceptance-phases)). `in-phase`:
   written with the code in the same phase, free to change while the phase runs (the inner,
@@ -412,19 +448,6 @@ For example:
   its own in-phase lines. Without an `acceptance` provider every line is `in-phase`.
   `acceptance` names a test's purpose, checking a specified acceptance criterion, not its
   size: an acceptance test may be `small`.
-
-**Defaults by kind of code.** Read the kind from the repository's architecture, then start
-from its default and depart only for a reason:
-
-| Kind of code                                        | Size         | Technique                                         | Acceptance candidate                    |
-| --------------------------------------------------- | ------------ | ------------------------------------------------- | --------------------------------------- |
-| Pure decision logic (rules, routing, computation)   | small        | example, then property or metamorphic             | yes, when the spec states its I/O       |
-| State machine or lifecycle                          | small        | table over every (state, transition), stateful    | yes: the table is the spec              |
-| Decoder, parser or codec at an external boundary    | small        | property (round-trip), fuzz (never a crash)       | the round-trip, yes; the fuzz in-phase  |
-| Use case orchestrating ports                        | small        | example against fake ports                        | yes, at the use case's entry            |
-| Adapter to an external tool or service              | medium       | example against the real thing, contract          | no: its behaviour is the tool's         |
-| Composition root, CLI entry, route                  | medium/large | smoke                                             | yes, for the surface the spec shows     |
-| Architecture rule (layering, dependency direction)  | small        | fitness check the project already runs            | no                                      |
 
 **The grammar's settled points.**
 
@@ -440,160 +463,48 @@ from its default and depart only for a reason:
 
 **Rules.**
 
-- **A fake earns its place by a contract suite.** A fake port used by small tests is only as
-  true as its agreement with the real adapter; when a phase adds or changes a fake, it adds
-  or extends the suite both run.
-- **Randomized tests run on a fixed seed in the gate**, and a counterexample a property
-  finds becomes an example test that stays.
+- **A line in the `acceptance` loop sits only on an acceptance phase**, and an acceptance
+  phase has at least one. A criterion the line names is one the source spec has.
+- **A criterion id is never `acceptance`, `in-phase` (the test-line loop words)
+  or the retired `oracle`**: the test line names the criterion in the same position, and
+  `phax plans lint`, extraction and the plan-document schema refuse such an id.
 - **Every acceptance criterion the phase serves appears on at least one line**, in the
   `acceptance` or the `in-phase` loop.
-- **A new technique is a planned dependency.** A technique the project has no library for
-  (a property-based testing library, a mutation tool) is not planned silently: adding the
-  dependency is a phase of its own, or an arbitration.
 
-## Planning doctrine
+## Questions and arbitrations
 
-- **Plan outside-in.** Start from the need the consumer sees and trace the path
-  it takes through the repository's parts. This is how you discover which files
-  each phase touches.
-- **Implement inside-out.** Order the work from the parts others depend on to
-  the surface, so the surface never claims a behavior the core does not yet
-  provide.
-- **Verify outside-in.** End by checking the consumer-visible behavior end to
-  end, then let the gates confirm it. With an `acceptance` provider, the acceptance
-  side of that check is written first, as acceptance tests, and the code is implemented
-  inside-out against them.
+A plan settles the technical arbitrations it can, and records each with the decision and the
+loss knowingly accepted. A phase's model and effort are not an arbitration: a departure from
+its assignment is stated in its assignment reason, never among the arbitrations.
 
-### The repository's architecture
+- **An arbitration you cannot settle stays an open question**, in the same shape as a spec's:
+  an id, the question, two or more options, each with an id, a label and what choosing it
+  abandons (the strongest thing it gives up), and a recommendation naming one option id, with
+  its rationale. The operator answers the open questions before the plan is approved.
+- **`other` is a reserved option id**, implicit on every question: never list an option with
+  the id `other`, and never recommend it. A decision may choose it.
 
-Read the repository's architecture before cutting phases. Run `phax architecture`,
-or `phax architecture <path>...` for the parts the plan touches: with an
-architecture provider configured, it prints the repository's architecture, then the
-owner's assignment bounds when `phax.json` declares any. Without a provider, it
-exits 1 with one line saying so, followed by the bounds when declared. That exit
-means: read the architecture from the code and its documentation (README, CLAUDE.md
-or equivalent) instead, and carry on. It is not a failure of the repository.
+<!-- BEGIN layout -->
+In a `plan.md`, add a `## Technical arbitrations` section to the plan preamble (before the
+first phase heading) listing each resolved arbitration in one or two lines. It is
+informational (not extracted). Omit the section when the plan required no arbitration.
 
-Either way, plan against it: its parts, the direction of their dependencies, and
-the boundaries its own checks enforce.
+A plan may also carry `## Open questions`, `## Arbitrated questions` and `## Decision log`
+sections in its preamble, before the first phase heading, each only when non-empty. A question
+follows the §9 format of the phax-spec skill: `### <id> — <question>`, option bullets
+`- <option id> — <label> — abandons: <loss>`, and `Recommendation: <option id> — <rationale>`;
+an arbitrated one also carries its `Decision:` block. `phax plans lint` and extraction accept
+these sections and read the same phases and required commands with or without them.
 
-### One example architecture
-
-A layered application: page → view-model → command → domain → port → adapter →
-storage, implemented domain → ports → command → adapter → view-model → view →
-route. Use it only where the repository is built this way.
-
-## Technical arbitrations
-
-Planning is where technical trade-offs get decided — contract shapes, phase
-decomposition, which part owns a behavior. A phase's model and effort are not
-an arbitration: see "Choosing a model and effort". The spec
-deliberately leaves these open ("what, not how"); do not resolve them silently.
-
-- **Surface real arbitrations as questions.** When two viable approaches differ
-  in what they sacrifice, stop and ask the human **before writing the phases** —
-  the same clarify gate the spec applies in its §9, applied at the plan layer.
-  Bundle the questions in one pass; don't drip them one at a time. An arbitration
-  is real when both options would pass the gates; a choice with only one viable
-  option is not a question, just make it.
-- **Never accept a security loss silently.** When an option's loss weakens a security
-  boundary, the arbitration is always a question for the human, even when only one option
-  seems viable and even when you would recommend it. It never appears as a "loss accepted" in
-  `## Technical arbitrations`. A security loss is anything that lets an agent, or a process it
-  starts, do more than it could before:
-  - a command granted to a session;
-  - a wider write scope, sandbox or network path;
-  - a process that runs outside the sandbox;
-  - a file an agent can edit that decides what another command runs, such as a config key
-    naming a command;
-  - a credential or token within reach.
-
-  In the option's `abandons`, say what an agent could do with the loss, not only which
-  mechanism changes. For example: "the session can edit `phax.local.json` and then run any
-  command through the granted one", not "the granted command is not sandboxed". Headless, put
-  the question in `openQuestions`: approval then waits for the operator's decision.
-- **Frame every option by its dominant loss.** Do not weigh symmetric pros/cons
-  lists — both columns fill endlessly and everything appears to weigh the same.
-  Name, per option, the strongest thing you abandon by choosing it, and recommend
-  the option whose loss is acceptable:
-
-  ```markdown
-  Question: <the arbitration>
-
-  - Option A — abandons: <the strongest thing this choice gives up>
-  - Option B — abandons: <the strongest thing this choice gives up>
-
-  Recommendation: <option> — <why its loss is the acceptable one>.
-  ```
-
-  One line per option is enough. If you cannot name what an option abandons, you
-  have not understood the option yet — dig further before asking.
-- **Record the outcome in the plan.** Add a `## Technical arbitrations` section
-  to the plan preamble (before the first phase heading) listing each resolved
-  arbitration in one or two lines: the decision and the loss knowingly accepted.
-  It is informational (not extracted), but it lets the executing agent and the
-  reviewer read a phase without re-litigating the choice. Omit the section when
-  the plan required no arbitration.
-- **Questions in the preamble are optional.** A plan may also carry `## Open questions`,
-  `## Arbitrated questions` and `## Decision log` sections in its preamble, before the first
-  phase heading, each only when non-empty. A question follows the §9 format of the phax-spec
-  skill: `### <id> — <question>`, option bullets `- <option id> — <label> — abandons: <loss>`,
-  and `Recommendation: <option id> — <rationale>`; an arbitrated one also carries its
-  `Decision:` block. `phax plans lint` and extraction accept these sections and read the same
-  phases and required commands with or without them.
-- **An arbitration you cannot settle stays an open question.** `phax artifact decide <plan>`
-  answers the open questions with the operator, then writes each one, with its Decision block,
-  into the arbitrated section. `phax artifact approve` refuses a plan while its open section is
-  not empty, so a plan reaches Approved only once every question it raised is decided.
-
-## Spike and discovery plans
-
-phax is not only for feature work — it is a valid vehicle for spike / discovery /
-feasibility plans. A discovery plan succeeds when it delivers **either the answers, or
-the instrumentation to obtain them**. Hold the plan to that bar.
-
-Such work fits awkwardly into the default model (autonomous agent + mechanical gate)
-because a spike's value is in judgment, not in compiling code. Reconcile it like this:
-
-- **Split deterministic scaffolding from real-world signal.** The agent authors what it
-  can produce deterministically — harness scripts plus a findings-doc skeleton with
-  empty `## Results` / `## Verdict` sections. The actual run (booting a VM, hitting a
-  live API, observing a network block) happens out-of-band — a human or an e2e step —
-  and its output is pasted into the findings doc. A closing synthesis phase
-  rapatriates the judgment into a go/no-go.
-- **A spike plan declares its light gate profile.** Spike artifacts (`spikes/`, docs) have
-  no architecture/knip/build surface to protect, so gating them on heavy structural/product
-  steps is a misleading "false green". Name under `## Gate profile` a profile of `phax.json`
-  with just the honest light steps (e.g. `typecheck` to cover any TypeScript scaffolding the
-  spike produces). When `phax.json` defines none, ask the operator to add one. Gates passing trivially ("à vide") is acceptable for a spike — the real signal
-  lives in the findings doc, not the gate.
-- **State the execution-model caveat in the plan Overview.** A phase agent runs in a
-  worktree and cannot reliably self-verify real-world effects (a microVM escape, a live
-  egress block). Say so explicitly, so the synthesis reads as provisional until a real
-  run fills the Results sections.
+`phax artifact decide <plan>` answers the open questions with the operator, then writes each
+one, with its Decision block, into the arbitrated section. `phax artifact approve` refuses a
+plan while its open section is not empty, so a plan reaches Approved only once every question
+it raised is decided.
+<!-- END layout -->
 
 ## Model catalog
 
 Each entry below is a versioned model id from the provider catalog with its effort set and status. Plan phases reference concrete model ids (e.g. `claude-sonnet-4-6`); phax resolves them natively when the execution provider serves the same family, or translates through the Claude-hub equivalence table otherwise. The catalog is the source of truth — the run-start preflight rejects any phase whose id or effort is not listed here.
-
-### Choosing a model and effort
-
-Cut and write every phase first. Choose its model and effort last, from what the written phase asks for.
-
-<!-- BEGIN generated: phase-model-policy -->
-- Default: `claude-sonnet-5-6` at `medium`.
-- Stronger (a higher effort, or `claude-opus-5-6`): the phase must design something no code in the repository shows yet — a new state machine, an adapter to a system the code does not reach yet, a choice that crosses several parts of the architecture.
-- Lighter (`claude-haiku-5-5`): the phase reproduces a pattern the code already holds, and a configured gate checks it.
-<!-- END generated: phase-model-policy -->
-
-- Any other catalog model only for a stated reason.
-- Read the assignment bounds before assigning: `phax architecture` prints them after the parts, also when it exits 1 with its no-provider line. A bound names the files it covers (an architecture part, or globs), one model and an effort range.
-- The first bound that matches any file the phase plans to create, edit or optionally edit governs it. With no match, the default above stands in.
-- A phase conforms when it takes the governing bound's model at an effort inside the bound's range; with no governing bound, when it takes the default's model and effort exactly.
-- A conforming phase has `assignmentReason: null` and no `**Assignment reason:**` line. Any other phase says why: its `assignmentReason` (headless), or an `**Assignment reason:**` line under its model and effort (by hand).
-- `phax plans lint` and the run's start preflight fail an unstated departure from a bound. An unstated departure from the default is a warning. A conforming phase that carries a reason is a defect.
-- A lighter model needs the detail: see "Comprehensive instructions".
-- A plan that changes the catalog itself must name only models already in the shipped catalog: the run-start preflight uses the running binary's catalog, not the one the plan adds.
 
 <!-- BEGIN generated: model-catalog -->
 | ID | Family | Status | Efforts |
@@ -629,31 +540,49 @@ Cut and write every phase first. Choose its model and effort last, from what the
 | `gpt-5.5` | `openai-gpt` | deprecated | `low` \| `medium` \| `high` \| `xhigh` |
 <!-- END generated: model-catalog -->
 
+A plan that changes the catalog itself must name only models already in the shipped catalog:
+the run-start preflight uses the running binary's catalog, not the one the plan adds.
+
+## Assignment bounds
+
+- Read the assignment bounds before assigning: `phax architecture` prints them after the parts, also when it exits 1 with its no-provider line. A bound names the files it covers (an architecture part, or globs), one model and an effort range.
+- The first bound that matches any file the phase plans to create, edit or optionally edit governs it. With no match, phax's default assignment stands in: the default model and effort of its phase model policy.
+- A phase conforms when it takes the governing bound's model at an effort inside the bound's range; with no governing bound, when it takes the default's model and effort exactly.
+- A conforming phase has `assignmentReason: null` and no `**Assignment reason:**` line. A phase outside its governing bound says why: its `assignmentReason` (headless), or an `**Assignment reason:**` line under its model and effort (by hand). So does a phase that departs from the default.
+- `phax plans lint` and the run's start preflight fail an unstated departure from a bound. An unstated departure from the default is a warning. A conforming phase that carries a reason is a defect.
+
 ## Gate profile declaration
 
 Every plan declares, before its first phase, exactly one gate profile of `phax.json` that
-verifies its whole run, in a `## Gate profile` section holding the id as a code span:
+verifies its whole run, in a `## Gate profile` section holding the id as a code span
+(`run.gateProfile` in a plan document).
 
+- `phax plans lint` and `phax run` refuse a missing, doubled or undefined declaration. Read
+  `gateProfiles` in `phax.json` and choose one of the ids it defines.
+- `phax resume` keeps the profile the run started with.
+- A phase cannot have a profile of its own.
+- The headless authoring prompt lists the defined profiles.
+
+<!-- BEGIN layout -->
 ```markdown
 ## Gate profile
 
 `standard`
 ```
 
-- `phax plans lint` and `phax run` refuse a missing, doubled or undefined declaration. Read
-  `gateProfiles` in `phax.json` and choose one of the ids it defines.
-- The declaration is part of the approved plan, so changing it is a revision: the plan is
-  approved again before it runs.
-- `phax resume` keeps the profile the run started with.
-- A phase cannot have a profile of its own.
-- The headless authoring prompt lists the defined profiles.
+The declaration is part of the approved plan, so changing it is a revision: the plan is
+approved again before it runs.
+<!-- END layout -->
 
 ## Required commands declaration
 
-Every plan must include a top-level `## Required commands` section that lists the
-shell commands the plan needs the agent to be able to run. The section must
-appear in the plan before the first phase heading.
+Every plan lists the shell commands it needs the agent to be able to run, in a top-level
+`## Required commands` section before the first phase heading (`run.requiredCommands` in a plan
+document). The preflight check in `phax run` fails the run early — before any agent spawns —
+if any required command is absent from the frozen effective set (security config
+∪ gate commands).
 
+<!-- BEGIN layout -->
 ```markdown
 ## Required commands
 
@@ -662,10 +591,8 @@ appear in the plan before the first phase heading.
 ```
 
 Write `- (none)` when the plan introduces no new commands. The extraction model
-reads this section and emits `run.requiredCommands` in `phax-plan.json`. The
-preflight check in `phax run` fails the run early — before any agent spawns —
-if any required command is absent from the frozen effective set (security config
-∪ gate commands).
+reads this section and emits `run.requiredCommands` in `phax-plan.json`.
+<!-- END layout -->
 
 ### When to declare required commands
 
@@ -690,15 +617,15 @@ A _narrow_ allowance is a command with sub-commands or arguments
 Degraded entries are recorded in `security.json` with a `command-precision` mark
 but do **not** block the run.
 
-Prefer narrow allowances when you want to constrain the agent precisely.
-Prefer broad allowances when you need the agent to run many sub-commands of the
-same tool.
-
 ### Required PHAX security configuration changes
 
-When the plan declares new required commands, add a `## Required PHAX security
-configuration changes` section in the plan so the developer knows to update
-`phax.json` before running:
+When the plan declares new required commands, the plan tells the developer to add them to
+`security.agentCommands` in `phax.json` before running: without that configuration the
+preflight check fails before any agent spawns. A plan document says so in its
+`requiredCommandsNote`.
+
+<!-- BEGIN layout -->
+In a `plan.md`, add a `## Required PHAX security configuration changes` section:
 
 ```markdown
 ## Required PHAX security configuration changes
@@ -714,6 +641,7 @@ spawns.
 ```
 
 Omit this section if the plan's `## Required commands` is `(none)`.
+<!-- END layout -->
 
 ### `requiredCommands` as a run-level extracted field
 
@@ -733,25 +661,16 @@ is a token-prefix of the required command (`deno` covers `deno fmt`).
   scripts or CLI commands that do not already exist in the project.
   `### Verification` says what proves the phase beyond that profile; it does not
   introduce new commands.
-- **Small, committable phases.** Each phase must produce a single coherent
-  commit. If the diff would be hard to review, split the phase.
-- **Gate-verifiable outcomes.** Every phase must have an outcome the configured
-  gates can verify mechanically (type-check, tests, lint, build, etc.).
 - **Accurate file lists.** The planned-file sections must match what the phase
   actually touches; they are reconciled against git at the end of the phase.
 - **A phase reads its own section.** A phase's prompt carries the plan
   preamble, its own section, an outline of every phase (id, title, planned files
   to create and edit) and its phase definition; the full plan is at
   `.phax-context/plan.md` in the worktree. So:
-  - put cross-phase decisions in the preamble, such as Technical arbitrations;
+  - put cross-phase decisions in the preamble, such as the technical arbitrations;
   - make each section self-contained, with no bare "as in phase-02";
   - rely on the planned file lists to show other phases' footprint;
-  - give every phase a `## phase-NN — Title {#anchor}` heading, numbered without
-    gaps.
-- **Handoff-complete.** The handoff the executing agent writes must be enough
-  for the next phase to proceed without re-reading earlier phases.
-- **Comprehensive instructions.** Make sure each phase has enough detail for the
-  model and effort you picked to execute it successfully.
+  - give every phase its id, title and anchor, numbered without gaps.
 - **No phax lifecycle commands in a phase.** A phase runs inside a phase worktree,
   where phax refuses every command except `phax brief`, `phax architecture` and the read-only ones
   (`plans lint`, `artifact status`, `records explain`, …). Never instruct a phase to
@@ -765,43 +684,14 @@ is a token-prefix of the required command (`deno` covers `deno fmt`).
   outside its planned files can be told to run `phax brief <path>` before editing
   them.
 
-## What makes a good phase boundary
-
-- One clear outcome per phase (a file, a feature, a set of tests).
-- Gates from `phax.json` must be able to verify the outcome mechanically.
-- Phases that share state (e.g., a port defined in phase N used in phase N+1)
-  must name the exact module path in the handoff expectations.
-
-## Anti-patterns to avoid
-
-- Phases with no mechanical verification step (gates must be able to pass/fail).
-- Vague commit subjects — the subject is used in the git log; keep it precise.
-- Scope creep — "and also clean up X" in a phase that has a different primary
-  objective splits reviewer attention and risks the gate failing on unrelated work.
-- Skipping the `{#phase-NN-<slug>}` anchor — the extraction uses it as the
-  `planMarkdownAnchor` field and will error without it.
-- Parallel or overlapping phase scope — each phase must be independently
-  committable; assume the previous phase is done and merged.
-- Inaccurate file lists — listing files you will not touch (noisy deviations),
-  omitting files you will (false deviations), or listing files you only read.
-- Putting "maybe" files in the create/edit lists instead of the optional list.
-- A Test strategy in prose ("add unit tests") instead of one line per guarantee with its
-  size, technique, oracle and loop.
-- An acceptance test that pins the code's internal design, or that judges with a generator or table
-  left outside its acceptance test files.
-- Silently arbitrated trade-offs — picking between viable approaches without
-  asking the human, or recording the decision without the loss accepted (see
-  Technical arbitrations). Symmetric pros/cons lists are the same smell in
-  disguise.
-
 ## Headless authoring
 
-Everything above describes the Markdown plan you write in an interactive session. When the
-session is spawned by `phax artifact new plan <slug> --headless --brief <file|->`, the
-deliverable changes: you return the **plan document** — a JSON object — and phax renders it
-deterministically to the phase structure above, writes the `.md` with its JSON sidecar
-beside it, seeds the extraction cache so `phax run` never re-extracts it, and commits both.
-The planning doctrine does not change; only the container does.
+When the session is spawned by `phax artifact new plan <slug> --headless --brief <file|->`, or
+revises a headless plan under `phax artifact revise`, the deliverable is the **plan document**
+— a JSON object — and phax renders it deterministically to the plan's Markdown, writes the
+`.md` with its JSON sidecar beside it, seeds the extraction cache so `phax run` never
+re-extracts it, and commits both. The rules of this contract do not change; only the container
+does.
 
 Skill files follow the same rule (see "Editing skill files"): the `plannedFilesToCreate` /
 `plannedFilesToEdit` / `optionalFilesToEdit` arrays are the declaration.
@@ -822,19 +712,18 @@ Top-level keys:
   which). phax sets it from `--spec` regardless, so frontmatter and sidecar agree.
 - `completesSpec`: `true` or `false` beside a `sourceSpec` path, `null` without one. phax
   sets it from `--last`/`--not-last` regardless.
-- `run`: `{ shortName, title, requiredCommands, gateProfile }` — the extracted run fields
-  (`# <Title>`, `## Required commands`, `## Gate profile`).
+- `run`: `{ shortName, title, requiredCommands, gateProfile }` — the run's short name and
+  title, its required commands and its gate profile.
 - `preamble`: `{ summary, requiredCommandsNote, technicalArbitrations, openQuestions,
   arbitratedQuestions }` — the prose under the title, the note after the required-commands
-  list, and one string per arbitration (rendered as `## Technical arbitrations`, omitted when
-  empty). `openQuestions` and `arbitratedQuestions` are required. Leave each arbitration you
-  cannot settle in `openQuestions`, in the same shape as a spec's: `{ id, question, options:
-  [{ id, label, abandons }], recommendation, rationale }`, with `recommendation` naming one
-  option id. `other` is a reserved id, implicit on every question: never list it among the
-  options and never recommend it. Settled arbitrations stay prose in `technicalArbitrations`. `arbitratedQuestions`
-  is always `[]`: an authoring session arbitrates no question, and a non-empty one is refused
-  as an invalid document. `phax artifact decide <plan>` answers the open questions, and
-  approval waits until none is open.
+  list, and one string per settled arbitration (rendered as `## Technical arbitrations`,
+  omitted when empty). `openQuestions` and `arbitratedQuestions` are required. Leave each
+  arbitration you cannot settle in `openQuestions`: `{ id, question, options: [{ id, label,
+  abandons }], recommendation, rationale }`, with `recommendation` naming one option id, never
+  the reserved `other`. Settled arbitrations stay prose in `technicalArbitrations`.
+  `arbitratedQuestions` is always `[]`: an authoring session arbitrates no question, and a
+  non-empty one is refused as an invalid document. `phax artifact decide <plan>` answers the
+  open questions, and approval waits until none is open.
 - `phases`: a non-empty array, one object per phase.
 
 A phase's keys, in the document's order: `id`, `title`, `objective`,
@@ -842,8 +731,7 @@ A phase's keys, in the document's order: `id`, `title`, `objective`,
 `optionalFilesToEdit`, `mode`, `acceptance`, `boundaryContracts`, `testStrategy`,
 `implementationOrder`, `excludedScope`, `verification`, `expectedHandoff`, `commit`, then
 `assignmentReason`, `model`,
-`effort` last. Write them in that order: the phase's content first, its assignment last,
-because you assign a phase only once it is written (see "Choosing a model and effort").
+`effort` last. Write them in that order: the phase's content first, its assignment last.
 
 Each phase carries the **extracted fields** — exactly what `phax run` reads, and exactly
 the cache seed:
@@ -862,7 +750,7 @@ and the fields that only render the phase:
 
 - `title` — the heading text after `phase-NN — `; phax derives the run's phase title from
   the rendered heading, as for any plan.md, so it is not part of the seed.
-- `objective` — the paragraph under the model/effort lines.
+- `objective` — the phase's objective, rendered under its model and effort lines.
 - `detailedInstructions`, `implementationOrder` (rendered numbered), `excludedScope`:
   string arrays.
 - `boundaryContracts`: a string, or `null` for a phase that crosses no boundary — the
@@ -877,6 +765,7 @@ and the fields that only render the phase:
   bound (or, with none, takes the default). Never put a
   reason in `preamble.technicalArbitrations`.
 
+<!-- BEGIN layout -->
 ## Example well-formed phase
 
 ```markdown
@@ -936,3 +825,4 @@ feat(run): add run folder model and atomic writes
 Add createRunFolder and an atomic write helper so later phases can persist run
 state durably. Covered by a unit test exercising the folder layout.
 ```
+<!-- END layout -->

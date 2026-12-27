@@ -66,8 +66,9 @@ describe("phax-planning skill — acceptance phases", () => {
     expect(content).toContain("`optionalFilesToEdit`, `mode`, `acceptance`, `boundaryContracts`");
   });
 
-  it("adds the Acceptance candidate column", () => {
-    const tests = section(content, "## Test strategy");
+  it("adds the Acceptance candidate column, in the default planning doctrine", () => {
+    const doctrine = readFileSync(join(SKILLS_DIR, "phax-planning-doctrine/SKILL.md"), "utf-8");
+    const tests = section(doctrine, "## Test defaults by kind of code");
     expect(tests).toMatch(/\| Acceptance candidate\s+\|/);
   });
 

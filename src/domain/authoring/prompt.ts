@@ -9,8 +9,8 @@ export const AUTHORING_PROMPT_FILENAME = "prompt.md";
 export interface AuthoringPromptInput {
   readonly kind: ArtifactKind;
   /**
-   * What the session reads first: for a spec, `sessionInstructions` (the headless contract, the
-   * contract-wins sentence, then the doctrine); for a plan, the bundled skill's SKILL.md.
+   * What the session reads first: `sessionInstructions` (the kind's headless contract, the
+   * contract-wins sentence, then the doctrine).
    */
   readonly instructions: string;
   /** The kind's published document answer schema (`answerJsonSchema("spec-document")` / `("plan-document")`). */
@@ -57,7 +57,7 @@ export function renderGateProfileList(profiles: readonly DefinedGateProfile[]): 
 }
 
 const ACCEPTANCE_CONFIGURED_LINE =
-  '- An acceptance provider is configured ("acceptance" in phax config): you may declare an acceptance phase and its passing phase, as the skill\'s acceptance-phase section says.';
+  '- An acceptance provider is configured ("acceptance" in phax config): you may declare an acceptance phase and its passing phase, under the contract\'s acceptance rules.';
 const ACCEPTANCE_ABSENT_LINE =
   "- No acceptance provider is configured: declare no acceptance phase; every phase's `acceptance` is null.";
 

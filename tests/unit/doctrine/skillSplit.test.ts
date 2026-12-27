@@ -6,11 +6,19 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
+import {
+  BEGIN_MARKER,
+  BEGIN_POLICY_MARKER,
+  END_MARKER,
+  END_POLICY_MARKER,
+  renderCatalogTable,
+} from "../../../scripts/generate-model-catalog.js";
 import { buildAuthoringPrompt } from "../../../src/domain/authoring/prompt.js";
 import { headlessContract } from "../../../src/domain/doctrine/contract.js";
 import { buildRevisePrompt } from "../../../src/domain/revise/prompt.js";
+import { DEFAULT_PROVIDER_CONFIG } from "../../../src/domain/routing/defaults.js";
 import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
-import { SPEC } from "../decide/verdictsFixtures.js";
+import { PLAN, SPEC } from "../decide/verdictsFixtures.js";
 
 const SKILLS_DIR = join(import.meta.dirname, "../../../.claude/skills");
 
@@ -65,6 +73,8 @@ interface KindSplit {
   readonly contractSkill: string;
   readonly doctrineSkill: string;
   readonly projectDoctrine: string;
+  /** The work the pointer paragraph names: `writing a spec`, `writing a plan`. */
+  readonly work: string;
   /** Binding rules the headless contract states, as phrases (whitespace flattened). */
   readonly rules: readonly string[];
   /** Fragments of the layout blocks: in the whole skill, never in the headless contract. */
@@ -75,6 +85,7 @@ const SPEC_SPLIT: KindSplit = {
   contractSkill: "phax-spec",
   doctrineSkill: "phax-spec-doctrine",
   projectDoctrine: ".phax/doctrine/spec.md",
+  work: "writing a spec",
   rules: [
     // ac-spec-contract-rules: traceability.
     "Every §5 requirement is referenced by at least one acceptance criterion.",
@@ -115,6 +126,77 @@ const SPEC_SPLIT: KindSplit = {
   ],
 };
 
+const PLAN_SPLIT: KindSplit = {
+  contractSkill: "phax-planning",
+  doctrineSkill: "phax-planning-doctrine",
+  projectDoctrine: ".phax/doctrine/plan.md",
+  work: "writing a plan",
+  rules: [
+    // ac-contract-rules (§5.7): an acceptance test file is one of its phase's planned files.
+    "**Each acceptance test file is one of its phase's planned files** to create or edit",
+    // ac-contract-rules (§5.7): a skill file must be declared editable.
+    "a secure phase can write a `.claude/skills/...` file only when that exact file is listed in the phase's planned-file sections. Declare every skill file the phase writes",
+    // ac-contract-rules (§5.7): a phase outside its assignment bound gives an `assignmentReason`.
+    "A phase outside its governing bound says why: its `assignmentReason` (headless)",
+    // ac-contract-rules (§5.7): a criterion id is not a test-line loop word.
+    "**A criterion id is never `acceptance`, `in-phase` (the test-line loop words) or the retired `oracle`**",
+    // ac-contract-rules (§5.7): no phase runs a lifecycle command.
+    "**No phax lifecycle commands in a phase.**",
+    "Never instruct a phase to approve, complete or abandon an artifact, or to run, resume, archive or publish.",
+    // The security floor, for a plan.
+    "Headless, it goes in `preamble.openQuestions`, never in `preamble.technicalArbitrations`",
+    // Planned files, their reconciliation and their order.
+    "Each phase declares the files it expects to touch.",
+    "a file to create does not exist before its phase, and a file to edit exists or an earlier phase creates it",
+    "A plan that declares skill files must be run with `phax run --allow-skill-edits`",
+    // Acceptance and interactive phases.
+    "**Declare one only when an `acceptance` provider is configured.**",
+    "Removing the markers is its only change to the acceptance test files.",
+    "one phase passes one acceptance phase",
+    "**It plans no file to create or edit.**",
+    "It is never the first phase (no earlier phase has set a pattern), never the last",
+    // The test line's grammar and its coordinates.
+    "- <guarantee> — <size> · <technique> · <oracle> · <acceptance | in-phase>[ · <acceptance criterion id>]",
+    "**Size — what the test touches.**",
+    "**Where — which loop owns the test.**",
+    "Separators are exactly ` — ` (U+2014) and ` · ` (U+00B7)",
+    "**A line in the `acceptance` loop sits only on an acceptance phase**",
+    // Questions, the catalog, the assignment and the run-level declarations.
+    "**An arbitration you cannot settle stays an open question**",
+    "**`other` is a reserved option id**",
+    "the run-start preflight rejects any phase whose id or effort is not listed here",
+    "A conforming phase has `assignmentReason: null` and no `**Assignment reason:**` line.",
+    "Every plan declares, before its first phase, exactly one gate profile of `phax.json`",
+    "The preflight check in `phax run` fails the run early",
+    "**A phase reads its own section.**",
+    "**Briefs are already in the prompt.**",
+    // The headless answer.
+    "**The JSON object is your final message**",
+    "`testStrategy`: an array of test lines `{ guarantee, size, technique, oracle, loop, criterion }`",
+    "Never put a reason in `preamble.technicalArbitrations`.",
+  ],
+  layout: [
+    // The frontmatter block, and what phax does itself for a headless plan: its file name, its
+    // status and its approval.
+    "completes-spec: false",
+    "Never compute the stamp yourself.",
+    "Extraction is never gated, so a `Draft` still extracts for preview.",
+    "with its Decision block, into the arbitrated section",
+    // The phase section skeleton, the heading format and the field-location table.
+    /^## phase-NN — <Title> \{#phase-NN-<slug>\}$/m,
+    "The anchor must be on the same line as the heading.",
+    /\| Location in section\s+\|/,
+    "`**Acceptance phase:** passed by phase-NN`",
+    "```markdown\n## Gate profile\n\n`standard`\n```",
+    "## Required PHAX security configuration changes\n\nThis plan requires",
+    // The Markdown extraction and the lint a person runs by hand.
+    "**Deterministic first.**",
+    "A `Draft` plan lints like any other",
+    // The worked example.
+    "## phase-03 — Run folder model and atomic writes",
+  ],
+};
+
 const has = (text: string, fragment: string | RegExp): boolean =>
   typeof fragment === "string" ? text.includes(fragment) : fragment.test(text);
 
@@ -134,7 +216,7 @@ function checkSplit(split: KindSplit): void {
   });
 
   it("points an interactive agent to the doctrine in force, before its first section", () => {
-    const pointer = `The project doctrine for writing a spec is \`${split.projectDoctrine}\`: when that file exists, follow it; otherwise follow the \`${split.doctrineSkill}\` skill. Where either contradicts this contract, the contract applies.`;
+    const pointer = `The project doctrine for ${split.work} is \`${split.projectDoctrine}\`: when that file exists, follow it; otherwise follow the \`${split.doctrineSkill}\` skill. Where either contradicts this contract, the contract applies.`;
     const at = flat(contract).indexOf(pointer);
     expect(at).toBeGreaterThan(0);
     expect(at).toBeLessThan(flat(contract).indexOf(" ## "));
@@ -199,6 +281,81 @@ describe("spec: phax-spec and phax-spec-doctrine", () => {
       .join("\n")
       .toLowerCase();
     const named = headingsOf(readSkill(SPEC_SPLIT.doctrineSkill)).filter((heading) =>
+      built.includes(heading.toLowerCase()),
+    );
+    expect(named).toEqual([]);
+  });
+});
+
+describe("plan: phax-planning and phax-planning-doctrine", () => {
+  checkSplit(PLAN_SPLIT);
+
+  // ac-generated: each generated block lives in its own file.
+  it("holds the model-catalog block only in the contract, the phase-model-policy block only in the doctrine", () => {
+    const contract = readSkill(PLAN_SPLIT.contractSkill);
+    const doctrine = readSkill(PLAN_SPLIT.doctrineSkill);
+    for (const marker of [BEGIN_MARKER, END_MARKER]) {
+      expect(contract.split(marker)).toHaveLength(2);
+      expect(doctrine).not.toContain(marker);
+    }
+    for (const marker of [BEGIN_POLICY_MARKER, END_POLICY_MARKER]) {
+      expect(doctrine.split(marker)).toHaveLength(2);
+      expect(contract).not.toContain(marker);
+    }
+  });
+
+  // The model catalog is contract: a headless plan session receives it.
+  it("sends the model catalog in the headless contract", () => {
+    expect(headless(PLAN_SPLIT.contractSkill)).toContain(
+      `${BEGIN_MARKER}\n${renderCatalogTable(DEFAULT_PROVIDER_CONFIG)}\n${END_MARKER}`,
+    );
+  });
+
+  it("leaves no heading of the default doctrine in the prompt text phax builds around it", () => {
+    const built = [
+      buildAuthoringPrompt({
+        kind: "plan",
+        instructions: "",
+        jsonSchema: answerJsonSchema("plan-document"),
+        brief: "",
+        sourceSpec: null,
+        completesSpec: null,
+        slug: "example",
+        architectureProvider: true,
+        assignmentBounds: true,
+        acceptanceProvider: true,
+        gateProfiles: [],
+      }),
+      ...[false, true].map((provider) =>
+        buildAuthoringPrompt({
+          kind: "plan",
+          instructions: "",
+          jsonSchema: answerJsonSchema("plan-document"),
+          brief: "",
+          sourceSpec: null,
+          completesSpec: null,
+          slug: "example",
+          architectureProvider: provider,
+          assignmentBounds: !provider,
+          acceptanceProvider: false,
+          gateProfiles: [],
+        }),
+      ),
+      buildRevisePrompt({
+        kind: "plan",
+        artifactPath: "docs/plans/2610250900-example-plan.md",
+        session: "new",
+        instructions: "",
+        brief: null,
+        document: PLAN,
+        amendment: "",
+        schemaUrl: "https://example.test/plan-document.json",
+        gateProfiles: [],
+      }),
+    ]
+      .join("\n")
+      .toLowerCase();
+    const named = headingsOf(readSkill(PLAN_SPLIT.doctrineSkill)).filter((heading) =>
       built.includes(heading.toLowerCase()),
     );
     expect(named).toEqual([]);
