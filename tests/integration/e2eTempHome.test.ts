@@ -7,9 +7,10 @@ import { Effect } from "effect";
 import { loadModelRouting, loadProviderConfig } from "../../src/app/loadRouting.js";
 import { DEFAULT_MODEL_ROUTING } from "../../src/domain/routing/defaults.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
+import { PHAX_RELEASE } from "../../src/schemas/release.js";
 import { childEnvironment, runCli } from "../e2e/helpers/runCli.js";
 import { createTempEnv, tempPhaxHomeOf, type TempEnv } from "../e2e/helpers/tempEnv.js";
-import { CLI_BOUND_MS } from "../helpers/boundedSpawn.js";
+import { boundedSpawn, CLI_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { removeTempDir } from "../helpers/tempGit.js";
@@ -156,6 +157,16 @@ describe("childEnvironment (ac-e2e-signins)", () => {
       childEnvironment("/tmp/phax-e2e-home"),
     );
     expect(child["PHAX_HOME"]).toBe("/tmp/phax-e2e-home");
+  });
+
+  it("gives a session this checkout's phax, whatever the machine has installed", () => {
+    // isolateGit has moved XDG_CONFIG_HOME here, which leaves a version manager's shim unusable.
+    const result = boundedSpawn("phax", ["--version"], {
+      boundMs: CLI_BOUND_MS,
+      env: childEnvironment(tempDir("phax-e2e-session-bin-")),
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toContain(PHAX_RELEASE);
   });
 
   it("refuses an extra HOME or PHAX_HOME", () => {

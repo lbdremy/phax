@@ -1,3 +1,5 @@
+import { delimiter } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   boundedSpawn,
   BoundedSpawnError,
@@ -31,10 +33,14 @@ export function cliThrewIn(repoDir: string): boolean {
   return threwIn.has(repoDir);
 }
 
+/** The directory holding the `phax` that the agent sessions of a run call: this checkout's CLI. */
+const SESSION_BIN = fileURLToPath(new URL("./bin", import.meta.url));
+
 /**
  * The environment of a phax child: the process environment, then `extra`, then PHAX_HOME set to
- * the temporary phax home. HOME is never changed, so the provider CLIs keep their sign-ins; an
- * `extra` naming HOME or PHAX_HOME throws.
+ * the temporary phax home, with this checkout's `phax` first on PATH for the agent sessions the
+ * child starts. HOME is never changed, so the provider CLIs keep their sign-ins; an `extra` naming
+ * HOME or PHAX_HOME throws.
  */
 export function childEnvironment(
   phaxHome: string,
@@ -47,7 +53,12 @@ export function childEnvironment(
       );
     }
   }
-  return { ...process.env, ...extra, PHAX_HOME: phaxHome };
+  const env = { ...process.env, ...extra };
+  return {
+    ...env,
+    PATH: [SESSION_BIN, env["PATH"]].filter(Boolean).join(delimiter),
+    PHAX_HOME: phaxHome,
+  };
 }
 
 /**
