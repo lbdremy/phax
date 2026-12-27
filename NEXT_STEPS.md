@@ -341,15 +341,20 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         spec §8's 100 ms at 200k.
       - `agent setup providers`, `schema upgrade` and `init` still write their config files into
         the phax home with default modes. The next write of run state tightens the root.
-- [ ] **`small-fixes-light`** — `docs/briefs/small-fixes-light-plan.md`, straight to a plan with no
-      spec: `plans lint` stops taking quoted code for commands, `deno:check` passes, a line shows
-      while Claude Code retries, a resumed code review says it keeps its skill, two missing tests,
-      and the Vibe e2e at `medium`. Placed ahead of `brief-config-root` on 2026-12-26 (operator),
-      whose draft plan needs corrections first. After the merge: the CI step for `deno:check`, and a
-      real run of the Vibe suite.
+- [x] **`small-fixes-light`** — merged 2026-12-27 (#358; brief archived), straight to a plan with no
+      spec: `plans lint` counts a code span as a command only when its first word is a program phax
+      knows, `deno:check` passes, `phax run`, `resume` and `do` print a line while Claude Code
+      retries, a resumed code review says it keeps its skill, the two missing tests, and the Vibe
+      e2e at `medium`. The six phases passed with no stop. Left over:
+      - The CI step for `deno:check` is #359, because the workflow is a protected file.
+      - The other commands that call Claude (authoring, reviews, `adjust-plan`) still print nothing
+        while it retries.
+      - The real Vibe suite passed 13 of 15 cases. One failure was the suite's own: `isolateGit` moves
+        `XDG_CONFIG_HOME`, so the session's `phax`, a mise shim, found no version. Its fix is a pull
+        request of its own. The other is in Small follow-ups.
 - [ ] **`customizable-authoring-skills`** — `docs/briefs/customizable-authoring-skills.md`: each
       skill splits into phax's contract and a doctrine that a project replaces. Moved up from Later
-      on 2026-12-27 (operator), ahead of `brief-config-root`.
+      on 2026-12-27 (operator), ahead of `brief-config-root`. Spec approved the same day.
 - [ ] **`brief-config-root`** — `docs/briefs/brief-config-root.md`: SEC-03. `phax brief` and
       `phax architecture` take their config only from the run's main checkout, and the acceptance
       test replays the audit's proof. Chosen on 2026-12-22 for the holidays; SEC-01 waits for
@@ -776,11 +781,8 @@ desktop — none is promised by the announcement.
       site's packages.
 - [x] **The usage spec shows a group's subcommand as optional.** Closed by `small-fixes-0-52` (#347): every group
       carries `subcommand_required`.
-- [ ] **Pin that every provider command hands its decoded variables to the backend
-      (env-at-the-boundary F7).** `tests/integration/providerVariables.test.ts` checks a synthetic
-      command; the 13 real definitions each pass `input.env` to `makeProviderBackendLayer`, checked
-      by hand. A test through the real program: one provider command with a decoded `VIBE_HOME`
-      holding `agents/accept-edits.toml`, refused before any session starts.
+- [x] **Pin that every provider command hands its decoded variables to the backend.** Closed by
+      `small-fixes-light` (#358): `phax run` through the real program, refused on a `VIBE_HOME` override.
 - [ ] **The located run through the FileSystem port (preflight-proofs F2).** `resumePreflight`
       locates the run with `resolveRunRef` and rereads `phax-plan.json` with `loadPlan`, both on
       `node:fs`, while its status reads go through the injected FileSystem: a desktop app or a test
@@ -806,11 +808,13 @@ desktop — none is promised by the announcement.
       2.0.0 compare shows the notice only for a strictly newer release, and the hint names
       `mise upgrade npm:@lbdremy/phax` when the launcher's own path lies under a mise
       `installs/npm-lbdremy-phax/` directory.
-- [ ] **Run the Vibe secure e2e at `medium` (catalog-refresh F7).** On `mistral-large-4-0 @ low`,
-      Large 4 does not always run the commands the suite asks for: `read-only resume` failed 2 of 3
-      times on "git status ran", and `secure confined` and `protected paths` failed once each before
-      passing. Every security refusal held; the cases test the model's compliance. Move the Vibe
-      pair in `tests/e2e/helpers/providers.ts` and the suite's plan to `medium`, and rerun.
+- [x] **Run the Vibe secure e2e at `medium` (catalog-refresh F7).** Closed by `small-fixes-light` (#358).
+      It did not make every case stable: see the next entry.
+- [ ] **The Vibe "loose config" e2e case fails about half the time.** Found 2026-12-27 on real
+      sessions at `medium`: in 2 of 4 runs, Mistral Large 4 ended its turn without writing the probe
+      file, so the case stopped before its security checks. They passed both times the model did the
+      work. The prompt asks for an outside read and a refused command beside the probe: ask for the
+      probe in a turn of its own, or retry a turn that made no call.
 - [ ] **A request naming a deprecated model is substituted silently.** Found 2026-12-02: with
       codex-cli enabled, `phax agent resolve --model gpt-5.5 --effort xhigh` runs `gpt-6.2-sol` and
       reports `equivalent`, because an exact id whose entry is deprecated resolves to the family's
@@ -853,10 +857,8 @@ desktop — none is promised by the announcement.
       (#260, F3): the close gate writes measured step and attempt times under `review-gate/`, a stop artifact
       phase records do not carry, so `phax/records/v1` and `phax records explain` never show them. Decide
       whether a stop's record carries its close gate's attribution.
-- [ ] **A resumed interactive code review does not say which review skill it follows.** Found
-      2026-11-25 reviewing `security-high-fixes` (#265, F8): on resume `skill` is null, so no
-      `review skill:` line and no change warning print. The session keeps the doctrine it started
-      with; store the skill fact with the session and print it again, or say so.
+- [x] **A resumed interactive code review does not say which review skill it follows.** Closed
+      by `small-fixes-light` (#358): it says the session keeps the skill it started with.
 - [x] **A record commit hashes its files one git process each.** Folded 2026-11-23 into
       `fewer-git-processes` (wave 3), which takes the whole record write.
 - [ ] **Vibe's helper processes outlive a hung `vibe-rs`.** Seen once in the `vibe-model-flags`
@@ -878,11 +880,8 @@ desktop — none is promised by the announcement.
       `run-robustness` (#349): the phase fails, and `reset-phase` takes a skipped phase.
 - [x] **`plans lint` misses commands named only in a phase's instructions.** Closed by
       `run-robustness` (#349); `small-fixes-light` makes the new check quieter.
-- [ ] **Behaviour corpus: refused `"NaN"` and `null` documents.** From #198's review: the schemas
-      check's judge called Effect 4's looser JSON Schemas equivalent because no corpus document
-      had a non-finite string in a `Schema.Number` field or `null` in an optional key. #198 fixed
-      the generator; add such refused cases, with a way to write their expectation now that no
-      capture script remains (#199).
+- [x] **Behaviour corpus: refused `"NaN"` and `null` documents.** Closed by
+      `small-fixes-light` (#358), and CONTRIBUTING.md says how to write such a case by hand.
 - [ ] **Security: allowed shell commands run unconfined on Claude Code and Vibe.** Placed in wave 2
       (the OS sandbox item, 2026-11-24). Found 2026-10-30
       reviewing #176. Only Codex runs a session in an OS sandbox. On Claude Code and Vibe the filesystem
@@ -893,9 +892,8 @@ desktop — none is promised by the announcement.
       command. Probe Claude Code's native Bash sandbox (settings, seatbelt on macOS) with a write
       allowlist of the worktree (none for a read-only session), apply it to every Claude session, and
       find Vibe's equivalent; until then `docs/security.md` states the limit.
-- [ ] **Nothing shows while a provider retries.** Claude Code retries a lost API for ~3 min, Vibe
-      ~4.5 min, before failing; phax prints nothing meanwhile. A line such as `provider unreachable,
-      retrying (3/10)` from Claude's `api_retry` events.
+- [x] **Nothing shows while a provider retries.** Closed for Claude Code by `small-fixes-light` (#358), in
+      `run`, `resume` and `do`. Vibe still prints nothing.
 - [ ] **A resume after a network pause starts a new provider session.** It keeps the worktree but
       not the session's context; resuming the paused session would save the tokens spent before the
       outage.
@@ -920,13 +918,9 @@ desktop — none is promised by the announcement.
 - [x] **`phax plans lint` does not warn about a planned edit of a protected path.** Closed by
       `run-robustness` (#349).
 
-- [ ] **The Vibe "loose config" e2e case has never run.** `tests/e2e/vibeSecure.test.ts` checks
-      that a hostile `VIBE_HOME` config cannot widen a secure session. A temporary `VIBE_HOME` has no
-      sign-in (Vibe keeps it in the macOS Keychain under the real home), so the case needs
-      `MISTRAL_API_KEY` and is skipped without it. The other five cases passed against Vibe 3.0.3
-      on 2026-10-28. Run it once with a key. Asked upstream on 2026-10-29 for an isolated mode that
-      ignores user and project config but keeps the sign-in, which would let this case run without a
-      key: https://github.com/mistralai/mistral-vibe/discussions/1364
+- [x] **The Vibe "loose config" e2e case has never run.** Closed: it runs with a key through fnox,
+      and its security checks passed (see the flaky case above). The isolated mode asked upstream
+      is still open: https://github.com/mistralai/mistral-vibe/discussions/1364
 - [x] **A Vibe `accept-edits` profile reached through `agent_paths` is caught only after the
       turn.** Closed by `security-small-fixes` (#352): phax reads `agent_paths` before the turn and
       refuses the profile, or refuses a config it cannot read. #170 refuses `$VIBE_HOME/agents/accept-edits.toml` before spawning, but a profile in a
@@ -937,11 +931,7 @@ desktop — none is promised by the announcement.
       the phase prompt forbids in-place stream editors.
 - [x] **A worktree left dirty after the phase commit blocks cleanup.** Closed by `run-robustness` (#349): the
       refusal names the paths and how to restore them.
-- [ ] **`deno check` fails on main, and nothing runs it.** Found 2026-11-25 reviewing
-      `launcher-release-fixes` (#262, F13): `deno check src/cli/main.ts` reports the same 5 type
-      errors on main (`nodeModulesDir: "auto"`) and on the run branch (`"manual"`), so the run did
-      not cause them. No gate step, CI job or test runs `pnpm deno:check`, which is how they went
-      unnoticed. Fix the 5 errors, then add `deno:check` to CI or a gate profile.
+- [x] **`deno check` fails on main, and nothing runs it.** Closed by `small-fixes-light` (#358) and #359.
 - [x] **`phax artifact approve` approves a plan whose slug differs from its spec's.** Closed by
       `run-robustness` (#349): `approve` refuses plan-intrinsic lint errors.
 - [ ] **The cost ledger drops interrupted provider calls.** Found 2026-10-25 while verifying #163:
