@@ -347,10 +347,14 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       and the Vibe e2e at `medium`. Placed ahead of `brief-config-root` on 2026-12-26 (operator),
       whose draft plan needs corrections first. After the merge: the CI step for `deno:check`, and a
       real run of the Vibe suite.
+- [ ] **`customizable-authoring-skills`** — `docs/briefs/customizable-authoring-skills.md`: each
+      skill splits into phax's contract and a doctrine that a project replaces. Moved up from Later
+      on 2026-12-27 (operator), ahead of `brief-config-root`.
 - [ ] **`brief-config-root`** — `docs/briefs/brief-config-root.md`: SEC-03. `phax brief` and
       `phax architecture` take their config only from the run's main checkout, and the acceptance
       test replays the audit's proof. Chosen on 2026-12-22 for the holidays; SEC-01 waits for
-      January.
+      January. Parked on 2026-12-27 (operator): the spec was revised with four corrections and
+      waits for approval as a Draft; the draft plan predates them and must be revised before it runs.
 - [ ] **`next-steps-as-data`** and **`inbox`** — from wave C below; their §9 questions are
       settled with the operator before the holidays.
 
@@ -516,12 +520,6 @@ Decisions that turn the rest into mechanical work an agent can run:
       was seen once, and `publish.baseBranch` in `phax.local.json` covers the pull request's target
       meanwhile. The draft's four questions (whose config governs with `--from`, an unpushed
       target, a moved base, the default target) wait for the need to come back.
-- [ ] **`customizable-authoring-skills`** — `docs/briefs/customizable-authoring-skills.md`
-      (2026-12-17), spec to author on the operator's go: headless spec and plan authoring follow
-      the project's doctrine when it has one, as review and decide already do; the document's
-      format stays phax's. Comes before the marketing site: the pitch the operator proposed on
-      2026-12-17, "your own software factory" (personal, on your machine, a development tool),
-      is not true while the two stations that cut up the work cannot be changed.
 - [ ] **Marketing site (`phax.run`)** — postponed 2026-12-09 (operator). The run of spec
       `marketing-site` reached review (#309) and was closed unmerged: a marketing site is built by
       iterating together, not through a plan, probably in a private repository, and only once what
