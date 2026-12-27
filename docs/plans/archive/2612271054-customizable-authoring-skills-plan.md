@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612271038-customizable-authoring-skills.md
 completes-spec: true
 approved:
