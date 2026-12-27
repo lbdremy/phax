@@ -9,6 +9,12 @@ export { CANCEL as FAKE_PROMPT_CANCEL };
 
 export class FakePromptImpl implements PromptOps {
   readonly asks: string[] = [];
+  /** Each text prompt's placeholder, and each multiselect's offered and preselected values. */
+  readonly placeholders: (string | undefined)[] = [];
+  readonly multiselects: {
+    readonly offered: ReadonlyArray<unknown>;
+    readonly preselected: ReadonlyArray<unknown>;
+  }[] = [];
   private readonly queue: ScriptedAnswer[];
 
   constructor(answers: ScriptedAnswer[]) {
@@ -36,6 +42,7 @@ export class FakePromptImpl implements PromptOps {
     required?: boolean;
     validate?: (value: string) => string | undefined;
   }): Effect.Effect<string, PromptError | PromptCancelled> {
+    this.placeholders.push(opts.placeholder);
     return Effect.flatMap(this.next(opts.message), (answer) => {
       const value = answer as string;
       if (opts.validate) {
@@ -69,6 +76,10 @@ export class FakePromptImpl implements PromptOps {
     initialValues?: ReadonlyArray<A>;
     required?: boolean;
   }): Effect.Effect<ReadonlyArray<A>, PromptError | PromptCancelled> {
+    this.multiselects.push({
+      offered: opts.options.map((option) => option.value),
+      preselected: opts.initialValues ?? [],
+    });
     return Effect.map(this.next(opts.message), (answer) => answer as ReadonlyArray<A>);
   }
 

@@ -371,7 +371,22 @@ describe("runInitWizard — package manager detection", () => {
     expect(stepsOf(fakeFs)).toEqual(["npm run typecheck", "npm run lint", "npm run test:unit"]);
     if (!Result.isSuccess(result) || result.success.kind !== "created") throw new Error("created");
     expect(result.success.packageManager.from).toBe("assumed");
-    expect(result.success.packageManager.note).toContain("so it wrote npm commands");
+    expect(result.success.packageManager.note).toContain("so it assumes the project uses npm");
+  });
+
+  it("--yes carries no note when it writes none of the project's scripts", async () => {
+    const fakeFs = makeFakeFileSystem();
+    fakeFs.impl.setFile(
+      PKG_PATH,
+      JSON.stringify({ name: "plain", scripts: { build: "tsc", format: "prettier ." } }),
+    );
+
+    const result = await runWizard(fakeFs, makeFakePrompt([]), { interactive: false });
+
+    expect(stepsOf(fakeFs).filter((command) => command.startsWith("npm"))).toEqual([]);
+    if (!Result.isSuccess(result) || result.success.kind !== "created") throw new Error("created");
+    expect(result.success.packageManager.from).toBe("assumed");
+    expect(result.success.packageManager.note).toBeNull();
   });
 
   it("--yes with bun.lock writes bun run commands", async () => {
@@ -399,7 +414,30 @@ describe("runInitWizard — package manager detection", () => {
     expect(asks.indexOf(note ?? "")).toBeLessThan(
       asks.indexOf("Select gate commands (run before merge)"),
     );
+    expect(fakePrompt.impl.multiselects).toEqual([
+      {
+        offered: ["npm run typecheck", "npm run lint", "npm run test:unit"],
+        preselected: ["npm run typecheck", "npm run lint", "npm run test:unit"],
+      },
+    ]);
     expect(stepsOf(fakeFs)).toEqual(["npm run typecheck"]);
+  });
+
+  it.each([
+    { lockFile: "package-lock.json", example: "npm run test" },
+    { lockFile: "bun.lock", example: "bun run test" },
+    { lockFile: "pnpm-lock.yaml", example: "pnpm test" },
+  ])("with no script to offer and $lockFile, asks with the example $example", async (row) => {
+    const fakeFs = makeFakeFileSystem();
+    fakeFs.impl.setFile(PKG_PATH, JSON.stringify({ name: "bare" }));
+    fakeFs.impl.setFile(`/test/${row.lockFile}`, "");
+    const fakePrompt = makeFakePrompt(["bare", "make check", false, false, false]);
+
+    await runWizard(fakeFs, fakePrompt, { interactive: true });
+
+    expect(fakePrompt.impl.asks).toContain(`Gate command (e.g. ${row.example})`);
+    expect(fakePrompt.impl.placeholders).toContain(row.example);
+    expect(stepsOf(fakeFs)).toEqual(["make check"]);
   });
 });
 

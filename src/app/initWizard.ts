@@ -100,7 +100,7 @@ export function runInitWizard(input: {
     const pm = detection.name;
     const detectedName = existingName ?? detectName(pkg, basename(cwd));
     const suggestions = suggestGateCommands(pkg, pm);
-    const note = suggestions.length > 0 ? packageManagerNote(detection) : null;
+    const note = packageManagerNote(detection);
     const exampleTest =
       suggestGateCommands({ scripts: { test: "" } }, pm)[0]?.command ?? "npm run test";
 
@@ -209,11 +209,15 @@ export function runInitWizard(input: {
       });
     }
 
+    // The note is about the commands phax init chose, so it goes with a file that holds one.
+    const written = answers.gateCommands;
+    const wroteSuggestion = suggestions.some((s) => written.includes(s.command));
+
     return {
       kind: "created" as const,
       configPath,
       schemaReference,
-      packageManager: { ...detection, note },
+      packageManager: { ...detection, note: wroteSuggestion ? note : null },
     };
   });
 }

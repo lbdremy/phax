@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { commandWords } from "../../src/domain/gate/commandWords.js";
+import { packageManagerNote } from "../../src/domain/init/detect.js";
 import {
   CLI_BOUND_MS,
   CLI_LAUNCHER,
@@ -32,6 +33,8 @@ const ConfigShape = Schema.Struct({
     Schema.Struct({ steps: Schema.Array(Schema.Struct({ command: Schema.Unknown })) }),
   ),
 });
+
+const ASSUMED_NOTE = packageManagerNote({ name: "npm", from: "assumed", lockFiles: [] }) ?? "";
 
 let dir: string;
 
@@ -112,7 +115,7 @@ describe("phax init --yes in an npm project", () => {
     const init = runInit();
 
     expect(init.status).toBe(0);
-    expect(init.stderr).not.toContain("so it wrote npm commands");
+    expect(init.stderr).toBe("");
     expectEveryCommandRuns();
   });
 
@@ -120,7 +123,7 @@ describe("phax init --yes in an npm project", () => {
     const init = runInit();
 
     expect(init.status).toBe(0);
-    expect(init.stderr).toContain("no lock file, so it wrote npm commands");
+    expect(init.stderr).toContain(ASSUMED_NOTE);
     expectEveryCommandRuns();
   });
 });
