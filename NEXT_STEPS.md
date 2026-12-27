@@ -784,6 +784,17 @@ desktop — none is promised by the announcement.
       stayed clean for a week. Left to decide: the npm launcher (`npm/bin/phax`) also ends with
       `process.exit()`, on the user's own Node, so setting `process.exitCode` and letting it end by
       itself would spare a user on an older Node.
+- [ ] **A run fails its gate when main lowers a holdline baseline.** The gate compares the run's
+      baselines with `origin/main` as it is now, not with the commit the run started from. When
+      main drops an entry, a run started earlier still has it, so the check says the baseline has
+      grown. The phase's agent cannot fix that. It stopped phase-02 of
+      `customizable-authoring-skills` on 2026-12-27, and phax refuses a merge made in the worktree
+      of a stop, so main was merged into the previous phase's branch and the phase was reset. Two
+      ways out: compare with the merge base of the run and `origin/main`, or let phax bring main
+      into a waiting run.
+- [ ] **The `yes | head` case of `beforeGatePipe.test.ts` may depend on the machine's load.** It
+      failed once on 2026-12-27, in the gate of a run's first phase ("passes under first-failure"),
+      then passed 50 times out of 50 on its own. Look into it if it fails again.
 - [ ] **Drop the parse5 override once unhead asks for a patched parse5.** #353 overrides parse5
       below 8.1.1 (GHSA-wp8c-jm64-5g84), because `unhead` 2.1.19, which the docs site reaches
       through `@rspress/core` 2.2, still asks for parse5 ^7.3.0. `deno.lock` ignores pnpm
