@@ -5,9 +5,9 @@
 // neutral graphite, the golden path: gold is an accent only (rules, focus
 // rings, the logo, highlights); light links are bronze; warnings are
 // vermilion, never gold. A gold accent must stand out from the background, so
-// the light theme's is a deeper ochre gold; large gold surfaces (the primary
-// button, the phases, the glow) take the fill instead, the bright gold in both
-// themes, with dark text on it.
+// the light theme's is a bronze; large gold surfaces (the primary button, the
+// phases, the glow) take the fill instead, the bright gold in both themes, with
+// dark text on it. What is thick shines as metal (METAL).
 
 export type ThemeName = "dark" | "light";
 
@@ -57,27 +57,36 @@ export const THEMES: Readonly<Record<ThemeName, Theme>> = {
     brand: "#E2B33C",
     fill: "#E2B33C",
     fillText: "#0F0F11",
-    warning: "#E5604A",
+    warning: "#FF6A4D",
   },
   light: {
     bg: "#F5F5F4",
     bgSoft: "#EAEAE8",
     text1: "#18181B",
     text2: "#57575E",
-    link: "#5A4206",
-    brand: "#A87A0A",
+    link: "#733D00",
+    brand: "#BD7200",
     fill: "#E2B33C",
     fillText: "#18181B",
-    warning: "#B83A22",
+    warning: "#BF3317",
   },
 };
 
 /**
+ * The curve of every box: the logo's outer one, 5 plus half its stroke, at the
+ * size where that stroke is 3px as the site's gold rules are. A small label
+ * (inline code, a badge, a key) takes about half of it.
+ */
+const CURVE = "6.5px";
+const CURVE_SMALL = "3px";
+
+/**
  * The code blocks' syntax colours, which Rspress's Shiki emits as `--shiki-*`
- * variables. Mostly neutrals and the gold: keywords in the accent, strings in
- * a mint and constants in a steel blue that sit beside it, and every colour
- * readable on the code block's background (the theme's `bg`), which the
- * contrast test holds at 4.5:1.
+ * variables: neutrals, and the metals with what they turn into. Gold for
+ * keywords, commands and keys, verdigris for strings, cinnabar for constants
+ * and options, azurite for parameters. Every colour is readable
+ * on the code block's background (the theme's `bg`), which the contrast test
+ * holds at 4.5:1.
  */
 export type SyntaxToken =
   | "foreground"
@@ -95,28 +104,71 @@ export const SYNTAX: Readonly<Record<ThemeName, Readonly<Record<SyntaxToken, str
   dark: {
     foreground: "#EDEDEF",
     keyword: "#E2B33C",
-    function: "#F0D99A",
-    string: "#86E0B0",
-    constant: "#9FBBD3",
-    parameter: "#D8C7A1",
+    function: "#E2B33C",
+    string: "#4CC2A5",
+    constant: "#FF6A4D",
+    parameter: "#6EA8F5",
     comment: "#8B8B95",
     punctuation: "#A1A1AA",
-    deleted: "#E5604A",
-    inserted: "#86E0B0",
+    deleted: "#FF6A4D",
+    inserted: "#4CC2A5",
   },
   light: {
     foreground: "#18181B",
-    keyword: "#8F6400",
-    function: "#18181B",
-    string: "#137A4D",
-    constant: "#2F5C80",
-    parameter: "#3F3F46",
+    keyword: "#9C5A00",
+    function: "#9C5A00",
+    string: "#147564",
+    constant: "#BF3317",
+    parameter: "#1F5FB0",
     comment: "#6B6B73",
     punctuation: "#57575E",
-    deleted: "#B83A22",
-    inserted: "#137A4D",
+    deleted: "#BF3317",
+    inserted: "#147564",
   },
 };
+
+/**
+ * Metal is flat until it shines: polished gold in the dark theme, bronze in the
+ * light one. A plate is a thick surface (the primary button, the phases), whose
+ * text must read on every stop; a bar is a stroke (the rail, the logo).
+ */
+export const METAL: Readonly<
+  Record<
+    ThemeName,
+    {
+      readonly plate: ReadonlyArray<string>;
+      readonly bar: ReadonlyArray<string>;
+      readonly lit: string;
+      readonly shade: string;
+    }
+  >
+> = {
+  dark: {
+    plate: ["#C4952A", "#D9AB38", "#EFCB66", "#FFF3C4", "#EFCB66", "#CFA032", "#C4952A"],
+    bar: ["#A67A18", "#C99A2C", "#E6BD4E", "#FFF0B5", "#E6BD4E", "#BD8F25", "#A67A18"],
+    lit: "#FFF6D4",
+    shade: "#7D5A0E",
+  },
+  light: {
+    plate: ["#C4803A", "#D3954A", "#E8B673", "#FBDCAA", "#E8B673", "#CC8A3F", "#C4803A"],
+    bar: ["#8A4F16", "#B06A24", "#CF8F40", "#F2C27A", "#CF8F40", "#A86220", "#8A4F16"],
+    lit: "#FFF3D6",
+    shade: "#8A4F16",
+  },
+};
+
+/** The metal's variables: each stop, which SVG gradients read, and the two CSS gradients. */
+function metalVariables(theme: ThemeName): ReadonlyArray<readonly [string, string]> {
+  const { plate, bar, lit, shade } = METAL[theme];
+  return [
+    ...plate.map((stop, index) => [`--phax-plate-${index}`, stop] as const),
+    ...bar.map((stop, index) => [`--phax-bar-${index}`, stop] as const),
+    ["--phax-plate", `linear-gradient(105deg, ${plate.join(", ")})`],
+    ["--phax-bar", `linear-gradient(135deg, ${bar.join(", ")})`],
+    ["--phax-metal-lit", lit],
+    ["--phax-metal-shade", shade],
+  ];
+}
 
 /** The `--shiki-*` variables of a theme's syntax colours. */
 function syntaxVariables(syntax: Readonly<Record<SyntaxToken, string>>) {
@@ -226,12 +278,24 @@ export function themeCss(): string {
     "",
     block(":root", Object.entries(FONT_FAMILIES)),
     "",
+    block("html:root", [
+      ["--rp-radius", CURVE],
+      ["--rp-radius-small", CURVE],
+      ["--rp-radius-large", CURVE],
+      ["--phax-radius-label", CURVE_SMALL],
+    ]),
+    "",
     block(THEME_SELECTORS.light, [
       ...themeVariables(THEMES.light),
       ...syntaxVariables(SYNTAX.light),
+      ...metalVariables("light"),
     ]),
     "",
-    block(THEME_SELECTORS.dark, [...themeVariables(THEMES.dark), ...syntaxVariables(SYNTAX.dark)]),
+    block(THEME_SELECTORS.dark, [
+      ...themeVariables(THEMES.dark),
+      ...syntaxVariables(SYNTAX.dark),
+      ...metalVariables("dark"),
+    ]),
     "",
     block(":focus-visible", [["outline", "2px solid var(--rp-c-brand)"]]),
     "",

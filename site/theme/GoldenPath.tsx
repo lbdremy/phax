@@ -123,6 +123,26 @@ function Rail({
   );
 }
 
+/** Both of METAL's gradients have seven stops. */
+const METAL_STOPS = [0, 1, 2, 3, 4, 5, 6];
+
+/** The theme's metal as SVG paints take it (METAL, tokens.ts), one glint every `every` units. */
+function Metal({ id, every }: { readonly id: "phax-plate" | "phax-bar"; readonly every: number }) {
+  return (
+    <linearGradient
+      id={id}
+      gradientUnits="userSpaceOnUse"
+      spreadMethod="repeat"
+      x2={every / 2}
+      y2={every / 2}
+    >
+      {METAL_STOPS.map((index) => (
+        <stop key={index} offset={index / 6} style={{ stopColor: `var(--${id}-${index})` }} />
+      ))}
+    </linearGradient>
+  );
+}
+
 export function GoldenPath(): ReactElement {
   const playback = usePlayback();
   const moment =
@@ -138,6 +158,10 @@ export function GoldenPath(): ReactElement {
           role="img"
           aria-label="spec, plan, phases separated by gates, compliance, review, pull request"
         >
+          <defs>
+            <Metal id="phax-plate" every={180} />
+            <Metal id="phax-bar" every={120} />
+          </defs>
           {STEPS.map((step, index) =>
             step.edge === undefined ? null : (
               <Rail

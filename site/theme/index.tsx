@@ -16,6 +16,7 @@ import { LiveRun } from "./LiveRun.js";
 import { LiveRunPlayback } from "./playback.js";
 import { WatchVideo } from "./WatchVideo.js";
 import "./home.css";
+import "./shape.css";
 
 export function HomeHero(props: HomeHeroProps): ReactElement {
   return (
@@ -44,3 +45,5 @@ export function HomeLayout(): ReactElement {
 }
 
 export * from "@rspress/core/theme-original";
+// Our own win over the stock ones of the same name.
+export { IconMoon, IconSun } from "./icons.js";

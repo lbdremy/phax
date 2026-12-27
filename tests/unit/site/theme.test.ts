@@ -4,6 +4,7 @@ import { contrastRatio, hue, hueDistance } from "../../../site/theme/contrast.js
 import {
   BRONZE,
   GOLD_TOKENS,
+  METAL,
   SYNTAX,
   THEMES,
   THEME_SELECTORS,
@@ -76,6 +77,15 @@ describe.each(THEME_NAMES)("the %s theme", (name) => {
   it("keeps the text on a gold fill at the running-text ratio", () => {
     const ratio = contrastRatio(theme.fillText, theme.fill);
     expect(ratio, `${name} fillText on fill`).toBeGreaterThanOrEqual(MINIMUM["running text"] ?? 0);
+  });
+
+  it("keeps the text readable on every stop of the metal plate, and the bar in sight", () => {
+    expect(METAL[name].plate).toHaveLength(7);
+    expect(METAL[name].bar).toHaveLength(7);
+    for (const stop of METAL[name].plate) {
+      expect(contrastRatio(theme.fillText, stop), stop).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrastRatio(METAL[name].bar[0] ?? "", theme.bg)).toBeGreaterThanOrEqual(3);
   });
 
   it("warns in a hue at least 20° from every gold token, never in gold", () => {
