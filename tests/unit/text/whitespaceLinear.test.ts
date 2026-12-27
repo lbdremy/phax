@@ -28,15 +28,17 @@ const bestOfPair = (fn: Fn, small: string, large: string): readonly [number, num
   return [smallBest, largeBest];
 };
 
-// A 20k call must take under 50 ms, which a quadratic shape already misses (about 150 ms on a
-// laptop). Then the 50k and 400k calls run in turns, seven times each, and the best of each is kept,
-// so that both sizes see the same load. Linear code takes about 8 times longer at 400k, and
-// quadratic code about 64 times, so the limit of 24 leaves room for a noisy runner on both sides.
-// The 400k call must also take under 800 ms. That ceiling is looser than spec §8's 100 ms at 200k,
-// because a CI runner that runs the suite in parallel is about four times slower than a laptop: the
-// finalize title parser took 106 ms at 200k there, and 28 ms on a laptop.
+// The best of three 20k calls must take under 50 ms, which a quadratic shape already misses (about
+// 150 ms on a laptop). The first call also pays for compiling the code, and that call alone took 55
+// to 63 ms on a slow CI runner. Then the 50k and 400k calls run in turns, seven times each, and the
+// best of each is kept, so that both sizes see the same load. Linear code takes about 8 times longer
+// at 400k, and quadratic code about 64 times, so the limit of 24 leaves room for a noisy runner on
+// both sides. The 400k call must also take under 800 ms. That ceiling is looser than spec §8's
+// 100 ms at 200k, because a CI runner that runs the suite in parallel is about four times slower
+// than a laptop: the finalize title parser took 106 ms at 200k there, and 28 ms on a laptop.
 const runsInLinearTime = (fn: Fn, shape: (n: number) => string): void => {
-  expect(time(fn, shape(20000))).toBeLessThan(50);
+  const at20k = Math.min(...[1, 2, 3].map(() => time(fn, shape(20000))));
+  expect(at20k).toBeLessThan(50);
   const [at50k, at400k] = bestOfPair(fn, shape(50000), shape(400000));
   expect(at400k).toBeLessThan(800);
   expect(at400k).toBeLessThanOrEqual(24 * Math.max(at50k, 1));
