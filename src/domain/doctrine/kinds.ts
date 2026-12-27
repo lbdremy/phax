@@ -1,9 +1,14 @@
 import type { ArtifactKind } from "../artifact/status.js";
 import {
+  PHAX_DECIDE_PLAN_DOCTRINE_SKILL,
   PHAX_DECIDE_PLAN_SKILL,
+  PHAX_DECIDE_SPEC_DOCTRINE_SKILL,
   PHAX_DECIDE_SPEC_SKILL,
+  PHAX_PLANNING_DOCTRINE_SKILL,
   PHAX_PLANNING_SKILL,
+  PHAX_REVIEW_DOCTRINE_SKILL,
   PHAX_REVIEW_SKILL,
+  PHAX_SPEC_DOCTRINE_SKILL,
   PHAX_SPEC_SKILL,
 } from "../skills/catalog.js";
 
@@ -20,11 +25,17 @@ export type DoctrineKind = (typeof DOCTRINE_KINDS)[number];
 export const DOCTRINE_SKILLS: Readonly<
   Record<DoctrineKind, { readonly contract: string; readonly defaultDoctrine: string }>
 > = {
-  spec: { contract: PHAX_SPEC_SKILL, defaultDoctrine: "phax-spec-doctrine" },
-  plan: { contract: PHAX_PLANNING_SKILL, defaultDoctrine: "phax-planning-doctrine" },
-  review: { contract: PHAX_REVIEW_SKILL, defaultDoctrine: "phax-review-doctrine" },
-  "decide-spec": { contract: PHAX_DECIDE_SPEC_SKILL, defaultDoctrine: "phax-decide-spec-doctrine" },
-  "decide-plan": { contract: PHAX_DECIDE_PLAN_SKILL, defaultDoctrine: "phax-decide-plan-doctrine" },
+  spec: { contract: PHAX_SPEC_SKILL, defaultDoctrine: PHAX_SPEC_DOCTRINE_SKILL },
+  plan: { contract: PHAX_PLANNING_SKILL, defaultDoctrine: PHAX_PLANNING_DOCTRINE_SKILL },
+  review: { contract: PHAX_REVIEW_SKILL, defaultDoctrine: PHAX_REVIEW_DOCTRINE_SKILL },
+  "decide-spec": {
+    contract: PHAX_DECIDE_SPEC_SKILL,
+    defaultDoctrine: PHAX_DECIDE_SPEC_DOCTRINE_SKILL,
+  },
+  "decide-plan": {
+    contract: PHAX_DECIDE_PLAN_SKILL,
+    defaultDoctrine: PHAX_DECIDE_PLAN_DOCTRINE_SKILL,
+  },
 };
 
 /** The kinds of work of `phax artifact decide`: one per kind of artifact it decides. */
