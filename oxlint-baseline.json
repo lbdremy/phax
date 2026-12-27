@@ -4717,7 +4717,7 @@
       "file": "tests/type/schemasPackage.ts",
       "rule": "typescript/no-duplicate-type-constituents",
       "kind": "diagnostic",
-      "count": 11,
+      "count": 10,
       "reason": "debt"
     },
     {
