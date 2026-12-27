@@ -3,27 +3,112 @@
 // reason. `pnpm site:build` fails naming any section or file this map misses
 // or names in vain.
 import { INTRO, definePageMap } from "./build/pageMap.js";
-import { HOME_FEATURES, PERSON_PITCH } from "./build/positioning.js";
+import { PERSON_PITCH } from "./build/positioning.js";
 
 export default definePageMap({
   repository: "https://github.com/lbdremy/phax",
+  topics: [
+    {
+      text: "Start",
+      about: "Install phax, set up a repository and get a first pull request.",
+      routes: ["/guide/install", "/guide/quickstart", "/guide/set-up", "/guide/concepts"],
+    },
+    {
+      text: "Delegate one task",
+      about: "A small change whose files you can name, with no spec and no plan.",
+      routes: ["/guide/phax-do", "/guide/delegating"],
+    },
+    {
+      text: "Write a spec and a plan",
+      about: "Draft them, decide what is open, and know the cost before you approve.",
+      routes: [
+        "/guide/specs-and-plans",
+        "/guide/arbitration",
+        "/guide/revising-drafts",
+        "/guide/plan-overview",
+        "/guide/plan-estimate",
+      ],
+    },
+    {
+      text: "Run it",
+      about: "Follow the phases, stop where you want to look, and read what each hands back.",
+      routes: ["/guide/run", "/guide/interactive-phases", "/guide/phase-handoff"],
+    },
+    {
+      text: "Review and land",
+      about: "Two reviews, findings to settle, a pull request, and a record that stays.",
+      routes: ["/guide/review-and-land", "/guide/findings", "/guide/records"],
+    },
+    {
+      text: "Set your rules",
+      about: "What must be green, which tests come first, and which model works where.",
+      routes: ["/guide/gate-profiles", "/guide/acceptance-phases", "/guide/assignment-bounds"],
+    },
+    {
+      text: "Choose and confine the agent",
+      about: "Which agent runs a phase, what it can reach, and what it may not touch.",
+      routes: [
+        "/guide/providers-and-security",
+        "/security",
+        "/security/protected-paths",
+        "/guide/structured-answers",
+      ],
+    },
+    {
+      text: "Extend phax",
+      about: "Plug in your own programs, or keep process and code apart.",
+      routes: [
+        "/guide/extend",
+        "/guide/architecture-provider",
+        "/guide/acceptance-provider",
+        "/guide/code-repository",
+      ],
+    },
+    {
+      text: "When something is wrong",
+      about: "A run that stopped, a session that failed, an upgrade to make.",
+      routes: [
+        "/guide/troubleshooting",
+        "/guide/agent-session-failures",
+        "/guide/upgrading",
+        "/guide/phax-home",
+      ],
+    },
+    {
+      text: "Reference",
+      about: "Every command, exit code, format and model, to look up.",
+      routes: [
+        "/reference/cli",
+        "/reference/exit-codes",
+        "/reference/json-output",
+        "/reference/formats",
+        "/reference/model-catalog",
+      ],
+    },
+  ],
   readme: [
     {
       route: "/",
-      title: "phax",
-      sections: [INTRO, "Quickstart"],
+      title: "phax documentation",
+      sections: [],
       home: {
-        name: "phax",
-        text: "The golden path, just facts.",
         tagline: PERSON_PITCH,
-        actions: [
-          { text: "Get started", link: "/guide/install", theme: "brand" },
-          { text: "How phax works", link: "/guide/concepts", theme: "alt" },
-        ],
-        install: "npm install -g @lbdremy/phax",
-        video: { label: "Watch the 26-second tour", src: "/tour.mp4", poster: "/tour.jpg" },
-        features: HOME_FEATURES,
+        website: {
+          text: "phax.run shows what it does, and for whom",
+          url: "https://phax.run",
+        },
       },
+    },
+    {
+      omit: [INTRO],
+      why: "phax.run presents phax; the docs' home is the index of their pages",
+    },
+    {
+      route: "/guide/quickstart",
+      title: "Your first run",
+      sections: ["Quickstart"],
+      description:
+        "From an empty phax.json to a pull request: install phax and its skills, write and approve a spec and a plan, run the plan, then review it.",
     },
     {
       route: "/guide/install",
@@ -142,7 +227,7 @@ export default definePageMap({
       title: "phax do: one task, no plan",
       source: "docs/phax-do.md",
       description:
-        "Run one task under an hour with phax do: a do-task document or the shorthand, the gate profile, the file bound, the dry run, and what the run records.",
+        "Run one small task with phax do: a do-task document or the shorthand, the gate profile, the file bound, the dry run, and what the run records.",
     },
     {
       route: "/guide/findings",

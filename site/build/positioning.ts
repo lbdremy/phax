@@ -1,5 +1,5 @@
 // The one store of phax's positioning: what phax says about itself, to a
-// person and to an agent, the home page's four moments, every claim those
+// person and to an agent, every claim those
 // make with the docs route or phax command that proves it, and the names phax
 // is never given. `site/pages.ts` and `site/build/llms.ts` read from it; every
 // other place (README.md, both package.json files, the CLI's summary and its
@@ -9,7 +9,7 @@
 import type { Nodes } from "mdast";
 import { readmeDescription } from "./generate.js";
 import { parseMarkdown, plainText } from "./markdown.js";
-import type { HomeFeature, PageMap } from "./pageMap.js";
+import type { PageMap } from "./pageMap.js";
 
 /** The pitch to a person: README.md, both package.json files, the home tagline, the site description. */
 export const PERSON_PITCH =
@@ -28,44 +28,13 @@ export const AGENT_DETAIL: ReadonlyArray<string> = [
   "Every command answers JSON with a schema.",
 ];
 
-/** The home page's four moments, in order: author, run, review, keep. */
-export const HOME_FEATURES: ReadonlyArray<HomeFeature> = [
-  {
-    key: "author",
-    title: "Author",
-    details:
-      "Specs and plans with a status and an approval, drafted headless from a brief, open questions decided with <code>phax artifact decide</code>, plans linted, estimated and checked for overlap.",
-    link: "/guide/specs-and-plans",
-  },
-  {
-    key: "run",
-    title: "Run",
-    details:
-      "Each phase in its own worktree with the agent you pick; nothing moves until your gates pass; every file planned vs. done.",
-    link: "/guide/run",
-  },
-  {
-    key: "review",
-    title: "Review",
-    details:
-      "A compliance verdict against the plan, a headless code review whose findings each get a fate, and a pull request that explains itself.",
-    link: "/guide/review-and-land",
-  },
-  {
-    key: "keep",
-    title: "Keep",
-    details: "Each phase's record on <code>phax/records/v1</code> and a cost ledger per run.",
-    link: "/guide/records",
-  },
-];
-
 /** What proves a claim: a route every build of the site renders, or a command of phax's tree (`phax …`). */
 export type Proof =
   | { readonly kind: "route"; readonly route: string }
   | { readonly kind: "command"; readonly command: string };
 
-/** What a claim backs: a pitch, the agent detail, or one home feature by its key. */
-export type ClaimOf = "person pitch" | "agent pitch" | "agent detail" | `home feature ${string}`;
+/** What a claim backs: a pitch or the agent detail. */
+export type ClaimOf = "person pitch" | "agent pitch" | "agent detail";
 
 export interface Claim {
   readonly of: ClaimOf;
@@ -93,47 +62,6 @@ export const CLAIMS: ReadonlyArray<Claim> = [
   { of: "agent detail", text: AGENT_DETAIL[2] ?? "", proof: command("phax review-handoff") },
   { of: "agent detail", text: AGENT_DETAIL[3] ?? "", proof: command("phax resume") },
   { of: "agent detail", text: AGENT_DETAIL[4] ?? "", proof: route("/reference/json-output") },
-  {
-    of: "home feature author",
-    text: "Specs and plans with a status and an approval",
-    proof: route("/guide/specs-and-plans"),
-  },
-  {
-    of: "home feature author",
-    text: "open questions decided with phax artifact decide",
-    proof: command("phax artifact decide"),
-  },
-  { of: "home feature author", text: "plans linted", proof: command("phax plans lint") },
-  { of: "home feature author", text: "estimated", proof: command("phax plans estimate") },
-  { of: "home feature author", text: "checked for overlap", proof: command("phax plans overlap") },
-  { of: "home feature run", text: "Each phase in its own worktree", proof: command("phax run") },
-  {
-    of: "home feature run",
-    text: "nothing moves until your gates pass",
-    proof: route("/guide/run"),
-  },
-  { of: "home feature run", text: "every file planned vs. done", proof: route("/guide/concepts") },
-  {
-    of: "home feature review",
-    text: "A compliance verdict against the plan",
-    proof: command("phax review-compliance"),
-  },
-  {
-    of: "home feature review",
-    text: "a headless code review whose findings each get a fate",
-    proof: route("/guide/findings"),
-  },
-  {
-    of: "home feature review",
-    text: "a pull request that explains itself",
-    proof: command("phax publish-pr"),
-  },
-  {
-    of: "home feature keep",
-    text: "Each phase's record on phax/records/v1",
-    proof: route("/guide/records"),
-  },
-  { of: "home feature keep", text: "a cost ledger per run", proof: command("phax cost") },
 ];
 
 /** Names phax is never given, matched as whole words in any letter case, plural included. */
@@ -394,23 +322,13 @@ export interface Shipped {
   readonly commands: ReadonlySet<string>;
 }
 
-function stripTags(html: string): string {
-  return html.replace(/<[^>]*>/g, "");
-}
-
-/** The text each claim of the store backs: the pitches, the joined detail, each feature's title and details untagged. */
-export function claimTexts(
-  features: ReadonlyArray<HomeFeature> = HOME_FEATURES,
-): Readonly<Record<string, string>> {
-  const texts: Record<string, string> = {
+/** The text each claim of the store backs: the pitches and the joined detail. */
+export function claimTexts(): Readonly<Record<string, string>> {
+  return {
     "person pitch": PERSON_PITCH,
     "agent pitch": AGENT_PITCH,
     "agent detail": AGENT_DETAIL.join(" "),
   };
-  for (const feature of features) {
-    texts[`home feature ${feature.key}`] = `${feature.title} ${stripTags(feature.details)}`;
-  }
-  return texts;
 }
 
 /** A claim whose proof is not shipped, or whose words the text it backs does not say. */

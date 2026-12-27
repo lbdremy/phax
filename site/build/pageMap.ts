@@ -16,7 +16,7 @@ export interface ReadmePage {
   readonly holdUntil?: string;
   /** A section the generator appends after `sections`: `served-schemas` lists every served schema URL. */
   readonly generated?: "served-schemas";
-  /** `/` only: renders the page as Rspress's home, this hero and these features above the sections. */
+  /** `/` only: the page is the index of the docs, this opening and every topic with its pages. */
   readonly home?: Home;
   /**
    * What the page is about, for search results, link previews and llms.txt:
@@ -25,38 +25,21 @@ export interface ReadmePage {
   readonly description?: string;
 }
 
-/** The home page's hero and feature cards; every link names a route of the map. */
+/** The home page's opening; the topics of the map follow it. */
 export interface Home {
-  readonly name: string;
-  readonly text: string;
+  /** What phax is, for a reader who lands here first. */
   readonly tagline: string;
-  readonly actions: ReadonlyArray<HomeAction>;
-  /** The install command shown under the actions; README.md must contain it. */
-  readonly install: string;
-  /** The video the control under the actions plays in a dialog. */
-  readonly video: HomeVideo;
-  readonly features: ReadonlyArray<HomeFeature>;
+  /** Where phax is presented: the docs only document it. */
+  readonly website: { readonly text: string; readonly url: string };
 }
 
-/** A video and its poster, by their site/public paths (`/tour.mp4`); the build refuses a missing one. */
-export interface HomeVideo {
-  readonly label: string;
-  readonly src: string;
-  readonly poster: string;
-}
-
-export interface HomeAction {
+/** Pages a reader looks for together: a group of the sidebar and an entry of the home. */
+export interface Topic {
   readonly text: string;
-  readonly link: string;
-  readonly theme: "brand" | "alt";
-}
-
-export interface HomeFeature {
-  /** A short lowercase label shown above the title, in the mono face. */
-  readonly key: string;
-  readonly title: string;
-  readonly details: string;
-  readonly link: string;
+  /** What the topic answers, in one sentence. */
+  readonly about: string;
+  /** The topic's pages, in reading order. */
+  readonly routes: ReadonlyArray<string>;
 }
 
 /** A page description's length: long enough to say something, short enough not to be cut in results. */
@@ -87,6 +70,8 @@ export type FileEntry = FilePage | FileOmission;
 
 export interface PageMap {
   readonly repository: string;
+  /** Every page under /guide, /reference and /security, by topic; without it the sidebar groups by first segment. */
+  readonly topics?: ReadonlyArray<Topic>;
   readonly readme: ReadonlyArray<ReadmeEntry>;
   readonly files: ReadonlyArray<FileEntry>;
 }
@@ -237,22 +222,34 @@ export function checkPageMap(map: PageMap, sources: SourceInventory): ReadonlyAr
       if (page.route !== "/") {
         findings.push(`✗ page map: ${page.route} has a home, which only / may have`);
       }
-      const always = new Set(
-        pages.filter((other) => other.holdUntil === undefined).map((other) => other.route),
-      );
-      const links = [...page.home.actions, ...page.home.features].map((item) => item.link);
-      for (const link of links) {
-        if (!always.has(link)) {
-          findings.push(
-            `✗ page map: the home links to ${link}, which is not a route every build renders`,
-          );
-        }
-      }
     }
     if (page.holdUntil !== undefined && !isRelease(page.holdUntil)) {
       findings.push(
         `✗ page map: ${page.route} holds until "${page.holdUntil}", which is not X.Y.Z`,
       );
+    }
+  }
+  if (map.topics !== undefined) findings.push(...checkTopics(map.topics, pages));
+  return findings;
+}
+
+/** The first segments whose pages every topic list must place. */
+const TOPIC_SEGMENTS: ReadonlySet<string> = new Set(["guide", "reference", "security"]);
+
+function checkTopics(
+  topics: ReadonlyArray<Topic>,
+  pages: ReadonlyArray<ReadmePage | FilePage>,
+): ReadonlyArray<string> {
+  const findings: Array<string> = [];
+  const placed = countBy(topics.flatMap((topic) => topic.routes));
+  const routes = new Set(pages.map((page) => page.route));
+  for (const [route, count] of placed) {
+    if (!routes.has(route)) findings.push(`✗ page map: a topic names ${route}, which is no page`);
+    if (count > 1) findings.push(`✗ page map: ${route} is in ${count} topics`);
+  }
+  for (const route of routes) {
+    if (TOPIC_SEGMENTS.has(route.split("/")[1] ?? "") && !placed.has(route)) {
+      findings.push(`✗ page map: ${route} is in no topic`);
     }
   }
   return findings;
@@ -315,6 +312,37 @@ export function releaseUrl(map: PageMap, version: string): string {
   return `${map.repository}/releases/tag/v${version}`;
 }
 
+function sidebarLink(page: ReadmePage | FilePage): SidebarLink {
+  return {
+    text: page.title ?? titleCase(page.route.split("/").at(-1) ?? ""),
+    link: page.route,
+  };
+}
+
+/** A topic with the links of its pages a build renders. */
+export interface TopicGroup extends SidebarGroup {
+  readonly about: string;
+}
+
+/** The map's topics at `version`, in order; a topic whose pages are all held is left out. */
+export function topicGroups(map: PageMap, version: string): ReadonlyArray<TopicGroup> {
+  const pages = new Map(
+    [...map.readme.filter(isReadmePage), ...map.files.filter(isFilePage)]
+      .filter((page) => isRendered(page, version))
+      .map((page) => [page.route, page] as const),
+  );
+  return (map.topics ?? [])
+    .map((topic) => ({
+      text: topic.text,
+      about: topic.about,
+      items: topic.routes.flatMap((route) => {
+        const page = pages.get(route);
+        return page === undefined ? [] : [sidebarLink(page)];
+      }),
+    }))
+    .filter((topic) => topic.items.length > 0);
+}
+
 /** The nav, sidebar and social links of a build at `version`; held entries appear nowhere. */
 export function siteNavigation(map: PageMap, version: string): SiteNavigation {
   const pages = [...map.readme.filter(isReadmePage), ...map.files.filter(isFilePage)].filter(
@@ -328,20 +356,20 @@ export function siteNavigation(map: PageMap, version: string): SiteNavigation {
   ];
 
   const nav: Array<NavLink> = [];
-  const groups: Array<SidebarGroup> = [];
+  const topics = topicGroups(map, version);
+  const inTopics = new Set(topics.flatMap((topic) => topic.items.map((item) => item.link)));
+  const groups: Array<SidebarGroup> = topics.map(({ text, items }) => ({ text, items }));
   for (const segment of segments) {
     const members = pages.filter((page) => groupSegment(page.route) === segment);
     const first = members[0];
     if (first === undefined) continue;
     const known = GROUPS.find((group) => group.segment === segment);
     const text = known?.text ?? titleCase(segment);
-    groups.push({
-      text,
-      items: members.map((page) => ({
-        text: page.title ?? titleCase(page.route.split("/").at(-1) ?? ""),
-        link: page.route,
-      })),
-    });
+    // With topics, the home is the index of the pages and is in no group.
+    const loose = members.filter(
+      (page) => !inTopics.has(page.route) && (topics.length === 0 || page.route !== "/"),
+    );
+    if (loose.length > 0) groups.push({ text, items: loose.map(sidebarLink) });
     if (known?.nav !== true) continue;
     const navTarget = members.find((page) => page.route !== "/") ?? first;
     nav.push(

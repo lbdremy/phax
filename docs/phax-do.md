@@ -1,6 +1,6 @@
 # phax do: one task, no plan
 
-`phax do` runs one task, under an hour's work, with the same guarantees as a plan's final phase: its own worktree, a gate that must exit green, the same-session fix loop, the reconciliation of what was touched against what was stated, the structured handoff, the records, and a review kept open for `phax publish-pr`. It skips the ceremony that only pays for a larger change: no spec, no plan file, no lint, no artifact approval. This page is for an orchestrating agent that wants those guarantees for a short task, and for a person who wants the same thing typed in one line.
+`phax do` runs one small task, whose files you can name, with the same guarantees as a plan's final phase: its own worktree, a gate that must exit green, the same-session fix loop, the reconciliation of what was touched against what was stated, the structured handoff, the records, and a review kept open for `phax publish-pr`. It skips the ceremony that only pays for a larger change: no spec, no plan file, no lint, no artifact approval. This page is for an orchestrating agent that wants those guarantees for a short task, and for a person who wants the same thing typed in one line.
 
 ## The do-task document
 

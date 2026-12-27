@@ -170,7 +170,7 @@ describe("the agent places", () => {
     const shipped = { routes: builtRoutes(pageMap), commands: commandPaths(phaxProgram) };
     const claims = CLAIMS.filter((claim) => claim.of === "agent detail");
     expect(claims.length).toBe(AGENT_DETAIL.length);
-    expect(checkClaims(claims, shipped, claimTexts(home?.features))).toEqual([]);
+    expect(checkClaims(claims, shipped, claimTexts())).toEqual([]);
   });
 });
 
@@ -309,24 +309,17 @@ describe("every place", () => {
 });
 
 describe("the home page", () => {
-  it("keeps its text and the open-graph alt text", () => {
-    expect(home?.text).toBe("The golden path, just facts.");
+  it("sends a newcomer to phax.run, and the open-graph alt text keeps the signature", () => {
+    expect(home?.website.url).toBe("https://phax.run");
     expect(OG_IMAGE_ALT).toBe("phax — the golden path, just facts");
   });
 
-  it("shows the four moments, each linking to its guide", () => {
-    expect(home?.features.map((feature) => feature.key)).toEqual([
-      "author",
-      "run",
-      "review",
-      "keep",
-    ]);
-    expect(home?.features.map((feature) => feature.link)).toEqual([
-      "/guide/specs-and-plans",
-      "/guide/run",
-      "/guide/review-and-land",
-      "/guide/records",
-    ]);
+  it("lists every guide, reference and security page a build renders, once", () => {
+    const listed = (pageMap.topics ?? []).flatMap((topic) => topic.routes);
+    const documented = [...builtRoutes(pageMap)].filter((route) =>
+      /^\/(guide|reference|security)(\/|$)/.test(route),
+    );
+    expect(listed.toSorted()).toEqual(documented.toSorted());
   });
 });
 
@@ -335,7 +328,7 @@ describe("the claims", () => {
 
   it("each name a shipped route or command and are said by the text they back", () => {
     expect(CLAIMS.length).toBeGreaterThan(0);
-    expect(checkClaims(CLAIMS, shipped, claimTexts(home?.features))).toEqual([]);
+    expect(checkClaims(CLAIMS, shipped, claimTexts())).toEqual([]);
   });
 });
 
@@ -348,7 +341,7 @@ describe("every check over every place and claim", () => {
       ...checkRejectedNames(PLACES),
       ...checkAgentDetail("phax-cli skill", skillOpening.list),
       ...checkAgentDetail(AGENT_PAGE_PATH, agentPageOpening.list),
-      ...checkClaims(CLAIMS, shipped, claimTexts(home?.features)),
+      ...checkClaims(CLAIMS, shipped, claimTexts()),
     ]).toEqual([]);
   });
 });

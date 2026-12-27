@@ -10,7 +10,7 @@ phax is verified delegation for AI coding agents: delegate a change to another c
 
 ## Delegate a task
 
-A task under an hour, whose footprint you can already state, skips the spec and the plan: write a do-task document, its schema read from `phax do --json-schema`, then run it:
+A small task, whose files you can already name, skips the spec and the plan: write a do-task document, its schema read from `phax do --json-schema`, then run it:
 
 ```sh
 phax do --task - --by machine:<grant> --json < task.json

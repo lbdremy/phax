@@ -4,9 +4,8 @@ import { join, resolve } from "node:path";
 import type { Paragraph } from "mdast";
 import { describe, expect, it } from "vitest";
 import { generateSite, summaryLine, type SiteJson } from "../../../site/build/generate.js";
-import { liveRun } from "../../../site/build/liveRun.js";
 import { parseMarkdown, plainText } from "../../../site/build/markdown.js";
-import { INTRO, definePageMap, type ReadmePage } from "../../../site/build/pageMap.js";
+import { INTRO, definePageMap } from "../../../site/build/pageMap.js";
 import { AGENT_PITCH, PERSON_PITCH } from "../../../site/build/positioning.js";
 import { readSources } from "../../../site/build/sources.js";
 
@@ -44,12 +43,6 @@ const FILES = new Map([
 ]);
 
 const DESCRIBED = "A page of the made-up tool these tests build, said in one sentence.";
-
-/** The site/public files the test homes' video names. */
-const VIDEO_ASSETS = new Map([
-  ["/tour.mp4", new Uint8Array()],
-  ["/tour.jpg", new Uint8Array()],
-]);
 
 const MAP = definePageMap({
   repository: "https://github.com/example/tool",
@@ -201,108 +194,61 @@ describe("generateSite", () => {
     ]);
   });
 
-  it("renders the home's hero, features and live run into / as Rspress's home", () => {
+  it("renders the home as its opening and every topic with its rendered pages", () => {
     const map = definePageMap({
       ...MAP,
+      topics: [
+        { text: "Run it", about: "Follow the phases.", routes: ["/guide/run"] },
+        {
+          text: "Stay safe",
+          about: "What an agent may do.",
+          routes: ["/security", "/blog/announcing-tool-1-0"],
+        },
+      ],
       readme: [
         {
-          ...(MAP.readme[0] as ReadmePage),
+          route: "/",
+          title: "tool documentation",
+          sections: [],
           home: {
-            name: "tool",
-            text: "Plans, gated.",
             tagline: "Runs plans.",
-            actions: [{ text: "Run", link: "/guide/run", theme: "brand" }],
-            install: "Install it",
-            video: { label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" },
-            features: [
-              { key: "gates", title: "Gated", details: "Green first.", link: "/guide/run" },
-            ],
+            website: { text: "See the tool", url: "https://tool.example" },
           },
         },
+        { omit: [INTRO, "Quickstart"], why: "fixture" },
         MAP.readme[1]!,
         MAP.readme[2]!,
       ],
     });
-    const result = generateSite({
-      files: FILES,
-      pageMap: map,
-      version: "0.17.0",
-      assets: VIDEO_ASSETS,
-    });
+    const result = generateSite({ files: FILES, pageMap: map, version: "0.17.0" });
     expect(result.findings).toEqual([]);
-    const page = result.files.get("docs/index.md") ?? "";
-    const frontmatter = page.slice(0, page.indexOf("\n---\n", 4) + 5).split("\n");
-    expect(frontmatter.slice(0, 4)).toEqual([
-      "---",
-      'title: "tool"',
-      'description: "Tool runs plans <name> by name."',
-      "pageType: home",
-    ]);
-    const value = (key: string): unknown =>
-      JSON.parse(
-        frontmatter.find((line) => line.startsWith(`${key}: `))?.slice(key.length + 2) ?? "null",
-      );
-    expect(value("hero")).toEqual({
-      name: "tool",
-      text: "Plans, gated.",
-      tagline: "Runs plans.",
-      actions: [{ text: "Run", link: "/guide/run", theme: "brand" }],
-    });
-    expect(value("features")).toEqual([
-      {
-        icon: '<span class="phax-feature-key">gates</span>',
-        title: "Gated",
-        details: "Green first.",
-        link: "/guide/run",
-      },
-    ]);
-    expect(value("install")).toBe("Install it");
-    expect(value("video")).toEqual({ label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" });
-    expect(value("description")).toBe("Tool runs plans <name> by name.");
-    expect(value("liveRun")).toEqual(liveRun());
-    expect(page).toContain("## Quickstart \\{#quickstart\\}");
-  });
-
-  it("refuses a home whose install command README.md does not contain", () => {
-    const home = {
-      name: "tool",
-      text: "Plans, gated.",
-      tagline: "Runs plans.",
-      actions: [],
-      install: "npm install -g other-tool",
-      video: { label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" },
-      features: [],
-    };
-    const map = definePageMap({
-      ...MAP,
-      readme: [{ ...(MAP.readme[0] as ReadmePage), home }, MAP.readme[1]!, MAP.readme[2]!],
-    });
-    expect(
-      generateSite({ files: FILES, pageMap: map, version: "0.17.0", assets: VIDEO_ASSETS })
-        .findings,
-    ).toEqual([
-      '✗ page map: the home\'s install command "npm install -g other-tool" is not in README.md',
-    ]);
-  });
-
-  it("refuses a home whose video or poster site/public does not hold", () => {
-    const home = {
-      name: "tool",
-      text: "Plans, gated.",
-      tagline: "Runs plans.",
-      actions: [],
-      install: "Install it",
-      video: { label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" },
-      features: [],
-    };
-    const map = definePageMap({
-      ...MAP,
-      readme: [{ ...(MAP.readme[0] as ReadmePage), home }, MAP.readme[1]!, MAP.readme[2]!],
-    });
-    const assets = new Map([["/tour.jpg", new Uint8Array()]]);
-    expect(
-      generateSite({ files: FILES, pageMap: map, version: "0.17.0", assets }).findings,
-    ).toEqual(["✗ page map: the home's video names /tour.mp4, which site/public does not hold"]);
+    expect(result.files.get("docs/index.md")).toBe(
+      [
+        "---",
+        'title: "tool documentation"',
+        'description: "Tool runs plans <name> by name."',
+        "outline: false",
+        "home: true",
+        "---",
+        "",
+        "Runs plans.",
+        "",
+        "New here? [See the tool](https://tool.example)",
+        "",
+        "- **Run it**",
+        "",
+        "  Follow the phases.",
+        "",
+        "  - [Running a plan](/guide/run)",
+        "",
+        "- **Stay safe**",
+        "",
+        "  What an agent may do.",
+        "",
+        "  - [Security](/security)",
+        "",
+      ].join("\n"),
+    );
   });
 
   it("refuses a page title whose heading id a section already uses", () => {
