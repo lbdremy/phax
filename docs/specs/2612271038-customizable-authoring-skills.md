@@ -413,6 +413,10 @@ Given a plan and a project `plan` doctrine that forbids something the plan does,
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-scope — Is a project doctrine read only from the repository, or also from the phax home as a personal fallback?
 
 - repo-only — Repository only: one file per kind of work in the project — abandons: A doctrine that follows one person across all their projects: each repository needs its own copy.
@@ -420,6 +424,9 @@ Given a plan and a project `plan` doctrine that forbids something the plan does,
 - home-only — The phax home only — abandons: Versioning the doctrine with the code it shapes, and the base-of-run protection for the review.
 
 Recommendation: repo-only — The review's protection depends on reading the doctrine from git at the run base. A record's sha256 means something only if the text can be found again at that commit. One person with several repositories pays the cost of a copy per repository, and that loss is accepted. A home fallback can be added later without changing what a repository file means, so the choice is cheap to reverse.
+
+Decision: repo-only — by operator (Rémy Loubradou), 2026-12-27
+Why: The review's protection depends on reading the doctrine from git at the run base. A record's sha256 means something only if the text can be found again at that commit. One person with several repositories pays the cost of a copy per repository, and that loss is accepted. A home fallback can be added later without changing what a repository file means, so the choice is cheap to reverse. Advocate: The strongest case for home-fallback: phax is pitched as one person's factory, and a personal doctrine in the phax home would follow that person into every repository with no copy to keep in step, while a repository file would still win wherever the project has one. Principles: S1, C4, E0. Reversibility: cheap. Revised: none.
 
 ### q-place — Where in the repository does a project doctrine live?
 
@@ -429,6 +436,9 @@ Recommendation: repo-only — The review's protection depends on reading the doc
 
 Recommendation: phax-folder — The place must never match an install destination, must not depend on the agent, and must not clash with the `project-doctrine` spec. Only a folder of phax's own meets all three. Losing automatic discovery costs one sentence in each contract skill, which the `interactive` requirement already asks for.
 
+Decision: phax-folder — by operator (Rémy Loubradou), 2026-12-27
+Why: The place must never match an install destination, must not depend on the agent, and must not clash with the `project-doctrine` spec. Only a folder of phax's own meets all three. Losing automatic discovery costs one sentence in each contract skill, which the `interactive` requirement already asks for. Advocate: The strongest case for named-skills: the operator's agent already discovers skills by itself, so a project doctrine written as a skill would reach interactive sessions with no pointer in the contract skill, using a mechanism the operator already knows. Principles: S1, S4, C4. Reversibility: costly. Revised: none.
+
 ### q-floor — Which decide rules besides the security floor stay in the contract, where a project doctrine cannot remove them?
 
 - security-only — The security floor only. Escalating surface changes and reversals (S9) moves to the default doctrine with the other principles — abandons: A guarantee that a headless arbiter never silently changes a public surface or reverses an earlier decision, once a project doctrine leaves that out.
@@ -436,9 +446,8 @@ Recommendation: phax-folder — The place must never match an install destinatio
 
 Recommendation: security-only — The operator named one safety boundary, and the rule is that a project may change how the work is done. Deciding which questions a person must see is how the work is done. A surface change that an arbiter chose silently is still recorded with its verdict and its sha256'd doctrine, so it can be found and reversed. A weakened security boundary may not be found before it does harm. The same reasoning places the other lines of the triage on their sides: the default model policy, the project policies stated in `phax-spec` (no back-compat shim, explicit enums), the anti-patterns and the review's order go to the doctrine. The lint-enforced rules, the meaning of the review's `severity`, `lens` and `escape` values, and the verdict shape stay in the contract.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: security-only — by operator (Rémy Loubradou), 2026-12-27
+Why: The operator named one safety boundary, and the rule is that a project may change how the work is done. Deciding which questions a person must see is how the work is done. A surface change that an arbiter chose silently is still recorded with its verdict and its sha256'd doctrine, so it can be found and reversed. A weakened security boundary may not be found before it does harm. The same reasoning places the other lines of the triage on their sides: the default model policy, the project policies stated in `phax-spec` (no back-compat shim, explicit enums), the anti-patterns and the review's order go to the doctrine. The lint-enforced rules, the meaning of the review's `severity`, `lens` and `escape` values, and the verdict shape stay in the contract. Advocate: The strongest case for security-and-escalation: a headless arbiter that silently changes a public surface or reverses an earlier decision breaks the consumer's contract, and keeping that escalation in the contract makes it a condition the system guarantees rather than a habit a project doctrine may forget. Principles: S1, S9, C5. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -474,3 +483,9 @@ Page: docs/your-doctrine.md — Make the doctrine yours
 Reader: A developer who uses phax on their own repository and wants it to cut phases, write tests and review the way they do, without learning phax's internals.
 
 Example: Copy the default planning doctrine to `.phax/doctrine/plan.md`, add "Write the property test before the example tests for any parser.", then run `phax artifact new plan my-feature --headless --brief brief.md` and see `"kind": "project"` in the authoring record's `doctrine`.
+
+## 12. Decision log
+
+- 2026-12-27 q-scope decided repo-only — operator (Rémy Loubradou)
+- 2026-12-27 q-place decided phax-folder — operator (Rémy Loubradou)
+- 2026-12-27 q-floor decided security-only — operator (Rémy Loubradou)

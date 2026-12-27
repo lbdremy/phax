@@ -570,7 +570,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-scope",
       "question": "Is a project doctrine read only from the repository, or also from the phax home as a personal fallback?",
@@ -592,7 +593,30 @@
         }
       ],
       "recommendation": "repo-only",
-      "rationale": "The review's protection depends on reading the doctrine from git at the run base. A record's sha256 means something only if the text can be found again at that commit. One person with several repositories pays the cost of a copy per repository, and that loss is accepted. A home fallback can be added later without changing what a repository file means, so the choice is cheap to reverse."
+      "rationale": "The review's protection depends on reading the doctrine from git at the run base. A record's sha256 means something only if the text can be found again at that commit. One person with several repositories pays the cost of a copy per repository, and that loss is accepted. A home fallback can be added later without changing what a repository file means, so the choice is cheap to reverse.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "repo-only",
+        "abandoned": [
+          "home-fallback",
+          "home-only"
+        ],
+        "why": "The review's protection depends on reading the doctrine from git at the run base. A record's sha256 means something only if the text can be found again at that commit. One person with several repositories pays the cost of a copy per repository, and that loss is accepted. A home fallback can be added later without changing what a repository file means, so the choice is cheap to reverse.",
+        "advocate": "The strongest case for home-fallback: phax is pitched as one person's factory, and a personal doctrine in the phax home would follow that person into every repository with no copy to keep in step, while a repository file would still win wherever the project has one.",
+        "principles": [
+          "S1",
+          "C4",
+          "E0"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-27T10:45:29.524Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-place",
@@ -615,7 +639,30 @@
         }
       ],
       "recommendation": "phax-folder",
-      "rationale": "The place must never match an install destination, must not depend on the agent, and must not clash with the `project-doctrine` spec. Only a folder of phax's own meets all three. Losing automatic discovery costs one sentence in each contract skill, which the `interactive` requirement already asks for."
+      "rationale": "The place must never match an install destination, must not depend on the agent, and must not clash with the `project-doctrine` spec. Only a folder of phax's own meets all three. Losing automatic discovery costs one sentence in each contract skill, which the `interactive` requirement already asks for.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "phax-folder",
+        "abandoned": [
+          "docs-folder",
+          "named-skills"
+        ],
+        "why": "The place must never match an install destination, must not depend on the agent, and must not clash with the `project-doctrine` spec. Only a folder of phax's own meets all three. Losing automatic discovery costs one sentence in each contract skill, which the `interactive` requirement already asks for.",
+        "advocate": "The strongest case for named-skills: the operator's agent already discovers skills by itself, so a project doctrine written as a skill would reach interactive sessions with no pointer in the contract skill, using a mechanism the operator already knows.",
+        "principles": [
+          "S1",
+          "S4",
+          "C4"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-27T10:45:29.524Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-floor",
@@ -633,10 +680,31 @@
         }
       ],
       "recommendation": "security-only",
-      "rationale": "The operator named one safety boundary, and the rule is that a project may change how the work is done. Deciding which questions a person must see is how the work is done. A surface change that an arbiter chose silently is still recorded with its verdict and its sha256'd doctrine, so it can be found and reversed. A weakened security boundary may not be found before it does harm. The same reasoning places the other lines of the triage on their sides: the default model policy, the project policies stated in `phax-spec` (no back-compat shim, explicit enums), the anti-patterns and the review's order go to the doctrine. The lint-enforced rules, the meaning of the review's `severity`, `lens` and `escape` values, and the verdict shape stay in the contract."
+      "rationale": "The operator named one safety boundary, and the rule is that a project may change how the work is done. Deciding which questions a person must see is how the work is done. A surface change that an arbiter chose silently is still recorded with its verdict and its sha256'd doctrine, so it can be found and reversed. A weakened security boundary may not be found before it does harm. The same reasoning places the other lines of the triage on their sides: the default model policy, the project policies stated in `phax-spec` (no back-compat shim, explicit enums), the anti-patterns and the review's order go to the doctrine. The lint-enforced rules, the meaning of the review's `severity`, `lens` and `escape` values, and the verdict shape stay in the contract.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "security-only",
+        "abandoned": [
+          "security-and-escalation"
+        ],
+        "why": "The operator named one safety boundary, and the rule is that a project may change how the work is done. Deciding which questions a person must see is how the work is done. A surface change that an arbiter chose silently is still recorded with its verdict and its sha256'd doctrine, so it can be found and reversed. A weakened security boundary may not be found before it does harm. The same reasoning places the other lines of the triage on their sides: the default model policy, the project policies stated in `phax-spec` (no back-compat shim, explicit enums), the anti-patterns and the review's order go to the doctrine. The lint-enforced rules, the meaning of the review's `severity`, `lens` and `escape` values, and the verdict shape stay in the contract.",
+        "advocate": "The strongest case for security-and-escalation: a headless arbiter that silently changes a public surface or reverses an earlier decision breaks the consumer's contract, and keeping that escalation in the contract makes it a condition the system guarantees rather than a habit a project doctrine may forget.",
+        "principles": [
+          "S1",
+          "S9",
+          "C5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-27T10:45:29.524Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "A project doctrine replaces the default whole. Nothing is merged, and the project no longer gets later improvements to the default.",
