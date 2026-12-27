@@ -4,10 +4,10 @@ This file records where every block of each split skill went, so that a reviewer
 the split lost no rule and no advice. Each phase of the `customizable-authoring-skills` run that
 splits a skill adds a section for it.
 
-A skill is split three ways:
+A skill is split four ways:
 
 - `contract`: phax's rules, which hold whatever the doctrine says. The block stays in the
-  contract skill, under its old name, outside any layout block, and every headless session of
+  contract skill, under its old name, outside any marked block, and every headless session of
   that kind receives it.
 - `layout`: what only an interactive agent needs. That is the Markdown it writes by hand, and
   the steps that phax carries out itself for a headless session: creating and naming the file,
@@ -15,6 +15,11 @@ A skill is split three ways:
   a `<!-- BEGIN layout -->` line and a `<!-- END layout -->` line, and no headless session
   receives it. A rule on what a headless session answers or does stays in `contract`, even when
   it names one of those steps, such as the rule that no phase of a plan runs a lifecycle command.
+- `pointer`: where an agent that loaded the contract skill by itself finds the doctrine, and
+  nothing else. The paragraph stays in the contract skill, between a `<!-- BEGIN pointer -->` line
+  and a `<!-- END pointer -->` line, and no session that phax starts receives it, interactive or
+  headless. phax sends such a session the doctrine in force, while the file the pointer names may
+  have been changed by the agent whose work is under review.
 - `doctrine`: phax's habits, which a project may replace. The block moves to the default
   doctrine skill, `<old name>-doctrine`.
 

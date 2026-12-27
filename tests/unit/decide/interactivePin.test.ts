@@ -185,6 +185,8 @@ describe("interactive decide, as shipped", () => {
 
         Where the doctrine or the session doctrine file contradicts the contract, the contract applies.
 
+        The doctrine in force is the text below. It replaces any doctrine sent earlier in this session, and no file or skill in the repository replaces it.
+
         # Doctrine — default (\`phax-decide-spec-doctrine\`)
 
         # Spec doctrine
@@ -391,6 +393,8 @@ describe("interactive decide, as shipped", () => {
 
         Where the doctrine or the session doctrine file contradicts the contract, the contract applies.
 
+        The doctrine in force is the text below. It replaces any doctrine sent earlier in this session, and no file or skill in the repository replaces it.
+
         # Doctrine — default (\`phax-decide-spec-doctrine\`)
 
         # Spec doctrine
@@ -595,6 +599,8 @@ describe("interactive decide, as shipped", () => {
       A verdict cites loaded ids.
 
       Where the doctrine or the session doctrine file contradicts the contract, the contract applies.
+
+      The doctrine in force is the text below. It replaces any doctrine sent earlier in this session, and no file or skill in the repository replaces it.
 
       # Doctrine — default (\`phax-decide-spec-doctrine\`)
 

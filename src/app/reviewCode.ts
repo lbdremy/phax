@@ -108,10 +108,17 @@ export interface PrepareCodeReviewResultRefused {
   readonly message: string;
 }
 
+/** The project's review doctrine was refused at the run base, before any session; the resolver's message. */
+interface CodeReviewDoctrineRefused {
+  readonly kind: "doctrine-refused";
+  readonly message: string;
+}
+
 export type PrepareCodeReviewResult =
   | PrepareCodeReviewResultReady
   | PrepareCodeReviewResultUnsupported
-  | PrepareCodeReviewResultRefused;
+  | PrepareCodeReviewResultRefused
+  | CodeReviewDoctrineRefused;
 
 /** What a run's code-review-session.json holds, as the review paths read it. */
 type ExistingCodeReviewSession =
@@ -319,7 +326,7 @@ export function prepareCodeReviewSession(
           result: "failure",
         }),
       );
-      return { kind: "refused", message: worklistRead.failure } satisfies PrepareCodeReviewResult;
+      return worklistRead.failure satisfies PrepareCodeReviewResult;
     }
     const worklist = worklistRead.success;
     const promptContent = buildCodeReviewPrompt({
@@ -485,7 +492,11 @@ interface CodeReviewWorklist {
 function loadCodeReviewWorklist(
   info: RunReviewInfo,
   defaultDoctrine: ReviewInstructions["defaultDoctrine"],
-): Effect.Effect<Result.Result<CodeReviewWorklist, string>, FsError, FileSystem | Git> {
+): Effect.Effect<
+  Result.Result<CodeReviewWorklist, PrepareCodeReviewResultRefused | CodeReviewDoctrineRefused>,
+  FsError,
+  FileSystem | Git
+> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
 
@@ -509,7 +520,7 @@ function loadCodeReviewWorklist(
         if (Result.isSuccess(reconciliationRead)) {
           attentionPoints = toCodeReviewAttentionPoints(reconciliationRead.success.value);
         } else if (reconciliationRead.failure.reason === "newer-release") {
-          return Result.fail(reconciliationRead.failure.message);
+          return Result.fail({ kind: "refused", message: reconciliationRead.failure.message });
         }
       }
     }
@@ -547,7 +558,9 @@ function loadCodeReviewWorklist(
     }
 
     const resolved = yield* resolveReviewDoctrine(info, defaultDoctrine);
-    if (Result.isFailure(resolved)) return Result.fail(resolved.failure);
+    if (Result.isFailure(resolved)) {
+      return Result.fail({ kind: "doctrine-refused", message: resolved.failure });
+    }
 
     return Result.succeed({
       attentionPoints,
@@ -567,6 +580,7 @@ function decodeReviewAnswer(result: AgentRunResult): Result.Result<CodeReview, s
 }
 
 export type HeadlessCodeReviewResult =
+  | CodeReviewDoctrineRefused
   | {
       readonly kind: "accepted";
       /** The review as written: every finding has the id phax gave it. */
@@ -647,7 +661,10 @@ export function reviewCodeHeadless(
       opts.reviewInstructions.defaultDoctrine,
     );
     if (Result.isFailure(worklistRead)) {
-      return { kind: "failed", reason: worklistRead.failure } satisfies HeadlessCodeReviewResult;
+      const { failure } = worklistRead;
+      return (
+        failure.kind === "refused" ? { kind: "failed", reason: failure.message } : failure
+      ) satisfies HeadlessCodeReviewResult;
     }
     const worklist = worklistRead.success;
     const firstPhase = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex)[0];

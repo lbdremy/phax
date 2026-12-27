@@ -9,11 +9,15 @@ Use this skill when you arbitrate the open questions of a spec with `phax artifa
 the operator in the session or alone.
 
 This skill is phax's **contract** for deciding a spec: what a verdict holds and what phax checks,
-whatever else you follow. How to decide well is the **doctrine**. The project doctrine for
-deciding a spec is `.phax/doctrine/decide-spec.md`: when that file exists, follow it; otherwise
-follow the `phax-decide-spec-doctrine` skill. Where either contradicts this contract, the
-contract applies. The doctrine in force defines the principle ids a verdict may cite; this skill
-defines none, so an agent that installed it alone also needs `phax-decide-spec-doctrine`.
+whatever else you follow. How to decide well is the **doctrine**. The doctrine in force
+defines the principle ids a verdict may cite, and this contract defines none.
+
+<!-- BEGIN pointer -->
+The project doctrine for deciding a spec is `.phax/doctrine/decide-spec.md`: when that file exists,
+follow it; otherwise follow the `phax-decide-spec-doctrine` skill. Where either contradicts this
+contract, the contract applies. An agent that installed this skill alone also needs
+`phax-decide-spec-doctrine`, because the principle ids come from the doctrine.
+<!-- END pointer -->
 
 ## Security floor
 

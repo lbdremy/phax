@@ -1,7 +1,7 @@
 import { Result } from "effect";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { headlessContract } from "../../../src/domain/doctrine/contract.js";
+import { headlessContract, interactiveContract } from "../../../src/domain/doctrine/contract.js";
 import { sessionInstructions } from "../../../src/domain/doctrine/instructions.js";
 import { doctrineSourcesOf } from "../../../src/domain/doctrine/sources.js";
 
@@ -9,6 +9,10 @@ const BEGIN = "<!-- BEGIN layout -->";
 const END = "<!-- END layout -->";
 const CONTRACT_WINS_LINE =
   "Where the doctrine or the session doctrine file contradicts the contract, the contract applies.";
+const DOCTRINE_SENT_LINE =
+  "The doctrine in force is the text below. It replaces any doctrine sent earlier in this session, and no file or skill in the repository replaces it.";
+const BEGIN_POINTER = "<!-- BEGIN pointer -->";
+const END_POINTER = "<!-- END pointer -->";
 
 function contractOf(text: string): string {
   const result = headlessContract(text);
@@ -83,6 +87,63 @@ describe("headlessContract", () => {
   });
 });
 
+describe("interactiveContract", () => {
+  const skill = [
+    "---",
+    "name: phax-example",
+    "---",
+    "",
+    "# Example contract",
+    "",
+    BEGIN_POINTER,
+    "The project doctrine is elsewhere.",
+    END_POINTER,
+    "",
+    "Rule one.",
+    "",
+    BEGIN,
+    "Layout.",
+    END,
+    "",
+  ].join("\n");
+
+  it("drops the frontmatter and the pointer, and keeps the layout with its markers", () => {
+    const contract = interactiveContract(skill);
+    if (Result.isFailure(contract)) throw new Error(contract.failure);
+    expect(contract.success).toBe(
+      ["# Example contract", "", "Rule one.", "", BEGIN, "Layout.", END, ""].join("\n"),
+    );
+  });
+
+  it("leaves neither block in the headless contract", () => {
+    expect(contractOf(skill)).toBe(["# Example contract", "", "Rule one.", ""].join("\n"));
+  });
+
+  it.each([
+    [
+      "a pointer inside a layout block",
+      [BEGIN, BEGIN_POINTER, END_POINTER, END],
+      `line 2: ${BEGIN_POINTER} inside the layout block opened on line 1`,
+    ],
+    [
+      "a layout block closed by the pointer's marker",
+      [BEGIN, "Layout.", END_POINTER],
+      `line 3: ${END_POINTER} without a ${BEGIN_POINTER} before it`,
+    ],
+    [
+      "a pointer left open",
+      ["Rule.", BEGIN_POINTER, "Elsewhere."],
+      `line 2: ${BEGIN_POINTER} is never closed by ${END_POINTER}`,
+    ],
+  ])("refuses %s, for both sorts of session", (_name, lines, message) => {
+    const text = lines.join("\n");
+    expect(refusalOf(text)).toBe(message);
+    const interactive = interactiveContract(text);
+    if (Result.isSuccess(interactive)) throw new Error(`accepted: ${interactive.success}`);
+    expect(interactive.failure).toBe(message);
+  });
+});
+
 describe("sessionInstructions", () => {
   const text = sessionInstructions({
     contract: "# phax spec contract\n\nCONTRACT-MARKER\n",
@@ -99,6 +160,8 @@ describe("sessionInstructions", () => {
         "CONTRACT-MARKER",
         "",
         CONTRACT_WINS_LINE,
+        "",
+        DOCTRINE_SENT_LINE,
         "",
         "# Doctrine — default (`phax-spec-doctrine`)",
         "",
@@ -129,6 +192,8 @@ describe("sessionInstructions", () => {
         "",
         CONTRACT_WINS_LINE,
         "",
+        DOCTRINE_SENT_LINE,
+        "",
         "# Doctrine — project (`.phax/doctrine/plan.md`)",
         "",
         "PROJECT-MARKER\n",
@@ -150,6 +215,8 @@ describe("sessionInstructions", () => {
         "C",
         "",
         CONTRACT_WINS_LINE,
+        "",
+        DOCTRINE_SENT_LINE,
         "",
         "# Doctrine — project (`.phax/doctrine/spec.md`)",
         "",

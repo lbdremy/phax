@@ -16,7 +16,7 @@ import {
 import { buildAuthoringPrompt } from "../../../src/domain/authoring/prompt.js";
 import { buildDecidePrompt } from "../../../src/domain/decide/prompt.js";
 import { buildVerdictsPrompt } from "../../../src/domain/decide/verdictsPrompt.js";
-import { headlessContract } from "../../../src/domain/doctrine/contract.js";
+import { headlessContract, interactiveContract } from "../../../src/domain/doctrine/contract.js";
 import { buildRevisePrompt } from "../../../src/domain/revise/prompt.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../../src/domain/routing/defaults.js";
 import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
@@ -253,8 +253,6 @@ const REVIEW_SPLIT: KindSplit = {
     "- `unexplored-input`: an example covers the points chosen; a property covers what its generator produces.",
     "- `omission`: a test cannot fail on what nobody wrote.",
     "- `untestable`: no assertion reaches it.",
-    // The doctrine in force is the one the run's base holds.
-    "phax reads the project doctrine as the run's base holds it, never as a phase of the run left it",
   ],
   layout: [
     // What only an interactive review needs: the developer in the session.
@@ -356,9 +354,20 @@ function checkSplit(split: KindSplit): void {
 
   it("points an interactive agent to the doctrine in force, before its first section", () => {
     const pointer = `The project doctrine for ${split.work} is \`${split.projectDoctrine}\`: when that file exists, follow it; otherwise follow the \`${split.doctrineSkill}\` skill. Where either contradicts this contract, the contract applies.`;
-    const at = flat(contract).indexOf(pointer);
+    const at = flat(whole).indexOf(pointer);
     expect(at).toBeGreaterThan(0);
-    expect(at).toBeLessThan(flat(contract).indexOf(" ## "));
+    expect(at).toBeLessThan(flat(whole).indexOf(" ## "));
+  });
+
+  // ac-review-base: the file and the skill the pointer names may have been changed by the agent
+  // whose work is under review, so no session phax starts is told to read them.
+  it("names no doctrine file or skill in a contract that phax sends", () => {
+    const interactive = interactiveContract(whole);
+    if (Result.isFailure(interactive)) throw new Error(interactive.failure);
+    for (const sent of [contract, interactive.success]) {
+      expect(sent).not.toContain(".phax/doctrine");
+      expect(sent).not.toMatch(/phax-[a-z-]+-doctrine/);
+    }
   });
 
   it("names no heading of the default doctrine, anywhere in the contract skill", () => {

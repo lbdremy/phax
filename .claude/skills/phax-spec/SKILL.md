@@ -9,9 +9,13 @@ Use this skill when you are asked to write or review a **spec** — the artifact
 `docs/specs/` that captures _what_ a change must do and _why_, before any planning or code.
 
 This skill is phax's **contract** for a spec: the rules phax enforces, whatever else you
-follow. How to write a good spec is the **doctrine**. The project doctrine for writing a spec
-is `.phax/doctrine/spec.md`: when that file exists, follow it; otherwise follow the
-`phax-spec-doctrine` skill. Where either contradicts this contract, the contract applies.
+follow. How to write a good spec is the **doctrine**.
+
+<!-- BEGIN pointer -->
+The project doctrine for writing a spec is `.phax/doctrine/spec.md`: when that file exists,
+follow it; otherwise follow the `phax-spec-doctrine` skill. Where either contradicts this
+contract, the contract applies.
+<!-- END pointer -->
 
 ## Where the spec sits in the phax pipeline
 

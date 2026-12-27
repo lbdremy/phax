@@ -31,7 +31,7 @@ import { decideArtifact } from "../../src/app/decideArtifact.js";
 import { prepareCodeReviewSession, reviewCodeHeadless } from "../../src/app/reviewCode.js";
 import { renderCurrent, serializeSidecar } from "../../src/domain/artifact/sidecar.js";
 import { decodeBranchName, decodeClaudeSessionId } from "../../src/domain/branded.js";
-import { headlessContract } from "../../src/domain/doctrine/contract.js";
+import { headlessContract, interactiveContract } from "../../src/domain/doctrine/contract.js";
 import type { ReviewInstructions } from "../../src/domain/doctrine/instructions.js";
 import type { RoutingResolution } from "../../src/domain/routing/types.js";
 import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
@@ -112,13 +112,13 @@ function bundledSkill(name: string): string {
   );
 }
 
-const withoutFrontmatter = (text: string): string =>
-  text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
-
-/** A kind's contract as a headless session takes it, and whole (layout kept) as an interactive one. */
+/** A kind's contract as a headless session takes it, and with its layout as an interactive one. */
 function contractOf(kind: Kind): { readonly headless: string; readonly whole: string } {
   const text = bundledSkill(SKILLS[kind].contract);
-  return { headless: Result.getOrThrow(headlessContract(text)), whole: withoutFrontmatter(text) };
+  return {
+    headless: Result.getOrThrow(headlessContract(text)),
+    whole: Result.getOrThrow(interactiveContract(text)),
+  };
 }
 
 /** What a review or decide session reads from the bundle. */
@@ -778,10 +778,20 @@ describe("the contract holds in every session", { timeout: 180_000 }, () => {
     commitAll("project plan doctrine");
     expect(authorHeadless("plan")).toContain(planText);
 
+    // The review reads the run base, so the base holds the other kinds' doctrines, the plan's included.
+    const elsewhere = {
+      [PLACE.spec]: "Okapi rule: a spec's.\n",
+      [PLACE.plan]: planText,
+      [PLACE["decide-spec"]]: "- `K1` Quokka rule: a spec decision's.\n",
+      [PLACE["decide-plan"]]: "- `K2` Tapir rule: a plan decision's.\n",
+    };
+    const reviewPrompt = (await reviewHeadlessOf(elsewhere)).prompt;
+    for (const text of Object.values(elsewhere)) expect(reviewPrompt).not.toContain(text);
+
     const others: ReadonlyArray<readonly [string, string, Kind]> = [
       ["spec authoring", authorHeadlessSpecApart(), "spec"],
       ["decide spec", decideVerdictsOf("spec", null), "decide-spec"],
-      ["review", (await reviewHeadlessOf({ "README.md": "# fixture\n" })).prompt, "review"],
+      ["review", reviewPrompt, "review"],
     ];
     for (const [name, prompt, kind] of others) {
       expect(prompt, name).not.toContain(planText);

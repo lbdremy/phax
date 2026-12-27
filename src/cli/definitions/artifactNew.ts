@@ -436,7 +436,7 @@ const sentence = (error: { readonly message: string }): string => error.message;
 function doctrineParagraph(kind: ArtifactKind): string {
   const contract = kind === "spec" ? "phax-spec" : "phax-planning";
   const defaultDoctrine = kind === "spec" ? "phax-spec-doctrine" : "phax-planning-doctrine";
-  return `With --headless, the session follows phax's ${kind} contract (the ${contract} skill), then one doctrine. The doctrine is the project's .phax/doctrine/${kind}.md when the working tree holds one, and it replaces phax's default ${kind} doctrine (the ${defaultDoctrine} skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The authoring record names each doctrine the session followed, with the sha256 of its text.`;
+  return `With --headless, the session follows phax's ${kind} contract (the ${contract} skill), then one doctrine. The doctrine is the project's .phax/doctrine/${kind}.md when the working tree holds one, and it replaces phax's default ${kind} doctrine (the ${defaultDoctrine} skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Without --headless no session runs, so --doctrine is refused with exit 12. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The authoring record names each doctrine the session followed, with the sha256 of its text.`;
 }
 
 // A blank skeleton's refusals are the use case's (exit 12, a read failure 1); an authoring
@@ -456,7 +456,16 @@ const texts = {
 /** One call of `artifact new <kind>`: a skeleton, or an authored artifact with `--headless`. */
 function runNew(context: NewContext) {
   return Effect.gen(function* () {
-    return context.flags.headless === true ? yield* author(context) : yield* createBlank(context);
+    if (context.flags.headless === true) return yield* author(context);
+    if (context.flags.doctrine !== undefined) {
+      return yield* Effect.fail(
+        sessionCommandRefusal(
+          12,
+          "--doctrine needs --headless: without a session, no one reads the doctrine\nhelp: add `--headless --brief <file|->`, or leave out `--doctrine`",
+        ),
+      );
+    }
+    return yield* createBlank(context);
   }).pipe(Effect.mapError(exposeMessage));
 }
 
