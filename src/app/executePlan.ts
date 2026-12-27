@@ -3466,6 +3466,8 @@ export function executePlan(
                       output.warn(
                         `[phax] Warning: code review failed: ${outcome.review.reason} — rerun it with \`${retryCommand}\``,
                       );
+                    } else if (outcome.review.kind === "doctrine-refused") {
+                      output.warn(`[phax] Warning: code review refused: ${outcome.review.message}`);
                     } else {
                       const findings = outcome.review.review.findings;
                       const fixHint = codeReviewFixHint(

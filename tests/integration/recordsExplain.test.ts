@@ -1911,6 +1911,13 @@ describe("records explain and list (real git)", () => {
         expect(withBriefs.logs).toContain("(an authoring record carries no provider briefs)");
         // The authoring brief's size line stays: it is the person-written brief.
         expect(withBriefs.text).toContain(`brief    ${"the brief\n".length} bytes`);
+        // The doctrine the session followed, on its own line and under --json.
+        const sources = defaultDoctrine();
+        expect(withBriefs.logs.filter((line) => line.startsWith("doctrine "))).toEqual([
+          `doctrine default phax-spec-doctrine   ${sources[0]?.sha256}`,
+        ]);
+        const json = await records(["explain", sha, "--json"]);
+        expect(JSON.parse(json.text)).toMatchObject({ kind: "authoring", doctrine: sources });
       } finally {
         process.chdir(originalCwd);
       }
@@ -2490,6 +2497,40 @@ describe("records explain and list (real git)", () => {
         "prompt.md",
       ]);
       expect(outcome.record.sourceCommitReachable).toBe(true);
+    });
+
+    it("names the doctrine the writer followed, as a line and under --json", async () => {
+      const sha = commitRevision(REVISION_ID);
+      await recordRevision(REVISION_ID, { outcome: "committed", commit: sha });
+      writeFileSync(
+        join(repoDir, "phax.json"),
+        JSON.stringify({
+          $schema: currentSchemaUrl("phax-config"),
+          name: "test",
+          beforeGate: [],
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            },
+          },
+          records: { transcript: true, destination: { kind: "in-repo" }, autoPush: false },
+        }),
+      );
+      const sources = defaultDoctrine();
+      const originalCwd = process.cwd();
+      process.chdir(repoDir);
+      try {
+        const text = await records(["explain", sha]);
+        expect(text.logs.filter((line) => line.startsWith("doctrine "))).toEqual([
+          `doctrine default phax-spec-doctrine   ${sources[0]?.sha256}`,
+        ]);
+        const json = await records(["explain", sha, "--json"]);
+        expect(JSON.parse(json.text)).toMatchObject({ kind: "revision", doctrine: sources });
+      } finally {
+        process.chdir(originalCwd);
+      }
     });
 
     it("names revision/<id> when a revise commit has no record", async () => {

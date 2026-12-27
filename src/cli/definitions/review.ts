@@ -562,6 +562,13 @@ class ReviewEffortError extends Data.TaggedError("ReviewEffortError")<{
   readonly message: string;
 }> {}
 
+/** The project's review doctrine was refused at the run base, before any session: its sentence. */
+class ReviewDoctrineRefusedError extends Data.TaggedError("ReviewDoctrineRefusedError")<{
+  readonly message: string;
+  readonly qualifiedName: string;
+  readonly crossProject: boolean;
+}> {}
+
 /** The review session's process could not be started. */
 class ReviewLaunchError extends Data.TaggedError("ReviewLaunchError")<{
   readonly message: string;
@@ -718,6 +725,15 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
     }
     const outcome = reviewed.success.success;
     const review = outcome.review;
+    if (review.kind === "doctrine-refused") {
+      return yield* Effect.fail(
+        new ReviewDoctrineRefusedError({
+          message: `the code review was refused: ${review.message}`,
+          qualifiedName,
+          crossProject,
+        }),
+      );
+    }
     if (review.kind === "failed") {
       if (review.sessionFailure != null) {
         const err = sessionFailureError(
@@ -796,6 +812,15 @@ function runInteractive(
       );
     }
     const result = prepared.success;
+    if (result.kind === "doctrine-refused") {
+      return yield* Effect.fail(
+        new ReviewDoctrineRefusedError({
+          message: `the code review was refused: ${result.message}`,
+          qualifiedName,
+          crossProject,
+        }),
+      );
+    }
     if (result.kind === "unsupported" || result.kind === "refused") {
       return yield* fail(result.message);
     }
@@ -913,18 +938,22 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
     exits: {
       ...reviewBaseExits,
       ReviewEffortError: 1,
+      ReviewDoctrineRefusedError: 12,
       ReviewLaunchError: 1,
       ...sessionExits,
     },
     errors: {
       ...reviewBaseErrors,
       ReviewEffortError: MessageFields,
+      ReviewDoctrineRefusedError: TargetedFields,
       ReviewLaunchError: TargetedFields,
       ...sessionErrors,
     },
     texts: {
       ...reviewBaseTexts,
       ReviewEffortError: (error: ReviewEffortError) => error.message,
+      ReviewDoctrineRefusedError: (error: ReviewDoctrineRefusedError) =>
+        targeted(error, error.message),
       ReviewLaunchError: (error: ReviewLaunchError) => targeted(error, error.message),
       ...sessionTexts,
     },
@@ -955,12 +984,16 @@ const REVIEW_COMPLIANCE_TOPICS = [
 ];
 
 const REVIEW_CODE_HELP =
-  "phax review-code launches the AI agent in the run's worktree with the code-review prompt, and the developer takes over the session to investigate, discuss and apply fixes. The prompt carries the review contract and the review doctrine, which is .phax/doctrine/review.md as the run's base holds it, or phax's default doctrine. No phase can change it, because phax never reads it from the worktree, and the command warns when the run did. Running the command again resumes the existing session, while --new-session starts a fresh one.\n\nIt writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory, and starts a long-lived interactive agent session, which uses the network. With --headless it starts a short-lived agent session, which also uses the network, writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1.";
+  "phax review-code launches the AI agent in the run's worktree with the code-review prompt, and the developer takes over the session to investigate, discuss and apply fixes. The prompt carries the review contract and the review doctrine, which is .phax/doctrine/review.md as the run's base holds it, or phax's default doctrine. No phase can change it, because phax never reads it from the worktree, and the command warns when the run did. Running the command again resumes the existing session, while --new-session starts a fresh one.\n\nIt writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory, and starts a long-lived interactive agent session. With --headless it starts a short-lived one, which writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1. Both use the network.";
 
 const REVIEW_CODE_TOPICS = [
   {
     name: "headless",
     text: "--headless runs the review without a person, whether or not review.code.enabled is set, in a read-only session: its reading tools and read-only git (log, diff, show, status, ls-files, blame). The session answers with its final message; a session that changed the worktree has its changes put back and its answer refused. A refused answer, an empty one included, is asked once more in the same session (its transcript is code-review-retry.session.jsonl) before the review fails naming both refusals; a session that changed the worktree is never resumed. An accepted answer writes code-review.json and code-review-session.json in the run folder; when records are on, it commits the code-review entry, and pushes it when records.autoPush is on. It prints the finding count and how to resume the session to fix them (phax review-code <run> on Claude Code, the provider's own resume otherwise), and exits 1 naming the reason and the retry command when the review fails (14 when the provider was unreachable: a network failure), leaving code-review.json and code-review-session.json as they were.",
+  },
+  {
+    name: "doctrine",
+    text: "The review reads .phax/doctrine/review.md from the commit the run started from. When the file in that commit is empty, is not a regular file or cannot be read, phax refuses the review with exit 12 before any session starts, and it writes nothing. Changing the file in the working tree does not help that run, so commit a valid file, or delete it to follow phax's default doctrine, and start a new run from that commit. When phax cannot list the files of the commit at all, it cannot tell whether the project has a doctrine, so the review follows the default doctrine and the command warns.",
   },
   {
     name: "resuming",

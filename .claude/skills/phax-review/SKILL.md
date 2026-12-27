@@ -9,11 +9,14 @@ Use this skill when you review a run's change with `phax review-code`, in a sess
 developer or alone.
 
 This skill is phax's **contract** for a review: what a finding holds and what each of its values
-means, whatever else you follow. How to review well is the **doctrine**. The project doctrine
-for reviewing a run is `.phax/doctrine/review.md`: when that file exists, follow it; otherwise
-follow the `phax-review-doctrine` skill. Where either contradicts this contract, the contract
-applies. phax reads the project doctrine as the run's base holds it, never as a phase of the
-run left it, so no phase can change the doctrine that reviews its own work.
+means, whatever else you follow. How to review well is the **doctrine**.
+
+<!-- BEGIN pointer -->
+The project doctrine for reviewing a run is `.phax/doctrine/review.md`: when that file exists,
+follow it; otherwise follow the `phax-review-doctrine` skill. Where either contradicts this
+contract, the contract applies. Read the project doctrine as the run's base holds it, never as a
+phase of the run left it, so that no phase can change the doctrine that reviews its own work.
+<!-- END pointer -->
 
 ## The run under review
 

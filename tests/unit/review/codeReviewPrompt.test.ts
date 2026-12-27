@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import { headlessContract } from "../../../src/domain/doctrine/contract.js";
+import { headlessContract, interactiveContract } from "../../../src/domain/doctrine/contract.js";
 import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
 import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
@@ -56,12 +56,12 @@ const realDoctrineSkill = readFileSync(
   "utf-8",
 );
 const realContract = (() => {
-  const headless = headlessContract(realContractSkill);
-  if (Result.isFailure(headless)) throw new Error(headless.failure);
-  return {
-    interactive: realContractSkill.replace(/^---\n[\s\S]*?\n---\n/, "").trim(),
-    headless: headless.success,
-  };
+  const contracts = Result.all({
+    interactive: interactiveContract(realContractSkill),
+    headless: headlessContract(realContractSkill),
+  });
+  if (Result.isFailure(contracts)) throw new Error(contracts.failure);
+  return contracts.success;
 })();
 
 /** The text of each Markdown heading of `text` outside fenced blocks, without its `#`s. */
@@ -259,6 +259,16 @@ describe("the review prompts name no section of the default review doctrine", ()
       expect(prompt).toContain(projectDoctrine.text);
       const outside = prompt.replace(projectDoctrine.text, "").toLowerCase();
       expect(named.filter((name) => outside.includes(name))).toEqual([]);
+    });
+
+    // ac-review-base: the worktree's copy may be the reviewed agent's own.
+    it(`points the ${mode} session to no doctrine file or skill`, () => {
+      const outside = build()
+        .replace(projectDoctrine.text, "")
+        .replace("# Doctrine — project (`.phax/doctrine/review.md`)", "");
+      expect(outside).not.toContain(".phax/doctrine");
+      expect(outside).not.toMatch(/phax-[a-z-]+-doctrine/);
+      expect(outside).toContain("no file or skill in the repository replaces it");
     });
   }
 });

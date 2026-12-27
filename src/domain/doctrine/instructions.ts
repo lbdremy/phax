@@ -1,9 +1,15 @@
 // The instructions every session phax starts receives first: its kind's
-// contract, the sentence saying the contract wins, the doctrine in force, then
-// the session doctrine file when one was given. Pure text.
+// contract, the sentence saying the contract wins, the one saying that the
+// doctrine is the text sent, the doctrine in force, then the session doctrine
+// file when one was given. Pure text.
 
 const CONTRACT_WINS_LINE =
   "Where the doctrine or the session doctrine file contradicts the contract, the contract applies.";
+
+// The file and the skill a doctrine comes from stay within the session's reach, and an agent may
+// have changed them since phax read this text; a resumed session may also hold an older one.
+const DOCTRINE_SENT_LINE =
+  "The doctrine in force is the text below. It replaces any doctrine sent earlier in this session, and no file or skill in the repository replaces it.";
 
 /**
  * The doctrine a session follows: the default doctrine skill, by name, or the
@@ -32,8 +38,8 @@ export interface BundledInstructions {
 
 /**
  * What a code review reads from the bundle before its doctrine is resolved:
- * the review contract for an interactive session (without its frontmatter,
- * its layout kept) and for a headless one (`headlessContract`), and the
+ * the review contract for an interactive session (`interactiveContract`, its
+ * layout kept) and for a headless one (`headlessContract`), and the
  * default review doctrine skill, by name, with its text verbatim.
  */
 export interface ReviewInstructions {
@@ -43,8 +49,8 @@ export interface ReviewInstructions {
 
 /**
  * What a decide session reads from the bundle before its doctrine is resolved,
- * in the review's shape: the decide contract of its kind whole (without its
- * frontmatter, its layout kept) for an interactive session on a hand-authored
+ * in the review's shape: the decide contract of its kind with its layout
+ * (`interactiveContract`) for an interactive session on a hand-authored
  * artifact, and without its layout (`headlessContract`) for every other, and
  * the default decide doctrine skill, by name, with its text verbatim.
  */
@@ -65,7 +71,8 @@ const doctrineHeading = (doctrine: DoctrineInForce): string =>
     : `# Doctrine — project (\`${doctrine.path}\`)`;
 
 /**
- * `# Contract`, the contract, the contract-wins sentence, then the `# Doctrine`
+ * `# Contract`, the contract, the contract-wins sentence, the sentence saying
+ * that the doctrine in force is the text sent, then the `# Doctrine`
  * heading naming its source (`default (`<skill>`)` or `project (`<path>`)`) and
  * the doctrine text verbatim, then, with a session file,
  * `## Session doctrine (<path>)` and the file's text verbatim. The sources it
@@ -79,6 +86,8 @@ export function sessionInstructions(input: SessionInstructionsInput): string {
     input.contract.trim(),
     "",
     CONTRACT_WINS_LINE,
+    "",
+    DOCTRINE_SENT_LINE,
     "",
     doctrineHeading(input.doctrine),
     "",

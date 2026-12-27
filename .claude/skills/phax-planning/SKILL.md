@@ -9,9 +9,13 @@ Use this skill when you are asked to write or review a `plan.md` that
 `phax run` will extract and `phax plans lint` will check.
 
 This skill is phax's **contract** for a plan: the rules phax enforces, whatever else you
-follow. How to plan well is the **doctrine**. The project doctrine for writing a plan
-is `.phax/doctrine/plan.md`: when that file exists, follow it; otherwise follow the
-`phax-planning-doctrine` skill. Where either contradicts this contract, the contract applies.
+follow. How to plan well is the **doctrine**.
+
+<!-- BEGIN pointer -->
+The project doctrine for writing a plan is `.phax/doctrine/plan.md`: when that file exists,
+follow it; otherwise follow the `phax-planning-doctrine` skill. Where either contradicts this
+contract, the contract applies.
+<!-- END pointer -->
 
 ## Security floor
 

@@ -229,6 +229,13 @@ const PhaseExplained = Schema.Struct({
   requested: PhaseRequested,
 });
 
+/** One doctrine source a record names: where the text came from and its sha256. */
+const Doctrine = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("default"), name: Schema.String, sha256: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("project"), path: Schema.String, sha256: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("file"), path: Schema.String, sha256: Schema.String }),
+]);
+
 const AuthoringExplained = Schema.Struct({
   kind: Schema.Literal("authoring"),
   authoringId: Schema.String,
@@ -243,17 +250,13 @@ const AuthoringExplained = Schema.Struct({
   outcome: AuthoringRecordOutcomeSchema,
   sourceSha: Text,
   sourceReachable: Schema.Boolean,
+  /** The doctrine the session followed, null when the record is older than the field. */
+  doctrine: Schema.NullOr(Schema.Array(Doctrine)),
   briefBytes: Schema.NullOr(Schema.Number),
   promptBytes: Schema.NullOr(Schema.Number),
   documentPresent: Schema.Boolean,
   requested: SessionRequested,
 });
-
-const Doctrine = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("default"), name: Schema.String, sha256: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("project"), path: Schema.String, sha256: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("file"), path: Schema.String, sha256: Schema.String }),
-]);
 
 const DecisionExplained = Schema.Struct({
   kind: Schema.Literal("decision"),
@@ -313,6 +316,8 @@ const RevisionExplained = Schema.Struct({
   failure: Schema.NullOr(RevisionFailureSchema),
   sourceSha: Schema.String,
   sourceReachable: Schema.Boolean,
+  /** The doctrine the writer followed, null when the record is older than the field. */
+  doctrine: Schema.NullOr(Schema.Array(Doctrine)),
   /** Which of the record's three documents it carries. */
   carries: Schema.Struct({
     prompt: Schema.Boolean,
@@ -369,6 +374,7 @@ type Explained = typeof ExplainOutput.Type;
 type PhaseFacts = typeof PhaseExplained.Type;
 type GateAttemptFacts = typeof GateAttempt.Type;
 type GateTimeFacts = typeof GateTime.Type;
+type DoctrineFacts = typeof Doctrine.Type;
 type AuthoringFacts = typeof AuthoringExplained.Type;
 type DecisionFacts = typeof DecisionExplained.Type;
 type RevisionFacts = typeof RevisionExplained.Type;
@@ -468,6 +474,14 @@ function phaseFacts(record: ExplainedRecord, flags: Flags): PhaseFacts {
   };
 }
 
+/** A record's doctrine sources, field by field. */
+const doctrineFacts = (sources: readonly DoctrineFacts[]): readonly DoctrineFacts[] =>
+  sources.map((source) =>
+    source.kind === "default"
+      ? { kind: source.kind, name: source.name, sha256: source.sha256 }
+      : { kind: source.kind, path: source.path, sha256: source.sha256 },
+  );
+
 function authoringFacts(record: ExplainedAuthoringRecord, flags: Flags): AuthoringFacts {
   const { manifest, artifacts } = record;
   return {
@@ -484,6 +498,7 @@ function authoringFacts(record: ExplainedAuthoringRecord, flags: Flags): Authori
     outcome: manifest.outcome,
     sourceSha: manifest.sourceSha ?? null,
     sourceReachable: record.sourceCommitReachable === true,
+    doctrine: manifest.doctrine === null ? null : doctrineFacts(manifest.doctrine),
     briefBytes: record.briefByteLength ?? null,
     promptBytes: record.promptByteLength ?? null,
     documentPresent: record.documentPresent,
@@ -517,11 +532,7 @@ function decisionFacts(record: ExplainedDecisionRecord, flags: Flags): DecisionF
     questions: manifest.questions,
     arbitrated: manifest.arbitrated,
     departed: manifest.departed,
-    doctrine: manifest.doctrine.map((source) =>
-      source.kind === "default"
-        ? { kind: "default" as const, name: source.name, sha256: source.sha256 }
-        : { kind: source.kind, path: source.path, sha256: source.sha256 },
-    ),
+    doctrine: doctrineFacts(manifest.doctrine),
     carries: {
       prompt: artifacts.has("prompt.md"),
       document: artifacts.has("document.json"),
@@ -560,6 +571,7 @@ function revisionFacts(record: ExplainedRevisionRecord, flags: Flags): RevisionF
     failure: manifest.outcome === "failed" ? manifest.failure : null,
     sourceSha: manifest.sourceSha,
     sourceReachable: record.sourceCommitReachable === true,
+    doctrine: manifest.doctrine === null ? null : doctrineFacts(manifest.doctrine),
     carries: {
       prompt: artifacts.has("prompt.md"),
       document: artifacts.has("document.json"),
@@ -819,6 +831,16 @@ function renderPhase(facts: PhaseFacts): string[] {
   return lines;
 }
 
+/** One line per doctrine source, in the order phax sent them. */
+const doctrineLines = (sources: readonly DoctrineFacts[] | null): readonly string[] =>
+  sources === null
+    ? ["doctrine (not recorded)"]
+    : sources.map((source) =>
+        source.kind === "default"
+          ? `doctrine default ${source.name}   ${source.sha256}`
+          : `doctrine ${source.kind} ${source.path}   ${source.sha256}`,
+      );
+
 function renderAuthoring(facts: AuthoringFacts): string[] {
   const lines = [
     `authoring ${facts.authoringId} · ${facts.provider} (${facts.model}, ${facts.effort})`,
@@ -828,6 +850,7 @@ function renderAuthoring(facts: AuthoringFacts): string[] {
     facts.sourceSha !== null
       ? `source   ${facts.sourceSha} (${reachability(facts.sourceReachable)})`
       : "source   (none — session did not commit)",
+    ...doctrineLines(facts.doctrine),
     `brief    ${sizeLabel(facts.briefBytes)}   prompt  ${sizeLabel(facts.promptBytes)}   document  ${facts.documentPresent ? "present" : "absent"}`,
   ];
   const { requested } = facts;
@@ -852,11 +875,7 @@ function renderDecision(facts: DecisionFacts): string[] {
     `outcome  ${facts.outcome}${facts.commit === null ? "" : `   commit  ${facts.commit}`}`,
     `source   ${facts.sourceSha} (${reachability(facts.sourceReachable)})`,
     `questions ${facts.questions.join(", ")}   arbitrated: ${facts.arbitrated}   departed: ${facts.departed}`,
-    ...facts.doctrine.map((source) =>
-      source.kind === "default"
-        ? `doctrine default ${source.name}   ${source.sha256}`
-        : `doctrine ${source.kind} ${source.path}   ${source.sha256}`,
-    ),
+    ...doctrineLines(facts.doctrine),
     `prompt   ${filePath("prompt.md", facts.carries.prompt)}   document  ${filePath("document.json", facts.carries.document)}   diff  ${filePath("body.diff", facts.carries.diff)}`,
     `files    ${facts.files.join(", ")}`,
   ];
@@ -890,6 +909,7 @@ function renderRevision(facts: RevisionFacts): string[] {
     `record   ${shapeAndUsageLabel(facts)}`,
     `outcome  ${outcome}${facts.commit === null ? "" : `   commit  ${facts.commit}`}`,
     `source   ${facts.sourceSha} (${reachability(facts.sourceReachable)})`,
+    ...doctrineLines(facts.doctrine),
     `prompt   ${filePath("prompt.md", facts.carries.prompt)}   document  ${filePath("document.json", facts.carries.document)}   diff  ${filePath("body.diff", facts.carries.diff)}`,
     `files    ${facts.files.join(", ")}`,
   ];

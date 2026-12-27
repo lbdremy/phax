@@ -410,7 +410,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
       output,
     };
     // Each kind's decide contract and default decide doctrine, from the bundle only: never a
-    // skill under the working tree's `.claude/skills/`. A malformed layout block in a contract
+    // skill under the working tree's `.claude/skills/`. A malformed block in a contract
     // is a refusal of the command, naming the skill file.
     const read = yield* Effect.result(
       Effect.all({
@@ -577,7 +577,7 @@ const DECIDE_TOPICS = [
   },
   {
     name: "doctrine",
-    text: "Every decide session, interactive or verdicts, follows phax's decide contract of the artifact's kind (the phax-decide-spec or phax-decide-plan skill), then one doctrine. The doctrine is the project's .phax/doctrine/decide-spec.md or .phax/doctrine/decide-plan.md when the working tree holds one, and it replaces phax's default decide doctrine of the kind (the phax-decide-spec-doctrine or phax-decide-plan-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. A verdict may cite only the principle ids of the doctrines the session was sent, which are the backticked ids that open their list items. A doctrine that defines no id lets a verdict cite none. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file that is outside the repository, that defines no principle id, or that defines an id the doctrine in force already defines. The decision record names each doctrine the session followed, with the sha256 of its text.",
+    text: "Every decide session, interactive or verdicts, follows phax's decide contract of the artifact's kind (the phax-decide-spec or phax-decide-plan skill), then one doctrine. The doctrine is the project's .phax/doctrine/decide-spec.md or .phax/doctrine/decide-plan.md when the working tree holds one, and it replaces phax's default decide doctrine of the kind (the phax-decide-spec-doctrine or phax-decide-plan-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. A verdict may cite only the principle ids of the doctrines the session was sent, which are the backticked ids that open their list items. An id is a letter followed by letters and digits, such as S1, so a name with a hyphen or an underscore is not an id. A doctrine that defines no id lets a verdict cite none. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file that is outside the repository, that defines no principle id, or that defines an id the doctrine in force already defines. The decision record names each doctrine the session followed, with the sha256 of its text.",
   },
   {
     name: "interactive-session",

@@ -1,7 +1,7 @@
 import { Effect, Result } from "effect";
 import { join } from "node:path";
 import type { ArtifactKind } from "../../domain/artifact/status.js";
-import { headlessContract } from "../../domain/doctrine/contract.js";
+import { headlessContract, interactiveContract } from "../../domain/doctrine/contract.js";
 import type {
   BundledInstructions,
   DecideInstructions,
@@ -29,7 +29,7 @@ interface BundledSkill {
 const bundledSkillPath = (name: string): string => join(defaultBundleRoot(), name, "SKILL.md");
 
 const malformed = (path: string, reason: string): string =>
-  `the contract skill ${path} has a malformed layout block: ${reason}`;
+  `the contract skill ${path} has a malformed block: ${reason}`;
 
 /**
  * The bundled contract skill and default doctrine skill of a kind of work, each
@@ -55,18 +55,13 @@ function readBundledInstructions(
   });
 }
 
-/** A skill's text without its leading YAML frontmatter block. */
-function withoutFrontmatter(text: string): string {
-  return text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
-}
-
 /**
- * What a code review reads from the bundle: the review contract whole (less
- * its frontmatter) for an interactive session and without its Markdown layout
- * for a headless one, and the default review doctrine skill, by name, with its
+ * What a code review reads from the bundle: the review contract
+ * with its Markdown layout for an interactive session and without it for a
+ * headless one, and the default review doctrine skill, by name, with its
  * text verbatim. The use case resolves the doctrine in force from them. Fails
  * (the Result's failure, a sentence naming the skill file) when the contract's
- * layout markers are malformed; a read failure is the effect's error.
+ * block markers are malformed; a read failure is the effect's error.
  */
 export function readReviewInstructions(): Effect.Effect<
   Result.Result<ReviewInstructions, string>,
@@ -78,8 +73,8 @@ export function readReviewInstructions(): Effect.Effect<
 
 /**
  * What a decide session of `kind` reads from the bundle: the decide contract
- * whole (less its frontmatter) for an interactive session on a hand-authored
- * artifact and without its Markdown layout for every other, and the default
+ * with its Markdown layout for an interactive session on a hand-authored
+ * artifact and without it for every other, and the default
  * decide doctrine skill, by name, with its text verbatim. The use case
  * resolves the doctrine in force from them. Fails as `readReviewInstructions`.
  */
@@ -89,17 +84,21 @@ export function readDecideInstructions(
   return readBothContracts(kind);
 }
 
-/** A kind's contract, whole and headless, and its default doctrine skill. */
+/** A kind's contract, interactive and headless, and its default doctrine skill. */
 function readBothContracts(
   kind: DoctrineKind,
 ): Effect.Effect<Result.Result<ReviewInstructions, string>, FsError, FileSystem> {
   return Effect.gen(function* () {
     const { contractSkill, defaultDoctrine } = yield* readBundledInstructions(kind);
-    return Result.match(headlessContract(contractSkill.text), {
+    const contract = Result.all({
+      interactive: interactiveContract(contractSkill.text),
+      headless: headlessContract(contractSkill.text),
+    });
+    return Result.match(contract, {
       onFailure: (reason) => Result.fail(malformed(contractSkill.path, reason)),
-      onSuccess: (headless) =>
+      onSuccess: (texts) =>
         Result.succeed({
-          contract: { interactive: withoutFrontmatter(contractSkill.text), headless },
+          contract: texts,
           defaultDoctrine: { name: defaultDoctrine.name, text: defaultDoctrine.text },
         }),
     });
@@ -136,7 +135,7 @@ export function readReviewInstructionsForRun(
  * bundle: its contract without the Markdown layout, and the kind's default
  * doctrine skill, by name, with its text verbatim. The use case resolves the
  * doctrine in force from them. Fails (the Result's failure, a sentence naming
- * the skill file) when the contract's layout markers are malformed; a read
+ * the skill file) when the contract's block markers are malformed; a read
  * failure is the effect's error.
  */
 export function readAuthoringInstructions(

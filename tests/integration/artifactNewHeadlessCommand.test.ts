@@ -362,6 +362,26 @@ describe("artifact new spec --headless (command)", () => {
   });
 });
 
+describe("artifact new --doctrine without --headless (command)", () => {
+  it.each(["spec", "plan"] as const)(
+    "%s: refuses with exit 12 and writes no skeleton",
+    async (kind) => {
+      const backend = makeFakeBackend();
+
+      const { code, errors } = await artifactNew(
+        kind,
+        ["plan-prune", "--doctrine", "notes/doctrine.md"],
+        backend.layer,
+      );
+
+      expect(code).toBe(12);
+      expect(errors.join("\n")).toContain("--doctrine needs --headless");
+      expect(backend.impl.runCalls).toHaveLength(0);
+      expect(existsSync(join(repoDir, kind === "spec" ? "docs/specs" : "docs/plans"))).toBe(false);
+    },
+  );
+});
+
 describe("artifact new plan --headless (command)", () => {
   const SPEC_PATH = "docs/specs/2609091412-plan-prune.md";
 

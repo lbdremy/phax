@@ -181,7 +181,8 @@ describe("code review doctrine from the run base (real git)", () => {
 
   /** The fact of an accepted review; fails the test on any other outcome. */
   function factOf(result: Awaited<ReturnType<typeof review>>["result"]) {
-    if (result.kind !== "accepted") throw new Error(`review ${result.kind}: ${result.reason}`);
+    if (result.kind === "failed") throw new Error(`review failed: ${result.reason}`);
+    if (result.kind === "doctrine-refused") throw new Error(`review refused: ${result.message}`);
     return result.doctrineFact;
   }
 
@@ -312,10 +313,10 @@ describe("code review doctrine from the run base (real git)", () => {
     const { result, prompt } = await review(base);
 
     expect(prompt).toBe("");
-    expect(result).toMatchObject({ kind: "failed" });
-    if (result.kind === "failed") {
-      expect(result.reason).toContain(`the doctrine \`${DOCTRINE}\` is not a regular file`);
-      expect(result.reason).toContain("a symbolic link");
+    expect(result).toMatchObject({ kind: "doctrine-refused" });
+    if (result.kind === "doctrine-refused") {
+      expect(result.message).toContain(`the doctrine \`${DOCTRINE}\` is not a regular file`);
+      expect(result.message).toContain("a symbolic link");
     }
   });
 
@@ -329,9 +330,9 @@ describe("code review doctrine from the run base (real git)", () => {
     const { result, prompt } = await review(base);
 
     expect(prompt).toBe("");
-    expect(result).toMatchObject({ kind: "failed" });
-    if (result.kind === "failed") {
-      expect(result.reason).toContain(`\`${DOCTRINE_DIR}\` is a symbolic link`);
+    expect(result).toMatchObject({ kind: "doctrine-refused" });
+    if (result.kind === "doctrine-refused") {
+      expect(result.message).toContain(`\`${DOCTRINE_DIR}\` is a symbolic link`);
     }
   });
 
@@ -342,8 +343,8 @@ describe("code review doctrine from the run base (real git)", () => {
 
     const { result } = await review(base);
 
-    expect(result).toMatchObject({ kind: "failed" });
-    if (result.kind === "failed") expect(result.reason).toContain("it is a folder");
+    expect(result).toMatchObject({ kind: "doctrine-refused" });
+    if (result.kind === "doctrine-refused") expect(result.message).toContain("it is a folder");
   });
 
   it("a doctrine of only whitespace in the base is refused as empty", async () => {
@@ -352,9 +353,31 @@ describe("code review doctrine from the run base (real git)", () => {
 
     const { result } = await review(base);
 
-    expect(result).toMatchObject({ kind: "failed" });
-    if (result.kind === "failed") {
-      expect(result.reason).toContain(`the doctrine \`${DOCTRINE}\` is empty`);
+    expect(result).toMatchObject({ kind: "doctrine-refused" });
+    if (result.kind === "doctrine-refused") {
+      expect(result.message).toContain(
+        `the doctrine \`${DOCTRINE}\` is empty at the run base ${base.slice(0, 7)}`,
+      );
+      // An edit of the working tree changes nothing for this run: the help must not advise one.
+      expect(result.message).toContain("changing the file now does not help this run");
+      expect(result.message).toContain("start a new run");
+    }
+  });
+
+  it("a doctrine the base's tree lists but git cannot read is refused: the default never replaces it", async () => {
+    writeDoctrine(doctrineText("A"));
+    const base = commit("base");
+    const oid = git(repo, "rev-parse", `${base}:${DOCTRINE}`).trim();
+    rmSync(join(repo, ".git", "objects", oid.slice(0, 2), oid.slice(2)), { force: true });
+
+    const { result, prompt } = await review(base);
+
+    expect(prompt).toBe("");
+    expect(result).toMatchObject({ kind: "doctrine-refused" });
+    if (result.kind === "doctrine-refused") {
+      expect(result.message).toContain(
+        `the doctrine \`${DOCTRINE}\` cannot be read at the run base ${base.slice(0, 7)}`,
+      );
     }
   });
 

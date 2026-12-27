@@ -84,9 +84,8 @@ export interface CodeReviewDoctrineFact {
   /** Whether the run added, changed (mode or content) or removed the doctrine between the base and the final phase's branch. */
   readonly changedByRun: boolean;
   /**
-   * False when the base's tree or the doctrine's blob could not be read: the
-   * default stands, and the operator is told so rather than shown a project
-   * without a doctrine.
+   * False when the base's tree could not be read: the default stands, and the
+   * operator is told so rather than shown a project without a doctrine.
    */
   readonly baseReadable: boolean;
 }
@@ -109,6 +108,23 @@ function projectRefusal(
     path,
     reason,
     message: `the doctrine \`${path}\` ${why}\n${PROJECT_HELP(path)}`,
+  });
+}
+
+/**
+ * A refusal of the review doctrine the run base holds. The review reads the
+ * commit the run started from, so no edit of the working tree and no retry
+ * changes the answer: the help says what does.
+ */
+function runBaseRefusal(
+  path: string,
+  reason: "empty" | "not-regular",
+  why: string,
+): DoctrineRefusedError {
+  return new DoctrineRefusedError({
+    path,
+    reason,
+    message: `the doctrine \`${path}\` ${why}\nhelp: a review reads its doctrine from the commit the run started from, so changing the file now does not help this run; commit a regular file that holds the doctrine, or delete it to follow phax's default doctrine, then start a new run from that commit`,
   });
 }
 
@@ -369,9 +385,9 @@ function runBaseAnswer(
  * The review doctrine as the run base's tree holds it: a regular blob (100644,
  * 100755) at `.phax/doctrine/review.md`, else the default. A symbolic link, a
  * submodule or a folder there is refused, never followed; so is a blob that
- * holds only whitespace. A base that cannot be read, or a blob that cannot,
- * leaves the default standing and says so in the fact: phax cannot tell an
- * absent doctrine from an unreadable one. The final phase's branch is read
+ * holds only whitespace or cannot be read. A base whose tree cannot be read
+ * leaves the default standing and says so in the fact: phax cannot tell there
+ * whether the project has a doctrine. The final phase's branch is read
  * only to report whether the run changed the place. Never reads a worktree.
  */
 function projectDoctrineAtRunBase(
@@ -390,7 +406,7 @@ function projectDoctrineAtRunBase(
     const atBase = yield* baseEntryAt(cwd, base, place);
     if (atBase.kind === "not-regular") {
       return yield* Effect.fail(
-        projectRefusal(
+        runBaseRefusal(
           place,
           "not-regular",
           `is not a regular file at the run base ${baseShort}: ${atBase.why}`,
@@ -410,7 +426,7 @@ function projectDoctrineAtRunBase(
     }
     if (!isRegularMode(atBase.entry.mode)) {
       return yield* Effect.fail(
-        projectRefusal(
+        runBaseRefusal(
           place,
           "not-regular",
           `is not a regular file at the run base ${baseShort}: it is ${entryName(atBase.entry.mode)}`,
@@ -418,13 +434,20 @@ function projectDoctrineAtRunBase(
       );
     }
     const bytes = yield* Effect.result(git.readBlob(cwd, atBase.entry.oid));
+    // The tree names the doctrine, so the project has one: the default must not stand in for it.
     if (Result.isFailure(bytes)) {
-      return answer(defaultDoctrine, { baseShort, changedByRun: false, baseReadable: false });
+      return yield* Effect.fail(
+        new DoctrineRefusedError({
+          path: place,
+          reason: "unreadable",
+          message: `the doctrine \`${place}\` cannot be read at the run base ${baseShort}: ${messageOf(bytes.failure)}\nhelp: run \`git fsck\` to check the repository's objects, then review the run again`,
+        }),
+      );
     }
     const text = new TextDecoder().decode(bytes.success);
     if (isBlank(text)) {
       return yield* Effect.fail(
-        projectRefusal(place, "empty", `is empty at the run base ${baseShort}`),
+        runBaseRefusal(place, "empty", `is empty at the run base ${baseShort}`),
       );
     }
     return answer(

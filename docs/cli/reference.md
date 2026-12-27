@@ -699,17 +699,22 @@ phax review-compliance usage-cli
 
 phax review-code launches the AI agent in the run's worktree with the code-review prompt, and the developer takes over the session to investigate, discuss and apply fixes. The prompt carries the review contract and the review doctrine, which is .phax/doctrine/review.md as the run's base holds it, or phax's default doctrine. No phase can change it, because phax never reads it from the worktree, and the command warns when the run did. Running the command again resumes the existing session, while --new-session starts a fresh one.
 
-It writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory, and starts a long-lived interactive agent session, which uses the network. With --headless it starts a short-lived agent session, which also uses the network, writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1.
+It writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory, and starts a long-lived interactive agent session. With --headless it starts a short-lived one, which writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1. Both use the network.
 
 Exit codes:
 
 - `0` success
 - `1` generic failure
+- `12` artifact lifecycle refusal
 - `14` provider unreachable (resumable)
 
 ### headless
 
 --headless runs the review without a person, whether or not review.code.enabled is set, in a read-only session: its reading tools and read-only git (log, diff, show, status, ls-files, blame). The session answers with its final message; a session that changed the worktree has its changes put back and its answer refused. A refused answer, an empty one included, is asked once more in the same session (its transcript is code-review-retry.session.jsonl) before the review fails naming both refusals; a session that changed the worktree is never resumed. An accepted answer writes code-review.json and code-review-session.json in the run folder; when records are on, it commits the code-review entry, and pushes it when records.autoPush is on. It prints the finding count and how to resume the session to fix them (phax review-code <run> on Claude Code, the provider's own resume otherwise), and exits 1 naming the reason and the retry command when the review fails (14 when the provider was unreachable: a network failure), leaving code-review.json and code-review-session.json as they were.
+
+### doctrine
+
+The review reads .phax/doctrine/review.md from the commit the run started from. When the file in that commit is empty, is not a regular file or cannot be read, phax refuses the review with exit 12 before any session starts, and it writes nothing. Changing the file in the working tree does not help that run, so commit a valid file, or delete it to follow phax's default doctrine, and start a new run from that commit. When phax cannot list the files of the commit at all, it cannot tell whether the project has a doctrine, so the review follows the default doctrine and the command warns.
 
 ### resuming
 
@@ -1872,7 +1877,7 @@ In interactive mode the session first raises the framing questions F1–F5, then
 
 ### doctrine
 
-Every decide session, interactive or verdicts, follows phax's decide contract of the artifact's kind (the phax-decide-spec or phax-decide-plan skill), then one doctrine. The doctrine is the project's .phax/doctrine/decide-spec.md or .phax/doctrine/decide-plan.md when the working tree holds one, and it replaces phax's default decide doctrine of the kind (the phax-decide-spec-doctrine or phax-decide-plan-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. A verdict may cite only the principle ids of the doctrines the session was sent, which are the backticked ids that open their list items. A doctrine that defines no id lets a verdict cite none. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file that is outside the repository, that defines no principle id, or that defines an id the doctrine in force already defines. The decision record names each doctrine the session followed, with the sha256 of its text.
+Every decide session, interactive or verdicts, follows phax's decide contract of the artifact's kind (the phax-decide-spec or phax-decide-plan skill), then one doctrine. The doctrine is the project's .phax/doctrine/decide-spec.md or .phax/doctrine/decide-plan.md when the working tree holds one, and it replaces phax's default decide doctrine of the kind (the phax-decide-spec-doctrine or phax-decide-plan-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. A verdict may cite only the principle ids of the doctrines the session was sent, which are the backticked ids that open their list items. An id is a letter followed by letters and digits, such as S1, so a name with a hyphen or an underscore is not an id. A doctrine that defines no id lets a verdict cite none. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file that is outside the repository, that defines no principle id, or that defines an id the doctrine in force already defines. The decision record names each doctrine the session followed, with the sha256 of its text.
 
 ### interactive-session
 
@@ -2047,7 +2052,7 @@ Exit codes:
 
 Pass --headless --brief <file|-> (experimental) to author the spec itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-spec skill and the spec document JSON Schema, accepts a schema-valid document as the session's only output, renders it to the canonical Markdown, and writes the rendered spec plus its JSON sidecar. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.spec, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the spec and its sidecar in one commit; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.
 
-With --headless, the session follows phax's spec contract (the phax-spec skill), then one doctrine. The doctrine is the project's .phax/doctrine/spec.md when the working tree holds one, and it replaces phax's default spec doctrine (the phax-spec-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The authoring record names each doctrine the session followed, with the sha256 of its text.
+With --headless, the session follows phax's spec contract (the phax-spec skill), then one doctrine. The doctrine is the project's .phax/doctrine/spec.md when the working tree holds one, and it replaces phax's default spec doctrine (the phax-spec-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Without --headless no session runs, so --doctrine is refused with exit 12. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The authoring record names each doctrine the session followed, with the sha256 of its text.
 
 ### Arguments
 - **`<slug>`** — Slug matching `[a-z0-9]+(-[a-z0-9]+)*`
@@ -2103,7 +2108,7 @@ Pass --spec <path> to bind an existing spec as the plan's source-spec; the path 
 
 Pass --headless --brief <file|-> (experimental) to author the plan itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-planning skill and the plan document JSON Schema (the extracted-plan shape plus informational content), accepts a schema-valid document as the session's only output, renders it to the phax-planning Markdown shape, writes the rendered plan plus its JSON sidecar, and seeds the extraction cache so phax run never re-extracts it. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.plan, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the plan and its sidecar in one commit and seeds the extraction cache; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.
 
-With --headless, the session follows phax's plan contract (the phax-planning skill), then one doctrine. The doctrine is the project's .phax/doctrine/plan.md when the working tree holds one, and it replaces phax's default plan doctrine (the phax-planning-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The authoring record names each doctrine the session followed, with the sha256 of its text.
+With --headless, the session follows phax's plan contract (the phax-planning skill), then one doctrine. The doctrine is the project's .phax/doctrine/plan.md when the working tree holds one, and it replaces phax's default plan doctrine (the phax-planning-doctrine skill) whole. Pass --doctrine <path> to append a doctrine file of the repository after it, under its own heading. Without --headless no session runs, so --doctrine is refused with exit 12. Where a doctrine contradicts the contract, the contract applies. Before any session, phax refuses with exit 12 a doctrine that is empty, that is not a regular file or has a symbolic link on its path, or that cannot be read, and a --doctrine file outside the repository. The authoring record names each doctrine the session followed, with the sha256 of its text.
 
 ### Arguments
 - **`<slug>`** — Slug matching `[a-z0-9]+(-[a-z0-9]+)*`
@@ -2736,7 +2741,7 @@ Print the help of phax review-code, or one of its topics
 ### Arguments
 - **`[topic]`** — The topic to print
 
-  **Choices:** `headless`, `resuming`
+  **Choices:** `headless`, `doctrine`, `resuming`
 
 ## `phax help finding`
 
