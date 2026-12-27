@@ -305,19 +305,7 @@
     {
       "file": "src/app/reviewCode.ts",
       "type": "exports",
-      "name": "loadCodeReviewWorklist",
-      "reason": "debt"
-    },
-    {
-      "file": "src/app/reviewCode.ts",
-      "type": "exports",
       "name": "reviewCodeHeadless",
-      "reason": "debt"
-    },
-    {
-      "file": "src/app/reviewCode.ts",
-      "type": "types",
-      "name": "CodeReviewWorklist",
       "reason": "debt"
     },
     {
@@ -1398,18 +1386,6 @@
       "file": "src/domain/skills/catalog.ts",
       "type": "exports",
       "name": "PHAX_DECIDE_REVIEW_SKILL",
-      "reason": "debt"
-    },
-    {
-      "file": "src/domain/skills/catalog.ts",
-      "type": "exports",
-      "name": "PHAX_PLANNING_SKILL",
-      "reason": "debt"
-    },
-    {
-      "file": "src/domain/skills/catalog.ts",
-      "type": "exports",
-      "name": "PHAX_SPEC_SKILL",
       "reason": "debt"
     },
     {
