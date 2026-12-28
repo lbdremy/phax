@@ -31,7 +31,7 @@ class Stopped extends Data.TaggedError("Stopped")<{ readonly runId: string }> {}
 
 class Suggests extends Data.TaggedError("Suggests")<{
   readonly runId: string;
-  readonly next: unknown;
+  readonly next: ReadonlyArray<NextStep>;
 }> {}
 
 const DIGEST = `sha256:${"0".repeat(64)}`;
@@ -55,11 +55,11 @@ const stopping = (
     exits: { Stopped: 4 },
     run: () => Effect.fail(new Stopped({ runId: "my run" })),
     texts: { Stopped: ({ runId }) => `The run ${runId} stopped.` },
-    ...(next === undefined ? {} : { next: { Stopped: next } }),
+    next: { Stopped: next ?? noSteps },
   });
 
-/** A command that fails with an error holding its own `next` field. */
-const suggesting = (next: unknown, declared?: () => ReadonlyArray<NextStep>) =>
+/** A command that fails with an error holding its own `next` field, which its entry reads. */
+const suggesting = (next: ReadonlyArray<NextStep>) =>
   defineCommand({
     name: "suggest",
     summary: "Suggest",
@@ -67,7 +67,7 @@ const suggesting = (next: unknown, declared?: () => ReadonlyArray<NextStep>) =>
     output: strip(Schema.String),
     exits: { Suggests: 4 },
     run: () => Effect.fail(new Suggests({ runId: "my run", next })),
-    ...(declared === undefined ? {} : { next: { Suggests: declared } }),
+    next: { Suggests: (error) => error.next },
   });
 
 const noting = defineCommand({
@@ -76,6 +76,7 @@ const noting = defineCommand({
   input: {},
   output: strip(Schema.String),
   exits: {},
+  next: {},
   run: ({ progress }) => Effect.as(progress("Working."), "done"),
 });
 
@@ -85,6 +86,7 @@ const writing = defineCommand({
   input: {},
   output: strip(Schema.String),
   exits: {},
+  next: {},
   run: () => Effect.succeed("done"),
   document: () =>
     document("bytes\n", { written: [{ path: "beside.txt", format: null, digest: DIGEST }] }),
@@ -96,6 +98,7 @@ const dying = defineCommand({
   input: {},
   output: strip(Schema.String),
   exits: {},
+  next: {},
   run: () => Effect.die(new Error("a bug")),
 });
 
@@ -197,39 +200,18 @@ describe("an error's next", () => {
     ]);
   });
 
-  it.each([
-    ["declares nothing", stopping()],
-    ["declares noSteps", stopping(noSteps)],
-  ])("is [] when the command %s", async (_name, command) => {
+  it("is [] when the command declares noSteps", async () => {
     calledFrom(base);
-    const { err } = await run(command, "stop", "--json");
+    const { err } = await run(stopping(), "stop", "--json");
 
     expect(messageLines(err)).toEqual([errorLine("Stopped", [])]);
   });
 
-  it("is the error's own next field, which its fields never hold", async () => {
+  it("is what the entry reads from the error, whose fields never hold it", async () => {
     calledFrom(base);
     const { err } = await run(suggesting([CHECK]), "suggest", "--json");
 
     expect(messageLines(err)).toEqual([errorLine("Suggests", [CHECK])]);
-  });
-
-  it("is the command's declaration before the error's own next field", async () => {
-    calledFrom(base);
-    const { err } = await run(
-      suggesting([CHECK], () => [RESUME]),
-      "suggest",
-      "--json",
-    );
-
-    expect(messageLines(err)).toEqual([errorLine("Suggests", [RESUME])]);
-  });
-
-  it("is [] when the error's own next field holds no steps", async () => {
-    calledFrom(base);
-    const { err } = await run(suggesting("phax resume"), "suggest", "--json");
-
-    expect(messageLines(err)).toEqual([errorLine("Suggests", [])]);
   });
 });
 

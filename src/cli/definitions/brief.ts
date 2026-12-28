@@ -11,8 +11,8 @@ import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { BriefReportFileSchema } from "../../schemas/briefReport.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
-import { reject } from "../commandLibrary/contract/index.js";
-import { configErrorText } from "../commands/reportConfigError.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { exposeMessage, MessageFields, usableHomeOf, defineHomeCommand } from "./shared.js";
 
 /** The invocation directory is not inside a git working tree. */
@@ -149,9 +149,16 @@ function makeBriefCommand(cwdOf: () => string) {
         recordWarning: Schema.NullOr(Schema.String),
       }),
     },
+    next: {
+      NotInWorkingTreeError: noSteps,
+      ConfigValidationError: configErrorSteps,
+      NoBriefProviderError: noSteps,
+      BriefRefusedError: noSteps,
+      BriefFailedError: noSteps,
+    },
     texts: {
       NotInWorkingTreeError: (error) => error.message,
-      ConfigValidationError: configErrorText,
+      ConfigValidationError: configProblemText,
       NoBriefProviderError: (error) => error.message,
       BriefRefusedError: (error) => error.message,
       BriefFailedError: (error) =>

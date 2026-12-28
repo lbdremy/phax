@@ -11,6 +11,7 @@ import {
   addToDraft,
   type AddField,
   justify,
+  justifyRefusalProblem,
   renderJustifyRefusal,
 } from "../domain/handoff/draft.js";
 import {
@@ -50,6 +51,8 @@ export interface HandoffRefusal<R extends RefusalReason = RefusalReason> {
   readonly kind: "refused";
   readonly reason: R;
   readonly message: string;
+  /** The lines without the command that lists the deviations, when the message names it. */
+  readonly problem?: string | undefined;
 }
 
 const refused = <R extends RefusalReason>(reason: R, message: string): HandoffRefusal<R> => ({
@@ -213,7 +216,10 @@ export function handoffJustify(input: {
     const justified = justify(read.draft, worktree.deviations, input);
     if (Result.isFailure(justified)) {
       const refusal = justified.failure;
-      return refused(refusal.kind === "call" ? "call" : "justify", renderJustifyRefusal(refusal));
+      const message = renderJustifyRefusal(refusal);
+      return refusal.kind === "call"
+        ? refused("call", message)
+        : { ...refused("justify", message), problem: justifyRefusalProblem(refusal) };
     }
     const draft = justified.success;
     const written = yield* writeDraft("justify", worktree.root, draft);

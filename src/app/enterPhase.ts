@@ -79,9 +79,14 @@ export type EnterPhaseResult =
       readonly notices: readonly Notice[];
     }
   /** Print `message` as an error and exit 1. */
-  | { readonly kind: "refused"; readonly message: string };
+  | {
+      readonly kind: "refused";
+      readonly message: string;
+      /** The message without the resume that takes up a close in progress, when it names it. */
+      readonly closing?: string | undefined;
+    };
 
-const refused = (message: string): EnterPhaseResult => ({ kind: "refused", message });
+const refused = (message: string) => ({ kind: "refused" as const, message });
 
 const info = (text: string): Notice => ({ kind: "info", text });
 const warning = (text: string): Notice => ({ kind: "warning", text });
@@ -91,11 +96,15 @@ const TRUST_NOTE =
 
 const qualifiedName = (input: EnterPhaseInput): string => runKey(input.namespace, input.shortName);
 
-const closeInProgress = (input: EnterPhaseInput): EnterPhaseResult =>
-  refused(
-    `Phase "${input.phaseId}" of run "${qualifiedName(input)}" is being closed: the close of its stop is in progress. ` +
-      `Wait for it to end, or run \`phax resume ${input.shortName} --yes\` to take it up again.`,
-  );
+const closeInProgress = (input: EnterPhaseInput): EnterPhaseResult => {
+  const problem = `Phase "${input.phaseId}" of run "${qualifiedName(input)}" is being closed: the close of its stop is in progress.`;
+  return {
+    ...refused(
+      `${problem} Wait for it to end, or run \`phax resume ${input.shortName} --yes\` to take it up again.`,
+    ),
+    closing: `${problem} Wait for it to end.`,
+  };
+};
 
 const notStopped = (input: EnterPhaseInput, phase: PhaseStatus): EnterPhaseResult =>
   refused(

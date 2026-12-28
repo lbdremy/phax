@@ -1076,6 +1076,114 @@
           "because": "The caller chooses between --yes and --dry-run."
         }
       ]
+    },
+    {
+      "id": "handover-refused",
+      "error": "HandoverRefusedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the run reference names no run",
+          "next": [],
+          "because": "The message says why the reference was refused, and phax does not know which run was meant."
+        }
+      ]
+    },
+    {
+      "id": "handover-failed",
+      "error": "HandoverFailedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the run holds nothing to open, or the program that opens it fails",
+          "next": [],
+          "because": "The message says what is missing, and no phax command repairs it."
+        }
+      ]
+    },
+    {
+      "id": "handover-lock",
+      "error": "HandoverLockError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "another process holds the run's lock",
+          "next": [],
+          "because": "The caller waits for that process to end."
+        }
+      ]
+    },
+    {
+      "id": "handover-launch",
+      "error": "HandoverLaunchError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the program the command hands the terminal to cannot start",
+          "next": [],
+          "because": "The program has to be installed or corrected outside phax."
+        }
+      ]
+    },
+    {
+      "id": "run-reference",
+      "error": "RunRefError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the run reference names no run",
+          "next": [],
+          "because": "The message says why the reference was refused, and phax does not know which run was meant."
+        }
+      ]
+    },
+    {
+      "id": "not-working-tree",
+      "error": "NotInWorkingTreeError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the command is run outside a git working tree",
+          "next": [],
+          "because": "The caller runs it again from inside the working tree."
+        }
+      ]
+    },
+    {
+      "id": "not-phase-worktree",
+      "error": "NotPhaseWorktreeError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the command is run outside a phase worktree",
+          "next": [],
+          "because": "The caller runs it again from the phase worktree."
+        }
+      ]
+    },
+    {
+      "id": "handoff-draft",
+      "error": "DraftUnreadableError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the handoff draft file does not read",
+          "next": [],
+          "because": "The draft has to be repaired by hand."
+        }
+      ]
+    },
+    {
+      "id": "handoff-call",
+      "error": "CallRefusedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the call is missing a value or names one twice",
+          "next": [],
+          "because": "The message says what the call lacks, and the caller supplies it."
+        }
+      ]
     }
   ],
   "commands": [
@@ -3737,6 +3845,716 @@
         },
         { "error": "ConfirmationRequiredError", "sameAs": "shared#confirmation" }
       ]
+    },
+    {
+      "command": ["enter"],
+      "errors": [
+        { "error": "HandoverRefusedError", "sameAs": "shared#handover-refused" },
+        { "error": "HandoverFailedError", "sameAs": "shared#handover-failed" },
+        { "error": "HandoverLockError", "sameAs": "shared#handover-lock" },
+        { "error": "HandoverLaunchError", "sameAs": "shared#handover-launch" }
+      ]
+    },
+    {
+      "command": ["enter-phase"],
+      "errors": [
+        { "error": "HandoverRefusedError", "sameAs": "shared#handover-refused" },
+        {
+          "error": "HandoverFailedError",
+          "situations": [
+            {
+              "id": "obsolete-providers",
+              "when": "providers.json holds fields or models that phax no longer reads",
+              "next": [
+                {
+                  "argv": ["phax", "agent", "setup", "providers", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Drop them from the file, or delete them by hand."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "close-in-progress",
+              "when": "the close of the phase's stop is in progress",
+              "next": [
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Take up the close again, unless it still runs."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the phase cannot be entered for another reason",
+              "next": [],
+              "because": "The message says why, and no phax command changes it."
+            }
+          ]
+        },
+        { "error": "HandoverLockError", "sameAs": "shared#handover-lock" },
+        { "error": "HandoverLaunchError", "sameAs": "shared#handover-launch" }
+      ]
+    },
+    {
+      "command": ["shell"],
+      "errors": [
+        { "error": "HandoverRefusedError", "sameAs": "shared#handover-refused" },
+        { "error": "HandoverFailedError", "sameAs": "shared#handover-failed" },
+        { "error": "HandoverLockError", "sameAs": "shared#handover-lock" },
+        { "error": "HandoverLaunchError", "sameAs": "shared#handover-launch" }
+      ]
+    },
+    {
+      "command": ["open"],
+      "errors": [
+        { "error": "HandoverRefusedError", "sameAs": "shared#handover-refused" },
+        { "error": "HandoverFailedError", "sameAs": "shared#handover-failed" },
+        { "error": "HandoverLockError", "sameAs": "shared#handover-lock" },
+        { "error": "HandoverLaunchError", "sameAs": "shared#handover-launch" }
+      ]
+    },
+    {
+      "command": ["adjust-plan"],
+      "errors": [
+        {
+          "error": "HandoverRefusedError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer was written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "older-stamp",
+              "when": "phax.json has a key that only the current stamp takes",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "the configuration is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "--effort is no effort level, or the run reference names no run",
+              "next": [],
+              "because": "The message says what was refused, and the caller chooses the value."
+            }
+          ]
+        },
+        {
+          "error": "HandoverFailedError",
+          "situations": [
+            {
+              "id": "not-landed",
+              "when": "the landed run is stopped at its review",
+              "next": [
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Close the stop and let the run finish first."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the session cannot be prepared for another reason",
+              "next": [],
+              "because": "The message says what failed, and no phax command repairs it."
+            }
+          ]
+        },
+        { "error": "HandoverLockError", "sameAs": "shared#handover-lock" },
+        { "error": "HandoverLaunchError", "sameAs": "shared#handover-launch" }
+      ]
+    },
+    {
+      "command": ["session-info"],
+      "errors": [
+        { "error": "RunRefError", "sameAs": "shared#run-reference" },
+        {
+          "error": "NewerRunFileError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a newer phax wrote a file of the run",
+              "next": [],
+              "because": "The remedy is an upgrade of phax."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["path"],
+      "errors": [
+        { "error": "RunRefError", "sameAs": "shared#run-reference" },
+        {
+          "error": "NoWorktreeError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the run has no worktree",
+              "next": [],
+              "because": "No phax command gives a run a worktree."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["ls"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#invalid-config" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        {
+          "error": "LsLinkRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the code link of phax.json does not resolve",
+              "next": [],
+              "because": "The link, or the repository it names, has to be corrected by hand."
+            }
+          ]
+        },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        { "error": "OlderConfigRefusedError", "sameAs": "shared#older-config" }
+      ]
+    },
+    {
+      "command": ["archive"],
+      "errors": [
+        {
+          "error": "ArchiveConfigError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer was written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "older-stamp",
+              "when": "phax.json has a key that only the current stamp takes",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "the configuration is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "ArchiveRunRefError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the run reference names no run",
+              "next": [],
+              "because": "The message says why the reference was refused, and phax does not know which run was meant."
+            }
+          ]
+        },
+        {
+          "error": "ArchiveRefused",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the run's state does not allow archiving",
+              "next": [],
+              "because": "The only remedy the message can name is --force, which no step carries."
+            }
+          ]
+        },
+        {
+          "error": "ArchiveFailed",
+          "situations": [
+            {
+              "id": "locked",
+              "when": "a process holds the run's lock",
+              "next": [
+                {
+                  "argv": ["phax", "unlock", "{run}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Remove the lock once the process that holds it has ended."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the archive fails for another reason",
+              "next": [],
+              "because": "The message says what failed."
+            }
+          ]
+        },
+        {
+          "error": "LegacyRunRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "an earlier phax started the run",
+              "next": [],
+              "because": "The remedy is the release of phax that started it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["prune"],
+      "errors": [
+        {
+          "error": "PruneConfigError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer was written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "older-stamp",
+              "when": "phax.json has a key that only the current stamp takes",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "the configuration is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "PruneSelectionError",
+          "situations": [
+            {
+              "id": "all-and-names",
+              "when": "run names are given with --all, without --yes",
+              "next": [
+                {
+                  "argv": ["phax", "prune", "--all", "--dry-run"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Preview the deletion of every archived run."
+                },
+                {
+                  "argv": ["phax", "prune", "{run}", "--dry-run"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Preview the deletion of the named runs only."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "all-and-names-yes",
+              "when": "run names are given with --all and --yes",
+              "next": [
+                {
+                  "argv": ["phax", "prune", "--all", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Delete every archived run."
+                },
+                {
+                  "argv": ["phax", "prune", "{run}", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Delete the named runs only."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "nothing-selected",
+              "when": "neither run names nor --all is given, without --yes",
+              "next": [
+                {
+                  "argv": ["phax", "prune", "--all", "--dry-run"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Preview the deletion of every archived run."
+                },
+                {
+                  "argv": ["phax", "prune", "{run}", "--dry-run"],
+                  "missing": ["run"],
+                  "approval": "none",
+                  "why": "Preview the deletion of the runs you name."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "nothing-selected-yes",
+              "when": "neither run names nor --all is given, with --yes",
+              "next": [
+                {
+                  "argv": ["phax", "prune", "--all", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Delete every archived run."
+                },
+                {
+                  "argv": ["phax", "prune", "{run}", "--yes"],
+                  "missing": ["run"],
+                  "approval": "operator",
+                  "why": "Delete the runs you name."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "PruneRefused",
+          "situations": [
+            {
+              "id": "not-archived",
+              "when": "a selected run is not archived",
+              "next": [
+                {
+                  "argv": ["phax", "archive", "{run}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Archive the run first, then prune it."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "a selected run is not found or belongs to another repository",
+              "next": [],
+              "because": "The message says which run, and no command run from here prunes it."
+            }
+          ]
+        },
+        {
+          "error": "PruneLocked",
+          "situations": [
+            {
+              "id": "locked",
+              "when": "a process holds the lock of a selected run",
+              "next": [
+                {
+                  "argv": ["phax", "unlock", "{run}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Remove the lock once the process that holds it has ended."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "PruneRegistryError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the registry does not read",
+              "next": [],
+              "because": "The registry file is restored by hand."
+            }
+          ]
+        },
+        {
+          "error": "PruneFailed",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the deletion fails",
+              "next": [],
+              "because": "The message says what failed."
+            }
+          ]
+        },
+        { "error": "ConfirmationRequiredError", "sameAs": "shared#confirmation" }
+      ]
+    },
+    {
+      "command": ["unlock"],
+      "errors": [
+        {
+          "error": "UnlockConfigError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer was written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "older-stamp",
+              "when": "phax.json has a key that only the current stamp takes",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "the configuration is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "UnlockRunRefError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the run reference names no run",
+              "next": [],
+              "because": "The message says why the reference was refused, and phax does not know which run was meant."
+            }
+          ]
+        },
+        {
+          "error": "UnlockFailedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the lock cannot be read or removed",
+              "next": [],
+              "because": "The message says what failed."
+            }
+          ]
+        },
+        {
+          "error": "LockHeldError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a live process holds the lock",
+              "next": [],
+              "because": "The caller waits for the process to end; the other remedy is --force, which no step carries."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["brief"],
+      "errors": [
+        { "error": "NotInWorkingTreeError", "sameAs": "shared#not-working-tree" },
+        { "error": "ConfigValidationError", "sameAs": "shared#config-refused" },
+        {
+          "error": "NoBriefProviderError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "phax.json configures no brief provider",
+              "next": [],
+              "because": "The remedy is an edit of phax.json."
+            }
+          ]
+        },
+        {
+          "error": "BriefRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the call is refused before the providers run",
+              "next": [],
+              "because": "The message says what was refused, and the caller chooses the value."
+            }
+          ]
+        },
+        {
+          "error": "BriefFailedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a brief provider fails",
+              "next": [],
+              "because": "The message says which provider failed, and no phax command repairs it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["architecture"],
+      "errors": [
+        { "error": "NotInWorkingTreeError", "sameAs": "shared#not-working-tree" },
+        { "error": "ConfigValidationError", "sameAs": "shared#config-refused" },
+        {
+          "error": "ArchitectureRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the call is refused before the provider runs",
+              "next": [],
+              "because": "The message says what was refused, and the caller corrects it."
+            }
+          ]
+        },
+        {
+          "error": "ArchitectureFailedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the architecture provider fails",
+              "next": [],
+              "because": "The message says what failed, and no phax command repairs it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["handoff", "justify"],
+      "errors": [
+        { "error": "NotPhaseWorktreeError", "sameAs": "shared#not-phase-worktree" },
+        { "error": "DraftUnreadableError", "sameAs": "shared#handoff-draft" },
+        {
+          "error": "JustifyRefusedError",
+          "situations": [
+            {
+              "id": "unknown-path",
+              "when": "a named path is no deviation of the phase and no renamed file",
+              "next": [
+                {
+                  "argv": ["phax", "handoff", "deviations"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "List the deviations of this phase."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "a named path is already covered, renamed or given twice",
+              "next": [],
+              "because": "The message says what to change in the call."
+            }
+          ]
+        },
+        { "error": "CallRefusedError", "sameAs": "shared#handoff-call" }
+      ]
+    },
+    {
+      "command": ["handoff", "add"],
+      "errors": [
+        { "error": "NotPhaseWorktreeError", "sameAs": "shared#not-phase-worktree" },
+        { "error": "DraftUnreadableError", "sameAs": "shared#handoff-draft" },
+        { "error": "CallRefusedError", "sameAs": "shared#handoff-call" }
+      ]
+    },
+    {
+      "command": ["handoff", "check"],
+      "errors": [
+        { "error": "NotPhaseWorktreeError", "sameAs": "shared#not-phase-worktree" },
+        { "error": "CallRefusedError", "sameAs": "shared#handoff-call" }
+      ]
+    },
+    {
+      "command": ["handoff", "deviations"],
+      "errors": [{ "error": "NotPhaseWorktreeError", "sameAs": "shared#not-phase-worktree" }]
     }
   ]
 }

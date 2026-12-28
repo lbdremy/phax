@@ -4,7 +4,12 @@
 // provides its own.
 import { Data, Effect } from "effect";
 import * as Schema from "effect/Schema";
-import { defineCommand, reject, strip } from "../../../../src/cli/commandLibrary/contract/index.js";
+import {
+  defineCommand,
+  noSteps,
+  reject,
+  strip,
+} from "../../../../src/cli/commandLibrary/contract/index.js";
 
 export const RenameTodoArgs = Schema.Tuple([Schema.String]);
 export const RenameTodoFlags = Schema.Struct({
@@ -49,6 +54,7 @@ export const renameTodo = defineCommand({
   },
   output: strip(TodoView),
   exits: { TodoNotFound: 3, TodoArchived: 4 },
+  next: { TodoNotFound: noSteps, TodoArchived: noSteps },
   run: ({ input }) => rename(input.args[0], input.flags.to, input.env.TODOS_DB),
   render: (todo) => `${todo.id} ${todo.name}`,
 });
@@ -59,6 +65,7 @@ export const listTodos = defineCommand({
   input: {},
   output: strip(Schema.Array(Schema.String)),
   exits: {},
+  next: {},
   run: () => Effect.succeed(["a", "b"]),
   render: (names) => names.join("\n"),
 });

@@ -5,6 +5,7 @@ import { vi, type Mock } from "vitest";
 import {
   defineCommand,
   defineProgram,
+  noSteps,
   reject,
   strip,
   type Command,
@@ -99,6 +100,7 @@ export function makeTodos(overrides: TodosOverrides = {}): Todos {
     },
     output: overrides.output ?? strip(TodoView),
     exits: overrides.exits ?? { TodoNotFound: 3, TodoArchived: 4 },
+    next: { TodoNotFound: noSteps, TodoArchived: noSteps },
     run: ({ input }) => run(input),
     render: overrides.render ?? ((todo) => `${todo.id} ${todo.name}`),
   });
@@ -110,6 +112,7 @@ export function makeTodos(overrides: TodosOverrides = {}): Todos {
     summary: "list the todos",
     input: {},
     exits: {},
+    next: {},
     run: () => listRun(),
     render: overrides.listRender ?? ((names: ReadonlyArray<string>) => names.join("\n")),
   };

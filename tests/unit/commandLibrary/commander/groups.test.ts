@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vitest";
 import {
   defineCommand,
+  noSteps,
   defineGroup,
   defineProgram,
   reject,
@@ -30,6 +31,7 @@ function debtGroup() {
     },
     output: strip(Schema.Struct({ id: Schema.String, why: Schema.String })),
     exits: { NoDebt: NO_DEBT },
+    next: { NoDebt: noSteps },
     run: ({ input }) =>
       Effect.gen(function* () {
         acceptRun(input);
@@ -45,6 +47,7 @@ function debtGroup() {
     input: {},
     output: strip(Schema.Struct({ ids: Schema.Array(Schema.String) })),
     exits: {},
+    next: {},
     run: () => {
       listRun();
       return Effect.succeed({ ids: ["1", "2"] });
@@ -202,6 +205,7 @@ describe("a command group", () => {
       summary: "maps a tag to the defect code",
       input: {},
       exits: { NoDebt: 70 },
+      next: { NoDebt: noSteps },
       run: () => Effect.fail(new NoDebt({ id: "x" })),
     });
     const ok = debtGroup();
@@ -224,6 +228,7 @@ describe("a command group", () => {
         flags: reject(Schema.Struct({ json: Schema.optionalKey(Schema.Boolean) })),
       },
       exits: {},
+      next: {},
       run: () => Effect.void,
     });
     const ok = debtGroup();
@@ -266,6 +271,7 @@ describe("a group nested in a group", () => {
       input: {},
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: () => {
         lintRun();
         return Effect.succeed("clean");

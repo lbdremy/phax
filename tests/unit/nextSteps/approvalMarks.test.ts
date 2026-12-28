@@ -29,6 +29,14 @@ import {
   settleAgainStep,
 } from "../../../src/domain/nextSteps/findingSteps.js";
 import {
+  archiveFirstStep,
+  closeStopStep,
+  HANDOFF_DEVIATIONS_STEP,
+  pruneSelectionSteps,
+  resumeCloseStep,
+  unlockStep,
+} from "../../../src/domain/nextSteps/lifecycleSteps.js";
+import {
   RECORDS_REPLAY_STEP,
   RECORDS_STATUS_STEP,
   RECORDS_SYNC_STEP,
@@ -140,6 +148,14 @@ const built: readonly NextStep[] = [
   reviewAgainStep("code-review", "found"),
   reviewAgainStep("compliance-review", "found"),
   publishAgainStep("found"),
+  // The refusals of the lifecycle and handoff commands.
+  ...pruneSelectionSteps({ names: ["old"], delete: true }),
+  ...pruneSelectionSteps({ names: [], delete: false }),
+  unlockStep("paused"),
+  resumeCloseStep("halted"),
+  closeStopStep("halted"),
+  archiveFirstStep("old"),
+  HANDOFF_DEVIATIONS_STEP,
 ];
 
 const marked = (approval: NextStep["approval"]): readonly string[] =>
@@ -167,6 +183,8 @@ describe("the approval marks", () => {
         "phax publish-pr found",
         "phax finding dismiss found F2 --why wrong --by operator",
         "phax finding defer found F3 --to a.md --why later",
+        "phax prune --all --yes",
+        "phax prune old --yes",
       ].toSorted(),
     );
   });
@@ -209,6 +227,11 @@ describe("the approval marks", () => {
         "phax review-code found",
         "phax review-code found --headless",
         "phax review-compliance found",
+        "phax prune --all --dry-run",
+        "phax prune <run> --dry-run",
+        "phax unlock paused",
+        "phax archive old",
+        "phax handoff deviations",
       ].toSorted(),
     );
   });

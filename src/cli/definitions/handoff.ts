@@ -18,8 +18,9 @@ import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeTerminalLayer } from "../../infra/terminal.js";
 import { DEVIATION_KINDS } from "../../schemas/deviation.js";
 import { PhaseHandoffFileSchema } from "../../schemas/phaseHandoff.js";
-import { defineCommand, defineGroup, reject } from "../commandLibrary/contract/index.js";
-import { exposeMessage, MessageFields } from "./shared.js";
+import { defineCommand, defineGroup, noSteps, reject } from "../commandLibrary/contract/index.js";
+import { JustifyRefusedError, justifyRefused } from "./lifecycleErrors.js";
+import { exposeMessage, MessageFields, ownNext, problemText } from "./shared.js";
 
 /** Not a phase worktree, or no readable .phax-context/file-reconciliation.json in it. */
 class NotPhaseWorktreeError extends Data.TaggedError("NotPhaseWorktreeError")<{
@@ -28,11 +29,6 @@ class NotPhaseWorktreeError extends Data.TaggedError("NotPhaseWorktreeError")<{
 
 /** The draft is missing, a link, not a regular file, or does not read as a draft. */
 class DraftUnreadableError extends Data.TaggedError("DraftUnreadableError")<{
-  readonly message: string;
-}> {}
-
-/** A justify path that is not a deviation of the phase, or is already covered. */
-class JustifyRefusedError extends Data.TaggedError("JustifyRefusedError")<{
   readonly message: string;
 }> {}
 
@@ -46,6 +42,7 @@ class CallRefusedError extends Data.TaggedError("CallRefusedError")<{
 /** The phase worktree's errors, as each command declares them. */
 const worktreeExits = { NotPhaseWorktreeError: 1 } as const;
 const worktreeErrors = { NotPhaseWorktreeError: MessageFields } as const;
+const worktreeNext = { NotPhaseWorktreeError: noSteps } as const;
 const worktreeTexts = {
   NotPhaseWorktreeError: (error: NotPhaseWorktreeError): string => error.message,
 } as const;
@@ -73,7 +70,7 @@ function refusalError(refusal: HandoffRefusal): HandoffError {
     case "draft":
       return exposeMessage(new DraftUnreadableError(fields));
     case "justify":
-      return exposeMessage(new JustifyRefusedError(fields));
+      return exposeMessage(justifyRefused(refusal.message, refusal.problem));
     case "call":
       return exposeMessage(new CallRefusedError(fields));
     default:
@@ -164,10 +161,16 @@ const justifyCommand = defineCommand({
     JustifyRefusedError: MessageFields,
     CallRefusedError: MessageFields,
   },
+  next: {
+    ...worktreeNext,
+    DraftUnreadableError: noSteps,
+    JustifyRefusedError: ownNext,
+    CallRefusedError: noSteps,
+  },
   texts: {
     ...worktreeTexts,
     DraftUnreadableError: (error) => error.message,
-    JustifyRefusedError: (error) => error.message,
+    JustifyRefusedError: problemText,
     CallRefusedError: (error) => error.message,
   },
   render: (value) =>
@@ -251,6 +254,7 @@ const addCommand = defineCommand({
     );
   },
   exits: { ...worktreeExits, DraftUnreadableError: 1, CallRefusedError: 64 },
+  next: { ...worktreeNext, DraftUnreadableError: noSteps, CallRefusedError: noSteps },
   errors: {
     ...worktreeErrors,
     DraftUnreadableError: MessageFields,
@@ -345,6 +349,7 @@ const checkCommand = defineCommand({
     );
   },
   exits: { ...worktreeExits, CallRefusedError: 64 },
+  next: { ...worktreeNext, CallRefusedError: noSteps },
   errors: { ...worktreeErrors, CallRefusedError: MessageFields },
   texts: { ...worktreeTexts, CallRefusedError: (error) => error.message },
   verdicts: { 1: (value) => !value.accepted },
@@ -399,6 +404,7 @@ const deviationsCommand = defineCommand({
     );
   },
   exits: worktreeExits,
+  next: worktreeNext,
   errors: worktreeErrors,
   texts: worktreeTexts,
   render: (value) => renderDeviationLines(value.deviations),

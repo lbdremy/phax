@@ -45,6 +45,7 @@ function prune() {
     input: { flags: reject(Schema.Struct({ yes: Yes })) },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     run: ({ input }) =>
       Effect.sync(() => {
         seen.push(input);
@@ -89,6 +90,7 @@ const read = (contract: Schema.Top) =>
     input: { stdin: reject(contract, { flag: "verdicts", valueRequired: true }) },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     run: () => Effect.succeed("decided"),
     render: (text) => text,
   });
@@ -123,6 +125,7 @@ function author() {
     input: {},
     output: strip(Schema.Struct({ path: Schema.String })),
     exits: {},
+    next: {},
     run: ({ say, progress }) =>
       Effect.gen(function* () {
         yield* say("authoring spec garden — opus / high");
@@ -166,6 +169,7 @@ function decide() {
     input: { stdin: reject(Verdicts, { flag: "verdicts", valueRequired: true }) },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     check: ({ input, document }) =>
       Effect.suspend(() => {
         documents.push(document);
@@ -265,6 +269,7 @@ describe("a document's check", () => {
       input: {},
       output: strip(Schema.String),
       exits: {},
+      next: {},
       prompts: () => true,
       check: () => Effect.sync(() => void checks.push("checked")),
       run: () => Effect.succeed("approved"),
@@ -281,6 +286,7 @@ describe("a document's check", () => {
       input: {},
       output: strip(Schema.String),
       exits: {},
+      next: {},
       check: () => Effect.die(new Error("no world to check against")),
       run: () => Effect.succeed("ran"),
     });
@@ -302,6 +308,7 @@ describe("a group's retired words", () => {
         input: {},
         output: strip(Schema.String),
         exits: {},
+        next: {},
         run: () => Effect.sync(() => (ran.push(name), name)),
       });
     const group = defineGroup({

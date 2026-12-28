@@ -18,6 +18,22 @@ import {
   sessionCauseReport,
   splitFollowUps,
 } from "../../../src/cli/commands/sessionFailureOutput.js";
+import {
+  archiveConfigRefused,
+  archiveFailed,
+  closeInProgressRefused,
+  failedFor,
+  handoverConfigRefused,
+  HandoverRefusedError,
+  justifyRefused,
+  notLandedRefused,
+  providersUnread,
+  pruneConfigRefused,
+  pruneLocked,
+  pruneRefused,
+  pruneSelectionRefused,
+  unlockConfigRefused,
+} from "../../../src/cli/definitions/lifecycleErrors.js";
 import { resetConfigRefused, resetFailed } from "../../../src/cli/definitions/resetPhaseErrors.js";
 import {
   causeRefusal,
@@ -1348,7 +1364,152 @@ const otherCommandCases: readonly RefusalCase[] = [
   },
 ];
 
+// ── The session, lifecycle and handoff commands ────────────────────────────
+
+/** The run as the caller named it, and as it resolved. */
+const HELD_RUN = "plan-prune";
+const resolvedRun = { qualifiedName: "acme/plan-prune", crossProject: false };
+
+/** A configuration error of a command that declares its own tag for it, in each situation. */
+const ownTagConfigCases = (
+  entry: string,
+  errorOf: (failure: ConfigValidationError) => object,
+): readonly RefusalCase[] => configured(entry, errorOf, [older, stamped, invalid]);
+
+const selection = (
+  situation: string,
+  names: readonly string[],
+  flags: Readonly<Record<string, boolean>>,
+): RefusalCase => ({
+  entry: "prune PruneSelectionError",
+  situation,
+  error: pruneSelectionRefused("name runs or pass --all", names),
+  input: { args: names, flags },
+  values: names.length > 0 ? { run: HELD_RUN } : {},
+});
+
+const lifecycleCases: readonly RefusalCase[] = [
+  {
+    entry: "enter-phase HandoverFailedError",
+    situation: "obsolete-providers",
+    error: providersUnread(resolvedRun, obsoleteProviders),
+    input: {},
+    values: {},
+  },
+  {
+    entry: "enter-phase HandoverFailedError",
+    situation: "close-in-progress",
+    error: closeInProgressRefused(
+      resolvedRun,
+      HELD_RUN,
+      "a close is running",
+      "a close is running",
+    ),
+    input: {},
+    values: { run: HELD_RUN },
+  },
+  {
+    entry: "enter-phase HandoverFailedError",
+    situation: "other",
+    error: failedFor(resolvedRun, "the phase is not found"),
+    input: {},
+    values: {},
+  },
+  ...ownTagConfigCases("adjust-plan HandoverRefusedError", handoverConfigRefused),
+  {
+    entry: "adjust-plan HandoverRefusedError",
+    situation: "other",
+    error: new HandoverRefusedError({ message: "Invalid --effort value", next: [] }),
+    input: {},
+    values: {},
+  },
+  {
+    entry: "adjust-plan HandoverFailedError",
+    situation: "not-landed",
+    error: notLandedRefused(resolvedRun, HELD_RUN, "the run is stopped", "the run is stopped"),
+    input: {},
+    values: { run: HELD_RUN },
+  },
+  {
+    entry: "adjust-plan HandoverFailedError",
+    situation: "other",
+    error: failedFor(resolvedRun, "the plan cannot be read"),
+    input: {},
+    values: {},
+  },
+  ...ownTagConfigCases("archive ArchiveConfigError", archiveConfigRefused),
+  {
+    entry: "archive ArchiveFailed",
+    situation: "locked",
+    error: archiveFailed(resolvedRun, HELD_RUN, { _tag: "LockConflictError", message: "locked" }),
+    input: {},
+    values: { run: HELD_RUN },
+  },
+  {
+    entry: "archive ArchiveFailed",
+    situation: "other",
+    error: archiveFailed(resolvedRun, HELD_RUN, { _tag: "GitError", message: "git failed" }),
+    input: {},
+    values: {},
+  },
+  ...ownTagConfigCases("prune PruneConfigError", pruneConfigRefused),
+  selection("all-and-names", [HELD_RUN], { all: true, dryRun: true }),
+  selection("all-and-names-yes", [HELD_RUN], { all: true, yes: true }),
+  selection("nothing-selected", [], {}),
+  selection("nothing-selected-yes", [], { yes: true }),
+  {
+    entry: "prune PruneRefused",
+    situation: "not-archived",
+    error: pruneRefused([
+      {
+        kind: "not-archived",
+        ref: HELD_RUN,
+        qualifiedName: resolvedRun.qualifiedName,
+        shortName: HELD_RUN,
+        state: "completed",
+      },
+    ]),
+    input: {},
+    values: { run: HELD_RUN },
+  },
+  {
+    entry: "prune PruneRefused",
+    situation: "other",
+    error: pruneRefused([
+      { kind: "not-found", ref: HELD_RUN, qualifiedName: resolvedRun.qualifiedName },
+    ]),
+    input: {},
+    values: {},
+  },
+  {
+    entry: "prune PruneLocked",
+    situation: "locked",
+    error: pruneLocked({
+      message: "a run is locked",
+      lockedRuns: [{ key: resolvedRun.qualifiedName, shortName: HELD_RUN, pid: 4242 }],
+    }),
+    input: {},
+    values: { run: HELD_RUN },
+  },
+  ...ownTagConfigCases("unlock UnlockConfigError", unlockConfigRefused),
+  {
+    entry: "handoff justify JustifyRefusedError",
+    situation: "unknown-path",
+    error: justifyRefused("src/a.ts is no deviation", "src/a.ts is no deviation"),
+    input: {},
+    values: {},
+  },
+  {
+    entry: "handoff justify JustifyRefusedError",
+    situation: "other",
+    error: justifyRefused("src/a.ts is already covered", undefined),
+    input: {},
+    values: {},
+  },
+];
+
 export const REFUSAL_CASES: readonly RefusalCase[] = [
+  ...lifecycleCases,
   ...otherCommandCases,
   ...findingCases,
   ...reviewCases,

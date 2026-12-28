@@ -7,7 +7,7 @@ import { loadConfig } from "../../app/loadConfig.js";
 import { effectiveStateRoot } from "../../app/projectContext.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { runKey } from "../../domain/runRef.js";
-import { reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
 import {
   exposeMessage,
   MessageFields,
@@ -70,6 +70,7 @@ export const pathCommand = defineHomeCommand({
       crossProject: Schema.Boolean,
     }),
   },
+  next: { RunRefError: noSteps, NoWorktreeError: noSteps },
   texts: {
     RunRefError: (error) => error.message,
     // Another project's run is named on stdout before the refusal, as the render names it.

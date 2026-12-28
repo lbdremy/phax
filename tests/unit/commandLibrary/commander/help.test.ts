@@ -66,6 +66,7 @@ function withTagTodo() {
       flags: strip(Schema.Struct({ to: Schema.String })),
     },
     exits: {},
+    next: {},
     run: ({ input }) => tagRun(input),
     output: strip(Schema.String),
     render: (text) => text,

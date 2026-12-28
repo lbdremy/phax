@@ -31,7 +31,7 @@ import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { DEFAULT_SHELL, shellToOpen } from "../../domain/session/shell.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { reject, strip } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, strip } from "../commandLibrary/contract/index.js";
 import {
   exitCodeForError,
   makeProviderBackendLayer,
@@ -39,22 +39,24 @@ import {
   makeStateRootedFileSystemLayer,
 } from "../commands/runLayers.js";
 import type { UsableHome } from "../../app/phaxHome.js";
+import {
+  closeInProgressRefused,
+  failedFor,
+  HandoverFailedError,
+  HandoverRefusedError,
+  providersUnread,
+} from "./lifecycleErrors.js";
 import { outputPortOf } from "./runOutcome.js";
-import { exposeMessage, usableHomeOf, ShortNameArg, defineHomeCommand } from "./shared.js";
+import {
+  exposeMessage,
+  ownNext,
+  problemText,
+  usableHomeOf,
+  ShortNameArg,
+  defineHomeCommand,
+} from "./shared.js";
 
 // ── What the commands that hand over the terminal share ─────────────────────────
-
-/** The run reference was refused, or the call failed before a run was resolved. */
-export class HandoverRefusedError extends Data.TaggedError("HandoverRefusedError")<{
-  readonly message: string;
-}> {}
-
-/** The command failed after the run was resolved and before it said anything: its sentence. */
-export class HandoverFailedError extends Data.TaggedError("HandoverFailedError")<{
-  readonly message: string;
-  readonly qualifiedName: string;
-  readonly crossProject: boolean;
-}> {}
 
 /** The run lock is held by another process. */
 export class HandoverLockError extends Data.TaggedError("HandoverLockError")<{
@@ -99,9 +101,17 @@ export const handoverErrors = {
   HandoverLaunchError: MessageOnly,
 } as const;
 
+/** No step: the run reference, the lock and the launch name no phax command. */
+export const handoverNext = {
+  HandoverRefusedError: noSteps,
+  HandoverFailedError: noSteps,
+  HandoverLockError: noSteps,
+  HandoverLaunchError: noSteps,
+} as const;
+
 export const handoverTexts = {
-  HandoverRefusedError: (error: HandoverRefusedError) => error.message,
-  HandoverFailedError: (error: HandoverFailedError) => targeted(error, error.message),
+  HandoverRefusedError: problemText,
+  HandoverFailedError: (error: HandoverFailedError) => targeted(error, problemText(error)),
   HandoverLockError: (error: HandoverLockError) => targeted(error, error.message),
   HandoverLaunchError: (error: HandoverLaunchError) => error.message,
 } as const;
@@ -116,7 +126,7 @@ export const HandedOver = Schema.Struct({
 });
 
 /** A run reference resolved against the invocation directory's project, when it has one. */
-export interface ResolvedTarget {
+interface ResolvedTarget {
   readonly config: ResolvedConfig | undefined;
   readonly stateRoot: string;
   readonly namespace: string;
@@ -137,7 +147,7 @@ export function resolveTarget(ref: string, home: UsableHome, config?: ResolvedCo
     const stateRoot = effectiveStateRoot(project, home);
     const resolved = resolveRunRef(ref, project, stateRoot);
     if (Result.isFailure(resolved)) {
-      return Effect.fail(new HandoverRefusedError({ message: resolved.failure.message }));
+      return Effect.fail(new HandoverRefusedError({ message: resolved.failure.message, next: [] }));
     }
     const { namespace, shortName, info, crossProject } = resolved.success;
     const target: ResolvedTarget = {
@@ -152,14 +162,6 @@ export function resolveTarget(ref: string, home: UsableHome, config?: ResolvedCo
     return Effect.succeed(target);
   });
 }
-
-/** The failure of a resolved run's command, before anything was said. */
-export const failedFor = (target: ResolvedTarget, message: string) =>
-  new HandoverFailedError({
-    message,
-    qualifiedName: target.qualifiedName,
-    crossProject: target.crossProject,
-  });
 
 /** Hands the terminal to `invocation` through the Session port and answers its exit; a process
  *  that cannot start is `HandoverLaunchError`, `<label> could not be launched: <message>`. */
@@ -254,6 +256,7 @@ export function makeEnterCommand(deps: EnterDeps = {}) {
       }).pipe(Effect.mapError(exposeMessage)),
     exits: handoverExits,
     errors: handoverErrors,
+    next: handoverNext,
     texts: handoverTexts,
     // Its lines are said as the session begins.
     render: () => "",
@@ -338,7 +341,7 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
             : makeStateRootedFileSystemLayer(process.cwd(), stateRoot);
         const providerConfig = yield* loadProviderConfig(home).pipe(
           Effect.provide(fsLayer),
-          Effect.mapError((error) => failedFor(target, error.message)),
+          Effect.mapError((error) => providersUnread(target, error)),
         );
         const planned = yield* enterPhase({
           namespace,
@@ -371,7 +374,12 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
           ),
         );
         if (planned.kind === "refused") {
-          return yield* Effect.fail(failedFor(target, planned.message));
+          const { message, closing } = planned;
+          return yield* Effect.fail(
+            closing === undefined
+              ? failedFor(target, message)
+              : closeInProgressRefused(target, input.args[0], message, closing),
+          );
         }
         const { command } = planned;
         yield* sayTarget(target, say);
@@ -399,6 +407,7 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
       }).pipe(Effect.mapError(exposeMessage)),
     exits: handoverExits,
     errors: handoverErrors,
+    next: { ...handoverNext, HandoverFailedError: ownNext },
     texts: handoverTexts,
     render: () => "",
     handsOver: (value) => value.exit,
@@ -453,6 +462,7 @@ export function makeShellCommand(deps: EnterDeps = {}) {
       }).pipe(Effect.mapError(exposeMessage)),
     exits: handoverExits,
     errors: handoverErrors,
+    next: handoverNext,
     texts: handoverTexts,
     render: () => "",
     handsOver: (value) => value.exit,
@@ -511,6 +521,7 @@ export function makeOpenCommand(deps: OpenDeps = {}) {
       }).pipe(Effect.mapError(exposeMessage)),
     exits: handoverExits,
     errors: handoverErrors,
+    next: handoverNext,
     texts: handoverTexts,
     render: (value) =>
       [

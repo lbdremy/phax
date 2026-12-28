@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vitest";
 import {
   defineCommand,
+  noSteps,
   defineProgram,
   reject,
   strip,
@@ -120,6 +121,7 @@ describe("errors to their codes, defects to the defect code", () => {
       summary: "fails with a bigint",
       input: {},
       exits: { Big: 5 },
+      next: { Big: noSteps },
       run: () => Effect.fail(new Big({ n: 1n })),
       render: () => "",
     });
@@ -137,6 +139,7 @@ describe("errors to their codes, defects to the defect code", () => {
       summary: "fails with a circular field",
       input: {},
       exits: { Big: 6 },
+      next: { Big: noSteps },
       run: () => Effect.fail(new Big({ n: 2n, loop })),
       render: () => "",
     });
@@ -151,6 +154,7 @@ describe("errors to their codes, defects to the defect code", () => {
       summary: "make one",
       input: {},
       exits: { EmptyName: 2 },
+      next: { EmptyName: noSteps },
       run: () => Effect.fail(new EmptyName()),
       render: () => "",
     });
@@ -222,6 +226,7 @@ describe("a verdict code", () => {
       input: { args: reject(Schema.Tuple([Schema.NumberFromString, Schema.NumberFromString])) },
       output: strip(Report),
       exits: {},
+      next: {},
       verdicts,
       run: ({ input }) => Effect.succeed({ errors: input.args[0], warnings: input.args[1] }),
       render: (report) => `${report.errors} errors, ${report.warnings} warnings`,
@@ -263,6 +268,7 @@ describe("a verdict code", () => {
       input: {},
       output: strip(Schema.Array(Schema.String)),
       exits: {},
+      next: {},
       run,
     });
     const result = await call(programOf([ok, lint({ [code]: () => true })]), { argv: ["ok"] });
@@ -280,6 +286,7 @@ const sentenced = (say: (error: TodoNotFound) => string) =>
     summary: "find",
     input: {},
     exits: { TodoNotFound: 3, TodoArchived: 4 },
+    next: { TodoNotFound: noSteps, TodoArchived: noSteps },
     run: () => Effect.fail<TodoNotFound | TodoArchived>(new TodoNotFound({ id: "t9" })),
     texts: { TodoNotFound: say },
   });
@@ -300,6 +307,7 @@ describe("a declared error's text", () => {
       summary: "find",
       input: {},
       exits: { TodoNotFound: 3, TodoArchived: 4 },
+      next: { TodoNotFound: noSteps, TodoArchived: noSteps },
       run: () => Effect.fail<TodoNotFound | TodoArchived>(new TodoArchived({ id: "t1" })),
       texts: { TodoNotFound: (error) => `no todo ${error.id}` },
     });
@@ -334,6 +342,7 @@ describe("a command declaring a program option", () => {
       },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run,
     });
     const program = defineProgram({

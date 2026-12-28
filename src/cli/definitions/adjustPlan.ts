@@ -3,12 +3,15 @@
 // is read; without `--json` it writes today's lines before the session and exits the session's
 // code. The plan is read through the FileSystem port, its path resolved against the invocation
 // directory.
-import { configErrorText } from "../commands/reportConfigError.js";
 import { join, resolve } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { readAgentBinding } from "../../app/agentBinding.js";
-import { landedRunRefusal, prepareAdjustPlanSession } from "../../app/adjustPlan.js";
+import {
+  landedRunRefusal,
+  notLandedProblem,
+  prepareAdjustPlanSession,
+} from "../../app/adjustPlan.js";
 import { loadConfig } from "../../app/loadConfig.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import type { Backend } from "../../ports/backend.js";
@@ -18,14 +21,19 @@ import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
 import { reject, strip } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { exposeMessage, usableHomeOf, defineHomeCommand } from "./shared.js";
+import { exposeMessage, ownNext, usableHomeOf, defineHomeCommand } from "./shared.js";
 import {
   failedFor,
+  handoverConfigRefused,
+  HandoverRefusedError,
+  notLandedRefused,
+} from "./lifecycleErrors.js";
+import {
   HandedOver,
   handOver,
   handoverErrors,
-  HandoverRefusedError,
   handoverExits,
+  handoverNext,
   handoverTexts,
   resolveTarget,
 } from "./sessions.js";
@@ -105,15 +113,14 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
         const home = yield* usableHomeOf(preflight, "adjust-plan");
         const loaded = loadConfig(process.cwd(), home);
         if (Result.isFailure(loaded)) {
-          return yield* Effect.fail(
-            new HandoverRefusedError({ message: configErrorText(loaded.failure) }),
-          );
+          return yield* Effect.fail(handoverConfigRefused(loaded.failure));
         }
         const config = loaded.success;
         if (flags.effort !== undefined && !isValidEffort(flags.effort)) {
           return yield* Effect.fail(
             new HandoverRefusedError({
               message: `Invalid --effort value "${flags.effort}". Allowed values: ${VALID_EFFORT_VALUES.join(" | ")}`,
+              next: [],
             }),
           );
         }
@@ -124,7 +131,10 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
         const target = yield* resolveTarget(flags.landed, home, config);
         const { info, qualifiedName, crossProject, stateRoot } = target;
         const notLanded = landedRunRefusal(qualifiedName, info.runState);
-        if (notLanded !== null) return yield* Effect.fail(failedFor(target, notLanded));
+        if (notLanded !== null) {
+          const problem = notLandedProblem(qualifiedName, info.runState) ?? notLanded;
+          return yield* Effect.fail(notLandedRefused(target, flags.landed, notLanded, problem));
+        }
 
         const fsLayer = makeRepoRootedFileSystemLayer(config);
         // Resolved against the invocation directory, not left to the file system's root.
@@ -212,6 +222,7 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
       }).pipe(Effect.mapError(exposeMessage)),
     exits: handoverExits,
     errors: handoverErrors,
+    next: { ...handoverNext, HandoverRefusedError: ownNext, HandoverFailedError: ownNext },
     texts: handoverTexts,
     render: () => "",
     handsOver: (value) => value.exit,

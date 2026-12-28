@@ -218,11 +218,11 @@ export interface CommandDef<
   readonly errors?: { readonly [K in E["_tag"]]?: Schema.Top };
   /** Gain carried for upstream (next steps): the commands that follow from an error, by its tag,
    *  from the error and the call's decoded input; `noSteps` for an error that has none. The
-   *  `error` line's `next` under `--json`, and rendered after the error's text without. A tag not
-   *  listed takes the error's own `next` field when it holds steps, else none. Write `next` after a
+   *  `error` line's `next` under `--json`, and rendered after the error's text without. The type asks
+   *  for every tag, as for `exits`; an error built with its steps reads them here. Write `next` after a
    *  `run` that reads its context, as `texts`. */
-  readonly next?: {
-    readonly [K in E["_tag"]]?: (
+  readonly next: {
+    readonly [K in E["_tag"]]: (
       error: Extract<E, { readonly _tag: K }>,
       input: Parsed<I>,
     ) => ReadonlyArray<NextStep>;

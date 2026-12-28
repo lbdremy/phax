@@ -9,6 +9,7 @@ import {
   defineCommand,
   defineGroup,
   defineProgram,
+  noSteps,
   reject,
   usageSpec,
   type Command,
@@ -39,6 +40,7 @@ function tour(topics: Topics = TOPICS) {
     output: reject(Schema.String),
     run: (): Effect.Effect<string, Jammed> => Effect.succeed("walked"),
     exits: { Jammed: 4 },
+    next: { Jammed: noSteps },
     verdicts: { 13: (value: string) => value === "held", 4: (value: string) => value === "x" },
     render: (value) => value,
   });
@@ -50,6 +52,7 @@ const sweep = defineCommand({
   input: {},
   run: () => Effect.void,
   exits: {},
+  next: {},
 });
 
 const LABELS = { 0: "success", 4: "gate failure", 13: "awaiting review", 64: "refused call" };

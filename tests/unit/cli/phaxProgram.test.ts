@@ -94,6 +94,7 @@ describe("phaxProgram", () => {
       },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: () => Effect.succeed("ok"),
     });
     const variant = defineProgram({
@@ -146,6 +147,7 @@ describe("makePhaxProgram", () => {
       input: {},
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: ({ preflight }) =>
         Effect.map(usableHomeOf(preflight, "probe"), (home) => {
           handed.push(home);

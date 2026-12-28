@@ -2,6 +2,9 @@
 // errors of a command have steps, which steps they are, and which errors have none and why. It
 // also checks that no step of the refusals file or of the coverage file names a command or an
 // option the CLI does not have.
+//
+// A session command's error can also carry any of the record follow-ups that
+// `shared#session-failed` lists, after its own steps. The file lists them there only.
 import { readFileSync } from "node:fs";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -209,6 +212,18 @@ describe("the refusals file", () => {
       Object.keys(next).map((error) => `${command} ${error}`),
     );
     expect(entries.map(pairOf).toSorted()).toEqual(declared.toSorted());
+  });
+
+  // ac-refusals-file
+  it("has one entry for every command and declared error of the catalogue", () => {
+    const declared = contracts.flatMap(({ name, errors }) =>
+      errors.map(({ tag }) => `${name.join(" ")} ${tag}`),
+    );
+    expect(entries.map(pairOf).toSorted()).toEqual(declared.toSorted());
+  });
+
+  it("is the only file that says which errors suggest a command", () => {
+    expect(JSON.stringify(readFixture("coverage"))).not.toContain("suggestedByRefusals");
   });
 
   it("is noSteps in the code exactly where every situation has a because", () => {

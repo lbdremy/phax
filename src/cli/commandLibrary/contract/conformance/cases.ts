@@ -22,6 +22,7 @@ import {
   defineProgram,
   document,
   DocumentOutput,
+  noSteps,
   PreflightRefused,
   Refused,
   reject,
@@ -76,6 +77,7 @@ function recording(name: string, input: Inputs): Recording {
     input,
     output: strip(Str),
     exits: {},
+    next: {},
     run: (context) =>
       Effect.sync(() => {
         seen.push(context.input);
@@ -152,6 +154,7 @@ const finding = (name: string): Command =>
     summary: "fails with NotFound",
     input: {},
     exits: { NotFound: MAPPED },
+    next: { NotFound: noSteps },
     run: () => Effect.fail(new NotFound({ id: "x" })),
     render: () => "",
   });
@@ -166,6 +169,7 @@ function showing(name: string, policy: typeof strip | typeof reject) {
     input: {},
     output: policy(Schema.Struct({ id: Str, name: Str })),
     exits: {},
+    next: {},
     run: () => Effect.succeed(Full),
     render: (value, terminal) => {
       received.push({ value, terminal });
@@ -382,6 +386,7 @@ function defectKinds(): ReadonlyArray<DefectKind> {
         input: {},
         output: strip(Str),
         exits: { NotFound: MAPPED },
+        next: { NotFound: noSteps },
         run: () =>
           Effect.fail(new Unlisted({ id: "x" })) as unknown as Effect.Effect<string, NotFound>,
         render: (text) => text,
@@ -395,6 +400,7 @@ function defectKinds(): ReadonlyArray<DefectKind> {
         input: {},
         output: strip(Str),
         exits: {},
+        next: {},
         run: () => Effect.fail("boom") as unknown as Effect.Effect<string>,
         render: (text) => text,
       }),
@@ -406,6 +412,7 @@ function defectKinds(): ReadonlyArray<DefectKind> {
         summary: "dies",
         input: {},
         exits: {},
+        next: {},
         run: () => Effect.die(new Error("boom")),
         render: () => "",
       }),
@@ -418,6 +425,7 @@ function defectKinds(): ReadonlyArray<DefectKind> {
         input: {},
         output: strip(Str),
         exits: {},
+        next: {},
         run: () => Effect.succeed("x"),
         render: (): string => {
           throw new Error("boom");
@@ -454,6 +462,7 @@ function collidingCommands(): {
       summary: "maps Gone to the defect code",
       input: {},
       exits: { Gone: DEFECT },
+      next: { Gone: noSteps },
       run: () => Effect.fail(new Gone({ id: "x" })),
       render: () => "",
     }),
@@ -552,6 +561,7 @@ function itemized(name: string) {
     input: {},
     output: strip(Item),
     exits: {},
+    next: {},
     run: () => Effect.succeed({ id: "t1", name: "one", $schema: ITEM_FORMAT, extra: 1 }),
     render: (value) => {
       renders.push(value);
@@ -581,6 +591,7 @@ function documenting(name: string) {
     input: {},
     output: strip(DocOut),
     exits: {},
+    next: {},
     run: () => Effect.succeed({ $schema: DOC_FORMAT, k: 1 }),
     render: (value) => {
       renders.push(value);
@@ -599,6 +610,7 @@ function writing(name: string, flags: Inputs = {}) {
     input: flags,
     output: strip(DocOut),
     exits: {},
+    next: {},
     run: () => Effect.succeed({ $schema: DOC_FORMAT, k: 1 }),
     document: () => document(DOC_BYTES, { format: DOC_FORMAT }),
     writesDocument: true,
@@ -826,6 +838,7 @@ const jsonCases: ReadonlyArray<Case> = [
           input: {},
           output: strip(Item),
           exits: {},
+          next: {},
           run: () => Effect.succeed({ id: "t1", name: "one", $schema: ITEM_FORMAT }),
           notes: () => "first\nsecond\n",
         });
@@ -998,6 +1011,7 @@ const jsonCases: ReadonlyArray<Case> = [
           summary: "fails after writing a file",
           input: {},
           exits: { Partial: MAPPED },
+          next: { Partial: noSteps },
           run: () =>
             Effect.fail(
               new Partial({
@@ -1048,6 +1062,7 @@ function debt() {
     },
     output: strip(Schema.Struct({ id: Str, why: Str })),
     exits: { NoDebt: NO_DEBT },
+    next: { NoDebt: noSteps },
     run: ({ input }) =>
       Effect.gen(function* () {
         runs.push(input);
@@ -1063,6 +1078,7 @@ function debt() {
     input: { args: reject(Schema.Tuple([Str])) },
     output: strip(Schema.Struct({ id: Str })),
     exits: { NoEntry: NO_ENTRY },
+    next: { NoEntry: noSteps },
     run: ({ input }) =>
       Effect.gen(function* () {
         runs.push(input);
@@ -1282,6 +1298,7 @@ const groupCases: ReadonlyArray<Case> = [
           input: { args: reject(Schema.Tuple([Str])) },
           output: strip(Str),
           exits: {},
+          next: {},
           run: () => Effect.succeed("x"),
           render: (text) => text,
         });
@@ -1357,6 +1374,7 @@ const linting = () =>
     input: { args: reject(Schema.Tuple([Str])) },
     output: strip(Report),
     exits: {},
+    next: {},
     verdicts: { 1: (report) => report.errors > 0 },
     run: ({ input }) => Effect.succeed({ errors: input.args[0] === "bad" ? 1 : 0 }),
     render: (report) => `${report.errors} errors`,
@@ -1374,6 +1392,7 @@ function observed(name: string, input: Inputs) {
     input,
     output: strip(Str),
     exits: {},
+    next: {},
     run: (context) =>
       Effect.sync(() => {
         seen.push({ input: context.input, program: context.program });
@@ -1555,6 +1574,7 @@ const gainCases: ReadonlyArray<Case> = [
             input: {},
             output: strip(Str),
             exits: {},
+            next: {},
             verdicts: { [code]: () => true },
             run: () =>
               Effect.sync(() => {
@@ -1706,6 +1726,7 @@ const gainCases: ReadonlyArray<Case> = [
             input: {},
             output: strip(Item),
             exits: {},
+            next: {},
             run: ({ progress }) =>
               Effect.gen(function* () {
                 yield* progress("step one");
@@ -1765,6 +1786,7 @@ const gainCases: ReadonlyArray<Case> = [
           summary: "fails with NotFound, worded for a person",
           input: {},
           exits: { NotFound: MAPPED },
+          next: { NotFound: noSteps },
           texts: { NotFound: (error) => `no todo named ${error.id}` },
           run: () => Effect.fail(new NotFound({ id: "x" })),
         });
@@ -1796,6 +1818,7 @@ const gainCases: ReadonlyArray<Case> = [
           summary: "fails with NotFound after a line for a person",
           input: {},
           exits: { NotFound: MAPPED },
+          next: { NotFound: noSteps },
           texts: {
             NotFound: (error) => ({ out: "looking", err: `no todo named ${error.id}` }),
           },
@@ -2005,6 +2028,7 @@ function prompting(unprompted?: string) {
     input: { flags: reject(Schema.Struct({ yes: Switch })) },
     output: strip(Str),
     exits: {},
+    next: {},
     prompts: (input) => input.flags.yes !== true,
     ...(unprompted === undefined ? {} : { unprompted }),
     run: (context) =>
@@ -2264,6 +2288,7 @@ function asRead(name: string, input: Inputs) {
     input,
     output: strip(Str),
     exits: {},
+    next: {},
     run: (context) =>
       Effect.sync(() => {
         seen.push(context.document);
@@ -2285,6 +2310,7 @@ function checking() {
     input: { stdin: reject(Doc, { flag: "verdicts", valueRequired: true }) },
     output: strip(Str),
     exits: {},
+    next: {},
     check: (context) =>
       Effect.suspend(() => {
         checked.push({ input: context.input, document: context.document });
@@ -2414,6 +2440,7 @@ const lifecycleGainCases: ReadonlyArray<Case> = [
             input: {},
             output: strip(Item),
             exits: {},
+            next: {},
             run: ({ say }) =>
               Effect.gen(function* () {
                 yield* say("authoring spec garden");
@@ -2695,6 +2722,7 @@ const quiet = () =>
     input: {},
     output: strip(Schema.Struct({ said: Str })),
     exits: {},
+    next: {},
     run: () => Effect.succeed({ said: "a note" }),
     render: () => "",
     notes: (value) => value.said,
@@ -2708,6 +2736,7 @@ const entering = (code: ExitCode) =>
     input: {},
     output: strip(Schema.Struct({ exit: Schema.Number })),
     exits: {},
+    next: {},
     prompts: () => true,
     run: () => Effect.succeed({ exit: code }),
     render: (value) => `exited ${value.exit}`,
@@ -3352,6 +3381,7 @@ function envCommand(name: string, input: Inputs, order: string[], checkRefuses =
     input,
     output: strip(Str),
     exits: {},
+    next: {},
     check: () =>
       Effect.suspend(() => {
         order.push("check");
@@ -3393,6 +3423,7 @@ function shelling(
     },
     output: strip(Str),
     exits: {},
+    next: {},
     run: (context) =>
       Effect.sync(() => {
         flags.push(context.input.flags);
@@ -3504,6 +3535,7 @@ function valuing(cleared: Cleared | null) {
     input: {},
     output: strip(Str),
     exits: {},
+    next: {},
     run: (context) =>
       Effect.sync(() => {
         order.push("run");
@@ -3519,6 +3551,7 @@ function valuing(cleared: Cleared | null) {
     input: {},
     output: strip(Str),
     exits: {},
+    next: {},
     run: (context) =>
       Effect.sync(() => {
         order.push("run");
@@ -3534,6 +3567,7 @@ function valuing(cleared: Cleared | null) {
     input: {},
     output: strip(Str),
     exits: {},
+    next: {},
     run: (context) =>
       Effect.sync(() => {
         order.push("free");
@@ -4436,6 +4470,7 @@ export const cases: ReadonlyArray<Case> = [
           summary: "lists",
           input: {},
           exits: {},
+          next: {},
           run: () => Effect.succeed(items),
           render: (value: ReadonlyArray<string>) => {
             received.push(value);
@@ -4483,6 +4518,7 @@ export const cases: ReadonlyArray<Case> = [
           summary: "maps a tag to the refused code",
           input: {},
           exits: { NotFound: REFUSED },
+          next: { NotFound: noSteps },
           run: () => Effect.fail(new NotFound({ id: "x" })),
           render: () => "",
         });
@@ -4588,6 +4624,7 @@ export const cases: ReadonlyArray<Case> = [
           input: {},
           output: strip(Encoded),
           exits: {},
+          next: {},
           run: () => Effect.succeed({ id: "t1", count: 3, $schema: SCHEMA, extra: 1 }),
         });
         const called = yield* call(runner, [item], ["item"]);
@@ -4750,6 +4787,7 @@ export const cases: ReadonlyArray<Case> = [
           input: {},
           output: strip(Written),
           exits: {},
+          next: {},
           run: () => written(WRITTEN_FIXTURE.path, utf8Bytes(WRITTEN_FIXTURE.bytes)),
         });
         const called = yield* call(runner, [make], ["make"]);

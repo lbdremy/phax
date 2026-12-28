@@ -30,6 +30,7 @@ const rootsCommand = defineCommand({
     }),
   ),
   exits: {},
+  next: {},
   run: ({ input }) =>
     Effect.gen(function* () {
       return yield* ProviderStoreRoots;

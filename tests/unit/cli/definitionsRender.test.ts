@@ -15,8 +15,6 @@ import { withoutGuard } from "../../helpers/runnerCall.js";
 // The phase guard reads the process's cwd, which may be a phase worktree: proved on its own.
 const phaxProgram = withoutGuard(guardedProgram);
 
-const CONFIG_HELP =
-  "help: fix the reported field in `phax.json`, or in the overlay that the error names (`phax.local.json` or the phax home's `config.json`), then run `phax validate` to check it again. Your editor checks each layer against the published schema that its `$schema` names.";
 import { ConfigValidationError } from "../../../src/domain/errors.js";
 import type { PlanOverview } from "../../../src/domain/plan/overview.js";
 import type { ArtifactStatusFile } from "../../../src/schemas/artifactStatusDocument.js";
@@ -299,13 +297,13 @@ describe("a declared failure", () => {
     const step = { argv: ["phax", "validate"], why, approval: "none" };
     const stepped = `${fix}\nhelp: phax validate\n      ${why}`;
 
-    for (const [argv, code, help, next] of [
-      [["plans", "lint", "plan.md"], 2, stepped, [step]],
-      [["plans", "overview", "plan.md"], 2, stepped, [step]],
-      [["ls"], 1, CONFIG_HELP, []],
+    for (const [argv, code] of [
+      [["plans", "lint", "plan.md"], 2],
+      [["plans", "overview", "plan.md"], 2],
+      [["ls"], 1],
     ] as const) {
       const text = await call(argv);
-      expect(text).toEqual({ code, out: "", err: `error: bad phax.json\n${help}\n` });
+      expect(text).toEqual({ code, out: "", err: `error: bad phax.json\n${stepped}\n` });
       const json = await call([...argv, "--json"]);
       expect(json.code).toBe(code);
       expect(json.out).toBe("");
@@ -315,7 +313,7 @@ describe("a declared failure", () => {
           error: "ConfigValidationError",
           exit: code,
           fields: { message: "bad phax.json" },
-          next,
+          next: [step],
           written: [],
         },
       ]);

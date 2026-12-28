@@ -18,6 +18,7 @@ const command = {
   summary: "Rename",
   input: {},
   exits: {},
+  next: {},
   run: () => {
     throw new Error("never run by a definition");
   },
@@ -89,6 +90,7 @@ describe("the gains' declarations", () => {
     summary: "A leaf",
     input: {},
     exits: {},
+    next: {},
     run: () => Effect.void,
   });
   const top = defineCommand({
@@ -96,6 +98,7 @@ describe("the gains' declarations", () => {
     summary: "A top command",
     input: {},
     exits: {},
+    next: {},
     run: () => Effect.void,
   });
 

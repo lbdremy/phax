@@ -33,6 +33,7 @@ function makeCounting() {
       flags: reject(Schema.Struct({ count: NumberFromString })),
     },
     exits: {},
+    next: {},
     run: ({ input }) => run(input),
     output: strip(Schema.String),
     render: (text) => text,

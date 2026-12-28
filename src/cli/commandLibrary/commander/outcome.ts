@@ -1,7 +1,6 @@
 import { Cause, Option } from "effect";
-import * as Schema from "effect/Schema";
-import { NextStep } from "../../../schemas/nextStep.js";
-import { noSteps, type Command, type ExitCode, type Program } from "../contract/index.js";
+import type { NextStep } from "../../../schemas/nextStep.js";
+import { type Command, type ExitCode, type Program } from "../contract/index.js";
 
 /** What the runner writes to `err` and the code it ends with. */
 export interface Outcome {
@@ -78,27 +77,24 @@ export function declaredOf(
   return { error, tag, code };
 }
 
-const isSteps = Schema.is(Schema.Array(NextStep));
-
 /** The steps that follow from a declared error, as the caller can run them: what the command's
- *  `next` says for its tag, else the error's own `next` field when it holds steps, else none. */
+ *  `next` says for its tag. An error built with its steps reads them there. */
 function nextOf(
   program: Program<unknown>,
   command: Command<unknown>,
   declared: { readonly error: object; readonly tag: string },
-  own: unknown,
   input: Readonly<Record<string, unknown>>,
 ): ReadonlyArray<NextStep> {
-  const next:
-    | Readonly<
-        Record<
-          string,
-          | ((error: object, input: Readonly<Record<string, unknown>>) => ReadonlyArray<NextStep>)
-          | undefined
-        >
-      >
-    | undefined = command.next;
-  const build = next?.[declared.tag] ?? (isSteps(own) ? () => own : noSteps);
+  const next: Readonly<
+    Record<
+      string,
+      | ((error: object, input: Readonly<Record<string, unknown>>) => ReadonlyArray<NextStep>)
+      | undefined
+    >
+  > = command.next;
+  const build = next[declared.tag];
+  // The types ask for every declared tag: a command built around them is a defect.
+  if (build === undefined) throw new Error(`no next entry for ${declared.tag}`);
   const steps = build(declared.error, input);
   return steps.length === 0 || program.nextFor === undefined ? steps : program.nextFor(steps);
 }
@@ -113,7 +109,7 @@ export function outcomeOf(
 ): Outcome {
   const declared = declaredOf(command, cause);
   if (declared !== undefined) {
-    const { next: own, ...fields } = fieldsOf(declared.error);
+    const { next: _own, ...fields } = fieldsOf(declared.error);
     return {
       // `formatted` never throws: a bigint or a circular field is rendered, and the code stands.
       text: line(`${declared.tag} ${formatted(fields)}`),
@@ -121,7 +117,7 @@ export function outcomeOf(
       declared: {
         tag: declared.tag,
         fields,
-        next: nextOf(program, command, declared, own, input),
+        next: nextOf(program, command, declared, input),
       },
     };
   }

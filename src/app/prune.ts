@@ -157,6 +157,7 @@ export function prune(
           shortName: firstLocked.key,
           lockPath: join(stateRoot, "locks", `${firstLocked.key}.lock`),
           lockingPid: firstLocked.pid,
+          lockedRuns: locked,
         }),
       );
     }

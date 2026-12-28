@@ -11,7 +11,6 @@
           "because": "The configuration is valid."
         }
       ],
-      "suggestedByRefusals": ["every command: the configuration is invalid"],
       "neverSuggested": null
     },
     {
@@ -37,7 +36,6 @@
           "because": "Nothing changed."
         }
       ],
-      "suggestedByRefusals": ["archive, prune: the run is locked"],
       "neverSuggested": null
     },
     {
@@ -50,7 +48,6 @@
           "because": "phax does not know what was done in the session."
         }
       ],
-      "suggestedByRefusals": ["resume: the run is already in review"],
       "neverSuggested": null
     },
     {
@@ -75,7 +72,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -212,7 +208,6 @@
           "because": "The run is finished."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -225,7 +220,6 @@
           "because": "phax does not know what was done in the shell."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -238,7 +232,6 @@
           "because": "It prints a path for a script."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "A script calls it for its output."
     },
     {
@@ -251,7 +244,6 @@
           "because": "It opens an editor."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -264,7 +256,6 @@
           "because": "What waits across several runs is the inbox's job."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is how a session starts, and the inbox takes that place."
     },
     {
@@ -284,7 +275,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": ["resume: the run cannot be resumed"],
       "neverSuggested": null
     },
     {
@@ -316,7 +306,6 @@
           "because": "The runs are gone."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -329,7 +318,6 @@
           "because": "It is upkeep."
         }
       ],
-      "suggestedByRefusals": ["plans estimate: some runs have no cost ledger"],
       "neverSuggested": null
     },
     {
@@ -723,7 +711,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": ["resume: the run cannot be resumed, so its plan is run again"],
       "neverSuggested": null
     },
     {
@@ -808,7 +795,6 @@
           "sameAs": "run#review_open/pull-request"
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -821,7 +807,6 @@
           "because": "It rewrites a file."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "phax writes the handoff itself at the end of a run."
     },
     {
@@ -860,7 +845,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -886,7 +870,6 @@
           "because": "The run's own steps already cover a run in review."
         }
       ],
-      "suggestedByRefusals": ["run: the compliance review failed"],
       "neverSuggested": null
     },
     {
@@ -928,7 +911,6 @@
           "because": "The run's own steps already cover a run in review."
         }
       ],
-      "suggestedByRefusals": ["run: the code review of the run's end failed"],
       "neverSuggested": null
     },
     {
@@ -1028,7 +1010,6 @@
           "because": "No finding waits."
         }
       ],
-      "suggestedByRefusals": ["finding fix, finding post: the run has no such finding"],
       "neverSuggested": null
     },
     {
@@ -1090,7 +1071,6 @@
           "because": "The pull request already shows the fates, and merging it happens on GitHub."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -1112,7 +1092,6 @@
           "sameAs": "finding fix#all-settled/pull-request"
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -1134,7 +1113,6 @@
           "sameAs": "finding fix#all-settled/pull-request"
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -1147,7 +1125,6 @@
           "because": "The comments are posted."
         }
       ],
-      "suggestedByRefusals": ["finding fix, dismiss, defer: the pull request could not be updated"],
       "neverSuggested": null
     },
     {
@@ -1185,7 +1162,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -1198,7 +1174,6 @@
           "because": "The report itself says what to follow."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "The phase prompt names it."
     },
     {
@@ -1211,7 +1186,6 @@
           "because": "The report itself says what to follow."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "The phase prompt and the planning skill name it."
     },
     {
@@ -1244,7 +1218,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -1264,7 +1237,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -1303,7 +1275,6 @@
           "because": "The agent's turn can end."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -1336,7 +1307,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": ["handoff justify: a path is not a deviation"],
       "neverSuggested": null
     },
     {
@@ -1362,7 +1332,6 @@
           "because": "The person gave up."
         }
       ],
-      "suggestedByRefusals": ["records init: phax.json is missing"],
       "neverSuggested": null
     },
     {
@@ -1375,7 +1344,6 @@
           "because": "The issue is open."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "Reporting a problem to phax's authors is a person's own judgment, and it publishes a log."
     },
     {
@@ -1388,7 +1356,6 @@
           "because": "It prints a script."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is part of setting a shell up, which the documentation describes."
     },
     {
@@ -1493,7 +1460,6 @@
           "sameAs": "run#review_open/process-plan"
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -1526,7 +1492,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": ["resume: the run is stuck at a phase"],
       "neverSuggested": null
     },
     {
@@ -1539,7 +1504,6 @@
           "because": "It informs."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is read by somebody who chooses a model."
     },
     {
@@ -1552,7 +1516,6 @@
           "because": "It informs."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is read by somebody who checks the routing."
     },
     {
@@ -1578,7 +1541,6 @@
           "because": "Nothing needs a change."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is a diagnosis that somebody asks for."
     },
     {
@@ -1610,7 +1572,6 @@
           "because": "The providers are configured."
         }
       ],
-      "suggestedByRefusals": ["every command: the routing files name retired models or fields"],
       "neverSuggested": null
     },
     {
@@ -1623,7 +1584,6 @@
           "because": "It informs."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is read by somebody who sets the security mode up."
     },
     {
@@ -1636,7 +1596,6 @@
           "because": "The skills are there."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is part of setting an agent up, which the documentation describes."
     },
     {
@@ -1662,7 +1621,6 @@
           "because": "There was nothing to do."
         }
       ],
-      "suggestedByRefusals": ["every command: phax.json has an older shape"],
       "neverSuggested": null
     },
     {
@@ -1768,7 +1726,6 @@
           "because": "The artifact is finished."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "Every command that changes an artifact already answers with its state, and the inbox covers a new session."
     },
     {
@@ -1831,7 +1788,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": ["run: the plan is not approved"],
       "neverSuggested": null
     },
     {
@@ -1875,7 +1831,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "phax marks a plan stale through plans status --apply. Doing it by hand is a person's own judgment."
     },
     {
@@ -1888,7 +1843,6 @@
           "because": "The artifact is finished."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "Giving up a piece of work is a person's own judgment."
     },
     {
@@ -1901,7 +1855,6 @@
           "because": "The artifact is finished."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -2020,7 +1973,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": ["artifact revise: the artifact is not a Draft"],
       "neverSuggested": null
     },
     {
@@ -2105,7 +2057,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": ["artifact approve: the artifact has open questions"],
       "neverSuggested": null
     },
     {
@@ -2190,7 +2141,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -2263,7 +2213,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "Starting a piece of work is the operator's idea, never the continuation of a command."
     },
     {
@@ -2354,7 +2303,6 @@
           "because": null
         }
       ],
-      "suggestedByRefusals": ["do: the task lists too many files for one phase"],
       "neverSuggested": null
     },
     {
@@ -2367,7 +2315,6 @@
           "because": "It prints a schema."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is read once by whoever writes a document or an integration."
     },
     {
@@ -2380,7 +2327,6 @@
           "because": "The migration is done once, and nothing depends on a second step."
         }
       ],
-      "suggestedByRefusals": ["artifact approve: an approval ledger from an older phax"],
       "neverSuggested": null
     },
     {
@@ -2418,7 +2364,6 @@
           "because": "There was nothing to do."
         }
       ],
-      "suggestedByRefusals": ["artifact approve: a document with an older shape"],
       "neverSuggested": null
     },
     {
@@ -2468,7 +2413,6 @@
           "because": "No plan needs a decision."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -2481,7 +2425,6 @@
           "because": "It informs a choice of order that belongs to the caller."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is needed only by somebody who thinks of running two plans at once."
     },
     {
@@ -2545,10 +2488,6 @@
           "because": "The remedy is an edit of the plan, not a command."
         }
       ],
-      "suggestedByRefusals": [
-        "run: the plan does not parse",
-        "artifact approve: the plan has lint errors"
-      ],
       "neverSuggested": null
     },
     {
@@ -2604,7 +2543,6 @@
           "because": "Its status calls for no step."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -2661,7 +2599,6 @@
           "because": "The verdict is to wait for the subscription window, which is not a command."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -2687,7 +2624,6 @@
           "because": "The next run writes its records."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": null
     },
     {
@@ -2726,7 +2662,6 @@
           "because": "Nothing waits."
         }
       ],
-      "suggestedByRefusals": ["any record: the records clone is missing"],
       "neverSuggested": null
     },
     {
@@ -2791,7 +2726,6 @@
           "because": "Nothing waits."
         }
       ],
-      "suggestedByRefusals": ["any record: the push failed"],
       "neverSuggested": null
     },
     {
@@ -2817,7 +2751,6 @@
           "because": "It informs."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is a search that somebody starts."
     },
     {
@@ -2843,7 +2776,6 @@
           "because": "It informs."
         }
       ],
-      "suggestedByRefusals": [],
       "neverSuggested": "It is read by somebody who asks about a commit."
     }
   ]

@@ -323,23 +323,13 @@ describe("a 0.47 project is refused before any other check (ac-older-refused)", 
       expect.stringContaining(`  ${join(p.repo, "phax.json")}: `),
       expect.stringContaining(`  ${join(p.repo, "phax.local.json")}: `),
     ];
-    // These commands give the upgrade as a next step, which comes after the whole text.
-    const remedy =
-      argv[0] === "artifact" ||
-      argv[0] === "review-code" ||
-      argv[0] === "cost" ||
-      argv[0] === "plans" ||
-      argv[0] === "report"
-        ? [
-            "more: docs/upgrading.md",
-            "help: phax schema upgrade",
-            "      Upgrade the configuration, then review the change and commit `phax.json`.",
-          ]
-        : [
-            "help: run `phax schema upgrade`, review the change, then commit `phax.json`",
-            "more: docs/upgrading.md",
-          ];
-    const expected = [...problem, ...remedy];
+    // Each command gives the upgrade as a next step, which comes after the whole text.
+    const expected = [
+      ...problem,
+      "more: docs/upgrading.md",
+      "help: phax schema upgrade",
+      "      Upgrade the configuration, then review the change and commit `phax.json`.",
+    ];
     expect(lines.slice(first, first + expected.length)).toEqual(expected);
     expect(result.status, result.stderr).toBe(exit);
   });

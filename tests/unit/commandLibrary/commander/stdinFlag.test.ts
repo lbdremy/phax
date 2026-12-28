@@ -23,6 +23,7 @@ function make(binding: { readonly required?: boolean } = {}) {
     },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     run: ({ input }) =>
       Effect.sync(() => {
         seen.push(input);
@@ -125,6 +126,7 @@ describe("the refusals of a stdin read", () => {
       input: { stdin: reject(Request) },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: ({ input }) =>
         Effect.sync(() => {
           seen.push(input);
@@ -181,6 +183,7 @@ describe("the refusals of a stdin read", () => {
         input: { stdin: reject(contract, { flag: "doc" }) },
         output: strip(Schema.String),
         exits: {},
+        next: {},
         run: () => Effect.succeed("ran"),
       });
       const result = await call(programOf([command]), {
@@ -263,6 +266,7 @@ describe("a stdin flag whose value is required", () => {
       },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: ({ input }) =>
         Effect.sync(() => {
           seen.push(input);
@@ -327,6 +331,7 @@ function briefed() {
     input: { stdin: reject(Schema.String, { flag: "brief", text: true }) },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     run: ({ input }) =>
       Effect.sync(() => {
         seen.push(input);
