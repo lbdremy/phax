@@ -282,7 +282,15 @@ describe("decideFollow", () => {
     match: { by, commits: cs.map(sha) },
   });
   const nothing = (id: string): FollowMatch => ({ id, match: null });
-  const refused = (message: string): FollowDecision => ({ kind: "refused", message });
+  // The problem is the message without the line that asks for another commit: the step says it.
+  const refused = (message: string): FollowDecision => ({
+    kind: "refused",
+    message,
+    problem: message
+      .split("\n")
+      .filter((line) => !line.startsWith("help: name "))
+      .join("\n"),
+  });
   const follow = (
     c: string,
     ...matches: ReadonlyArray<readonly [string, "key" | "patch-id"]>

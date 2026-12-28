@@ -74,6 +74,8 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
     expect(result.outLines).toEqual([
       `✓ ${short(old)} is on neither ${repo.runBranch} nor main; its rewrite ${short(main)} on main carries ${repo.runId} F1 (by key)`,
       `✓ recorded F1 fixed by ${short(main)} (code) on ${RECORDS}`,
+      `help: phax finding list ${repo.shortName}`,
+      "      See the findings that are still open.",
     ]);
   });
 
@@ -133,6 +135,9 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
 
   // ac-commit-follow-refused
   describe("refuses before writing anything, naming each candidate", () => {
+    const nameTheCommit = (ids: string) =>
+      `help: Name the commit that carries the fix with \`phax finding fix ${repo.shortName} ${ids} --commit <sha> --by operator\`: the sha.`;
+
     it("when no main commit carries the key or the patch id", async () => {
       await reviewOnce(repo, ["one", "two"]);
       git(["switch", "-q", "-c", "side"], repo.repoDir);
@@ -148,7 +153,7 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
       expect(result.code).toBe(1);
       expect(result.err).toContain(`✗ fix refused: ${short(side)} is on neither `);
       expect(result.err).toContain(
-        `\n  no commit of main since the run started carries ${repo.runId} F1 or has its patch id\nhelp: name a commit of the run branch or of the base branch with \`--commit\``,
+        `\n  no commit of main since the run started carries ${repo.runId} F1 or has its patch id\nhelp: after a merge on the forge, update main first, for example with \`git pull\`\n${nameTheCommit("F1")}`,
       );
       expect(head(repo, RECORDS)).toBe(records);
     });
@@ -165,7 +170,7 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
 
       expect(result.code).toBe(1);
       expect(result.err).toContain(
-        `✗ fix refused: ${short(first)} is on neither ${repo.runBranch} nor main\n  2 commits of main carry ${repo.runId} F1: ${short(earlier)}, ${short(main)}\nhelp: name one with \`--commit\``,
+        `✗ fix refused: ${short(first)} is on neither ${repo.runBranch} nor main\n  2 commits of main carry ${repo.runId} F1: ${short(earlier)}, ${short(main)}\n${nameTheCommit("F1")}`,
       );
       expect(head(repo, RECORDS)).toBe(records);
     });
@@ -182,9 +187,65 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
 
       expect(result.code).toBe(1);
       expect(result.err).toContain(
-        `✗ fix refused: ${short(a)} is on neither ${repo.runBranch} nor main\n  the named findings resolve to different commits of main: F1 → ${short(earlier)}, F2 → ${short(main)}\nhelp: name one with \`--commit\``,
+        `✗ fix refused: ${short(a)} is on neither ${repo.runBranch} nor main\n  the named findings resolve to different commits of main: F1 → ${short(earlier)}, F2 → ${short(main)}\n${nameTheCommit("F1 F2")}`,
       );
       expect(head(repo, RECORDS)).toBe(records);
+    });
+  });
+
+  // §5.19, §5.20: phax finds a commit whose diff a rebase changed by its trailers alone.
+  describe("warns of a named commit a rebase could lose, and records it", () => {
+    const run = (id: string) => `Finding-Run: ${id}`;
+
+    it.each<
+      readonly [string, "run" | "main", (runId: string) => readonly string[], readonly string[]]
+    >([
+      ["every trailer", "run", (id) => [run(id), "Finding: F1", "Finding: F2"], []],
+      ["no trailer of F2", "run", (id) => [run(id), "Finding: F1"], ["F2"]],
+      ["no Finding trailer", "run", (id) => [run(id)], ["F1", "F2"]],
+      ["no Finding-Run trailer", "run", () => ["Finding: F1", "Finding: F2"], ["F1", "F2"]],
+      [
+        "the trailers of another run",
+        "run",
+        (id) => [run(`${id}-other`), "Finding: F1", "Finding: F2"],
+        ["F1", "F2"],
+      ],
+      ["no trailer at all", "run", () => [], ["F1", "F2"]],
+      ["no trailer, on the base branch", "main", () => [], []],
+    ])("%s", async (_name, branch, trailers, lost) => {
+      await reviewOnce(repo, ["one", "two"]);
+      const cwd = branch === "run" ? repo.worktreePath : repo.repoDir;
+      writeFileSync(join(cwd, "hand.txt"), "by hand\n");
+      git(["add", "hand.txt"], cwd);
+      const paragraph = trailers(repo.runId).join("\n");
+      git(
+        ["commit", "-q", "-m", "fix: by hand", ...(paragraph === "" ? [] : ["-m", paragraph])],
+        cwd,
+      );
+      const sha = git(["rev-parse", "HEAD"], cwd);
+
+      const result = await fix(["F1", "F2", "--commit", sha, "--by", "operator"]);
+
+      expect(result.code, result.err).toBe(0);
+      expect(await commitsOf("F1")).toEqual([sha]);
+      expect(await commitsOf("F2")).toEqual([sha]);
+      const ids = lost.join(", ");
+      expect(result.errLines).toEqual(
+        lost.length === 0
+          ? []
+          : [
+              `! commit ${short(sha)} lacks the Finding-Run and Finding trailers of ${ids}, so phax will lose it when a rebase changes its diff`,
+            ],
+      );
+      expect(result.outLines.slice(2)).toEqual([
+        ...(lost.length === 0
+          ? []
+          : [
+              `help: After a rebase that changes this commit's diff, record the new commit with \`phax finding fix ${repo.shortName} ${lost.join(" ")} --commit <sha> --by <who>\`: the sha and who fixes it.`,
+            ]),
+        `help: phax publish-pr ${repo.shortName}`,
+        "      Publish a pull request for review. A person must agree first.",
+      ]);
     });
   });
 
@@ -223,6 +284,8 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
       expect(result.code, result.err).toBe(0);
       expect(result.outLines).toEqual([
         `✓ recorded F1 fixed by ${short(onMain)} (docs) on ${RECORDS}`,
+        `help: phax publish-pr ${repo.shortName}`,
+        "      Publish a pull request for review. A person must agree first.",
       ]);
       expect(await commitsOf("F1")).toEqual([onMain]);
     });

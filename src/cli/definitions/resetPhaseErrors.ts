@@ -1,6 +1,11 @@
 // The errors of `phax reset-phase` whose steps come from the refusal they are built from.
 import { Data } from "effect";
-import { type ConfigValidationError, problemTextOf, stepsOf } from "../../domain/errors.js";
+import {
+  type ConfigValidationError,
+  problemTextOf,
+  stepsOf,
+  withProblemText,
+} from "../../domain/errors.js";
 import type { NextStep } from "../../schemas/nextStep.js";
 import {
   configErrorSteps,
@@ -21,11 +26,6 @@ export class ResetPhaseFailedError extends Data.TaggedError("ResetPhaseFailedErr
   readonly crossProject: boolean;
   readonly next: ReadonlyArray<NextStep>;
 }> {}
-
-/** The same refusal, printed without the commands its steps hold. */
-function withProblemText<E extends object>(error: E, problemText: string): E {
-  return Object.defineProperty(error, "problemText", { value: problemText });
-}
 
 /** A configuration that does not load, with the steps of its remedy. */
 export function resetConfigRefused(error: ConfigValidationError): ResetPhaseConfigError {

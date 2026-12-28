@@ -6,13 +6,24 @@
 // on and a pull request phax opened, it pushes the run branch (plain) and comments once per
 // finding; otherwise nothing leaves the machine. The records branch is never pushed.
 import { isAbsolute, relative, resolve } from "node:path";
-import { Data, Effect, Result } from "effect";
+import { Effect, Result } from "effect";
 import type { FindingFateEntry } from "../schemas/findingFateRecord.js";
 import { runKey } from "../domain/runRef.js";
 import type { RegistryCorruptionError } from "../domain/errors.js";
 import type { UsableHome } from "./phaxHome.js";
 import { defaultFixSubject, fixCommitBody, splitFixOperands } from "../domain/findings/fixCall.js";
-import { decideFollow, followSubject, type FollowedFinding } from "../domain/findings/landed.js";
+import {
+  decideFollow,
+  followSubject,
+  type FollowedFinding,
+  withoutFateKey,
+} from "../domain/findings/landed.js";
+import {
+  type FateFollowUps,
+  fixAgainStep,
+  fixCommitStep,
+  NAME_THE_COMMIT,
+} from "../domain/nextSteps/findingSteps.js";
 import { type PathClass } from "../schemas/pathClass.js";
 import { classifyPath, pathClassesOf } from "../domain/findings/pathClass.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -39,25 +50,19 @@ import {
   type FindingPullRequestNotUpdatedError,
   type PullRequestOutcome,
   pullRequestAfterFates,
+  readRunPullRequest,
 } from "./findingPullRequest.js";
+import {
+  fatesNotRecorded,
+  type FindingFateNotRecordedError,
+  type FindingFixRefusedError,
+  fixRefused,
+  NO_FINDING_NAMED,
+  unknownFindings,
+} from "./findingRefusals.js";
 import { baseBranchOf, followOnBase } from "./findingLanded.js";
 import { resolveArbiter } from "./resolveArbiter.js";
 import { gitFailureLine } from "./writeReviewRecord.js";
-
-/** A refusal of the call, made before anything is written. */
-class FindingFixRefusedError extends Data.TaggedError("FindingFixRefusedError")<{
-  readonly message: string;
-}> {}
-
-/** Some fate records could not be written after the commit landed: the commit stays. */
-export class FindingFateNotRecordedError extends Data.TaggedError("FindingFateNotRecordedError")<{
-  readonly message: string;
-  /** The commit that stays, or null when the call made none (dismiss, defer). */
-  readonly commit: string | null;
-  readonly recorded: readonly string[];
-  readonly unrecorded: readonly string[];
-  readonly retry: string;
-}> {}
 
 export interface FindingFixInput {
   /** The run as given on the command line. */
@@ -98,6 +103,8 @@ export interface FindingFixAnswer {
   readonly findings: readonly (CodeReviewFindingEntry | ComplianceFindingEntry)[];
   /** What reached the run's pull request, or why nothing did. */
   readonly pullRequest: PullRequestOutcome;
+  /** Where the run stands after the records: what the steps that follow are built from. */
+  readonly followUps: FateFollowUps;
 }
 
 export type FindingFixError =
@@ -113,18 +120,27 @@ export type FindingFixError =
   | FsError
   | RegistryCorruptionError;
 
-const refuse = (message: string) => Effect.fail(new FindingFixRefusedError({ message }));
+const refuse = (refusal: Parameters<typeof fixRefused>[0]) => Effect.fail(fixRefused(refusal));
 
-/** The refusal of a fix, dismiss or defer call that names no finding. */
-export const NO_FINDING_NAMED =
-  "no finding is named\nhelp: give one or more finding ids (`F2`, `C1`) after the run";
-
-/** The refusal of a call that names findings the run does not have, and where its ids are. */
-export function unknownFindings(shortName: string, unknown: readonly string[]): string {
-  return [
-    `run \`${shortName}\` has no finding ${unknown.join(", ")}`,
-    `help: \`phax finding list ${shortName}\` names its findings`,
-  ].join("\n");
+/** Where the run stands once its fates are recorded: `findings` is every finding of the run, read
+ *  after the write. A publication.json of a newer phax counts as a pull request, since phax cannot
+ *  tell that there is none. */
+export function fateFollowUps(
+  run: ResolvedFindingRun,
+  findings: readonly (CodeReviewFindingEntry | ComplianceFindingEntry)[],
+  untrailered: readonly string[],
+): Effect.Effect<FateFollowUps, never, FileSystem> {
+  return readRunPullRequest(run.runFolder).pipe(
+    Effect.map((url) => url !== null),
+    Effect.orElseSucceed(() => true),
+    Effect.map((pullRequest) => ({
+      untrailered,
+      openCodeReviewFindings: findings.some(
+        ({ source, fate }) => source === "code-review" && fate === "open",
+      ),
+      pullRequest,
+    })),
+  );
 }
 
 const gitLine = (error: GitError | FsError): string =>
@@ -204,6 +220,10 @@ interface FollowedCommit {
  * Read-only: every refusal comes before any write.
  */
 function commitToRecord(input: {
+  /** The run as the call names it, and who fixes when the call says so: a refusal's step names
+   *  both. */
+  readonly ref: string;
+  readonly by: string | undefined;
   readonly repo: string;
   readonly value: string;
   readonly run: ResolvedFindingRun;
@@ -257,7 +277,11 @@ function commitToRecord(input: {
       matches: search.matches,
       unsearched: search.unsearched,
     });
-    if (decision.kind === "refused") return yield* refuse(decision.message);
+    if (decision.kind === "refused") {
+      const { message, problem } = decision;
+      const next = [fixCommitStep(input.ref, input.ids, NAME_THE_COMMIT, input.by)];
+      return yield* refuse({ message, problem, next });
+    }
     const followed: FollowedCommit = {
       named,
       notOn,
@@ -265,6 +289,27 @@ function commitToRecord(input: {
       branch: search.baseBranch,
     };
     return { sha: decision.commit, followed };
+  });
+}
+
+/**
+ * The findings, in the order named, whose fix a rewrite of `sha` could make phax lose: `sha` is
+ * not on the base branch, and its message does not carry their fate key. A rewrite that also
+ * changes its diff keeps nothing phax could find it by.
+ */
+function losableFixes(input: {
+  readonly repo: string;
+  readonly sha: string;
+  readonly runId: string;
+  readonly ids: readonly string[];
+  readonly config: ResolvedConfig;
+}) {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    const { repo, sha } = input;
+    const base = yield* baseBranchOf(repo, input.config);
+    if (base.ref !== null && (yield* reachableFrom(repo, sha, base.ref))) return [];
+    return withoutFateKey(yield* git.commitMessage(repo, sha), input.runId, input.ids);
   });
 }
 
@@ -367,13 +412,15 @@ export function fixFindings(
     const known = new Set(before.document.findings.map((finding) => finding.id));
     const unknown = ids.filter((id) => !known.has(id));
     if (unknown.length > 0) {
-      return yield* refuse(unknownFindings(run.shortName, unknown));
+      return yield* refuse(unknownFindings(input.ref, run.shortName, unknown));
     }
 
     // 6 and 7. The commit.
     let sha: string;
     let subject: string | null;
     let followed: FollowedCommit | null = null;
+    // A commit phax makes carries the trailers, and a followed one is on the base branch.
+    let untrailered: readonly string[] = [];
     if (input.commit === undefined) {
       const named = yield* resolvePaths({ worktree: repo, cwd: input.cwd, paths });
       const unchanged: string[] = [];
@@ -395,6 +442,8 @@ export function fixFindings(
       sha = yield* git.headCommit(repo);
     } else {
       const chosen = yield* commitToRecord({
+        ref: input.ref,
+        by: input.by,
         repo,
         value: input.commit,
         run,
@@ -404,6 +453,9 @@ export function fixFindings(
       });
       sha = chosen.sha;
       followed = chosen.followed;
+      if (followed === null) {
+        untrailered = yield* losableFixes({ repo, sha, runId: run.runId, ids, config });
+      }
       subject = null;
     }
 
@@ -439,25 +491,23 @@ export function fixFindings(
       }
     }
     if (unrecorded.length > 0) {
-      const retry = `phax finding fix ${input.ref} ${unrecorded.join(" ")} --commit ${sha}`;
       const kept = input.commit === undefined ? `the commit \`${sha.slice(0, 7)}\` stays` : "";
       const done =
         recorded.length === 0
           ? "none is recorded"
           : `recorded: ${recorded.map((r) => r.finding).join(", ")}`;
       return yield* Effect.fail(
-        new FindingFateNotRecordedError({
-          message: [
+        fatesNotRecorded({
+          lines: [
             `✗ fix not recorded: ${unrecorded.join(", ")} of \`${runKey(run.namespace, run.shortName)}\` cannot be recorded on \`phax/records/v1\``,
             `  ${reason}`,
             `  ${done}`,
             ...(kept === "" ? [] : [`  ${kept}`]),
-            `help: retry with \`${retry}\``,
-          ].join("\n"),
+          ],
           commit: sha,
           recorded: recorded.map((r) => r.finding),
           unrecorded,
-          retry,
+          again: fixAgainStep(input.ref, unrecorded, sha, input.by),
         }),
       );
     }
@@ -493,6 +543,7 @@ export function fixFindings(
       recorded,
       findings: named,
       pullRequest,
+      followUps: yield* fateFollowUps(run, after.document.findings, untrailered),
     };
   });
 }

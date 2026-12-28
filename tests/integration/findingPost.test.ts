@@ -177,7 +177,7 @@ describe("phax finding post", () => {
     const refused = await post("F2", "F3");
     expect(refused.code).toBe(1);
     expect(refused.err).toContain(
-      `✗ post refused: F2 of ${repo.shortName} is fixed by ${runBranchHead().slice(0, 7)}, found on ${repo.runBranch} but not on main: nothing was commented. Record the commit that carries the fix with: phax finding fix ${repo.shortName} F2 --commit <sha>`,
+      `✗ post refused: F2 of ${repo.shortName} is fixed by ${runBranchHead().slice(0, 7)}, found on ${repo.runBranch} but not on main: nothing was commented. If the pull request was merged on the forge, update main first (for example with git pull), then post again\nhelp: Name the commit that carries the fix with \`phax finding fix ${repo.shortName} F2 --commit <sha> --by <who>\`: the sha and who fixes it.`,
     );
     expect(ghCalls(repo)).toEqual([["pr", "view", prUrl, "--json", "state"]]);
     expect(remoteHead(repo)).toBe(remoteBefore);

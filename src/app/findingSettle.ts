@@ -5,10 +5,11 @@
 // command comments on the run's pull request when `publish.auto` is on and phax opened one
 // (`pullRequestAfterFates`); it pushes nothing, and the records branch is never pushed.
 import { isAbsolute, relative, resolve } from "node:path";
-import { Data, Effect, Result } from "effect";
+import { Effect, Result } from "effect";
 import type { RegistryCorruptionError } from "../domain/errors.js";
 import type { UsableHome } from "./phaxHome.js";
 import { isFindingId } from "../domain/findings/fixCall.js";
+import { settleAgainStep } from "../domain/nextSteps/findingSteps.js";
 import { runKey } from "../domain/runRef.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
@@ -22,12 +23,15 @@ import {
   type FindingRecordsUnavailableError,
   writeFateRecord,
 } from "./findingFateRecords.js";
+import { fateFollowUps, type FindingFixAnswer } from "./findingFix.js";
 import {
-  FindingFateNotRecordedError,
-  type FindingFixAnswer,
+  fatesNotRecorded,
+  type FindingFateNotRecordedError,
+  type FindingSettleRefusedError,
   NO_FINDING_NAMED,
+  settleRefused,
   unknownFindings,
-} from "./findingFix.js";
+} from "./findingRefusals.js";
 import {
   type FindingFateRecordUnreadableError,
   listRunFindings,
@@ -41,11 +45,6 @@ import {
 } from "./findingPullRequest.js";
 import { resolveArbiter } from "./resolveArbiter.js";
 import { gitFailureLine } from "./writeReviewRecord.js";
-
-/** A refusal of the call, made before anything is written. */
-class FindingSettleRefusedError extends Data.TaggedError("FindingSettleRefusedError")<{
-  readonly message: string;
-}> {}
 
 export interface FindingSettleAnswer extends Omit<FindingFixAnswer, "commit"> {
   readonly commit: null;
@@ -82,7 +81,8 @@ export interface DeferInput extends SettleInput {
   readonly cwd: string;
 }
 
-const refuse = (message: string) => Effect.fail(new FindingSettleRefusedError({ message }));
+const refuse = (refusal: Parameters<typeof settleRefused>[0]) =>
+  Effect.fail(settleRefused(refusal));
 
 const gitLine = (error: GitError | FsError): string =>
   gitFailureLine("stderr" in error && error.stderr ? error.stderr : error.message);
@@ -140,7 +140,7 @@ function settle(
     const byId = new Map(before.document.findings.map((finding) => [finding.id, finding]));
     const unknown = ids.filter((id) => !byId.has(id));
     if (unknown.length > 0) {
-      return yield* refuse(unknownFindings(run.shortName, unknown));
+      return yield* refuse(unknownFindings(input.ref, run.shortName, unknown));
     }
 
     // 7. The pointer (defer only).
@@ -207,17 +207,21 @@ function settle(
           ? "none is recorded"
           : `recorded: ${recorded.map((r) => r.finding).join(", ")}`;
       return yield* Effect.fail(
-        new FindingFateNotRecordedError({
-          message: [
+        fatesNotRecorded({
+          lines: [
             `✗ ${verb} not recorded: ${unrecorded.join(", ")} of \`${runKey(run.namespace, run.shortName)}\` cannot be recorded on \`phax/records/v1\``,
             `  ${reason}`,
             `  ${done}`,
-            `help: run the same command again for ${unrecorded.join(", ")} to record ${unrecorded.length === 1 ? "it" : "them"}`,
-          ].join("\n"),
+          ],
           commit: null,
           recorded: recorded.map((r) => r.finding),
           unrecorded,
-          retry: `phax finding ${verb} ${input.ref} ${unrecorded.join(" ")}`,
+          again: settleAgainStep(input.ref, unrecorded, {
+            verb,
+            to: input.to,
+            why: input.why,
+            by: input.by,
+          }),
         }),
       );
     }
@@ -246,6 +250,7 @@ function settle(
       recorded,
       findings: named,
       pullRequest,
+      followUps: yield* fateFollowUps(run, after.document.findings, []),
     };
   });
 }

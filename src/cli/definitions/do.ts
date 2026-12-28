@@ -312,14 +312,18 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
     const done: RunAnswer = {
       qualifiedName,
       crossProject: false,
-      outcome: reviewOutcome(shortName, {
-        phaseCount: result.completedPhaseCount,
-        pullRequest: result.prUrl ?? null,
-        completions: completionsValue(result.artifactCompletions),
-        finalReport: join(runFolder, "final-report.md"),
-        handoff: answer.handoff,
-        handoffGaps: answer.handoffGaps,
-      }),
+      outcome: reviewOutcome(
+        shortName,
+        {
+          phaseCount: result.completedPhaseCount,
+          pullRequest: result.prUrl ?? null,
+          completions: completionsValue(result.artifactCompletions),
+          finalReport: join(runFolder, "final-report.md"),
+          handoff: answer.handoff,
+          handoffGaps: answer.handoffGaps,
+        },
+        result.endReviewFindings,
+      ),
     };
     return done;
   });

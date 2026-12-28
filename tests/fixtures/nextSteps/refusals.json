@@ -727,6 +727,223 @@
           "because": "The command checks the approval of no artifact."
         }
       ]
+    },
+    {
+      "id": "finding-config",
+      "error": "ConfigValidationError",
+      "situations": [
+        {
+          "id": "older-config",
+          "when": "a configuration layer was written for phax 0.47 or earlier",
+          "next": [
+            {
+              "argv": ["phax", "schema", "upgrade"],
+              "missing": [],
+              "approval": "none",
+              "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "invalid-config",
+          "when": "the configuration is invalid",
+          "next": [
+            {
+              "argv": ["phax", "validate"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the configuration again, once it is fixed."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "finding-run-ref",
+      "error": "FindingRunRefError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the run named does not resolve",
+          "next": [],
+          "because": "The message says why, and phax does not know which run was meant."
+        }
+      ]
+    },
+    {
+      "id": "finding-review-unreadable",
+      "error": "FindingReviewUnreadableError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a review of the run does not read",
+          "next": [],
+          "because": "The review file has to be repaired by hand."
+        }
+      ]
+    },
+    {
+      "id": "finding-record-unreadable",
+      "error": "FindingFateRecordUnreadableError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a fate record of the run does not read",
+          "next": [],
+          "because": "No phax command repairs a record of the records branch."
+        }
+      ]
+    },
+    {
+      "id": "finding-records-off",
+      "error": "FindingRecordsOffError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "records are off for the project",
+          "next": [],
+          "because": "The remedy is an edit of phax.json."
+        }
+      ]
+    },
+    {
+      "id": "finding-records-unavailable",
+      "error": "FindingRecordsUnavailableError",
+      "situations": [
+        {
+          "id": "clone-missing",
+          "when": "the records clone does not exist yet",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync"],
+              "missing": [],
+              "approval": "none",
+              "why": "Set up the records clone, so that the next records are written."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "project-unresolved",
+          "when": "the run's own project cannot be read",
+          "next": [],
+          "because": "The message says what is wrong with that project, and no phax command repairs it."
+        }
+      ]
+    },
+    {
+      "id": "finding-settle-refused",
+      "error": "FindingSettleRefusedError",
+      "situations": [
+        {
+          "id": "unknown-finding",
+          "when": "the run has no finding of that id",
+          "next": [
+            {
+              "argv": ["phax", "finding", "list", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "List the findings of the run, with their ids."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "other",
+          "when": "the call itself is refused, for its operands or for who makes it",
+          "next": [],
+          "because": "The remedy is an argument of the call, which the caller chooses."
+        }
+      ]
+    },
+    {
+      "id": "finding-pull-request",
+      "error": "FindingPullRequestNotUpdatedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the push or a comment did not reach the pull request",
+          "next": [
+            {
+              "argv": ["phax", "finding", "post", "{run}", "{finding}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Post what is missing on the pull request, once the cause is fixed."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "review-config",
+      "error": "ReviewConfigError",
+      "situations": [
+        {
+          "id": "older-config",
+          "when": "a configuration layer was written for phax 0.47 or earlier",
+          "next": [
+            {
+              "argv": ["phax", "schema", "upgrade"],
+              "missing": [],
+              "approval": "none",
+              "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "invalid-config",
+          "when": "the configuration is invalid",
+          "next": [
+            {
+              "argv": ["phax", "validate"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the configuration again, once it is fixed."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "review-run-ref",
+      "error": "ReviewRunRefError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the run named does not resolve",
+          "next": [],
+          "because": "The message says why, and phax does not know which run was meant."
+        }
+      ]
+    },
+    {
+      "id": "review-not-open",
+      "error": "ReviewNotOpenError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the run is not in review",
+          "next": [],
+          "because": "The run's own next steps say how it goes on, and an archived run has no review."
+        }
+      ]
+    },
+    {
+      "id": "review-session-failed",
+      "error": "ReviewSessionFailedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the provider session failed",
+          "next": [],
+          "because": "The session's own log says what failed."
+        }
+      ]
     }
   ],
   "commands": [
@@ -2249,6 +2466,505 @@
         },
         { "error": "ArtifactDirtyWriteSetError", "sameAs": "shared#dirty-paths" },
         { "error": "ArtifactCommitFailedError", "sameAs": "shared#commit-failed" }
+      ]
+    },
+    {
+      "command": ["review-handoff"],
+      "errors": [
+        { "error": "ReviewConfigError", "sameAs": "shared#review-config" },
+        { "error": "ReviewRunRefError", "sameAs": "shared#review-run-ref" },
+        { "error": "ReviewNotOpenError", "sameAs": "shared#review-not-open" },
+        {
+          "error": "ReviewFailedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the review handoff could not be generated",
+              "next": [],
+              "because": "The remedy is the flag --allow-partial, which the caller chooses, or a file to repair by hand."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["review-compliance"],
+      "errors": [
+        { "error": "ReviewConfigError", "sameAs": "shared#review-config" },
+        { "error": "ReviewRunRefError", "sameAs": "shared#review-run-ref" },
+        { "error": "ReviewNotOpenError", "sameAs": "shared#review-not-open" },
+        {
+          "error": "ReviewFailedError",
+          "situations": [
+            {
+              "id": "failed",
+              "when": "the review answered nothing phax could accept",
+              "next": [
+                {
+                  "argv": ["phax", "review-compliance", "{run}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Run the review again, once the cause is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "obsolete-providers",
+              "when": "providers.json holds what phax no longer reads",
+              "next": [
+                {
+                  "argv": ["phax", "agent", "setup", "providers", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Drop them from the file, or delete them by hand."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the routing or an unexpected error stopped the review",
+              "next": [],
+              "because": "The message says what failed, and no phax command repairs it."
+            }
+          ]
+        },
+        {
+          "error": "ReviewDisabledError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the compliance review is off in phax.json",
+              "next": [],
+              "because": "The remedy is an edit of phax.json."
+            }
+          ]
+        },
+        { "error": "ReviewSessionFailedError", "sameAs": "shared#review-session-failed" },
+        {
+          "error": "ReviewProviderUnreachableError",
+          "situations": [
+            {
+              "id": "network",
+              "when": "the provider could not be reached",
+              "next": [
+                {
+                  "argv": ["phax", "review-compliance", "{run}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["review-code"],
+      "errors": [
+        { "error": "ReviewConfigError", "sameAs": "shared#review-config" },
+        { "error": "ReviewRunRefError", "sameAs": "shared#review-run-ref" },
+        { "error": "ReviewNotOpenError", "sameAs": "shared#review-not-open" },
+        {
+          "error": "ReviewFailedError",
+          "situations": [
+            {
+              "id": "failed",
+              "when": "the headless review answered nothing phax could accept",
+              "next": [
+                {
+                  "argv": ["phax", "review-code", "{run}", "--headless"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Run the review again, once the cause is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "obsolete-providers",
+              "when": "providers.json holds what phax no longer reads",
+              "next": [
+                {
+                  "argv": ["phax", "agent", "setup", "providers", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Drop them from the file, or delete them by hand."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the routing, the preparation of the session or an unexpected error stopped the review",
+              "next": [],
+              "because": "The message says what failed, and no phax command repairs it."
+            }
+          ]
+        },
+        {
+          "error": "ReviewEffortError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "--effort has a value the command does not take",
+              "next": [],
+              "because": "The message lists the values, and phax does not know which one was meant."
+            }
+          ]
+        },
+        {
+          "error": "ReviewDoctrineRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the review doctrine at the run's base is refused",
+              "next": [],
+              "because": "The file is corrected and committed by hand, for a new run."
+            }
+          ]
+        },
+        {
+          "error": "ReviewLaunchError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the provider's executable could not be launched",
+              "next": [],
+              "because": "The executable is installed or configured by hand."
+            }
+          ]
+        },
+        { "error": "ReviewSessionFailedError", "sameAs": "shared#review-session-failed" },
+        {
+          "error": "ReviewProviderUnreachableError",
+          "situations": [
+            {
+              "id": "network",
+              "when": "the provider could not be reached",
+              "next": [
+                {
+                  "argv": ["phax", "review-code", "{run}", "--headless"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["publish-pr"],
+      "errors": [
+        { "error": "ReviewConfigError", "sameAs": "shared#review-config" },
+        { "error": "ReviewRunRefError", "sameAs": "shared#review-run-ref" },
+        { "error": "ReviewNotOpenError", "sameAs": "shared#review-not-open" },
+        {
+          "error": "ReviewFailedError",
+          "situations": [
+            {
+              "id": "failed",
+              "when": "the push or the creation of the pull request failed",
+              "next": [
+                {
+                  "argv": ["phax", "publish-pr", "{run}"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Publish it again, once the cause is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "publication.json is from a newer phax, or an unexpected error stopped the publication",
+              "next": [],
+              "because": "The message says what failed, and no phax command repairs it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["finding", "list"],
+      "errors": [
+        { "error": "FindingRunRefError", "sameAs": "shared#finding-run-ref" },
+        { "error": "FindingReviewUnreadableError", "sameAs": "shared#finding-review-unreadable" },
+        {
+          "error": "FindingFateRecordUnreadableError",
+          "sameAs": "shared#finding-record-unreadable"
+        },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        { "error": "ConfigValidationError", "sameAs": "shared#finding-config" }
+      ]
+    },
+    {
+      "command": ["finding", "fix"],
+      "errors": [
+        {
+          "error": "FindingFixRefusedError",
+          "situations": [
+            {
+              "id": "unknown-finding",
+              "when": "the run has no finding of that id",
+              "next": [
+                {
+                  "argv": ["phax", "finding", "list", "{run}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "List the findings of the run, with their ids."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "commit-not-found",
+              "when": "--commit is on neither branch, and no single commit of the base branch replaces it",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "finding",
+                    "fix",
+                    "{run}",
+                    "{finding}",
+                    "--commit",
+                    "{sha}",
+                    "--by",
+                    "{who}"
+                  ],
+                  "missing": ["sha", "who"],
+                  "approval": "none",
+                  "why": "Name the commit that carries the fix."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the call itself is refused, for its operands, its paths or the run's state",
+              "next": [],
+              "because": "The remedy is an argument of the call, which the caller chooses."
+            }
+          ]
+        },
+        { "error": "FindingRecordsOffError", "sameAs": "shared#finding-records-off" },
+        {
+          "error": "FindingRecordsUnavailableError",
+          "sameAs": "shared#finding-records-unavailable"
+        },
+        {
+          "error": "FindingFateNotRecordedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a fate could not be recorded after the commit landed",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "finding",
+                    "fix",
+                    "{run}",
+                    "{finding}",
+                    "--commit",
+                    "{sha}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Record the fates that are missing, once the cause is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        { "error": "FindingPullRequestNotUpdatedError", "sameAs": "shared#finding-pull-request" },
+        { "error": "FindingRunRefError", "sameAs": "shared#finding-run-ref" },
+        { "error": "FindingReviewUnreadableError", "sameAs": "shared#finding-review-unreadable" },
+        {
+          "error": "FindingFateRecordUnreadableError",
+          "sameAs": "shared#finding-record-unreadable"
+        },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        { "error": "ConfigValidationError", "sameAs": "shared#finding-config" }
+      ]
+    },
+    {
+      "command": ["finding", "dismiss"],
+      "errors": [
+        { "error": "FindingSettleRefusedError", "sameAs": "shared#finding-settle-refused" },
+        { "error": "FindingRecordsOffError", "sameAs": "shared#finding-records-off" },
+        {
+          "error": "FindingRecordsUnavailableError",
+          "sameAs": "shared#finding-records-unavailable"
+        },
+        {
+          "error": "FindingFateNotRecordedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a dismissal could not be recorded",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "finding",
+                    "dismiss",
+                    "{run}",
+                    "{finding}",
+                    "--why",
+                    "{reason}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Record the fates that are missing, once the cause is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        { "error": "FindingPullRequestNotUpdatedError", "sameAs": "shared#finding-pull-request" },
+        { "error": "FindingRunRefError", "sameAs": "shared#finding-run-ref" },
+        { "error": "FindingReviewUnreadableError", "sameAs": "shared#finding-review-unreadable" },
+        {
+          "error": "FindingFateRecordUnreadableError",
+          "sameAs": "shared#finding-record-unreadable"
+        },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        { "error": "ConfigValidationError", "sameAs": "shared#finding-config" }
+      ]
+    },
+    {
+      "command": ["finding", "defer"],
+      "errors": [
+        { "error": "FindingSettleRefusedError", "sameAs": "shared#finding-settle-refused" },
+        { "error": "FindingRecordsOffError", "sameAs": "shared#finding-records-off" },
+        {
+          "error": "FindingRecordsUnavailableError",
+          "sameAs": "shared#finding-records-unavailable"
+        },
+        {
+          "error": "FindingFateNotRecordedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a deferral could not be recorded",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "finding",
+                    "defer",
+                    "{run}",
+                    "{finding}",
+                    "--to",
+                    "{file}",
+                    "--why",
+                    "{reason}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Record the fates that are missing, once the cause is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        { "error": "FindingPullRequestNotUpdatedError", "sameAs": "shared#finding-pull-request" },
+        { "error": "FindingRunRefError", "sameAs": "shared#finding-run-ref" },
+        { "error": "FindingReviewUnreadableError", "sameAs": "shared#finding-review-unreadable" },
+        {
+          "error": "FindingFateRecordUnreadableError",
+          "sameAs": "shared#finding-record-unreadable"
+        },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        { "error": "ConfigValidationError", "sameAs": "shared#finding-config" }
+      ]
+    },
+    {
+      "command": ["finding", "post"],
+      "errors": [
+        {
+          "error": "FindingPostRefusedError",
+          "situations": [
+            {
+              "id": "unknown-finding",
+              "when": "the run has no finding of that id",
+              "next": [
+                {
+                  "argv": ["phax", "finding", "list", "{run}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "List the findings of the run, with their ids."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "fix-not-on-base",
+              "when": "the pull request is merged, and the fix of a finding is not found on the base branch",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "finding",
+                    "fix",
+                    "{run}",
+                    "{finding}",
+                    "--commit",
+                    "{sha}",
+                    "--by",
+                    "{who}"
+                  ],
+                  "missing": ["sha", "who"],
+                  "approval": "none",
+                  "why": "Name the commit that carries the fix."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "a finding has no fate to post, or the run has no open pull request",
+              "next": [],
+              "because": "The message says what is missing, and the caller chooses what to do about it."
+            }
+          ]
+        },
+        { "error": "FindingPullRequestNotUpdatedError", "sameAs": "shared#finding-pull-request" },
+        { "error": "FindingRunRefError", "sameAs": "shared#finding-run-ref" },
+        { "error": "FindingReviewUnreadableError", "sameAs": "shared#finding-review-unreadable" },
+        {
+          "error": "FindingFateRecordUnreadableError",
+          "sameAs": "shared#finding-record-unreadable"
+        },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        { "error": "ConfigValidationError", "sameAs": "shared#finding-config" }
       ]
     }
   ]

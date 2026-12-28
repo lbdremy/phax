@@ -323,9 +323,10 @@ describe("a 0.47 project is refused before any other check (ac-older-refused)", 
       expect.stringContaining(`  ${join(p.repo, "phax.json")}: `),
       expect.stringContaining(`  ${join(p.repo, "phax.local.json")}: `),
     ];
-    // The artifact commands give the upgrade as a next step, which comes after the whole text.
+    // The artifact commands and review-code give the upgrade as a next step, which comes after the
+    // whole text.
     const remedy =
-      argv[0] === "artifact"
+      argv[0] === "artifact" || argv[0] === "review-code"
         ? [
             "more: docs/upgrading.md",
             "help: phax schema upgrade",

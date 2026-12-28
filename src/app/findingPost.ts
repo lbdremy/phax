@@ -7,10 +7,12 @@
 // every named fix is found on the base branch, and is refused otherwise, naming the `--commit`
 // retry (spec finding-fix-identity §5.13, §5.14). Every refusal comes before any push or comment;
 // only that state query precedes one.
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 import type { RegistryCorruptionError } from "../domain/errors.js";
 import type { UsableHome } from "./phaxHome.js";
 import { isFindingId } from "../domain/findings/fixCall.js";
+import { fixCommitStep, NAME_THE_COMMIT } from "../domain/nextSteps/findingSteps.js";
+import { type FindingPostRefusedError, postRefused, unknownFindings } from "./findingRefusals.js";
 import type { FileSystem, FsError } from "../ports/fs.js";
 import type { Git, GitError } from "../ports/git.js";
 import type { GitHub } from "../ports/github.js";
@@ -31,11 +33,6 @@ import {
   pushAndComment,
   readRunPullRequest,
 } from "./findingPullRequest.js";
-
-/** A refusal of the call, made before any push or comment. */
-class FindingPostRefusedError extends Data.TaggedError("FindingPostRefusedError")<{
-  readonly message: string;
-}> {}
 
 export interface FindingPostAnswer {
   readonly run: {
@@ -64,7 +61,7 @@ export type FindingPostError =
   | FsError
   | RegistryCorruptionError;
 
-const refuse = (message: string) => Effect.fail(new FindingPostRefusedError({ message }));
+const refuse = (refusal: Parameters<typeof postRefused>[0]) => Effect.fail(postRefused(refusal));
 
 const short = (sha: string) => sha.slice(0, 7);
 
@@ -118,9 +115,7 @@ export function postFindings(input: {
     const byId = new Map(listed.document.findings.map((finding) => [finding.id, finding]));
     const unknown = ids.filter((id) => !byId.has(id));
     if (unknown.length > 0) {
-      return yield* refuse(
-        `${run.shortName} has no finding ${unknown.join(", ")}: \`phax finding list ${run.shortName}\` names its findings`,
-      );
+      return yield* refuse(unknownFindings(input.ref, run.shortName, unknown));
     }
     const findings = ids.flatMap((id) => {
       const found = byId.get(id);
@@ -134,7 +129,7 @@ export function postFindings(input: {
 
     // 4. The pull request.
     const pullRequest = yield* readRunPullRequest(run.runFolder).pipe(
-      Effect.mapError((newer) => new FindingPostRefusedError({ message: newer.message })),
+      Effect.catch((newer) => refuse(newer.message)),
     );
     if (pullRequest === null) {
       return yield* refuse(
@@ -166,20 +161,28 @@ export function postFindings(input: {
       }
       if (state === "merged") {
         const base = listed.document.run.baseBranch;
-        const clauses = findings.flatMap((finding) => {
+        const missing = findings.flatMap((finding) => {
           const clause = notOnBase(finding, base, run.shortName);
           return clause === null
             ? []
             : [
-                `${clause}: nothing was commented. Record the commit that carries the fix with: phax finding fix ${input.ref} ${finding.id} --commit <sha>`,
+                {
+                  problem: `${clause}: nothing was commented.`,
+                  step: fixCommitStep(input.ref, [finding.id], NAME_THE_COMMIT),
+                },
               ];
         });
         // phax never fetches: a pull request merged on the forge reaches a local base branch only
         // once it is pulled, and until then no --commit names a commit of it either.
-        if (clauses.length > 0) {
-          return yield* refuse(
-            `${clauses.join("; ")}. If the pull request was merged on the forge, update ${base} first (for example with git pull), then post again`,
-          );
+        if (missing.length > 0) {
+          const pull = `If the pull request was merged on the forge, update ${base} first (for example with git pull), then post again`;
+          return yield* refuse({
+            message: [...missing.map(({ problem, step }) => `${problem} ${step.why}`), pull].join(
+              " ",
+            ),
+            problem: [...missing.map(({ problem }) => problem), pull].join(" "),
+            next: missing.map(({ step }) => step),
+          });
         }
       }
       pullRequestState = state;

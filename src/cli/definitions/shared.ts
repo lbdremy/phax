@@ -515,8 +515,10 @@ export function sessionFailure(
   });
 }
 
-/** The steps a session command's error was built with: its cause's, then its follow-ups'. */
-const ownNext = (error: SessionCommandFields): ReadonlyArray<NextStep> => error.next;
+/** The steps an error was built with: for a session command's, its cause's then its follow-ups'. */
+export const ownNext = (error: {
+  readonly next: ReadonlyArray<NextStep>;
+}): ReadonlyArray<NextStep> => error.next;
 
 /** What a session command declares of its errors' steps. An invalid routing configuration is
  *  refused before any session, by a sentence that names no command. */

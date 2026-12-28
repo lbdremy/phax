@@ -7,11 +7,15 @@
 import { join } from "node:path";
 import { Data, Effect, Result } from "effect";
 import { decodeBranchName, decodeWorktreePath } from "../domain/branded.js";
+import { withProblemText } from "../domain/errors.js";
 import { renderFateComment } from "../domain/findings/fateComment.js";
+import { findingPostStep } from "../domain/nextSteps/findingSteps.js";
+import { commandLine } from "../domain/nextSteps/render.js";
 import type { PrFinding } from "../domain/publish/prFindings.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import { GitHub, type GitHubError, type PullRequestState } from "../ports/github.js";
+import type { NextStep } from "../schemas/nextStep.js";
 import { readPublicationFile } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { ResolvedFindingRun } from "./findingList.js";
@@ -30,6 +34,7 @@ export class FindingPullRequestNotUpdatedError extends Data.TaggedError(
   "FindingPullRequestNotUpdatedError",
 )<{
   readonly message: string;
+  readonly next: readonly NextStep[];
   readonly pullRequest: string;
   /** The commit that stays, or null when the call made none. */
   readonly commit: string | null;
@@ -133,7 +138,8 @@ function notUpdated(input: {
   readonly unposted: readonly string[];
   readonly hint: string | null;
 }): FindingPullRequestNotUpdatedError {
-  const retry = `phax finding post ${input.ref} ${input.unposted.join(" ")}`;
+  const post = findingPostStep(input.ref, input.unposted);
+  const retry = commandLine(post.argv);
   const notes = [
     ...(input.recorded.length > 0
       ? [`the fates of ${input.recorded.join(", ")} are recorded`]
@@ -141,18 +147,23 @@ function notUpdated(input: {
     ...(input.commit === null ? [] : [`the commit ${input.commit.slice(0, 7)} stays`]),
     ...(input.hint === null ? [] : [input.hint]),
   ];
-  return new FindingPullRequestNotUpdatedError({
-    message:
-      `✗ pull request not updated: ${input.pullRequest}: ${input.what}` +
-      `${notes.length > 0 ? `; ${notes.join("; ")}` : ""}. Retry with: ${retry}`,
-    pullRequest: input.pullRequest,
-    commit: input.commit,
-    recorded: input.recorded,
-    pushed: input.pushed,
-    posted: input.posted,
-    unposted: input.unposted,
-    retry,
-  });
+  const problem =
+    `✗ pull request not updated: ${input.pullRequest}: ${input.what}` +
+    (notes.length > 0 ? `; ${notes.join("; ")}` : "");
+  return withProblemText(
+    new FindingPullRequestNotUpdatedError({
+      message: `${problem}. Retry with: ${retry}`,
+      next: [post],
+      pullRequest: input.pullRequest,
+      commit: input.commit,
+      recorded: input.recorded,
+      pushed: input.pushed,
+      posted: input.posted,
+      unposted: input.unposted,
+      retry,
+    }),
+    problem,
+  );
 }
 
 /**

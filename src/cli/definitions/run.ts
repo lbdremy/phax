@@ -659,13 +659,17 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
     const answer: RunAnswer = {
       qualifiedName,
       crossProject: false,
-      outcome: reviewOutcome(shortName, {
-        phaseCount: execResult.completedPhaseCount,
-        pullRequest: execResult.prUrl ?? null,
-        completions: completionsValue(execResult.artifactCompletions),
-        finalReport: join(runFolder, "final-report.md"),
-        ...(planLink.kind === "linked" ? { processPlanPath: planLink.planPath } : {}),
-      }),
+      outcome: reviewOutcome(
+        shortName,
+        {
+          phaseCount: execResult.completedPhaseCount,
+          pullRequest: execResult.prUrl ?? null,
+          completions: completionsValue(execResult.artifactCompletions),
+          finalReport: join(runFolder, "final-report.md"),
+          ...(planLink.kind === "linked" ? { processPlanPath: planLink.planPath } : {}),
+        },
+        execResult.endReviewFindings,
+      ),
     };
     return answer;
   });

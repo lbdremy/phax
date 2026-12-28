@@ -136,6 +136,7 @@ const fixAnswer = (pullRequest: FindingFixOutput["pullRequest"]): FindingFixOutp
   recorded: [{ finding: "F2", key: "gate-retry-1/finding/F2/01", recordCommit: "a".repeat(40) }],
   findings: [F2_FIXED],
   pullRequest,
+  next: [],
 });
 
 // "When the fix commit is rewritten": F2's commit was recreated on main; F4, fixed after its
@@ -161,6 +162,7 @@ const settled = (finding: Finding): FindingFixOutput => ({
   recorded: [],
   findings: [finding],
   pullRequest: { kind: "not-posted", reason: "publish-auto-off" },
+  next: [],
 });
 
 describe("docs/findings.md examples", () => {

@@ -31,10 +31,12 @@ import {
   PlanValidationError,
   problemTextOf,
   stepsOf,
+  withProblemText,
 } from "../../domain/errors.js";
 import { boundSource } from "../../domain/doTask/footprint.js";
 import { approveSteps, planLintStep } from "../../domain/nextSteps/artifactSteps.js";
 import { SETUP_PROVIDERS_STEP } from "../../domain/nextSteps/configSteps.js";
+import type { ReviewFindings } from "../../domain/nextSteps/findingSteps.js";
 import { commandLine } from "../../domain/nextSteps/render.js";
 import type { RunnableStep } from "../../domain/nextSteps/step.js";
 import {
@@ -421,12 +423,14 @@ const inReview = (run: {
   readonly phaseCount: number;
   readonly pullRequest: string | null;
   readonly processPlanPath?: string | undefined;
+  readonly findings?: ReviewFindings | undefined;
 }) =>
   buildWhatsNext(
     {
       kind: "review_open",
       shortName: run.shortName,
       phaseCount: run.phaseCount,
+      findings: run.findings,
       prUrl: run.pullRequest ?? undefined,
       processPlanPath: run.processPlanPath,
     },
@@ -436,14 +440,16 @@ const inReview = (run: {
 type ReviewOutcome = Extract<Outcome, { readonly kind: "review_open" }>;
 type AlreadyInReviewOutcome = Extract<Outcome, { readonly kind: "already-in-review" }>;
 
-/** The outcome of the run `shortName` that reached review, with its steps. */
+/** The outcome of the run `shortName` that reached review, with its steps: those of the findings
+ *  its end review reported come first. */
 export const reviewOutcome = (
   shortName: string,
   fields: Omit<ReviewOutcome, "kind" | "next">,
+  findings?: ReviewFindings,
 ): ReviewOutcome => ({
   kind: "review_open",
   ...fields,
-  next: inReview({ shortName, ...fields }).steps,
+  next: inReview({ shortName, ...fields, findings }).steps,
 });
 
 /** The outcome of a resume of the run `shortName` when it is already in review, with its steps. */
@@ -956,12 +962,6 @@ export type RunCommandError =
 const joined = (lines: string | ReadonlyArray<string>): string =>
   typeof lines === "string" ? lines : lines.join("\n");
 
-/** The text a run error prints before its steps, on an error that keeps its full sentence among
- *  its fields. */
-function withProblemText<E extends object>(error: E, problem: string | ReadonlyArray<string>): E {
-  return Object.defineProperty(error, "problemText", { value: joined(problem) });
-}
-
 /** The error for an exit code, its text `lines` joined: one tag per code, the message among its
  *  fields. A code no tag names (none today) is the generic failure. `problem` is the text without
  *  the commands the steps `next` hold. */
@@ -971,7 +971,7 @@ export function runError(
   next: ReadonlyArray<NextStep> = [],
   problem: string | ReadonlyArray<string> = lines,
 ): RunCommandError {
-  return withProblemText(errorForCode(code, { message: joined(lines), next }), problem);
+  return withProblemText(errorForCode(code, { message: joined(lines), next }), joined(problem));
 }
 
 function errorForCode(code: number, fields: RunErrorFields): RunCommandError {

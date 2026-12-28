@@ -71,7 +71,8 @@ import {
 } from "../domain/errors.js";
 import type { PhaxEvent, PhaxEventBase } from "../domain/events.js";
 import { planLintStep } from "../domain/nextSteps/artifactSteps.js";
-import { commandLine } from "../domain/nextSteps/render.js";
+import { type ReviewFindings, reviewFindingSteps } from "../domain/nextSteps/findingSteps.js";
+import { commandLine, helpLines } from "../domain/nextSteps/render.js";
 import { phaxStep } from "../domain/nextSteps/step.js";
 import type { NextStep } from "../schemas/nextStep.js";
 import { Backend, type AgentRunOptions } from "../ports/backend.js";
@@ -89,7 +90,7 @@ import {
 } from "./completeRunArtifacts.js";
 import { withInvocationCost } from "./costLedger.js";
 import { publishRun } from "./publishRun.js";
-import { codeReviewFixHint, describeFindingCounts } from "../domain/review/codeReviewFindings.js";
+import { describeFindingCounts } from "../domain/review/codeReviewFindings.js";
 import { reviewCodeAndRecord } from "./reviewCode.js";
 import { reviewComplianceAndRecord } from "./reviewCompliance.js";
 import { complianceFailureReason } from "../domain/review/complianceRetry.js";
@@ -478,6 +479,8 @@ export interface ExecutePlanResult {
   readonly finalWorktreePath: WorktreePath;
   readonly prUrl?: string;
   readonly artifactCompletions?: RunCompletionReport;
+  /** What the code review at the run's end found, absent when it found nothing or did not run. */
+  readonly endReviewFindings?: ReviewFindings;
 }
 
 export type ExecutePlanError =
@@ -1981,6 +1984,7 @@ export function executePlan(
     // The phase statuses read for the final review, before it opened.
     let finalReviewStatuses: readonly PhaseStatus[] = [];
     let publishedPrUrl: string | undefined;
+    let endReviewFindings: ReviewFindings | undefined;
     let artifactCompletions: RunCompletionReport | undefined;
 
     for (let i = startIndex; i < plan.phases.length; i++) {
@@ -3527,14 +3531,12 @@ export function executePlan(
                     } else if (outcome.review.kind === "doctrine-refused") {
                       output.warn(`[phax] Warning: code review refused: ${outcome.review.message}`);
                     } else {
-                      const findings = outcome.review.review.findings;
-                      const fixHint = codeReviewFixHint(
-                        findings.length,
-                        outcome.review.session,
-                        shortName,
-                      );
+                      const { review, session } = outcome.review;
+                      const ids = review.findings.map(({ id }) => id);
+                      if (ids.length > 0) endReviewFindings = { ids, session };
+                      const steps = helpLines(reviewFindingSteps(shortName, ids, session));
                       output.warn(
-                        `[phax] Code review: ${describeFindingCounts(findings)}${fixHint !== undefined ? ` — ${fixHint}` : ""}`,
+                        `[phax] Code review: ${describeFindingCounts(review.findings)}${steps === "" ? "" : `\n${steps}`}`,
                       );
                     }
                     for (const warning of reviewEntryWarnings(
@@ -3613,6 +3615,7 @@ export function executePlan(
       finalWorktreePath,
       ...(publishedPrUrl !== undefined ? { prUrl: publishedPrUrl } : {}),
       ...(artifactCompletions !== undefined ? { artifactCompletions } : {}),
+      ...(endReviewFindings !== undefined ? { endReviewFindings } : {}),
     };
   });
 

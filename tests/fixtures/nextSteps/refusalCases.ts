@@ -1,7 +1,7 @@
 // One case per situation of each refusals.json entry that has steps: the error a command fails
-// with in that situation, a situation without steps included, the decoded input of its call, and the value of each slot of the file's steps.
-// tests/unit/nextSteps/refusalsFile.test.ts builds the steps of each case and compares them with
-// the file's.
+// with in that situation, a situation without steps included, the decoded input of its call, and
+// the value of each slot of the file's steps. tests/unit/nextSteps/refusalsFile.test.ts builds the
+// steps of each case and compares them with the file's.
 import { Effect, Result } from "effect";
 import {
   ConfigSnapshotOlderLayersError,
@@ -78,12 +78,43 @@ import type {
 import { WRITE_PLAN_STEP } from "../../../src/domain/doTask/footprint.js";
 import { planLintStep } from "../../../src/domain/nextSteps/artifactSteps.js";
 import { RECORDS_SYNC_STEP } from "../../../src/domain/nextSteps/recordSteps.js";
-import { phaxStep, type TemplateWord } from "../../../src/domain/nextSteps/step.js";
+import {
+  phaxStep,
+  type RunnableStep,
+  type TemplateWord,
+} from "../../../src/domain/nextSteps/step.js";
+import { fateRecordDestination } from "../../../src/app/findingFateRecords.js";
+import { FindingPullRequestNotUpdatedError } from "../../../src/app/findingPullRequest.js";
+import {
+  fatesNotRecorded,
+  fixRefused,
+  NO_FINDING_NAMED,
+  postRefused,
+  settleRefused,
+  unknownFindings,
+} from "../../../src/app/findingRefusals.js";
+import {
+  reviewConfigRefused,
+  reviewFailed,
+  reviewSessionFailed,
+  routingUnread,
+} from "../../../src/cli/definitions/reviewErrors.js";
+import {
+  findingPostStep,
+  fixAgainStep,
+  fixCommitStep,
+  NAME_THE_COMMIT,
+  publishAgainStep,
+  reviewAgainStep,
+  reviewWords,
+  settleAgainStep,
+} from "../../../src/domain/nextSteps/findingSteps.js";
 import {
   resetPhaseRefusal,
   type ResetRefusalInput,
 } from "../../../src/domain/resetPhaseRefusal.js";
 import { decodeBranchName, decodePhaseId, decodeRunId } from "../../../src/domain/branded.js";
+import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 import type { PhaxPlanPhase } from "../../../src/schemas/phaxPlan.js";
 import type { PhaseStatus } from "../../../src/schemas/status.js";
 import { phaseStatus } from "../../helpers/phaseStatusFixture.js";
@@ -997,7 +1028,205 @@ const resetCases: readonly RefusalCase[] = [
   ].map((each) => ({ ...each, entry: "reset-phase ResetPhaseFailedError" })),
 ].map((each) => ({ ...each, input: {} }));
 
+// ── The findings and the reviews ─────────────────────────────────────────────
+
+const SHA = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
+const REASON = "the second check guards it";
+const TASK_FILE = "docs/briefs/refunds.md";
+
+const findingValues = { run: RUN, finding: "F1", sha: SHA, reason: REASON, file: TASK_FILE };
+
+const noFinding = unknownFindings(RUN, RUN, ["F9"]);
+
+/** The refusal of a commit phax does not find, which asks for the one that carries the fix. */
+const nameTheCommit = {
+  message: "the commit is not found",
+  problem: "the commit is not found",
+  next: [fixCommitStep(RUN, ["F1"], NAME_THE_COMMIT)],
+};
+
+const notRecorded = (again: RunnableStep): object =>
+  fatesNotRecorded({
+    lines: ["✗ not recorded: F1"],
+    commit: null,
+    recorded: [],
+    unrecorded: ["F1"],
+    again,
+  });
+
+/** What `fate` commands meet when the records of the run's project cannot be reached. */
+const recordsUnavailable = (records: Parameters<typeof fateRecordDestination>[0]): object =>
+  Effect.runSync(
+    fateRecordDestination(records).pipe(Effect.flip, Effect.provide(makeFakeFileSystem().layer)),
+  );
+
+const findingCases: readonly RefusalCase[] = [
+  { entry: "shared#finding-config", situation: "older-config", error: olderConfig },
+  { entry: "shared#finding-config", situation: "invalid-config", error: invalidConfig },
+  {
+    entry: "shared#finding-records-unavailable",
+    situation: "clone-missing",
+    error: recordsUnavailable({
+      kind: "project",
+      records: {
+        enabled: true,
+        transcript: false,
+        autoPush: false,
+        destination: { kind: "repo", remote: "git@example.com:acme/records.git" },
+      },
+      repoRoot: "/repo",
+      recordsClonePath: "/state/records/acme",
+      publishRemote: "origin",
+      push: null,
+    }),
+  },
+  {
+    entry: "shared#finding-records-unavailable",
+    situation: "project-unresolved",
+    error: recordsUnavailable({ kind: "unresolved", reason: "the project is not found" }),
+  },
+  {
+    entry: "shared#finding-settle-refused",
+    situation: "unknown-finding",
+    error: settleRefused(noFinding),
+  },
+  {
+    entry: "shared#finding-settle-refused",
+    situation: "other",
+    error: settleRefused("only an operator dismisses a finding"),
+  },
+  {
+    entry: "shared#finding-pull-request",
+    situation: "any",
+    error: new FindingPullRequestNotUpdatedError({
+      message: "✗ pull request not updated",
+      next: [findingPostStep(RUN, ["F1"])],
+      pullRequest: "https://github.com/acme/refunds/pull/1",
+      commit: null,
+      recorded: ["F1"],
+      pushed: false,
+      posted: [],
+      unposted: ["F1"],
+      retry: `phax finding post ${RUN} F1`,
+    }),
+  },
+  {
+    entry: "finding fix FindingFixRefusedError",
+    situation: "unknown-finding",
+    error: fixRefused(noFinding),
+  },
+  {
+    entry: "finding fix FindingFixRefusedError",
+    situation: "commit-not-found",
+    error: fixRefused(nameTheCommit),
+  },
+  {
+    entry: "finding fix FindingFixRefusedError",
+    situation: "other",
+    error: fixRefused(NO_FINDING_NAMED),
+  },
+  {
+    entry: "finding fix FindingFateNotRecordedError",
+    situation: "any",
+    error: notRecorded(fixAgainStep(RUN, ["F1"], SHA, "operator")),
+  },
+  {
+    entry: "finding dismiss FindingFateNotRecordedError",
+    situation: "any",
+    error: notRecorded(
+      settleAgainStep(RUN, ["F1"], { verb: "dismiss", why: REASON, by: "operator" }),
+    ),
+  },
+  {
+    entry: "finding defer FindingFateNotRecordedError",
+    situation: "any",
+    error: notRecorded(
+      settleAgainStep(RUN, ["F1"], {
+        verb: "defer",
+        to: TASK_FILE,
+        why: REASON,
+        by: "operator",
+      }),
+    ),
+  },
+  {
+    entry: "finding post FindingPostRefusedError",
+    situation: "unknown-finding",
+    error: postRefused(noFinding),
+  },
+  {
+    entry: "finding post FindingPostRefusedError",
+    situation: "fix-not-on-base",
+    error: postRefused(nameTheCommit),
+  },
+  {
+    entry: "finding post FindingPostRefusedError",
+    situation: "other",
+    error: postRefused("F1 is open: it has no fate to post"),
+  },
+].map((each) => ({ ...each, input: {}, values: findingValues }));
+
+/** The failures of a review command that `review` names. */
+const reviewFailures = (
+  command: "review-code" | "review-compliance",
+  review: "code-review" | "compliance-review",
+): readonly Pick<RefusalCase, "entry" | "situation" | "error">[] => [
+  {
+    entry: `${command} ReviewFailedError`,
+    situation: "failed",
+    error: reviewFailed(target, "the review failed", reviewAgainStep(review, RUN)),
+  },
+  {
+    entry: `${command} ReviewFailedError`,
+    situation: "obsolete-providers",
+    error: routingUnread(
+      target,
+      new ObsoleteProviderFileError({
+        problem: "providers.json holds a field phax no longer reads",
+        path: "/home/ada/.phax/providers.json",
+      }),
+    ),
+  },
+  {
+    entry: `${command} ReviewFailedError`,
+    situation: "other",
+    error: reviewFailed(target, "the review failed with an unexpected error"),
+  },
+  {
+    entry: `${command} ReviewProviderUnreachableError`,
+    situation: "network",
+    error: reviewSessionFailed(target, failedSession("network"), reviewWords(review, RUN)),
+  },
+];
+
+const reviewCases: readonly RefusalCase[] = [
+  {
+    entry: "shared#review-config",
+    situation: "older-config",
+    error: reviewConfigRefused(olderConfig),
+  },
+  {
+    entry: "shared#review-config",
+    situation: "invalid-config",
+    error: reviewConfigRefused(invalidConfig),
+  },
+  ...reviewFailures("review-compliance", "compliance-review"),
+  ...reviewFailures("review-code", "code-review"),
+  {
+    entry: "publish-pr ReviewFailedError",
+    situation: "failed",
+    error: reviewFailed(target, "the publication failed", publishAgainStep(RUN)),
+  },
+  {
+    entry: "publish-pr ReviewFailedError",
+    situation: "other",
+    error: reviewFailed(target, "the publication failed with an unexpected error"),
+  },
+].map((each) => ({ ...each, input: {}, values: { run: RUN } }));
+
 export const REFUSAL_CASES: readonly RefusalCase[] = [
+  ...findingCases,
+  ...reviewCases,
   ...runSharedCases,
   ...runCases,
   ...doCases,

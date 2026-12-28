@@ -130,7 +130,8 @@ function makeInfo(runState: RunReviewInfo["runState"] = "review_open"): RunRevie
   };
 }
 
-const finding = (severity: "bug" | "concern") => ({
+const finding = (severity: "bug" | "concern", id = "F1") => ({
+  id,
   severity,
   file: "src/a.ts",
   line: 3,
@@ -185,9 +186,9 @@ describe("runReviewCode --headless", () => {
     vi.clearAllMocks();
   });
 
-  it("prints the count line and the resume command, and exits 0, with review.code.enabled absent", async () => {
+  it("prints the count line, a step per finding and the session's, and exits 0, with review.code.enabled absent", async () => {
     const mocks = await setup(makeInfo());
-    mocks.reviewCodeAndRecord.mockReturnValue(accepted([finding("bug"), finding("concern")]));
+    mocks.reviewCodeAndRecord.mockReturnValue(accepted([finding("bug"), finding("concern", "F2")]));
 
     const { out, lines, errors } = makeOutput();
     const code = await runReviewCode(SHORT_NAME, { headless: true }, out);
@@ -198,7 +199,12 @@ describe("runReviewCode --headless", () => {
       "review doctrine: default",
       "Code review: 2 findings (1 bug, 1 concern)",
       "Findings: /run/code-review.json",
-      `Fix them in the session: phax review-code ${SHORT_NAME}`,
+      ...["F1", "F2"].map(
+        (id) =>
+          `help: Fix ${id}, then commit and record it with \`phax finding fix ${SHORT_NAME} ${id} --by <who> -- <paths>\`: who fixes it and the paths.`,
+      ),
+      `help: phax review-code ${SHORT_NAME}`,
+      "      Or fix the findings in the review session.",
     ]);
   });
 
@@ -210,7 +216,7 @@ describe("runReviewCode --headless", () => {
     await runReviewCode(SHORT_NAME, { headless: true }, out);
 
     expect(lines.at(-1)).toBe(
-      "Fix them in the session — codex-cli does not support interactive resume via phax. To resume manually, run: codex exec resume session-cr from /wt/phase-02.",
+      "help: Or fix the findings in the review session. codex-cli does not support interactive resume via phax. To resume manually, run: codex exec resume session-cr from /wt/phase-02.",
     );
   });
 
@@ -262,7 +268,8 @@ describe("runReviewCode --headless", () => {
     expect(errors).toEqual([
       "the retry warning",
       "the code review failed: code-review answer rejected twice — first answer: findings[0].lens: not a lens; retry: the session's final message is not JSON",
-      `help: to retry, run \`phax review-code ${SHORT_NAME} --headless\``,
+      `help: phax review-code ${SHORT_NAME} --headless`,
+      "      Run the review again, once the cause is fixed.",
     ]);
   });
 
@@ -281,7 +288,8 @@ describe("runReviewCode --headless", () => {
 
     expect(errors).toEqual([
       "the code review failed: no answer",
-      `help: to retry, run \`phax review-code other-ns.${SHORT_NAME} --headless\``,
+      `help: phax review-code other-ns.${SHORT_NAME} --headless`,
+      "      Run the review again, once the cause is fixed.",
     ]);
   });
 
