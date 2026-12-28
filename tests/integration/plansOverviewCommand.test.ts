@@ -329,7 +329,9 @@ describe("phax plans overview", () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("plan.md: the plan does not parse — run phax plans lint plan.md\n");
+    expect(result.stderr).toBe(
+      "plan.md: the plan does not parse\nhelp: phax plans lint plan.md\n      Read every finding of the plan.\n",
+    );
   });
 
   it("exits 1 with the validation error, not the lint line, for an invalid frontmatter status", () => {

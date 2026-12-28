@@ -14,7 +14,7 @@ import type { FileSystem } from "../../ports/fs.js";
 import type { Git } from "../../ports/git.js";
 import type { GitHub } from "../../ports/github.js";
 import { PromptCancelled, type Prompt } from "../../ports/prompt.js";
-import { reject, Written } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, Written } from "../commandLibrary/contract/index.js";
 import {
   exposeMessage,
   gitRoot,
@@ -130,6 +130,8 @@ function makeInitCommand(layers: InitLayers) {
           written: yield* writtenRecords([recordedPath(result.configPath, root)], root),
         };
       }).pipe(Effect.mapError(exposeMessage)),
+    // Reconfiguring overwrites, so the flag that does it stays in the sentence.
+    next: { AlreadyInitializedError: noSteps, InitFailedError: noSteps },
     exits: { AlreadyInitializedError: 1, InitFailedError: 1 },
     errors: {
       AlreadyInitializedError: Schema.Struct({ message: Schema.String, configPath: Schema.String }),

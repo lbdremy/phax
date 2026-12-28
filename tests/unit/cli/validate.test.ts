@@ -814,6 +814,8 @@ describe("runValidate", () => {
       expect(errors).toEqual([
         'error: "assignments" is accepted only in phax.json',
         `  at: ${join(repoDir, "phax.local.json")}`,
+        "help: phax validate",
+        "      Check the configuration again, once it is fixed.",
       ]);
     });
   });

@@ -364,6 +364,19 @@
             }
           ],
           "because": null
+        },
+        {
+          "id": "older-stamp",
+          "when": "phax.json has a key that only the current stamp takes",
+          "next": [
+            {
+              "argv": ["phax", "schema", "upgrade"],
+              "missing": [],
+              "approval": "none",
+              "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+            }
+          ],
+          "because": null
         }
       ]
     },
@@ -942,6 +955,125 @@
           "when": "the provider session failed",
           "next": [],
           "because": "The session's own log says what failed."
+        }
+      ]
+    },
+    {
+      "id": "config-refused",
+      "error": "ConfigValidationError",
+      "situations": [
+        {
+          "id": "older-config",
+          "when": "a configuration layer was written for phax 0.47 or earlier",
+          "next": [
+            {
+              "argv": ["phax", "schema", "upgrade"],
+              "missing": [],
+              "approval": "none",
+              "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "older-stamp",
+          "when": "phax.json has a key that only the current stamp takes",
+          "next": [
+            {
+              "argv": ["phax", "schema", "upgrade"],
+              "missing": [],
+              "approval": "none",
+              "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "invalid-config",
+          "when": "the configuration is invalid",
+          "next": [
+            {
+              "argv": ["phax", "validate"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the configuration again, once it is fixed."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "routing-file",
+      "error": "ConfigValidationError",
+      "situations": [
+        {
+          "id": "obsolete-providers",
+          "when": "providers.json holds fields or models that phax no longer reads",
+          "next": [
+            {
+              "argv": ["phax", "agent", "setup", "providers", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Drop them from the file, or delete them by hand."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "other",
+          "when": "a routing file is invalid in another way",
+          "next": [],
+          "because": "The file has to be corrected by hand."
+        }
+      ]
+    },
+    {
+      "id": "agent-routing",
+      "error": "RoutingConfigError",
+      "situations": [
+        {
+          "id": "obsolete-providers",
+          "when": "providers.json holds fields or models that phax no longer reads",
+          "next": [
+            {
+              "argv": ["phax", "agent", "setup", "providers", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Drop them from the file, or delete them by hand."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "other",
+          "when": "a routing file is invalid in another way",
+          "next": [],
+          "because": "The file has to be corrected by hand."
+        }
+      ]
+    },
+    {
+      "id": "shell-failure",
+      "error": "ShellError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a program phax runs cannot be run",
+          "next": [],
+          "because": "The message says what failed, and no phax command repairs it."
+        }
+      ]
+    },
+    {
+      "id": "confirmation",
+      "error": "ConfirmationRequiredError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the call would write with neither --yes nor --dry-run",
+          "next": [],
+          "because": "The caller chooses between --yes and --dry-run."
         }
       ]
     }
@@ -2965,6 +3097,645 @@
         { "error": "FsError", "sameAs": "shared#read-failure" },
         { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
         { "error": "ConfigValidationError", "sameAs": "shared#finding-config" }
+      ]
+    },
+    {
+      "command": ["plans", "status"],
+      "errors": [
+        { "error": "OlderConfigRefusedError", "sameAs": "shared#older-config" },
+        { "error": "ConfigValidationError", "sameAs": "shared#invalid-config" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ArtifactCommitFailedError", "sameAs": "shared#commit-failed" },
+        { "error": "ApprovalLedgerMigrationRequiredError", "sameAs": "shared#older-ledger" },
+        { "error": "ApprovalRecordUnreadableError", "sameAs": "shared#record-unreadable" },
+        { "error": "ArtifactValidationError", "sameAs": "shared#invalid-artifact" },
+        { "error": "InvalidArtifactTransitionError", "sameAs": "shared#illegal-transition" },
+        { "error": "SpecNotApprovedError", "sameAs": "shared#spec-not-approved" },
+        { "error": "SpecApprovalUnrecordedError", "sameAs": "shared#spec-approval-unrecorded" },
+        { "error": "SpecEditedSinceApprovalError", "sameAs": "shared#spec-edited" },
+        { "error": "SpecRetirementBlockedError", "sameAs": "shared#spec-in-use" },
+        { "error": "ArtifactSidecarDivergedError", "sameAs": "shared#sidecar-diverged" },
+        { "error": "SurfaceSummariesUnwrittenError", "sameAs": "shared#summaries-unwritten" },
+        { "error": "ArtifactDirtyWriteSetError", "sameAs": "shared#dirty-paths" }
+      ]
+    },
+    {
+      "command": ["plans", "overlap"],
+      "errors": [
+        { "error": "OlderConfigRefusedError", "sameAs": "shared#older-config" },
+        { "error": "ConfigValidationError", "sameAs": "shared#invalid-config" },
+        {
+          "error": "AnalyzePlanOverlapError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a plan cannot be loaded or compared",
+              "next": [],
+              "because": "The message says which plan or run is at fault, and phax does not know which was meant."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["plans", "lint"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#config-refused" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ArtifactValidationError", "sameAs": "shared#invalid-artifact" }
+      ]
+    },
+    {
+      "command": ["plans", "overview"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#config-refused" },
+        {
+          "error": "PlanOverviewFailedError",
+          "situations": [
+            {
+              "id": "unparsable",
+              "when": "the plan does not parse",
+              "next": [
+                {
+                  "argv": ["phax", "plans", "lint", "{path}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Read every finding of the plan."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "unreadable",
+              "when": "the plan cannot be read",
+              "next": [],
+              "because": "The file system says what is wrong."
+            },
+            {
+              "id": "invalid-artifact",
+              "when": "the plan is not a valid artifact",
+              "next": [],
+              "because": "The path or the file's frontmatter has to be corrected by hand."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["plans", "estimate"],
+      "errors": [
+        {
+          "error": "EstimateConfigError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer was written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "the configuration is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        {
+          "error": "PlanUnparseableError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the plan does not parse",
+              "next": [
+                {
+                  "argv": ["phax", "plans", "lint", "{path}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Read every finding of the plan."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        { "error": "ConfigValidationError", "sameAs": "shared#routing-file" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        { "error": "ArtifactValidationError", "sameAs": "shared#invalid-artifact" }
+      ]
+    },
+    {
+      "command": ["records", "init"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#config-refused" },
+        {
+          "error": "ConfigNotFoundError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "there is no phax.json",
+              "next": [
+                {
+                  "argv": ["phax", "init"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Create `phax.json`, then run the command again."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "RecordsAlreadyConfiguredError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "records are configured already",
+              "next": [],
+              "because": "Reconfiguring overwrites, and the caller asks for it with --force."
+            }
+          ]
+        },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        {
+          "error": "GitHubError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "GitHub cannot be asked about the repository",
+              "next": [],
+              "because": "The message says what gh reported."
+            }
+          ]
+        },
+        {
+          "error": "PromptError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a question cannot be asked",
+              "next": [],
+              "because": "The terminal has to be fixed."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["records", "sync"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#config-refused" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        {
+          "error": "RecordsSyncRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the local clone is not this project's records history",
+              "next": [
+                {
+                  "argv": ["phax", "records", "sync"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Set up the records clone, so that the next records are written."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "RecordsBranchDivergedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the records branch has split from the remote's",
+              "next": [
+                {
+                  "argv": ["phax", "records", "sync", "--replay"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Replay the local records on the remote branch, then push it."
+                }
+              ],
+              "because": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["records", "status"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#config-refused" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" }
+      ]
+    },
+    {
+      "command": ["records", "list"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#config-refused" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ShellError", "sameAs": "shared#shell-failure" }
+      ]
+    },
+    {
+      "command": ["records", "explain"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#config-refused" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ShellError", "sameAs": "shared#shell-failure" },
+        {
+          "error": "CommitNotFoundError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the commit is not in the repository",
+              "next": [],
+              "because": "phax does not know which commit was meant."
+            }
+          ]
+        },
+        {
+          "error": "NotPhaxCommitError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "no phax session produced the commit",
+              "next": [],
+              "because": "There is no record to read."
+            }
+          ]
+        },
+        {
+          "error": "RecordNotFoundError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "no record is found for the commit",
+              "next": [],
+              "because": "The message says where phax looked."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["init"],
+      "errors": [
+        {
+          "error": "AlreadyInitializedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "phax.json exists already",
+              "next": [],
+              "because": "Reconfiguring overwrites, and the caller asks for it with --force."
+            }
+          ]
+        },
+        {
+          "error": "InitFailedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the wizard failed",
+              "next": [],
+              "because": "The message says what failed."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["validate"],
+      "errors": [
+        {
+          "error": "ConfigInvalidError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer was written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "older-stamp",
+              "when": "phax.json has a key that only the current stamp takes",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "the configuration is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "BoundsInvalidError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "an assignment bound does not fit the routing catalog",
+              "next": [],
+              "because": "The bound has to be corrected in phax.json."
+            }
+          ]
+        },
+        {
+          "error": "PlanInvalidError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the phax-plan.json does not decode",
+              "next": [],
+              "because": "The only command the message can name archives the run with --force, which stays the caller's choice."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["schema", "upgrade"],
+      "errors": [
+        {
+          "error": "ConfigLayerUpgradeRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a layer cannot be stamped",
+              "next": [],
+              "because": "The named file has to be corrected by hand."
+            }
+          ]
+        },
+        {
+          "error": "ConfigLayerWriteFailedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a layer cannot be written",
+              "next": [],
+              "because": "The file system says what is wrong."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["skills", "install"],
+      "errors": [
+        {
+          "error": "InvalidSkillTargetError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the target is unknown",
+              "next": [],
+              "because": "The caller chooses the target."
+            }
+          ]
+        },
+        {
+          "error": "InvalidSkillScopeError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the scope is unknown",
+              "next": [],
+              "because": "The caller chooses the scope."
+            }
+          ]
+        },
+        {
+          "error": "UnknownSkillError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the skill is unknown",
+              "next": [],
+              "because": "The caller chooses the skill."
+            }
+          ]
+        },
+        {
+          "error": "SkillsInstallFailedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a skill cannot be installed",
+              "next": [],
+              "because": "The message names the file at fault."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["security", "status"],
+      "errors": [{ "error": "ConfigValidationError", "sameAs": "shared#routing-file" }]
+    },
+    {
+      "command": ["completions"],
+      "errors": [
+        {
+          "error": "InvalidShellError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the shell is none phax completes",
+              "next": [],
+              "because": "The caller chooses the shell, and the help the message names is text to read."
+            }
+          ]
+        },
+        {
+          "error": "UsageSpecMissingError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the usage spec is missing",
+              "next": [],
+              "because": "The installation has to be repaired."
+            }
+          ]
+        },
+        {
+          "error": "UsageCliMissingError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the usage program is not installed",
+              "next": [],
+              "because": "The remedy installs a program that is not phax."
+            }
+          ]
+        },
+        {
+          "error": "CompletionGenerationError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the usage program fails",
+              "next": [],
+              "because": "The message holds what the program reported."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["report"],
+      "errors": [
+        {
+          "error": "ReportConfigError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer was written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "the configuration is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "ReportFailedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the report cannot be built or the issue created",
+              "next": [],
+              "because": "The message says what failed."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["cost", "backfill"],
+      "errors": [
+        { "error": "OlderConfigRefusedError", "sameAs": "shared#older-config" },
+        { "error": "ConfigValidationError", "sameAs": "shared#invalid-config" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" }
+      ]
+    },
+    {
+      "command": ["agent", "models"],
+      "errors": [{ "error": "RoutingConfigError", "sameAs": "shared#agent-routing" }]
+    },
+    {
+      "command": ["agent", "resolve"],
+      "errors": [
+        { "error": "RoutingConfigError", "sameAs": "shared#agent-routing" },
+        {
+          "error": "InvalidEffortError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "--effort is no effort level",
+              "next": [],
+              "because": "The message lists the levels, and the caller chooses one."
+            }
+          ]
+        },
+        {
+          "error": "RoutingRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "no enabled provider serves the request",
+              "next": [],
+              "because": "The remedy is an edit of providers.json."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["agent", "probe"],
+      "errors": [{ "error": "RoutingConfigError", "sameAs": "shared#agent-routing" }]
+    },
+    {
+      "command": ["agent", "setup", "providers"],
+      "errors": [
+        {
+          "error": "AgentSetupError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the setup cannot read or write its files",
+              "next": [],
+              "because": "The message says which file is at fault."
+            }
+          ]
+        },
+        { "error": "ConfirmationRequiredError", "sameAs": "shared#confirmation" }
       ]
     }
   ]

@@ -1,7 +1,7 @@
 // `phax plans lint <plan>` as the runner reads it: the plan-lint document, today's report as its
 // text, and verdict 1 when a finding is an error. Its run reads the filesystem and the shell
 // only, no Backend, so the lint cannot reach a model.
-import { configErrorText } from "../commands/reportConfigError.js";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { lintPlan } from "../../app/lintPlan.js";
@@ -11,7 +11,7 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
 import { PlanLintFileSchema } from "../../schemas/planLint.js";
-import { reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
@@ -81,8 +81,14 @@ export const plansLintCommand = defineHomeCommand({
     GitError: MessageFields,
     ArtifactValidationError: MessageFields,
   },
+  next: {
+    ConfigValidationError: configErrorSteps,
+    FsError: noSteps,
+    GitError: noSteps,
+    ArtifactValidationError: noSteps,
+  },
   texts: {
-    ConfigValidationError: configErrorText,
+    ConfigValidationError: configProblemText,
     FsError: (error) => error.message,
     GitError: (error) => error.message,
     ArtifactValidationError: (error) => error.message,

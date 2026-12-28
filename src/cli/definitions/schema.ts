@@ -10,7 +10,13 @@ import { upgradeConfigLayers } from "../../app/upgradeConfigLayers.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { FileSystem } from "../../ports/fs.js";
 import { currentSchemaUrl } from "../../schemas/persisted.js";
-import { defineGroup, reject, Written, written } from "../commandLibrary/contract/index.js";
+import {
+  defineGroup,
+  noSteps,
+  reject,
+  Written,
+  written,
+} from "../commandLibrary/contract/index.js";
 import { defineHomeCommand, exposeMessage, gitRoot, recordedPath, usableHomeOf } from "./shared.js";
 
 const SchemaUpgradeOutput = Schema.Struct({
@@ -45,6 +51,8 @@ const schemaUpgradeCommand = defineHomeCommand({
       ).pipe(Effect.orDie);
       return { kind: result.kind, files: result.files, written: records };
     }).pipe(Effect.provide(NodeFileSystemLayer), Effect.mapError(exposeMessage)),
+  // Each refusal is corrected in the file it names.
+  next: { ConfigLayerUpgradeRefusedError: noSteps, ConfigLayerWriteFailedError: noSteps },
   exits: { ConfigLayerUpgradeRefusedError: 2, ConfigLayerWriteFailedError: 1 },
   errors: {
     ConfigLayerUpgradeRefusedError: Schema.Struct({

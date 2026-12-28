@@ -14,6 +14,7 @@ import {
   rerunStep,
 } from "../../../src/domain/nextSteps/artifactSteps.js";
 import {
+  INIT_STEP,
   SETUP_PROVIDERS_STEP,
   UPGRADE_CONFIG_STEP,
   VALIDATE_CONFIG_STEP,
@@ -74,6 +75,7 @@ const built: readonly NextStep[] = [
   UPGRADE_CONFIG_STEP,
   SETUP_PROVIDERS_STEP,
   VALIDATE_CONFIG_STEP,
+  INIT_STEP,
   RECORDS_SYNC_STEP,
   RECORDS_SYNC_THEN_PUSH_STEP,
   RECORDS_REPLAY_STEP,
@@ -189,6 +191,7 @@ describe("the approval marks", () => {
         "phax records sync --replay",
         "phax schema upgrade",
         "phax validate",
+        "phax init",
         "phax resume paused --yes",
         "phax resume paused --yes --reload-config",
         "phax enter-phase paused phase-02",

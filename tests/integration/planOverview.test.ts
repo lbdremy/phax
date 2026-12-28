@@ -426,6 +426,7 @@ describe("planOverview", () => {
       expect(failureOf(outcome)).toEqual({
         kind: "unparsable",
         line: `${PLAN_REL}: the plan does not parse — run phax plans lint ${PLAN_REL}`,
+        problem: `${PLAN_REL}: the plan does not parse`,
       });
       expect(outcome.shellCalls).toHaveLength(0);
     });

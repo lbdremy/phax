@@ -87,7 +87,8 @@ describe("phax records sync prints what it did to the records branch", () => {
     expect(linesOf(refused.stderr)).toEqual([
       "✗ the records branch is unrelated to origin's",
       `  local tip ${short(localTip)}, origin tip ${short(remoteTip)}, 3 local-only record(s)`,
-      "help: replay them onto origin's tip with `phax records sync --replay`",
+      "help: phax records sync --replay",
+      "      Replay the local records on the remote branch, then push it.",
     ]);
 
     const replayed = sync(world, "--replay");

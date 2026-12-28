@@ -107,7 +107,8 @@ describe("recordsSync", () => {
         path,
         remote: remoteDir,
         message: expect.stringContaining(otherRemote),
-        remedy: expect.any(String),
+        manual: expect.stringContaining(path),
+        remedy: expect.stringContaining("phax records sync"),
       });
       expect(git(["remote", "get-url", "origin"], path).trim()).toBe(otherRemote);
       expect(git(["status", "--porcelain"], path)).toBe(statusBefore);
@@ -133,7 +134,8 @@ describe("recordsSync", () => {
         path,
         remote: remoteDir,
         message: expect.any(String),
-        remedy: expect.any(String),
+        manual: expect.stringContaining(path),
+        remedy: expect.stringContaining("phax records sync"),
       });
     });
   });

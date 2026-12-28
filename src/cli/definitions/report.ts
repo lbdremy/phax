@@ -7,8 +7,7 @@ import { loadConfig } from "../../app/loadConfig.js";
 import { report } from "../../app/report.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitHubLayer } from "../../infra/github.js";
-import { reject } from "../commandLibrary/contract/index.js";
-import { configErrorText } from "../commands/reportConfigError.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
 import { readPackageVersion } from "../commands/usage.js";
 import {
   exposeMessage,
@@ -16,12 +15,10 @@ import {
   usableHomeOf,
   ShortNameArg,
   defineHomeCommand,
+  ownNext,
+  problemText,
 } from "./shared.js";
-
-/** The configuration did not decode, so the run's state root is unknown. */
-class ReportConfigError extends Data.TaggedError("ReportConfigError")<{
-  readonly message: string;
-}> {}
+import { reportConfigRefused } from "./setupErrors.js";
 
 /** The report could not be built or the issue not created. */
 class ReportFailedError extends Data.TaggedError("ReportFailedError")<{
@@ -56,9 +53,7 @@ export const reportCommand = defineHomeCommand({
       if (shortName !== undefined) {
         const configResult = loadConfig(process.cwd(), home);
         if (Result.isFailure(configResult)) {
-          return yield* Effect.fail(
-            new ReportConfigError({ message: configErrorText(configResult.failure) }),
-          );
+          return yield* Effect.fail(reportConfigRefused(configResult.failure));
         }
         stateRoot = configResult.success.stateRoot;
       }
@@ -79,8 +74,9 @@ export const reportCommand = defineHomeCommand({
     }).pipe(Effect.mapError(exposeMessage)),
   exits: { ReportConfigError: 1, ReportFailedError: 1 },
   errors: { ReportConfigError: MessageFields, ReportFailedError: MessageFields },
+  next: { ReportConfigError: ownNext, ReportFailedError: noSteps },
   texts: {
-    ReportConfigError: (error) => error.message,
+    ReportConfigError: problemText,
     ReportFailedError: (error) => `phax report failed: ${error.message}`,
   },
   render: (value) => `Issue created: ${value.issueUrl}`,

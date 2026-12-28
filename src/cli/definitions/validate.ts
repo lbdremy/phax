@@ -9,7 +9,6 @@ import { resolveCodeLink } from "../../app/codeLink.js";
 import { describeConfigSources, loadConfig } from "../../app/loadConfig.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { loadPlan } from "../../app/loadPlan.js";
-import { ConfigValidationError } from "../../domain/errors.js";
 import { partialPrefixesByProfile } from "../../domain/gate/partialCommand.js";
 import {
   type Protection,
@@ -17,16 +16,11 @@ import {
   protectedListsByProfile,
   skippedSubmodules,
 } from "../../domain/security/protectedPaths.js";
-import { reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
 import { configProblemLines } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { exposeMessage, usableHomeOf, defineHomeCommand } from "./shared.js";
-
-/** The configuration did not decode: `error: …` (`configProblemLines`), with the file it names. */
-class ConfigInvalidError extends Data.TaggedError("ConfigInvalidError")<{
-  readonly message: string;
-  readonly path?: string | undefined;
-}> {}
+import { exposeMessage, usableHomeOf, defineHomeCommand, ownNext, problemText } from "./shared.js";
+import { configInvalid } from "./setupErrors.js";
 
 /** The assignment bounds fail the routing catalog: one sentence per problem. */
 class BoundsInvalidError extends Data.TaggedError("BoundsInvalidError")<{
@@ -133,9 +127,7 @@ export const validateCommand = defineHomeCommand({
       const home = yield* usableHomeOf(preflight, "validate");
       const loaded = loadConfig(cwd, home);
       if (Result.isFailure(loaded)) {
-        return yield* Effect.fail(
-          new ConfigInvalidError({ message: loaded.failure.message, path: loaded.failure.path }),
-        );
+        return yield* Effect.fail(configInvalid(loaded.failure));
       }
       const config = loaded.success;
       const sources = describeConfigSources(cwd, home);
@@ -166,12 +158,7 @@ export const validateCommand = defineHomeCommand({
         ),
       );
       if (Result.isFailure(link)) {
-        return yield* Effect.fail(
-          new ConfigInvalidError({
-            message: link.failure.message,
-            path: link.failure instanceof ConfigValidationError ? link.failure.path : undefined,
-          }),
-        );
+        return yield* Effect.fail(configInvalid(link.failure));
       }
 
       const parts = config.assignments?.filter((bound) => bound.kind === "part").length ?? 0;
@@ -243,8 +230,10 @@ export const validateCommand = defineHomeCommand({
       config: ValidateOutput,
     }),
   },
+  next: { ConfigInvalidError: ownNext, BoundsInvalidError: noSteps, PlanInvalidError: noSteps },
   texts: {
-    ConfigInvalidError: (error) => configProblemLines(error, false).join("\n"),
+    ConfigInvalidError: (error) =>
+      configProblemLines({ message: problemText(error), path: error.path }, false).join("\n"),
     BoundsInvalidError: (error) =>
       [
         ...error.problems.map((problem) => `error: ${problem}`),

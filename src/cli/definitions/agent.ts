@@ -38,6 +38,7 @@ import {
 import {
   AliasAnnotationId,
   defineGroup,
+  noSteps,
   reject,
   Written,
   written,
@@ -46,13 +47,17 @@ import type { UsableHome } from "../../app/phaxHome.js";
 import {
   confirmationErrors,
   confirmationExits,
+  confirmationNext,
   confirmationRequired,
   confirmationTexts,
+  ownNext,
+  problemText,
   exposeMessage,
   MessageFields,
   usableHomeOf,
   defineHomeCommand,
 } from "./shared.js";
+import { routingRefused } from "./setupErrors.js";
 
 /** The sentence the runner refuses the retired `--write` with (exit 64). */
 const WRITE_RETIRED = "--write is gone: pass --yes to write, or --dry-run to preview";
@@ -82,11 +87,6 @@ const THINKING_LEVELS: readonly string[] = [
   "ultra",
 ];
 
-/** The routing configuration (model-routing.json or providers.json) did not load. */
-class RoutingConfigError extends Data.TaggedError("RoutingConfigError")<{
-  readonly message: string;
-}> {}
-
 /** `--effort` is none of the thinking levels. */
 class InvalidEffortError extends Data.TaggedError("InvalidEffortError")<{
   readonly message: string;
@@ -113,7 +113,8 @@ const AGENT_RESOLVE_POLICY: SecurityPolicy = {
 
 const configErrors = { RoutingConfigError: 2 } as const;
 const configFields = { RoutingConfigError: MessageFields } as const;
-const configTexts = { RoutingConfigError: (error: { readonly message: string }) => error.message };
+const configNext = { RoutingConfigError: ownNext } as const;
+const configTexts = { RoutingConfigError: problemText };
 
 /** Both routing configurations in `home`, or the error that refused them. */
 function loadConfigs(layers: AgentLayers, home: UsableHome) {
@@ -122,10 +123,7 @@ function loadConfigs(layers: AgentLayers, home: UsableHome) {
     providerConfig: loadProviderConfig(home),
   }).pipe(
     Effect.provide(layers.fileSystem),
-    Effect.mapError(
-      (error) =>
-        new RoutingConfigError({ message: `Failed to load routing config: ${error.message}` }),
-    ),
+    Effect.mapError(routingRefused),
     Effect.mapError(exposeMessage),
   );
 }
@@ -224,6 +222,7 @@ function makeAgentModelsCommand(layers: AgentLayers) {
       }),
     exits: configErrors,
     errors: configFields,
+    next: configNext,
     texts: configTexts,
     render: (value) => {
       const lines = [
@@ -344,6 +343,7 @@ export function makeAgentResolveCommand(layers: AgentLayers) {
       InvalidEffortError: MessageFields,
       RoutingRefusedError: MessageFields,
     },
+    next: { ...configNext, InvalidEffortError: noSteps, RoutingRefusedError: noSteps },
     texts: {
       ...configTexts,
       InvalidEffortError: (error) => error.message,
@@ -414,6 +414,7 @@ function makeAgentProbeCommand(layers: AgentLayers) {
       }),
     exits: configErrors,
     errors: configFields,
+    next: configNext,
     texts: configTexts,
     render: (value) =>
       value.providers
@@ -543,6 +544,7 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
       }).pipe(Effect.mapError(exposeMessage)),
     exits: { AgentSetupError: 2, ...confirmationExits },
     errors: { AgentSetupError: MessageFields, ...confirmationErrors },
+    next: { AgentSetupError: noSteps, ...confirmationNext },
     texts: { AgentSetupError: (error) => error.message, ...confirmationTexts },
     render: (value) => {
       const lines: string[] = [];

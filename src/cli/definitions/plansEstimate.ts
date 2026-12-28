@@ -3,7 +3,7 @@
 // backfilled as a progress line (printed once they are written) and the report's warnings as
 // notes. The probe is a Claude Code request that never sees the plan; `--no-probe` reads the
 // ledgers' last sample instead.
-import { Data, Effect, Layer } from "effect";
+import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { estimatePlanCost } from "../../app/estimatePlan.js";
 import type { EstimateReport } from "../../domain/cost/estimate.js";
@@ -12,8 +12,8 @@ import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { reject, strip } from "../commandLibrary/contract/index.js";
-import { configErrorText } from "../commands/reportConfigError.js";
+import { planLintStep } from "../../domain/nextSteps/artifactSteps.js";
+import { noSteps, reject, strip } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
@@ -22,14 +22,11 @@ import {
   usableHomeOf,
   repoPaths,
   defineHomeCommand,
+  ownNext,
+  problemText,
+  routingFileSteps,
 } from "./shared.js";
-
-/** The configuration of the invocation directory's repository cannot be read: exit 1 with
- *  the configuration error's lines (`configErrorText`). An invalid model-routing.json or providers.json read later is the
- *  estimate's own ConfigValidationError, exit 2. */
-class EstimateConfigError extends Data.TaggedError("EstimateConfigError")<{
-  readonly message: string;
-}> {}
+import { estimateConfigRefused } from "./setupErrors.js";
 
 const Usd = Schema.Number;
 
@@ -217,9 +214,7 @@ export const plansEstimateCommand = defineHomeCommand({
   run: ({ input, progress, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "plans estimate");
-      const config = yield* configured(home).pipe(
-        Effect.mapError((error) => new EstimateConfigError({ message: configErrorText(error) })),
-      );
+      const config = yield* configured(home).pipe(Effect.mapError(estimateConfigRefused));
       // Absolutized and made repo-relative exactly as `plans lint` does.
       const { absolute, repoRelPath } = repoPaths(input.args[0], config.repoRoot);
       // The Backend is here only for the probe, which never receives the plan.
@@ -264,11 +259,21 @@ export const plansEstimateCommand = defineHomeCommand({
     RegistryCorruptionError: MessageFields,
     ArtifactValidationError: MessageFields,
   },
+  next: {
+    EstimateConfigError: ownNext,
+    FsError: noSteps,
+    PlanUnparseableError: (_, { args }) => [
+      planLintStep(args[0], "Read every finding of the plan."),
+    ],
+    ConfigValidationError: routingFileSteps,
+    RegistryCorruptionError: noSteps,
+    ArtifactValidationError: noSteps,
+  },
   texts: {
-    EstimateConfigError: (error) => error.message,
+    EstimateConfigError: problemText,
     FsError: message,
-    PlanUnparseableError: message,
-    ConfigValidationError: message,
+    PlanUnparseableError: problemText,
+    ConfigValidationError: problemText,
     RegistryCorruptionError: message,
     ArtifactValidationError: message,
   },

@@ -4,6 +4,8 @@ import { Shell } from "../ports/shell.js";
 import { classifyArtifactPath, validateArtifact } from "../domain/artifact/document.js";
 import { readPlanFrontmatter } from "../domain/artifact/lineage.js";
 import { parseArtifactName } from "../domain/artifact/name.js";
+import { planLintStep } from "../domain/nextSteps/artifactSteps.js";
+import { commandLine } from "../domain/nextSteps/render.js";
 import { finalizeDisplayedPlan } from "../domain/plan/finalize.js";
 import { readPlanForDisplay } from "../domain/plan/parsePlanMarkdown.js";
 import { planNestingRefusal } from "../domain/plan/planTree.js";
@@ -31,11 +33,18 @@ export interface PlanOverviewOptions {
   readonly config: ResolvedConfig;
 }
 
-/** Why no overview could be made; `line` is the one stderr line the CLI prints. */
+/** Why no overview could be made; `line` is the one stderr line the CLI prints. For a plan that
+ *  does not parse, `problem` is that line without the lint command it ends with. */
 export type PlanOverviewFailure =
   | { readonly kind: "unreadable"; readonly line: string }
-  | { readonly kind: "unparsable"; readonly line: string }
+  | { readonly kind: "unparsable"; readonly line: string; readonly problem: string }
   | { readonly kind: "invalid-artifact"; readonly line: string };
+
+function unparsableFailure(reportPath: string, reason: string): PlanOverviewFailure {
+  const problem = `${reportPath}: ${reason}`;
+  const lint = commandLine(planLintStep(reportPath, "Read every finding of the plan.").argv);
+  return { kind: "unparsable", problem, line: `${problem} — run ${lint}` };
+}
 
 const fileNameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
@@ -84,16 +93,10 @@ export function planOverview(
     // A plan nested over the limit is named before the extraction reads it.
     const nesting = planNestingRefusal(planMd);
     if (nesting !== null) {
-      return yield* Effect.fail({
-        kind: "unparsable",
-        line: `${reportPath}: ${nesting.message} — run phax plans lint ${reportPath}`,
-      } satisfies PlanOverviewFailure);
+      return yield* Effect.fail(unparsableFailure(reportPath, nesting.message));
     }
 
-    const unparsable: PlanOverviewFailure = {
-      kind: "unparsable",
-      line: `${reportPath}: the plan does not parse — run phax plans lint ${reportPath}`,
-    };
+    const unparsable = unparsableFailure(reportPath, "the plan does not parse");
     // The overview shows a plan in any status, one written before `## Gate
     // profile` existed included: the gate profile is not read here.
     const extracted = readPlanForDisplay(planMd);

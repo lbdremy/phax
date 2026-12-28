@@ -103,6 +103,19 @@ export class ObsoleteProviderFileError extends ConfigValidationError {
   }
 }
 
+/**
+ * A phax.json stamped by an older release whose only problem is a key that the current stamp
+ * takes: `message` names `phax schema upgrade`, which restamps the file.
+ */
+export class OlderStampConfigError extends ConfigValidationError {
+  get problemText(): string {
+    return this.message
+      .split("\n")
+      .filter((line) => !line.startsWith("help: "))
+      .join("\n");
+  }
+}
+
 /** The problem line the older-shape refusal opens with. */
 const OLDER_CONFIG_PROBLEM = "configuration written for phax 0.47 or earlier is not read";
 

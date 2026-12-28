@@ -291,13 +291,21 @@ describe("a declared failure", () => {
   it("writes today's sentence and code without --json, and one error line with it", async () => {
     await configIs(Result.fail(new ConfigValidationError({ message: "bad phax.json" })));
 
-    for (const [argv, code] of [
-      [["plans", "lint", "plan.md"], 2],
-      [["plans", "overview", "plan.md"], 2],
-      [["ls"], 1],
+    // A command that gives the check as a next step keeps the edit in its sentence.
+    const fix =
+      "help: fix the reported field in `phax.json`, or in the overlay that the error names " +
+      "(`phax.local.json` or the phax home's `config.json`)";
+    const why = "Check the configuration again, once it is fixed.";
+    const step = { argv: ["phax", "validate"], why, approval: "none" };
+    const stepped = `${fix}\nhelp: phax validate\n      ${why}`;
+
+    for (const [argv, code, help, next] of [
+      [["plans", "lint", "plan.md"], 2, stepped, [step]],
+      [["plans", "overview", "plan.md"], 2, stepped, [step]],
+      [["ls"], 1, CONFIG_HELP, []],
     ] as const) {
       const text = await call(argv);
-      expect(text).toEqual({ code, out: "", err: `error: bad phax.json\n${CONFIG_HELP}\n` });
+      expect(text).toEqual({ code, out: "", err: `error: bad phax.json\n${help}\n` });
       const json = await call([...argv, "--json"]);
       expect(json.code).toBe(code);
       expect(json.out).toBe("");
@@ -307,7 +315,7 @@ describe("a declared failure", () => {
           error: "ConfigValidationError",
           exit: code,
           fields: { message: "bad phax.json" },
-          next: [],
+          next,
           written: [],
         },
       ]);
@@ -317,13 +325,14 @@ describe("a declared failure", () => {
   it("keeps the overview's one line for a plan it cannot lay out, exit 1", async () => {
     await configIs(Result.succeed(CONFIG));
     const { planOverview } = vi.mocked(await import("../../../src/app/planOverview.js"));
-    const line = "plan.md: the plan does not parse — run phax plans lint plan.md";
-    planOverview.mockReturnValue(Effect.fail({ kind: "unparsable", line }) as never);
+    const problem = "plan.md: the plan does not parse";
+    const line = `${problem} — run phax plans lint plan.md`;
+    planOverview.mockReturnValue(Effect.fail({ kind: "unparsable", line, problem }) as never);
 
     expect(await call(["plans", "overview", "plan.md"])).toEqual({
       code: 1,
       out: "",
-      err: `${line}\n`,
+      err: `${problem}\nhelp: phax plans lint plan.md\n      Read every finding of the plan.\n`,
     });
   });
 });

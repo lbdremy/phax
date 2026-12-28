@@ -2,7 +2,7 @@
 // with `--landed`, the readjustment impact) as its output contract and today's report as its
 // text. A footprint's sets are arrays in the answer. The extraction on a cache miss writes no
 // progress line, as it does not today.
-import { configErrorText } from "../commands/reportConfigError.js";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { resolve } from "node:path";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -11,14 +11,15 @@ import { renderPlanOverlap, renderReadjustmentImpact } from "../../domain/planOv
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { reject, strip } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, strip } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
   exposeOlderConfig,
   olderConfigErrors,
   olderConfigExits,
-  olderConfigTexts,
+  olderConfigNext,
+  olderConfigProblemTexts,
   MessageFields,
   usableHomeOf,
   defineHomeCommand,
@@ -159,9 +160,14 @@ export const plansOverlapCommand = defineHomeCommand({
     AnalyzePlanOverlapError: MessageFields,
     ...olderConfigErrors,
   },
+  next: {
+    ...olderConfigNext,
+    ConfigValidationError: configErrorSteps,
+    AnalyzePlanOverlapError: noSteps,
+  },
   texts: {
-    ...olderConfigTexts,
-    ConfigValidationError: configErrorText,
+    ...olderConfigProblemTexts,
+    ConfigValidationError: configProblemText,
     AnalyzePlanOverlapError: (error) => error.message,
   },
   render: (value) =>

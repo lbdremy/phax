@@ -2,7 +2,7 @@
 // object as its output contract (with `applied` and `written` under `--apply`), today's report as
 // its text, and the orphan-record warnings as notes. The flipped plans are the command's written
 // files: each has its path from the repository root and the digest of the bytes read back.
-import { configErrorText } from "../commands/reportConfigError.js";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { applyStalenessReport, plansStalenessReport } from "../../app/planStaleness.js";
@@ -11,20 +11,24 @@ import {
   renderStalenessApply,
   renderStalenessReport,
 } from "../../domain/artifact/render.js";
+import { approveSteps, MIGRATE_APPROVALS_STEP } from "../../domain/nextSteps/artifactSteps.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { FileSystem } from "../../ports/fs.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { reject, strip, Written, written } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, strip, Written, written } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
   exposeOlderConfig,
   olderConfigErrors,
   olderConfigExits,
-  olderConfigTexts,
+  olderConfigNext,
+  olderConfigProblemTexts,
+  callerPath,
   MessageFields,
+  problemText,
   usableHomeOf,
   defineHomeCommand,
 } from "./shared.js";
@@ -88,6 +92,10 @@ const PlansStatusFlags = Schema.Struct({
 });
 
 const message = (error: { readonly message: string }): string => error.message;
+
+/** Approving the source spec that a flipped plan declares. */
+const approveSpec = (error: { readonly specPath: string }) =>
+  approveSteps(callerPath(error.specPath), null);
 
 export const plansStatusCommand = defineHomeCommand({
   name: "status",
@@ -167,19 +175,38 @@ export const plansStatusCommand = defineHomeCommand({
     SurfaceSummariesUnwrittenError: MessageFields,
     ArtifactDirtyWriteSetError: MessageFields,
   },
+  next: {
+    ...olderConfigNext,
+    ConfigValidationError: configErrorSteps,
+    FsError: noSteps,
+    GitError: noSteps,
+    ArtifactCommitFailedError: noSteps,
+    ApprovalLedgerMigrationRequiredError: () => [MIGRATE_APPROVALS_STEP],
+    ApprovalRecordUnreadableError: noSteps,
+    ArtifactValidationError: noSteps,
+    InvalidArtifactTransitionError: noSteps,
+    // A Completed or Abandoned spec cannot be approved, so no step follows.
+    SpecNotApprovedError: (error) => (error.approvable ? approveSpec(error) : []),
+    SpecApprovalUnrecordedError: approveSpec,
+    SpecEditedSinceApprovalError: approveSpec,
+    SpecRetirementBlockedError: noSteps,
+    ArtifactSidecarDivergedError: noSteps,
+    SurfaceSummariesUnwrittenError: noSteps,
+    ArtifactDirtyWriteSetError: noSteps,
+  },
   texts: {
-    ...olderConfigTexts,
-    ConfigValidationError: configErrorText,
+    ...olderConfigProblemTexts,
+    ConfigValidationError: configProblemText,
     FsError: message,
     GitError: message,
     ArtifactCommitFailedError: message,
-    ApprovalLedgerMigrationRequiredError: message,
+    ApprovalLedgerMigrationRequiredError: problemText,
     ApprovalRecordUnreadableError: message,
     ArtifactValidationError: message,
     InvalidArtifactTransitionError: message,
-    SpecNotApprovedError: message,
-    SpecApprovalUnrecordedError: message,
-    SpecEditedSinceApprovalError: message,
+    SpecNotApprovedError: problemText,
+    SpecApprovalUnrecordedError: problemText,
+    SpecEditedSinceApprovalError: problemText,
     SpecRetirementBlockedError: message,
     ArtifactSidecarDivergedError: message,
     SurfaceSummariesUnwrittenError: message,

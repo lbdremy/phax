@@ -22,6 +22,7 @@ import { FileSystem } from "../../ports/fs.js";
 import {
   defineCommand,
   defineGroup,
+  noSteps,
   reject,
   Written,
   written,
@@ -198,6 +199,13 @@ export function makeSkillsInstallCommand(roots: () => SkillsInstallRoots) {
         }
         return { target, scope, skills, written: files };
       }).pipe(Effect.mapError(exposeMessage)),
+    // Each refusal is corrected by the value given or by the file it names.
+    next: {
+      InvalidSkillTargetError: noSteps,
+      InvalidSkillScopeError: noSteps,
+      UnknownSkillError: noSteps,
+      SkillsInstallFailedError: noSteps,
+    },
     exits: {
       InvalidSkillTargetError: 2,
       InvalidSkillScopeError: 2,

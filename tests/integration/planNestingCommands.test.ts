@@ -279,7 +279,7 @@ describe("phax plans overview and estimate on a plan nested over the limit", () 
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe("");
     expect(result.stderr.trimEnd()).toBe(
-      `plan.md: line 40: ${LIMIT_MESSAGE} — run phax plans lint plan.md`,
+      `plan.md: line 40: ${LIMIT_MESSAGE}\nhelp: phax plans lint plan.md\n      Read every finding of the plan.`,
     );
     expect(fake.invocations()).toEqual([]);
   });
@@ -292,7 +292,7 @@ describe("phax plans overview and estimate on a plan nested over the limit", () 
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe("");
     expect(result.stderr.trimEnd()).toBe(
-      `\`plan.md\` cannot be parsed: line 40: ${LIMIT_MESSAGE}\nhelp: run \`phax plans lint plan.md\` for every finding`,
+      `\`plan.md\` cannot be parsed: line 40: ${LIMIT_MESSAGE}\nhelp: phax plans lint plan.md\n      Read every finding of the plan.`,
     );
     expect(fake.invocations()).toEqual([]);
   });
