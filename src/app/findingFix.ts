@@ -23,6 +23,7 @@ import {
   fixAgainStep,
   fixCommitStep,
   NAME_THE_COMMIT,
+  recordRebasedStep,
 } from "../domain/nextSteps/findingSteps.js";
 import { type PathClass } from "../schemas/pathClass.js";
 import { classifyPath, pathClassesOf } from "../domain/findings/pathClass.js";
@@ -51,6 +52,7 @@ import {
   type PullRequestOutcome,
   pullRequestAfterFates,
   readRunPullRequest,
+  withFollowingSteps,
 } from "./findingPullRequest.js";
 import {
   fatesNotRecorded,
@@ -78,6 +80,9 @@ export interface FindingFixInput {
   readonly config: ResolvedConfig;
   /** The command's phax home (resolveFindingRun's). */
   readonly home: UsableHome;
+  /** Called once a commit that a rebase could make phax lose is recorded, with the findings whose
+   *  trailers it lacks, before anything that can still fail. */
+  readonly onUntrailered: (sha: string, ids: readonly string[]) => Effect.Effect<void>;
 }
 
 export interface FindingFixAnswer {
@@ -139,6 +144,7 @@ export function fateFollowUps(
         ({ source, fate }) => source === "code-review" && fate === "open",
       ),
       pullRequest,
+      inReview: run.state === "review_open",
     })),
   );
 }
@@ -490,6 +496,9 @@ export function fixFindings(
         if (reason === "") reason = gitLine(written.failure);
       }
     }
+    const losable = untrailered.filter((id) => recorded.some(({ finding }) => finding === id));
+    if (losable.length > 0) yield* input.onUntrailered(sha, losable);
+    const rebased = losable.length > 0 ? [recordRebasedStep(input.ref, losable)] : [];
     if (unrecorded.length > 0) {
       const kept = input.commit === undefined ? `the commit \`${sha.slice(0, 7)}\` stays` : "";
       const done =
@@ -508,6 +517,7 @@ export function fixFindings(
           recorded: recorded.map((r) => r.finding),
           unrecorded,
           again: fixAgainStep(input.ref, unrecorded, sha, input.by),
+          followUps: rebased,
         }),
       );
     }
@@ -525,7 +535,7 @@ export function fixFindings(
       recorded: recorded.map((r) => r.finding),
       commit: input.commit === undefined ? sha : null,
       config,
-    });
+    }).pipe(Effect.mapError((error) => withFollowingSteps(error, rebased)));
     return {
       run: {
         namespace: run.namespace,

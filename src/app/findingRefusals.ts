@@ -78,21 +78,22 @@ class FindingFateNotRecordedError extends Data.TaggedError("FindingFateNotRecord
 
 export type { FindingFateNotRecordedError };
 
-/** The error of fates that could not all be recorded: its lines, and the command that records the
- *  rest. */
+/** The error of fates that could not all be recorded: its lines, the command that records the
+ *  rest, and the steps the recorded ones still call for. */
 export function fatesNotRecorded(input: {
   readonly lines: readonly string[];
   readonly commit: string | null;
   readonly recorded: readonly string[];
   readonly unrecorded: readonly string[];
   readonly again: RunnableStep;
+  readonly followUps: readonly NextStep[];
 }): FindingFateNotRecordedError {
   const { commit, recorded, unrecorded, again } = input;
   const problem = input.lines.join("\n");
   return withProblemText(
     new FindingFateNotRecordedError({
       message: `${problem}\n${helpWith("retry with ", again)}`,
-      next: [again],
+      next: [again, ...input.followUps],
       commit,
       recorded,
       unrecorded,

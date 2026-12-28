@@ -844,7 +844,7 @@ With --json it prints { run, commit, recorded, findings, pullRequest, next }. fi
 
 commit.followed is null unless --commit was followed to another commit. Then it is { named, notOn, matches, branch }, where notOn is null when the repository does not hold the named commit, and matches says for each named finding whether it was found by key or by patch id.
 
-next holds the steps that follow, which the text prints too. The first one says how to record the new commit after a rebase, when phax warned that it could lose this one. Then comes phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.
+next holds the steps that follow, which the text prints too. The first one says how to record the new commit after a rebase, when phax warned that it could lose this one. Then comes phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run is in review with no pull request.
 
 The command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.
 
@@ -899,7 +899,7 @@ When publication.json in the run folder names a pull request (the one phax publi
 
 ### json
 
-With --json it prints { run, commit, recorded, findings, pullRequest, next }, where commit is always null because the command makes none. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not. next holds the step that follows, which the text prints too. It is phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.
+With --json it prints { run, commit, recorded, findings, pullRequest, next }, where commit is always null because the command makes none. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not. next holds the step that follows, which the text prints too. It is phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run is in review with no pull request.
 
 The command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.
 
@@ -944,7 +944,7 @@ When publication.json in the run folder names a pull request (the one phax publi
 
 ### json
 
-With --json it prints { run, commit, recorded, findings, pullRequest, next }, where commit is always null because the command makes none. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not. next holds the step that follows, which the text prints too. It is phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.
+With --json it prints { run, commit, recorded, findings, pullRequest, next }, where commit is always null because the command makes none. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not. next holds the step that follows, which the text prints too. It is phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run is in review with no pull request.
 
 The command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.
 

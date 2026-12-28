@@ -135,11 +135,13 @@ const built: readonly NextStep[] = [
     untrailered: ["F1"],
     openCodeReviewFindings: true,
     pullRequest: false,
+    inReview: true,
   }),
   ...fixFollowUps("settled", {
     untrailered: [],
     openCodeReviewFindings: false,
     pullRequest: false,
+    inReview: true,
   }),
   fixAgainStep("found", ["F1"], "abc1234", "operator"),
   settleAgainStep("found", ["F2"], { verb: "dismiss", why: "wrong", by: "operator" }),

@@ -1053,7 +1053,7 @@
         },
         {
           "id": "all-settled/no-pull-request",
-          "when": "no code review finding is open, and the run has no pull request",
+          "when": "no code review finding is open, and the run is in review with no pull request",
           "next": [
             {
               "argv": ["phax", "publish-pr", "{run}"],
@@ -1069,6 +1069,12 @@
           "when": "no code review finding is open, and the run has a pull request",
           "next": [],
           "because": "The pull request already shows the fates, and merging it happens on GitHub."
+        },
+        {
+          "id": "all-settled/no-longer-in-review",
+          "when": "no code review finding is open, and the run has no pull request and is no longer in review",
+          "next": [],
+          "because": "phax publish-pr refuses a run that is not in review."
         }
       ],
       "neverSuggested": null
@@ -1083,13 +1089,18 @@
         },
         {
           "id": "all-settled/no-pull-request",
-          "when": "no code review finding is open, and the run has no pull request",
+          "when": "no code review finding is open, and the run is in review with no pull request",
           "sameAs": "finding fix#all-settled/no-pull-request"
         },
         {
           "id": "all-settled/pull-request",
           "when": "no code review finding is open, and the run has a pull request",
           "sameAs": "finding fix#all-settled/pull-request"
+        },
+        {
+          "id": "all-settled/no-longer-in-review",
+          "when": "no code review finding is open, and the run has no pull request and is no longer in review",
+          "sameAs": "finding fix#all-settled/no-longer-in-review"
         }
       ],
       "neverSuggested": null
@@ -1104,13 +1115,18 @@
         },
         {
           "id": "all-settled/no-pull-request",
-          "when": "no code review finding is open, and the run has no pull request",
+          "when": "no code review finding is open, and the run is in review with no pull request",
           "sameAs": "finding fix#all-settled/no-pull-request"
         },
         {
           "id": "all-settled/pull-request",
           "when": "no code review finding is open, and the run has a pull request",
           "sameAs": "finding fix#all-settled/pull-request"
+        },
+        {
+          "id": "all-settled/no-longer-in-review",
+          "when": "no code review finding is open, and the run has no pull request and is no longer in review",
+          "sameAs": "finding fix#all-settled/no-longer-in-review"
         }
       ],
       "neverSuggested": null

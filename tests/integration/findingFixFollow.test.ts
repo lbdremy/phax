@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findingGroup } from "../../src/cli/definitions/finding.js";
@@ -247,6 +247,46 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
         "      Publish a pull request for review. A person must agree first.",
       ]);
     });
+  });
+
+  it("warns of such a commit, and gives its step, when the pull request is not updated", async () => {
+    await reviewOnce(repo, ["one", "two"]);
+    const configPath = join(repo.repoDir, "phax.json");
+    const config = JSON.parse(readFileSync(configPath, "utf8")) as Record<string, unknown>;
+    writeFileSync(configPath, JSON.stringify({ ...config, publish: { auto: true } }));
+    // A record of a newer phax names no pull request this one may trust, so the update fails.
+    writeFileSync(
+      join(repo.runFolder, "publication.json"),
+      JSON.stringify({ $schema: "https://docs.phax.run/schemas/publication/99.0.0.json" }),
+    );
+    writeFileSync(join(repo.worktreePath, "hand.txt"), "by hand\n");
+    git(["add", "hand.txt"], repo.worktreePath);
+    git(["commit", "-q", "-m", "fix: by hand"], repo.worktreePath);
+    const sha = git(["rev-parse", "HEAD"], repo.worktreePath);
+
+    const result = await fix(["F1", "--commit", sha, "--by", "operator", "--json"]);
+
+    expect(result.code).toBe(1);
+    expect(await commitsOf("F1")).toEqual([sha]);
+    const lines = result.errLines.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(lines).toEqual([
+      expect.objectContaining({
+        kind: "note",
+        text: expect.stringContaining(`commit ${short(sha)} lacks the Finding-Run and Finding`),
+      }),
+      expect.objectContaining({
+        kind: "error",
+        error: "FindingPullRequestNotUpdatedError",
+        next: [
+          expect.objectContaining({ argv: ["phax", "finding", "post", repo.shortName, "F1"] }),
+          {
+            argv: null,
+            why: `After a rebase that changes this commit's diff, record the new commit with \`phax finding fix ${repo.shortName} F1 --commit <sha> --by <who>\`: the sha and who fixes it.`,
+            approval: "none",
+          },
+        ],
+      }),
+    ]);
   });
 
   describe("today's paths are unchanged", () => {

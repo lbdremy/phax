@@ -456,11 +456,11 @@ A run stays `review_open` until it is archived, even after its pull request was 
 
 The `--json` answers of `fix`, `dismiss` and `defer` carry a `pullRequest` field. It is either `{ "kind": "not-posted", "reason": "publish-auto-off" | "no-pull-request" | "push-branch-off" | "pull-request-merged" | "pull-request-closed" }` or `{ "kind": "posted", "url", "pushed", "comments" }`. Only `fix` answers `pull-request-merged` or `pull-request-closed`.
 
-The same answers carry `next`, which is the list of steps that the text prints as `help:` lines. It starts with the step for a rebase when `--commit` warned. Then it offers `phax finding list` while a code-review finding is still open. When none is open and the run has no pull request, it offers `phax publish-pr` instead.
+The same answers carry `next`, which is the list of steps that the text prints as `help:` lines. It starts with the step for a rebase when `--commit` warned. Then it offers `phax finding list` while a code-review finding is still open. When none is open, it offers `phax publish-pr` instead, but only while the run is in review and has no pull request.
 
 ### When a push or a comment fails
 
-This section also covers a pull request whose state cannot be read. The fates stay recorded, and a fix's commit stays. The command exits 1 with `✗ pull request not updated: …`. The message names the pull request, the first line of git's or gh's error and the ids that were not posted, and it ends with `Retry with: phax finding post <run> <ids>`. Run that command, which posts what is left without recording again. When the remote branch has moved, git refuses the push. In that case, run `git pull --no-rebase <remote> <branch>` in the run's final worktree first, then retry.
+This section also covers a pull request whose state cannot be read. The fates stay recorded, and a fix's commit stays. The command exits 1 with `✗ pull request not updated: …`. The message names the pull request, the first line of git's or gh's error and the ids that were not posted, and it ends with `Retry with: phax finding post <run> <ids>`. Run that command, which posts what is left without recording again. If the recorded commit lacks its trailers, phax still warns you, and `next` ends with the step for a rebase. When the remote branch has moved, git refuses the push. In that case, run `git pull --no-rebase <remote> <branch>` in the run's final worktree first, then retry.
 
 Exit 1 now covers both a fate that was not recorded and a pull request that was not updated. Under `--json`, only the error tag tells them apart. Do not run the fate command again when the pull request failed, because it would record a second, identical fate.
 

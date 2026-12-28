@@ -80,6 +80,10 @@ export function fixCommitStep(
   );
 }
 
+/** Recording the commit a rebase made of one that lacks the findings' trailers. */
+export const recordRebasedStep = (run: string, ids: readonly string[]): NextStep =>
+  fixCommitStep(run, ids, "After a rebase that changes this commit's diff, record the new commit");
+
 /** Where the run and its pull request stand once a fate is recorded. */
 export interface FateFollowUps {
   /** The findings whose recorded commit a rebase could lose, for want of their trailers. */
@@ -88,18 +92,17 @@ export interface FateFollowUps {
   readonly openCodeReviewFindings: boolean;
   /** Whether the run has a pull request. */
   readonly pullRequest: boolean;
+  /** Whether the run is in review: `publish-pr` refuses any other. */
+  readonly inReview: boolean;
 }
 
 /** What follows `finding fix`, `dismiss` and `defer`. */
 export function fixFollowUps(run: string, state: FateFollowUps): readonly NextStep[] {
   const steps: NextStep[] = [];
-  if (state.untrailered.length > 0) {
-    const lead = "After a rebase that changes this commit's diff, record the new commit";
-    steps.push(fixCommitStep(run, state.untrailered, lead));
-  }
+  if (state.untrailered.length > 0) steps.push(recordRebasedStep(run, state.untrailered));
   if (state.openCodeReviewFindings) {
     steps.push(findingListStep(run, "See the findings that are still open."));
-  } else if (!state.pullRequest) {
+  } else if (state.inReview && !state.pullRequest) {
     steps.push(publishPrStep(run));
   }
   return steps;

@@ -1080,6 +1080,7 @@ const notRecorded = (again: RunnableStep): object =>
     recorded: [],
     unrecorded: ["F1"],
     again,
+    followUps: [],
   });
 
 /** What `fate` commands meet when the records of the run's project cannot be reached. */
