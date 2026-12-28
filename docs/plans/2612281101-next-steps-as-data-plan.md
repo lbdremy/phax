@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612221348-next-steps-as-data.md
 completes-spec: false
+approved:
+  date: 2026-12-28
+  baseline: 8f8c298
 ---
 # Next steps shape and refusals
 
