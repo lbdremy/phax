@@ -1,7 +1,7 @@
 // The split of each kind's skill into a contract (phax's, with its Markdown layout between
 // layout markers) and a default doctrine (phax's habits, which a project may replace). What can
 // be checked mechanically is checked here, kind by kind; the triage of every block of the old
-// skills is in docs/briefs/customizable-authoring-skills-triage.md.
+// skills is in docs/briefs/archive/customizable-authoring-skills-triage.md.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Result } from "effect";
