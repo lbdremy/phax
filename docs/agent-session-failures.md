@@ -12,9 +12,10 @@ A run whose phase lost the network prints:
 more: /home/you/.phax/runs/example.greet/phase-02/agent-error.log and output.jsonl
 
 Run greet is paused at phase-02.
+  There is no reset time to wait for.
 
 Next steps:
-  • Retry once the network is back — no reset time to wait for
+  • Resume once the network is back.
     phax resume greet --yes
 See /home/you/.phax/runs/example.greet/resume-instructions.md for details.
 ```
@@ -32,8 +33,9 @@ Say you run `phax artifact decide` while your DNS is down. The agent retries ten
 ```console
 ✗ claude-code session failed (network): API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)
   session: 3f2b9c1e-6a4d-4e8f-9b21-7c5d0e8a1f42
-help: retry once the network is back: `phax artifact decide docs/specs/2610041201-greet-spec.md --verdicts verdicts.json`
 more: /home/you/.phax/decide/2610281402-greet-spec/01/agent-error.log and output.jsonl
+help: phax artifact decide docs/specs/2610041201-greet-spec.md --verdicts verdicts.json
+      Once the network is back, run the command again. A person must agree first.
 ```
 
 The command exits 14.
@@ -44,7 +46,7 @@ If records are on with transcripts and an in-repo destination, phax also asks `g
 ⚠ decision record refused, following the failed session: this repo's visibility could not be determined — gh: error connecting to api.github.com, and transcripts are enabled with an in-repo destination (remedy: retry once the network is back)
 ```
 
-Read this refusal as a consequence of the outage, not as a second problem. Once the network is back, run the retry command that the failure printed, and the retry writes the record. Setting `acknowledgedUnknownVisibility` is not the fix, because phax suggests it only when `gh` failed for a reason that a retry cannot cure.
+Read this refusal as a consequence of the outage, not as a second problem. Once the network is back, run the command that the failure printed after `help:`, and the retry writes the record. Setting `acknowledgedUnknownVisibility` is not the fix, because phax suggests it only when `gh` failed for a reason that a retry cannot cure.
 
 For a run, the failed phase's own record can be refused the same way, with `phase record refused, following the failed session: …`. A run that lost the network pauses instead of failing. `phax ls` lists it as `rate_limited`, which is the state that a limit leaves too. But there is no reset time to wait for, so you can resume the run as soon as the network is back. `phax resume <run> --yes` starts a new provider session in the same worktree, and the work that the phase had already done there stays.
 
