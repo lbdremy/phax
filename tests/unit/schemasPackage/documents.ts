@@ -197,6 +197,7 @@ import {
   PlanAuditReportFileSchema,
   PlanAuditRequestFileSchema,
 } from "../../../src/schemas/planAudit.js";
+import { MessageLineFileSchema } from "../../../src/schemas/messageLine.js";
 import { FindingListFileSchema } from "../../../src/schemas/findingList.js";
 import { PlanLintFileSchema } from "../../../src/schemas/planLint.js";
 import { PlanOverviewFileSchema } from "../../../src/schemas/planOverview.js";
@@ -1825,6 +1826,23 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
     PlanAuditReportFileSchema,
     withSchemaUrl("plan-audit-report", {
       findings: [{ message: "phase-02 documents a command no phase adds", phases: ["phase-02"] }],
+    }),
+  ),
+  "message-line": encoded(
+    MessageLineFileSchema,
+    withSchemaUrl("message-line", {
+      kind: "error",
+      error: "RunLockedError",
+      exit: 1,
+      fields: { message: "the run is locked" },
+      next: [
+        {
+          argv: ["phax", "unlock", "export"],
+          why: "Remove the lock a dead process left.",
+          approval: "operator",
+        },
+      ],
+      written: [{ path: "out.json", format: null, digest: "sha256:00" }],
     }),
   ),
   "handoff-findings": encoded(

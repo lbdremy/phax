@@ -34,6 +34,7 @@ import {
   parsePhaxUserOverlay,
   parseDoRequest,
   parseDoTask,
+  parseMessageLine,
   parsePlanAuditReport,
   parsePlanAuditRequest,
   parseFindingFateRecordManifest,
@@ -115,6 +116,7 @@ import {
   toLatestPhaxUserOverlay,
   toLatestDoRequest,
   toLatestDoTask,
+  toLatestMessageLine,
   toLatestPlanAuditReport,
   toLatestPlanAuditRequest,
   toLatestHandoffFindings,
@@ -386,6 +388,7 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
   "do-request": latest(parseDoRequest, toLatestDoRequest),
   "plan-audit-request": latest(parsePlanAuditRequest, toLatestPlanAuditRequest),
   "plan-audit-report": latest(parsePlanAuditReport, toLatestPlanAuditReport),
+  "message-line": latest(parseMessageLine, toLatestMessageLine),
 };
 
 type BridgeReader = (file: string, input: unknown) => Result.Result<unknown, unknown>;
@@ -501,6 +504,8 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // report is read only as the auditor's answer, which names no file.
   "plan-audit-request": undefined,
   "plan-audit-report": undefined,
+  // phax writes a message line on a command's stderr and never reads it back.
+  "message-line": undefined,
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.

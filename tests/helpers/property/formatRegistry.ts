@@ -124,6 +124,8 @@ import {
   parseSpecHandDecisionAnswer,
   DoRequestSchema,
   DoTaskSchema,
+  MessageLineSchema,
+  parseMessageLine,
   PlanAuditReportSchema,
   PlanAuditRequestSchema,
   parseDoRequest,
@@ -1539,6 +1541,12 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     writeOnly:
       "no phax reader of a plan audit report exists yet: phase-06 of plan small-fixes-0-52 reads it through the bridge",
     parse: fromPackage(parsePlanAuditReport),
+  }),
+  "message-line": entry("message-line", {
+    schema: MessageLineSchema,
+    phax: null,
+    writeOnly: "phax writes it on a command's stderr under --json and never reads it back",
+    parse: fromPackage(parseMessageLine),
   }),
 };
 

@@ -66,6 +66,7 @@ import {
   planAuditReportFormat,
   planAuditRequestFormat,
 } from "../../../packages/schemas/src/formats/planAudit.js";
+import { messageLineFormat } from "../../../packages/schemas/src/formats/messageLine.js";
 import {
   codeReviewSessionFormat,
   publicationFormat,
@@ -218,6 +219,7 @@ const DECODERS: { readonly [F in JsonSchemaFormatId]: Decode } = {
   "do-request": doRequestFormat.current.shape.decode,
   "plan-audit-request": planAuditRequestFormat.current.shape.decode,
   "plan-audit-report": planAuditReportFormat.current.shape.decode,
+  "message-line": messageLineFormat.current.shape.decode,
   "first-reading": firstReadingFormat.current.shape.decode,
   "interactive-handoff": interactiveHandoffFormat.current.shape.decode,
   "interactive-session": interactiveSessionFormat.current.shape.decode,
@@ -323,6 +325,7 @@ describe("the JSON Schema table", () => {
       doRequestFormat,
       planAuditRequestFormat,
       planAuditReportFormat,
+      messageLineFormat,
     ];
     for (const definition of definitions) {
       const entry = JSON_SCHEMA_FORMATS.find(({ format }) => format === definition.id);
@@ -345,10 +348,10 @@ describe("the JSON Schema table", () => {
 });
 
 describe("renderJsonSchemas over the real table", () => {
-  it("renders 63 files and no failure", () => {
+  it("renders 64 files and no failure", () => {
     expect(rendered.failures).toEqual([]);
     expect([...rendered.files.keys()]).toEqual(JSON_SCHEMA_FORMATS.map(({ fileName }) => fileName));
-    expect(rendered.files.size).toBe(63);
+    expect(rendered.files.size).toBe(64);
   });
 
   it.each(JSON_SCHEMA_FORMATS)(

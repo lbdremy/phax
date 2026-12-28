@@ -71,4 +71,5 @@ export const CURRENT_SHAPES = {
   "do-request": "0.51.0",
   "plan-audit-request": "0.52.0",
   "plan-audit-report": "0.52.0",
+  "message-line": "next",
 } as const;

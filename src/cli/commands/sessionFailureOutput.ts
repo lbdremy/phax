@@ -8,6 +8,8 @@ import {
   UsageLimitError,
 } from "../../domain/errors.js";
 import { MAX_HANDOFF_CORRECTIONS } from "../../domain/handoff/prompt.js";
+import { commandLine } from "../../domain/nextSteps/render.js";
+import { phaxStep } from "../../domain/nextSteps/step.js";
 import { NOT_AUTHENTICATED_REMEDY_LINES } from "../../domain/session/claudeAuthentication.js";
 import { sessionFailureLine } from "../../domain/session/failureError.js";
 import type { SessionFailure } from "../../domain/session/outcome.js";
@@ -37,16 +39,9 @@ export function splitFollowUps(err: unknown): {
     : { cause: err, followUps: [] };
 }
 
-const SAFE_WORD = /^[A-Za-z0-9_@%+=:,./-]+$/;
-
-function quoteWord(word: string): string {
-  if (word !== "" && SAFE_WORD.test(word)) return word;
-  return `'${word.replaceAll("'", "'\\''")}'`;
-}
-
 /** `phax` plus the words, each quoted only where a shell needs it. */
 export function retryCommandLine(words: readonly string[]): string {
-  return ["phax", ...words.map(quoteWord)].join(" ");
+  return commandLine(phaxStep(words, "Run the command again.", "none").argv);
 }
 
 function pointerLine(agentErrorLog: string | null, transcript: string | null): string | null {

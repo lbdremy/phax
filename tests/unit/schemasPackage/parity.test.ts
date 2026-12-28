@@ -22,6 +22,7 @@ import {
   parseDoRequest,
   parseDoTask,
   parseFindingList,
+  parseMessageLine,
   parsePlanAuditReport,
   parsePlanAuditRequest,
   parsePlanLint,
@@ -95,6 +96,7 @@ import {
   decodePlanAuditReportFile,
   decodePlanAuditRequestFile,
 } from "../../../src/schemas/planAudit.js";
+import { decodeMessageLineFile } from "../../../src/schemas/messageLine.js";
 import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import { decodePublicationFile } from "../../../src/schemas/publication.js";
 import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
@@ -515,6 +517,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodePlanAuditReportFile,
     wrongType: ["findings", {}],
     required: "findings",
+    excess: "error",
+  },
+  "message-line": {
+    id: "message-line",
+    parse: parseMessageLine,
+    phax: decodeMessageLineFile,
+    wrongType: ["next", {}],
+    required: "next",
     excess: "error",
   },
   publication: {

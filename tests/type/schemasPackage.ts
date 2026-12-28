@@ -217,6 +217,11 @@ import type {
   LatestDoRequest,
   parseDoRequest,
   toLatestDoRequest,
+  MessageLine,
+  MessageLineShape,
+  LatestMessageLine,
+  parseMessageLine,
+  toLatestMessageLine,
   PlanAuditReport,
   PlanAuditReportShape,
   PlanAuditRequest,
@@ -608,6 +613,7 @@ import type {
   PlanAuditReportFile as PhaxPlanAuditReportFile,
   PlanAuditRequestFile as PhaxPlanAuditRequestFile,
 } from "../../src/schemas/planAudit.js";
+import type { MessageLineFile as PhaxMessageLineFile } from "../../src/schemas/messageLine.js";
 import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
@@ -956,6 +962,7 @@ const formats: Equals<
   | "do-request"
   | "plan-audit-request"
   | "plan-audit-report"
+  | "message-line"
 > = true;
 void formats;
 // parseDocument is complete: it reads every persisted format id, and no other
@@ -1055,6 +1062,7 @@ const shapeIds: Equals<
   | ArchitectureRequestShape
   | ArchitectureReportShape
   | PlanAuditRequestShape
+  | MessageLineShape
   | AcceptanceRequestShape
   | ArtifactStatusShape
   | PlanOverviewShape
@@ -2287,6 +2295,21 @@ const planAuditTypes: [
   Equals<"$schema" extends keyof LatestPlanAuditReport ? true : false, false>,
 ] = [true, true, true, true, true, true, true, true, true, true, true, true];
 void planAuditTypes;
+// The message line is born with $schema too: phax's own file type, one current
+// shape, and an in-memory value without $schema that `kind` still tells apart
+const messageLineTypes: [
+  Equals<MessageLine, PhaxMessageLineFile>,
+  Equals<MessageLineShape, Current<"message-line">>,
+  Equals<Value<typeof parseMessageLine>, PhaxMessageLineFile>,
+  Equals<Parameters<typeof toLatestMessageLine>, [value: PhaxMessageLineFile]>,
+  Equals<"$schema" extends keyof LatestMessageLine ? true : false, false>,
+  Equals<LatestMessageLine["kind"], "note" | "written" | "error" | "refused" | "defect">,
+  Equals<
+    keyof Extract<LatestMessageLine, { readonly kind: "error" }>,
+    "kind" | "error" | "exit" | "fields" | "next" | "written"
+  >,
+] = [true, true, true, true, true, true, true];
+void messageLineTypes;
 // The acceptance request is born with $schema too: phax's own file type, an
 // in-memory value without $schema, and one parse function that also reads the
 // oracle request it replaced, frozen at 0.26.0

@@ -1,0 +1,293 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax message line",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/message-line\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The message-line format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/message-line/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "note"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/message-line\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The message-line format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/message-line/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "written"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "path",
+        "format",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/message-line\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The message-line format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/message-line/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "error"
+          ]
+        },
+        "error": {
+          "type": "string",
+          "description": "The tag of the declared error."
+        },
+        "exit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The exit code of the call."
+        },
+        "fields": {
+          "type": "object",
+          "description": "The error's own fields, as the command's catalogue entry declares them."
+        },
+        "next": {
+          "type": "array",
+          "description": "The commands that follow from the error, in order; empty when none does.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "argv": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "phax"
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "additionalItems": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The command to run, one argument per element, unquoted, starting with `phax`; null when it cannot be run as is, and `why` says what to do."
+              },
+              "why": {
+                "type": "string",
+                "pattern": "^\\S(?:[\\s\\S]*\\S)?$",
+                "description": "One sentence that says what the step is for."
+              },
+              "approval": {
+                "type": "string",
+                "enum": [
+                  "operator",
+                  "none"
+                ],
+                "description": "Whether a person must agree before the step is run: `operator`, or `none`."
+              }
+            },
+            "required": [
+              "argv",
+              "why",
+              "approval"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "written": {
+          "type": "array",
+          "description": "The files the command wrote before it failed.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "format": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "digest": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "format",
+              "digest"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "error",
+        "exit",
+        "fields",
+        "next",
+        "written"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/message-line\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The message-line format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/message-line/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "refused"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "args",
+            "flags",
+            "env",
+            "stdin",
+            "command"
+          ],
+          "description": "Where the refusal was found."
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            ]
+          }
+        },
+        "expected": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "exit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The exit code of the call."
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "source",
+        "path",
+        "expected",
+        "text",
+        "exit"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/message-line\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+          "description": "The message-line format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/message-line/<X.Y.Z>.json"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "defect"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "exit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The exit code of the call."
+        }
+      },
+      "required": [
+        "$schema",
+        "kind",
+        "text",
+        "exit"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

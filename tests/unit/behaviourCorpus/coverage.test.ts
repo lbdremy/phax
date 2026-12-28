@@ -255,6 +255,7 @@ function refusedNames(cases: ReadonlyArray<{ name: string; expected: unknown }>)
  * - cost-ledger: written with `withSchemaUrl`, no Schema encoder.
  * - plan-audit-request: written on the plan auditor's stdin with `withSchemaUrl`, no Schema encoder.
  * - plan-audit-report: the plan auditor's answer, read only.
+ * - message-line: written on a command's stderr by the command library, no Schema encoder.
  * - oracle-request: frozen at 0.26.0, replaced by acceptance-request; phax no longer writes it.
  */
 const WRITTEN_FORMATS = [

@@ -40,7 +40,10 @@ export const SCHEMA_URL_BASE = "https://docs.phax.run/schemas";
  * (`version: 1`, any `$schema`); then its user overlays (phax.local.json and
  * the phax home's config.json), of the same spec, whose pre-schema shape is
  * the 0.47 overlay, without `$schema`; then the task `phax do` runs and the
- * request phax records beside it, of spec phax-do.
+ * request phax records beside it, of spec phax-do; then the plan auditor's
+ * request and report, of spec small-fixes-0-52; then the message lines a
+ * command writes on stderr under `--json`, never saved, of spec
+ * next-steps-as-data.
  */
 export const FORMAT_IDS = [
   "registry",
@@ -105,6 +108,7 @@ export const FORMAT_IDS = [
   "do-request",
   "plan-audit-request",
   "plan-audit-report",
+  "message-line",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];
@@ -151,7 +155,8 @@ export function isFormatId(value: string): value is FormatId {
  * leaves, of spec phase-handoff-answered, born at 0.47.0. So are the task
  * `phax do` runs, which phax reads and keeps as given, and the request phax
  * records beside it, of spec phax-do, born at 0.51.0. Then the plan auditor's
- * request and report, of spec small-fixes-0-52, born at 0.52.0.
+ * request and report, of spec small-fixes-0-52, born at 0.52.0. Then the
+ * message lines, of spec next-steps-as-data, born at 0.53.0.
  */
 export const SCHEMA_BORN_FORMAT_IDS = [
   "plan-approval-record",
@@ -193,6 +198,7 @@ export const SCHEMA_BORN_FORMAT_IDS = [
   "do-request",
   "plan-audit-request",
   "plan-audit-report",
+  "message-line",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 export type SchemaBornFormatId = (typeof SCHEMA_BORN_FORMAT_IDS)[number];
