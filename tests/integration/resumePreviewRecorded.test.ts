@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import * as Schema from "effect/Schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RunAnswer } from "../../src/cli/definitions/runOutcome.js";
-import { parseJsonObject } from "../helpers/legacyRunFixture.js";
+import { messageLines } from "../helpers/messageLines.js";
 import { createRecordedRun, type RecordedRun } from "../helpers/recordedRunFixture.js";
 
 // HOME goes to a temporary folder, so nothing reaches the developer's dotfiles.
@@ -95,7 +95,7 @@ describe("phax resume --dry-run names the recorded mode and priority", { timeout
       providerPriority: { providers: ["claude-code", "codex-cli"], source: "flag" },
     });
     // The lines go out as note lines on stderr, never on stdout.
-    const notes = preview.errLines.map((line) => parseJsonObject(line));
+    const notes = messageLines(preview.err);
     expect(notes).toContainEqual({ kind: "note", text: SECURITY_LINE });
     expect(notes).toContainEqual({ kind: "note", text: PRIORITY_LINE });
   });

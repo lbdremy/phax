@@ -69,6 +69,8 @@ const gainValues = [
   "declaredCodes",
   "exitCodesOf",
   "isEnvFree",
+  // Gain (next steps): what a command says of an error that suggests nothing.
+  "noSteps",
   "stdinFlagHelp",
 ];
 const gainTypes = [

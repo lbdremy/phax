@@ -1,14 +1,18 @@
 import { Cause, Option } from "effect";
-import type { Command, ExitCode, Program } from "../contract/index.js";
+import * as Schema from "effect/Schema";
+import { NextStep } from "../../../schemas/nextStep.js";
+import { noSteps, type Command, type ExitCode, type Program } from "../contract/index.js";
 
 /** What the runner writes to `err` and the code it ends with. */
 export interface Outcome {
   readonly text: string;
   readonly code: ExitCode;
-  /** The declared error that ended the run: its tag and its own fields. Absent for a defect. */
+  /** The declared error that ended the run: its tag, its own fields without `next`, which the
+   *  runner owns, and the steps that follow from it. Absent for a defect. */
   readonly declared?: {
     readonly tag: string;
     readonly fields: Readonly<Record<string, unknown>>;
+    readonly next: ReadonlyArray<NextStep>;
   };
 }
 
@@ -74,20 +78,51 @@ export function declaredOf(
   return { error, tag, code };
 }
 
-/** The outcome of a failed `run`: a declared error answers its code, anything else the defect code. */
+const isSteps = Schema.is(Schema.Array(NextStep));
+
+/** The steps that follow from a declared error, as the caller can run them: what the command's
+ *  `next` says for its tag, else the error's own `next` field when it holds steps, else none. */
+function nextOf(
+  program: Program<unknown>,
+  command: Command<unknown>,
+  declared: { readonly error: object; readonly tag: string },
+  own: unknown,
+  input: Readonly<Record<string, unknown>>,
+): ReadonlyArray<NextStep> {
+  const next:
+    | Readonly<
+        Record<
+          string,
+          | ((error: object, input: Readonly<Record<string, unknown>>) => ReadonlyArray<NextStep>)
+          | undefined
+        >
+      >
+    | undefined = command.next;
+  const build = next?.[declared.tag] ?? (isSteps(own) ? () => own : noSteps);
+  const steps = build(declared.error, input);
+  return steps.length === 0 || program.nextFor === undefined ? steps : program.nextFor(steps);
+}
+
+/** The outcome of a failed `run`: a declared error answers its code, anything else the defect code.
+ *  `input` is the call's decoded input, which the command's `next` reads. */
 export function outcomeOf(
   program: Program<unknown>,
   command: Command<unknown>,
   cause: Cause.Cause<unknown>,
+  input: Readonly<Record<string, unknown>>,
 ): Outcome {
   const declared = declaredOf(command, cause);
   if (declared !== undefined) {
-    const fields = fieldsOf(declared.error);
+    const { next: own, ...fields } = fieldsOf(declared.error);
     return {
       // `formatted` never throws: a bigint or a circular field is rendered, and the code stands.
       text: line(`${declared.tag} ${formatted(fields)}`),
       code: declared.code,
-      declared: { tag: declared.tag, fields },
+      declared: {
+        tag: declared.tag,
+        fields,
+        next: nextOf(program, command, declared, own, input),
+      },
     };
   }
   return { text: defectText(Cause.pretty(cause)), code: program.exits.defect };

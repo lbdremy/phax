@@ -13,6 +13,7 @@ import {
   type GuardedCall,
   type GuardRefusal,
 } from "../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT, messageLines } from "../../helpers/messageLines.js";
 import { call } from "../commandLibrary/commander/support/memoryIo.js";
 
 const NOTICE = "phax home: /tmp/elsewhere (PHAX_HOME)";
@@ -44,6 +45,7 @@ function makeProgram(options: {
   const program = defineProgram({
     name: "phax",
     version: "1.2.3",
+    messageFormat: MESSAGE_FORMAT,
     helpCommand: true,
     ...(options.guard === undefined ? {} : { guard: options.guard }),
     notice,
@@ -68,12 +70,7 @@ describe("the program's notice", () => {
     const { program } = makeProgram({ notice: () => NOTICE });
     const result = await call(program, { argv: ["run", "--json"] });
     expect(result.code).toBe(0);
-    const lines = result.err
-      .join("")
-      .split("\n")
-      .filter((each) => each !== "")
-      .map((each): unknown => JSON.parse(each));
-    expect(lines).toEqual([{ kind: "note", text: NOTICE }]);
+    expect(messageLines(result.err)).toEqual([{ kind: "note", text: NOTICE }]);
     expect(result.out.join("")).not.toContain(NOTICE);
   });
 

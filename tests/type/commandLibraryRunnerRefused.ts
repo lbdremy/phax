@@ -13,6 +13,7 @@ declare const layer: Layer.Layer<Todos>;
 const program = defineProgram({
   name: "sandbox",
   version: "1.0.0",
+  messageFormat: "https://todos.example/schemas/message-line/1.0.0.json",
   exits: { refused: 2, defect: 70 },
   commands: [renameTodo, listTodos],
 });

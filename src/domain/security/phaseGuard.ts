@@ -122,3 +122,22 @@ export function phaseGuardRefusal(
     ? undefined
     : `✗ phax ${commandPath} is not available inside a phase worktree; run it from the main checkout (inside, only phax brief, phax architecture, phax handoff and read-only commands run)`;
 }
+
+/**
+ * Whether the guard lets `words`, a call without its leading `phax`, run
+ * inside a phase worktree. The command is the longest run of leading words
+ * that is classified; a call naming none is refused, as the guard refuses it.
+ */
+export function phaseGuardAllows(words: readonly string[]): boolean {
+  const commandPath = words
+    .map((_, index) => words.slice(0, index + 1).join(" "))
+    .findLast((path) => Object.hasOwn(PHASE_GUARD_CLASSIFICATION, path));
+  if (commandPath === undefined) return false;
+  const end = words.indexOf("--");
+  const options = Object.fromEntries(
+    (end === -1 ? words : words.slice(0, end))
+      .filter((word) => word.startsWith("--"))
+      .map((word) => [word.slice(2).split("=")[0] ?? "", true]),
+  );
+  return phaseGuardRefusal(commandPath, options) === undefined;
+}

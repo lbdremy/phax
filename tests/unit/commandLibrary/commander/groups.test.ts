@@ -10,6 +10,7 @@ import {
   type Command,
   type Group,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT, messageLines } from "../../../helpers/messageLines.js";
 import { call } from "./support/memoryIo.js";
 
 class NoDebt extends Data.TaggedError("NoDebt")<{ readonly id: string }> {}
@@ -62,16 +63,10 @@ const programOf = (...entries: ReadonlyArray<Command<never> | Group<never>>) =>
   defineProgram({
     name: "steme",
     version: "1.0.0",
+    messageFormat: MESSAGE_FORMAT,
     exits: { refused: 3, defect: 70 },
     commands: entries,
   });
-
-const lines = (text: ReadonlyArray<string>): ReadonlyArray<unknown> =>
-  text
-    .join("")
-    .split("\n")
-    .filter((each) => each !== "")
-    .map((each): unknown => JSON.parse(each));
 
 describe("a command group", () => {
   it("runs each command with its own input and answers its own codes", async () => {
@@ -153,7 +148,7 @@ describe("a command group", () => {
       argv: ["debt", "forgive", "--json"],
     });
     expect(result.code).toBe(3);
-    expect(lines(result.err)).toEqual([
+    expect(messageLines(result.err)).toEqual([
       {
         kind: "refused",
         source: "command",
@@ -175,12 +170,13 @@ describe("a command group", () => {
       argv: ["debt", "accept", "9", "--why", "late", "--json"],
     });
     expect(failed.code).toBe(NO_DEBT);
-    expect(lines(failed.err)).toEqual([
+    expect(messageLines(failed.err)).toEqual([
       {
         kind: "error",
         error: "NoDebt",
         exit: NO_DEBT,
         fields: { id: "9" },
+        next: [],
         written: [],
       },
     ]);
@@ -248,6 +244,7 @@ describe("a command group", () => {
     const plain = defineProgram({
       name: "steme",
       version: "1.0.0",
+      messageFormat: MESSAGE_FORMAT,
       exits: { refused: 3, defect: 70 },
       commands: [debt.list],
     });
@@ -296,8 +293,8 @@ describe("a group nested in a group", () => {
       argv: ["plans", "debt", "accept", "9", "--why", "late", "--json"],
     });
     expect(missing.code).toBe(NO_DEBT);
-    expect(lines(missing.err)).toEqual([
-      { kind: "error", error: "NoDebt", exit: NO_DEBT, fields: { id: "9" }, written: [] },
+    expect(messageLines(missing.err)).toEqual([
+      { kind: "error", error: "NoDebt", exit: NO_DEBT, fields: { id: "9" }, next: [], written: [] },
     ]);
     const linted = await call(program, { argv: ["plans", "lint"] });
     expect(linted.out.join("")).toBe("clean\n");
@@ -356,7 +353,7 @@ describe("a group nested in a group", () => {
       argv: ["plans", "debt", "forgive", "--json"],
     });
     expect(result.code).toBe(3);
-    expect(lines(result.err)).toEqual([
+    expect(messageLines(result.err)).toEqual([
       {
         kind: "refused",
         source: "command",

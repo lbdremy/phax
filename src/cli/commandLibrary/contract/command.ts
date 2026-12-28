@@ -4,6 +4,7 @@
 import type { Effect } from "effect";
 import type * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
+import type { NextStep } from "../../../schemas/nextStep.js";
 import type { PreflightRefused, Refused } from "./define.js";
 import type { Written } from "./written.js";
 
@@ -211,9 +212,21 @@ export interface CommandDef<
   /** An exit code for each error run may fail with, by its tag: the type asks for every one, and no other. */
   readonly exits: { readonly [K in E["_tag"]]: ExitCode };
   /** The fields of each error, as a schema, for the contracts catalogue. An error that declares
-   *  none lists `{}`. The runner owns the field `written` (an array of written-file records): it
-   *  is lifted out of the fields into the `error` line's `written`. */
+   *  none lists `{}`. The runner owns two fields: `written` (an array of written-file records) and
+   *  `next` (an array of next steps), each lifted out of the fields into the `error` line's key of
+   *  that name. */
   readonly errors?: { readonly [K in E["_tag"]]?: Schema.Top };
+  /** Gain carried for upstream (next steps): the commands that follow from an error, by its tag,
+   *  from the error and the call's decoded input; `noSteps` for an error that has none. The
+   *  `error` line's `next` under `--json`, and rendered after the error's text without. A tag not
+   *  listed takes the error's own `next` field when it holds steps, else none. Write `next` after a
+   *  `run` that reads its context, as `texts`. */
+  readonly next?: {
+    readonly [K in E["_tag"]]?: (
+      error: Extract<E, { readonly _tag: K }>,
+      input: Parsed<I>,
+    ) => ReadonlyArray<NextStep>;
+  };
   /** Gain carried for upstream (a declared error's text form): the sentence a person reads for an
    *  error, by its tag, written on stderr without `--json` in place of the runner's own. Under
    *  `--json` the `error` line alone is written. The errors are inferred from `run`, in the
@@ -279,6 +292,10 @@ export interface CommandDef<
    *  asked. A command declaring it declares `prompts` too, else the program stops; the
    *  catalogue's entry says `handsOver: true`. */
   readonly handsOver?: (value: Shown<O, A>) => ExitCode;
+  /** Gain carried for upstream (a command that takes the terminal): some call of the command hands
+   *  the terminal, or the person's desktop, to a session and the command declares no `handsOver`.
+   *  The catalogue's entry says `terminal: true` for it, as for one that declares `handsOver`. */
+  readonly terminal?: true;
 }
 
 /** A command as a runner reads it; `R`, the services its run needs. `P` (gain, the preflight's
@@ -419,6 +436,15 @@ export interface PreflightCall {
 export interface Program<R, P = any> {
   readonly name: string;
   readonly version: string;
+  /** Gain carried for upstream (the message format): the URL of the format the message lines of
+   *  `--json` are written in, each line's `$schema`. */
+  readonly messageFormat: string;
+  /** Gain carried for upstream (next steps): an error's steps as the caller can run them, asked for
+   *  every error that has steps, in both modes. As they are without it. */
+  readonly nextFor?: (steps: ReadonlyArray<NextStep>) => ReadonlyArray<NextStep>;
+  /** Gain carried for upstream (next steps): an error's steps as text, written on stderr after the
+   *  error's own without `--json`. Without it, a person reads no step. */
+  readonly renderNext?: (steps: ReadonlyArray<NextStep>) => string;
   /** Gain carried for upstream (root help): what the program is, written under the usage line of
    *  root help and as the usage spec's `about`. */
   readonly summary?: string;

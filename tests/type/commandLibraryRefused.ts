@@ -104,15 +104,35 @@ defineCommand({ name: "o", summary: "", input: {}, output: strip(TodoView), exit
 // @ts-expect-error
 defineCommand({ name: "p", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, verdicts: { 1: (t) => t.archived }, run: () => fails });
 
+// Gain (next steps): steps for a tag the run cannot fail with
+// prettier-ignore
+// @ts-expect-error
+defineCommand({ name: "q", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { Gone: () => [] }, run: () => fails });
+
+// Gain (next steps): steps reading a field their error does not carry
+// prettier-ignore
+// @ts-expect-error
+defineCommand({ name: "r", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { TodoNotFound: (error) => [{ argv: null, why: error.reason, approval: "none" }] }, run: () => fails });
+
+// Gain (next steps): a step without its approval mark
+// prettier-ignore
+// @ts-expect-error
+defineCommand({ name: "s", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { TodoNotFound: () => [{ argv: ["phax", "ls"], why: "List them." }] }, run: () => fails });
+
 declare const runner: Runner;
 declare const io: Io;
 // prettier-ignore
-const program = defineProgram({ name: "todos", version: "1.0.0", exits: { refused: 2, defect: 70 }, commands: [renameTodo] });
+const program = defineProgram({ name: "todos", version: "1.0.0", messageFormat: "m", exits: { refused: 2, defect: 70 }, commands: [renameTodo] });
 
 // a program that does not say which codes its runner exits with
 // prettier-ignore
 // @ts-expect-error
-defineProgram({ name: "todos", version: "1.0.0", commands: [renameTodo] });
+defineProgram({ name: "todos", version: "1.0.0", messageFormat: "m", commands: [renameTodo] });
+
+// Gain (the message format): a program that does not say which format its message lines are in
+// prettier-ignore
+// @ts-expect-error
+defineProgram({ name: "todos", version: "1.0.0", exits: { refused: 2, defect: 70 }, commands: [renameTodo] });
 
 // a program whose services are not provided, run as if it needed none
 // prettier-ignore
@@ -122,11 +142,11 @@ export const unprovided: Effect.Effect<number, never, never> = runner.run(progra
 // Gain (the program's usage flag): a place for --json-schema the usage spec does not know
 // prettier-ignore
 // @ts-expect-error
-defineProgram({ name: "todos", version: "1.0.0", exits: { refused: 2, defect: 70 }, usage: { flag: "usage", jsonSchema: "nowhere" }, commands: [renameTodo] });
+defineProgram({ name: "todos", version: "1.0.0", messageFormat: "m", exits: { refused: 2, defect: 70 }, usage: { flag: "usage", jsonSchema: "nowhere" }, commands: [renameTodo] });
 
 // Gain (options for every command): program options given as a tuple
 // prettier-ignore
 // @ts-expect-error
-defineProgram({ name: "todos", version: "1.0.0", exits: { refused: 2, defect: 70 }, options: reject(RenameTodoArgs), commands: [renameTodo] });
+defineProgram({ name: "todos", version: "1.0.0", messageFormat: "m", exits: { refused: 2, defect: 70 }, options: reject(RenameTodoArgs), commands: [renameTodo] });
 
 export const used = Schema.String;

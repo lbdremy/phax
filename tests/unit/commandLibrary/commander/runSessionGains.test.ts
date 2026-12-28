@@ -15,23 +15,18 @@ import {
   usageSpec,
   type Command,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT, messageLines } from "../../../helpers/messageLines.js";
 import { call } from "./support/memoryIo.js";
 
 const programOf = (...commands: ReadonlyArray<Command<never>>) =>
   defineProgram({
     name: "phax",
     version: "1.0.0",
+    messageFormat: MESSAGE_FORMAT,
     exits: { refused: 64, defect: 70 },
     refusalHint: "Run `phax --help` for usage.",
     commands,
   });
-
-const lines = (written: ReadonlyArray<string>): ReadonlyArray<unknown> =>
-  written
-    .join("")
-    .split("\n")
-    .filter((each) => each !== "")
-    .map((each): unknown => JSON.parse(each));
 
 const Hold = Schema.optionalKey(Schema.Union([Schema.Literal(true), Schema.String])).annotateKey({
   identifier: "selection",
@@ -144,7 +139,7 @@ describe("a retired option", () => {
     });
     expect(called.code).toBe(64);
     expect(called.out).toEqual([]);
-    expect(lines(called.err)).toEqual([
+    expect(messageLines(called.err)).toEqual([
       {
         kind: "refused",
         source: "flags",
@@ -243,7 +238,7 @@ describe("a handed-over exit", () => {
     const called = await call(programOf(entered.command), { argv: ["enter", "x", "--json"] });
     expect(called.code).toBe(64);
     expect(called.out).toEqual([]);
-    expect(lines(called.err)).toEqual([
+    expect(messageLines(called.err)).toEqual([
       {
         kind: "refused",
         source: "flags",

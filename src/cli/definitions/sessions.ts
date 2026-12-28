@@ -483,7 +483,9 @@ export function makeOpenCommand(deps: OpenDeps = {}) {
     examples: ["phax open usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])) },
     output: reject(OpenOutput),
-    // Refused under `--json` as a hand-over, though the detached opener never takes the terminal.
+    // Refused under `--json` as a hand-over, and `terminal` in the catalogue as one, though the
+    // opener runs detached: what it opens is for the person at the screen.
+    terminal: true,
     prompts: () => true,
     unprompted: "phax path <run> --json names the worktree",
     run: ({ input, preflight }) =>

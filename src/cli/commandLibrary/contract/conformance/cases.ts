@@ -45,6 +45,9 @@ const REFUSED = 64;
 const DEFECT = 99;
 const MAPPED = 3;
 
+/** The message format the suite's programs choose, so that a runner hard-coding one fails. */
+const FORMAT = "https://suite.test/schemas/message-line/9.9.9.json";
+
 class NotFound extends Data.TaggedError("NotFound")<{
   readonly id: string;
 }> {}
@@ -178,6 +181,7 @@ const program = (...commands: ReadonlyArray<Command | Group>) =>
   defineProgram({
     name: "suite",
     version: "9.9.9",
+    messageFormat: FORMAT,
     exits: { refused: REFUSED, defect: DEFECT },
     commands,
   });
@@ -193,6 +197,7 @@ const programWith = (
   defineProgram({
     name: "suite",
     version: "9.9.9",
+    messageFormat: FORMAT,
     exits: { refused: REFUSED, defect: DEFECT },
     commands,
     ...extra,
@@ -509,7 +514,7 @@ const parsedLines = (text: string): ReadonlyArray<unknown> =>
       }
     });
 
-/** Every line of `text` is a compact JSON object on one line. */
+/** Every line of `text` is a compact JSON object on one line, its first key the suite's format. */
 const onlyMessages = (label: string, text: string): Check =>
   text === "" ||
   (text.endsWith("\n") &&
@@ -519,7 +524,13 @@ const onlyMessages = (label: string, text: string): Check =>
       .every((each) => {
         try {
           const parsed: unknown = JSON.parse(each);
-          return typeof parsed === "object" && parsed !== null && JSON.stringify(parsed) === each;
+          return (
+            typeof parsed === "object" &&
+            parsed !== null &&
+            JSON.stringify(parsed) === each &&
+            keysOf(parsed)[0] === "$schema" &&
+            Reflect.get(parsed, "$schema") === FORMAT
+          );
         } catch {
           return false;
         }
@@ -714,6 +725,7 @@ const jsonCases: ReadonlyArray<Case> = [
             "err with --json",
             [
               {
+                $schema: FORMAT,
                 kind: "written",
                 path: BESIDE.path,
                 format: BESIDE.format,
@@ -737,7 +749,7 @@ const jsonCases: ReadonlyArray<Case> = [
           outEmpty(called),
           is(
             "err",
-            `{"kind":"error","error":"NotFound","exit":3,"fields":{"id":"x"},"written":[]}\n`,
+            `{"$schema":"${FORMAT}","kind":"error","error":"NotFound","exit":3,"fields":{"id":"x"},"next":[],"written":[]}\n`,
             called.err,
           ),
         );
@@ -768,7 +780,11 @@ const jsonCases: ReadonlyArray<Case> = [
           is("exit", REFUSED, Reflect.get(Object(only), "exit")),
           is("text", text.err.slice(0, -1), Reflect.get(Object(only), "text")),
           is("expected", 'Expected number, actual "x"', expected),
-          is("keys", ["kind", "source", "path", "expected", "text", "exit"], keysOf(only)),
+          is(
+            "keys",
+            ["$schema", "kind", "source", "path", "expected", "text", "exit"],
+            keysOf(only),
+          ),
           ran([recorded]),
         );
       }),
@@ -795,7 +811,7 @@ const jsonCases: ReadonlyArray<Case> = [
               : `the line's exit should be a defect code, got ${show(exit)}`;
           })(),
           is("text", text.err.slice(0, -1), Reflect.get(Object(only), "text")),
-          is("keys", ["kind", "text", "exit"], keysOf(only)),
+          is("keys", ["$schema", "kind", "text", "exit"], keysOf(only)),
         );
       }),
   },
@@ -824,7 +840,7 @@ const jsonCases: ReadonlyArray<Case> = [
           ),
           is(
             "err",
-            `{"kind":"note","text":"first"}\n{"kind":"note","text":"second"}\n`,
+            `{"$schema":"${FORMAT}","kind":"note","text":"first"}\n{"$schema":"${FORMAT}","kind":"note","text":"second"}\n`,
             called.err,
           ),
           is("err without --json", "first\nsecond\n", text.err),
@@ -896,10 +912,10 @@ const jsonCases: ReadonlyArray<Case> = [
           is("err", "", one.called.err),
           is("entry", entry, one.parsed),
           // Gain (the variables a command reads): `env`, after `stdin`, null for a command that
-          // reads none.
+          // reads none. Gain (a command that takes the terminal): `terminal`, last, on every entry.
           is(
             "entry keys",
-            ["name", "input", "stdin", "env", "output", "errors"],
+            ["name", "input", "stdin", "env", "output", "errors", "terminal"],
             keysOf(one.parsed),
           ),
           is("entry env", null, envOfEntry(one.parsed)),
@@ -997,10 +1013,12 @@ const jsonCases: ReadonlyArray<Case> = [
           is(
             "err",
             `${JSON.stringify({
+              $schema: FORMAT,
               kind: "error",
               error: "Partial",
               exit: MAPPED,
               fields: { reason: "disk" },
+              next: [],
               written: [WRITTEN_FIXTURE.record],
             })}\n`,
             called.err,
@@ -1168,7 +1186,7 @@ const groupCases: ReadonlyArray<Case> = [
           outEmpty(refused),
           is(
             "error line",
-            `{"kind":"error","error":"NoEntry","exit":5,"fields":{"id":"9"},"written":[]}\n`,
+            `{"$schema":"${FORMAT}","kind":"error","error":"NoEntry","exit":5,"fields":{"id":"9"},"next":[],"written":[]}\n`,
             refused.err,
           ),
           is(
@@ -1710,14 +1728,14 @@ const gainCases: ReadonlyArray<Case> = [
           is("exit code with --json", 0, json.code),
           is(
             "err written by the first step, with --json",
-            [`{"kind":"note","text":"step one"}\n`],
+            [`{"$schema":"${FORMAT}","kind":"note","text":"step one"}\n`],
             json.seenAtStep,
           ),
           is(
             "the writes with --json, in order",
             [
-              { stream: "err", text: `{"kind":"note","text":"step one"}\n` },
-              { stream: "err", text: `{"kind":"note","text":"step two"}\n` },
+              { stream: "err", text: `{"$schema":"${FORMAT}","kind":"note","text":"step one"}\n` },
+              { stream: "err", text: `{"$schema":"${FORMAT}","kind":"note","text":"step two"}\n` },
               { stream: "out", text: encoded },
             ],
             json.writes,
@@ -1760,7 +1778,7 @@ const gainCases: ReadonlyArray<Case> = [
           outEmpty(json),
           is(
             "err with --json",
-            `{"kind":"error","error":"NotFound","exit":${MAPPED},"fields":{"id":"x"},"written":[]}\n`,
+            `{"$schema":"${FORMAT}","kind":"error","error":"NotFound","exit":${MAPPED},"fields":{"id":"x"},"next":[],"written":[]}\n`,
             json.err,
           ),
         );
@@ -1793,7 +1811,7 @@ const gainCases: ReadonlyArray<Case> = [
           outEmpty(json),
           is(
             "err with --json",
-            `{"kind":"error","error":"NotFound","exit":${MAPPED},"fields":{"id":"x"},"written":[]}\n`,
+            `{"$schema":"${FORMAT}","kind":"error","error":"NotFound","exit":${MAPPED},"fields":{"id":"x"},"next":[],"written":[]}\n`,
             json.err,
           ),
         );
@@ -2178,6 +2196,7 @@ const inspectionGainCases: ReadonlyArray<Case> = [
             "the refused line",
             [
               {
+                $schema: FORMAT,
                 kind: "refused",
                 source: "flags",
                 path: ["json"],
@@ -2210,6 +2229,7 @@ const inspectionGainCases: ReadonlyArray<Case> = [
             "the refused line",
             [
               {
+                $schema: FORMAT,
                 kind: "refused",
                 source: "flags",
                 path: ["json"],
@@ -2433,7 +2453,10 @@ const lifecycleGainCases: ReadonlyArray<Case> = [
           is(
             "the writes with --json, in order",
             [
-              { stream: "err", text: `{"kind":"note","text":"authoring spec garden"}\n` },
+              {
+                stream: "err",
+                text: `{"$schema":"${FORMAT}","kind":"note","text":"authoring spec garden"}\n`,
+              },
               { stream: "out", text: encoded },
             ],
             json.writes,
@@ -2532,6 +2555,7 @@ const lifecycleGainCases: ReadonlyArray<Case> = [
             "the refused line",
             [
               {
+                $schema: FORMAT,
                 kind: "refused",
                 source: "stdin",
                 path: ["todos", "1"],
@@ -2602,6 +2626,7 @@ const lifecycleGainCases: ReadonlyArray<Case> = [
             "the refused line",
             [
               {
+                $schema: FORMAT,
                 kind: "refused",
                 source: "command",
                 path: ["artifact", "archive"],
@@ -2773,6 +2798,7 @@ const runSessionGainCases: ReadonlyArray<Case> = [
             "the refused line",
             [
               {
+                $schema: FORMAT,
                 kind: "refused",
                 source: "flags",
                 path: ["skip-check"],
@@ -2851,6 +2877,7 @@ const runSessionGainCases: ReadonlyArray<Case> = [
           ...checks,
           ...refusal(json),
           is("handsOver in the entry", true, Reflect.get(Object(entry.parsed), "handsOver")),
+          is("terminal in the entry", true, Reflect.get(Object(entry.parsed), "terminal")),
           ...defect(stopped),
           naming(stopped, "enter"),
           ran([ok]),
@@ -2877,6 +2904,7 @@ const programOf = (
   defineProgram({
     name: "suite",
     version: "9.9.9",
+    messageFormat: FORMAT,
     exits: { refused: REFUSED, defect: DEFECT },
     commands,
     ...extra,
@@ -3005,6 +3033,7 @@ const programGainCases: ReadonlyArray<Case> = [
             "the refused line",
             [
               {
+                $schema: FORMAT,
                 kind: "refused",
                 source: "command",
                 path: ["run"],
@@ -3280,6 +3309,7 @@ const envProgram = (
   defineProgram({
     name: "suite",
     version: "9.9.9",
+    messageFormat: FORMAT,
     exits: { refused: REFUSED, defect: DEFECT },
     commands,
     ...extra,
@@ -3515,6 +3545,7 @@ function valuing(cleared: Cleared | null) {
   const base = {
     name: "suite",
     version: "9.9.9",
+    messageFormat: FORMAT,
     exits: { refused: REFUSED, defect: DEFECT },
     envFree: [["free"]],
   };
@@ -3670,6 +3701,7 @@ const environmentGainCases: ReadonlyArray<Case> = [
             "the refused line",
             [
               {
+                $schema: FORMAT,
                 kind: "refused",
                 source: "env",
                 path: ["TOOL_HOME"],
@@ -3770,6 +3802,7 @@ const environmentGainCases: ReadonlyArray<Case> = [
             "the preflight's refused line",
             [
               {
+                $schema: FORMAT,
                 kind: "refused",
                 source: "env",
                 path: ["TOOL_HOME"],

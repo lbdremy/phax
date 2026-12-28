@@ -268,6 +268,7 @@ export function makeDoRunWorld(): DoRunWorld {
   const program = defineProgram({
     name: "phax",
     version: phaxProgram.version,
+    messageFormat: phaxProgram.messageFormat,
     exits: phaxProgram.exits,
     refusalHint: "Run `phax --help` for usage.",
     ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),

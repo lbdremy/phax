@@ -31,6 +31,7 @@ import {
   type Inputs,
   type Program,
 } from "../../../src/cli/commandLibrary/contract/index.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 
 /** The code the program's guard refuses `guarded` with: neither the refused nor the defect code. */
 export const ARGV_GUARD_EXIT = 65;
@@ -182,6 +183,7 @@ export function argvProgram(): Program<never> {
   return defineProgram({
     name: "prop",
     version: "1.2.3",
+    messageFormat: currentSchemaUrl("message-line"),
     summary: "The property program",
     versionAlias: "V",
     helpCommand: true,

@@ -14,6 +14,7 @@ import {
   strip,
   usageSpec,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 import { call } from "./support/memoryIo.js";
 
 const Str = Schema.String;
@@ -68,6 +69,7 @@ const list = defineCommand({
 const program = defineProgram({
   name: "todos",
   version: "2.0.0",
+  messageFormat: MESSAGE_FORMAT,
   exits: { refused: 3, defect: 70 },
   commands: [
     show,
@@ -258,6 +260,7 @@ describe("the usage spec of a program that names its usage flag", () => {
   const named = defineProgram({
     name: "todos",
     version: "2.0.0",
+    messageFormat: MESSAGE_FORMAT,
     exits: { refused: 64, defect: 70 },
     usage: { flag: "usage", format: "usage-format", jsonSchema: "program" },
     options: reject(
@@ -351,6 +354,7 @@ describe("the usage spec of a documented group and of variadic arguments", () =>
   const documented = defineProgram({
     name: "todos",
     version: "1.0.0",
+    messageFormat: MESSAGE_FORMAT,
     exits: { refused: 2, defect: 70 },
     commands: [
       defineGroup({

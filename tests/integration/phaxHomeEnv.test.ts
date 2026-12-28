@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome, phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
+import { messageLines } from "../helpers/messageLines.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import {
   type BoundedExit,
@@ -56,14 +57,6 @@ function listing(dir: string): string[] {
     .toSorted();
 }
 
-/** Each non-empty line of a `--json` call's stderr, parsed. */
-function jsonLines(stderr: string): unknown[] {
-  return stderr
-    .split("\n")
-    .filter((each) => each !== "")
-    .map((each): unknown => JSON.parse(each));
-}
-
 beforeEach(() => {
   restoreGit = isolateGit();
   ({ home, restore: restoreHome } = isolatePhaxHome());
@@ -104,7 +97,7 @@ describe("an invalid PHAX_HOME", () => {
     const phaxHome = value();
     const result = runCli(["validate", "--json"], phaxHome);
     expect(result.status).toBe(2);
-    expect(jsonLines(result.stderr)).toEqual([
+    expect(messageLines(result.stderr)).toEqual([
       {
         kind: "refused",
         source: "env",
@@ -168,7 +161,7 @@ describe("the moved home's notice", () => {
   it("ac-notice: is one note line under --json, and stdout is unchanged", () => {
     const phaxHome = tempDir("phax-home-env-home-");
     const result = runCli(["ls", "--json"], phaxHome);
-    const notes = jsonLines(result.stderr).filter((each) =>
+    const notes = messageLines(result.stderr).filter((each) =>
       JSON.stringify(each).includes("phax home:"),
     );
     expect(notes).toEqual([{ kind: "note", text: `phax home: ${phaxHome} (PHAX_HOME)` }]);

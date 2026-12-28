@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { commandLine } from "../../../src/domain/nextSteps/render.js";
+import { commandLine, helpLines } from "../../../src/domain/nextSteps/render.js";
 
 /**
  * The words a POSIX shell reads from a line of bare words, single quotes and
@@ -73,5 +73,35 @@ describe("commandLine", () => {
   ])("renders %s as one word", (_name, input, rendered) => {
     expect(commandLine(["phax", input, "end"])).toBe(`phax ${rendered} end`);
     expect(shellWords(`phax ${rendered} end`)).toEqual(["phax", input, "end"]);
+  });
+});
+
+describe("helpLines", () => {
+  it.each([
+    [
+      "a command and its why",
+      { argv: ["phax", "path", "my run"], why: "See it.", approval: "none" },
+      "help: phax path 'my run'\n      See it.",
+    ],
+    [
+      "an operator command, marked after its why",
+      { argv: ["phax", "resume", "r"], why: "Resume it.", approval: "operator" },
+      "help: phax resume r\n      Resume it. A person must agree first.",
+    ],
+    ["a why alone", { argv: null, why: "Put it back.", approval: "none" }, "help: Put it back."],
+    [
+      "an operator's why alone",
+      { argv: null, why: "Put it back.", approval: "operator" },
+      "help: Put it back. A person must agree first.",
+    ],
+  ] as const)("writes %s", (_name, step, text) => {
+    expect(helpLines([step])).toBe(text);
+  });
+
+  it("writes the steps in order, and nothing for none", () => {
+    const step = { argv: null, why: "First.", approval: "none" } as const;
+
+    expect(helpLines([step, { ...step, why: "Then." }])).toBe("help: First.\nhelp: Then.");
+    expect(helpLines([])).toBe("");
   });
 });

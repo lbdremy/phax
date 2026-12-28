@@ -78,6 +78,7 @@ export const listTodos = defineCommand({
 export const program = defineProgram({
   name: "todos",
   version: "1.0.0",
+  messageFormat: "https://todos.example/schemas/message-line/1.0.0.json",
   exits: { refused: 2, defect: 70 },
   commands: [renameTodo, listTodos],
 });
@@ -123,6 +124,16 @@ export const lintTodo = defineCommand({
       return { errors: 0 };
     }),
   texts: { TodoNotFound: (error) => `no todo named ${error.id}` },
+  // Its steps, from the error and the call's decoded input.
+  next: {
+    TodoNotFound: (error, input) => [
+      {
+        argv: ["phax", "lint", error.id, input.args[0], String(input.stdin.rules.length)],
+        why: "Lint it again.",
+        approval: "none",
+      },
+    ],
+  },
   render: (report) => `${report.errors} errors`,
 });
 
@@ -140,6 +151,7 @@ export const briefTodo = defineCommand({
 export const gained = defineProgram({
   name: "todos",
   version: "1.0.0",
+  messageFormat: "https://todos.example/schemas/message-line/1.0.0.json",
   exits: { refused: 64, defect: 70 },
   usage: { flag: "usage", format: "usage-format", jsonSchema: "program" },
   options: reject(Schema.Struct({ verbose: Schema.optionalKey(Schema.Boolean) })),
@@ -189,6 +201,7 @@ const openDb = () => Effect.succeed<OpenedDb>({ path: "/todos.db" });
 export const opened = defineProgram({
   name: "todos",
   version: "1.0.0",
+  messageFormat: "https://todos.example/schemas/message-line/1.0.0.json",
   exits: { refused: 2, defect: 70 },
   preflight: openDb,
   commands: [listTodos, defineGroup({ name: "db", summary: "The db", commands: [countTodos] })],
@@ -202,6 +215,7 @@ export const openedExit: Effect.Effect<number> = runner.run(opened, io);
 export const withoutPreflight = defineProgram({
   name: "todos",
   version: "1.0.0",
+  messageFormat: "https://todos.example/schemas/message-line/1.0.0.json",
   exits: { refused: 2, defect: 70 },
   commands: [countTodos],
 });
@@ -210,6 +224,7 @@ export const withoutPreflight = defineProgram({
 export const otherPreflight = defineProgram({
   name: "todos",
   version: "1.0.0",
+  messageFormat: "https://todos.example/schemas/message-line/1.0.0.json",
   exits: { refused: 2, defect: 70 },
   // @ts-expect-error a command expects a value of the program's preflight that it does not answer
   preflight: () => Effect.succeed<Elsewhere>({ url: "https://todos.example" }),

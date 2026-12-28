@@ -22,6 +22,7 @@ import { defineHomeCommand, usableHomeOf } from "../../../src/cli/definitions/sh
 import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 import { AGENT_PITCH } from "../../../site/build/positioning.js";
+import { messageLines } from "../../helpers/messageLines.js";
 import { call } from "../commandLibrary/commander/support/memoryIo.js";
 
 describe("phaxProgram", () => {
@@ -73,6 +74,7 @@ describe("phaxProgram", () => {
     const variant = defineProgram({
       name: phaxProgram.name,
       version: phaxProgram.version,
+      messageFormat: phaxProgram.messageFormat,
       exits: phaxProgram.exits,
       commands: [],
       options: reject(Schema.Struct({ json: Schema.optionalKey(Schema.Boolean) })),
@@ -97,6 +99,7 @@ describe("phaxProgram", () => {
     const variant = defineProgram({
       name: phaxProgram.name,
       version: phaxProgram.version,
+      messageFormat: phaxProgram.messageFormat,
       exits: phaxProgram.exits,
       ...(phaxProgram.usage === undefined ? {} : { usage: phaxProgram.usage }),
       ...(phaxProgram.options === undefined ? {} : { options: phaxProgram.options }),
@@ -120,12 +123,7 @@ describe("makePhaxProgram", () => {
     });
     expect(result.code).toBe(2);
     expect(result.out).toEqual([]);
-    const lines = result.err
-      .join("")
-      .split("\n")
-      .filter((line) => line !== "")
-      .map((line): unknown => JSON.parse(line));
-    expect(lines).toEqual([
+    expect(messageLines(result.err)).toEqual([
       {
         kind: "refused",
         source: "env",
@@ -157,6 +155,7 @@ describe("makePhaxProgram", () => {
     const program = defineProgram({
       name: "phax",
       version: "1.0.0",
+      messageFormat: phax.messageFormat,
       exits: { refused: 64, defect: 70 },
       ...(phax.env === undefined ? {} : { env: phax.env }),
       ...(phax.preflight === undefined ? {} : { preflight: phax.preflight }),

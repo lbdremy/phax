@@ -378,6 +378,7 @@ describe("skills install failing part way", () => {
     const program = defineProgram({
       name: "phax",
       version: "0.0.0",
+      messageFormat: currentSchemaUrl("message-line"),
       exits: { refused: 64, defect: 70 },
       commands: [
         defineGroup({
@@ -442,6 +443,7 @@ describe("skills install failing part way", () => {
     const program = defineProgram({
       name: "phax",
       version: "0.0.0",
+      messageFormat: currentSchemaUrl("message-line"),
       exits: { refused: 64, defect: 70 },
       commands: [
         defineGroup({

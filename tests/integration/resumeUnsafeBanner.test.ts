@@ -17,6 +17,7 @@ import {
   providerSessions,
   type RecordedRun,
 } from "../helpers/recordedRunFixture.js";
+import { MESSAGE_FORMAT } from "../helpers/messageLines.js";
 
 // HOME goes to a temporary folder, so nothing reaches the developer's dotfiles.
 vi.mock("node:os", async (importOriginal) =>
@@ -72,7 +73,7 @@ const BANNER_BEFORE_THE_MOVE = [
 const bannerNotes = (): ReadonlyArray<string> =>
   UNSAFE_BANNER.replace(/\n$/, "")
     .split("\n")
-    .map((text) => JSON.stringify({ kind: "note", text }));
+    .map((text) => JSON.stringify({ $schema: MESSAGE_FORMAT, kind: "note", text }));
 
 /** Whether `lines` hold `block` as consecutive lines. */
 function holdsBlock(lines: ReadonlyArray<string>, block: ReadonlyArray<string>): boolean {

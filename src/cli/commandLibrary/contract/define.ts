@@ -4,6 +4,7 @@
 import { Data } from "effect";
 import * as Schema from "effect/Schema";
 import type { Effect } from "effect";
+import type { NextStep } from "../../../schemas/nextStep.js";
 import type {
   Command,
   CommandDef,
@@ -253,6 +254,12 @@ interface ProgramDeclared<
 > {
   readonly name: string;
   readonly version: string;
+  /** Gain (the message format): the `$schema` of every message line. */
+  readonly messageFormat: string;
+  /** Gain (next steps): an error's steps as the caller can run them. */
+  readonly nextFor?: (steps: ReadonlyArray<NextStep>) => ReadonlyArray<NextStep>;
+  /** Gain (next steps): an error's steps as text, without `--json`. */
+  readonly renderNext?: (steps: ReadonlyArray<NextStep>) => string;
   /** Gain (root help): the program's summary, under root help's usage line and as `about`. */
   readonly summary?: string;
   /** Gain (the usage header): the program's licence. */
@@ -284,6 +291,10 @@ interface ProgramDeclared<
   /** Gain (free commands): the commands that decode no program variable. */
   readonly envFree?: ReadonlyArray<ReadonlyArray<string>>;
 }
+
+/** Gain carried for upstream (next steps): the `next` entry of an error from which no command
+ *  follows. Declared, it says that the error was looked at; an absent entry says that nobody has. */
+export const noSteps = (): ReadonlyArray<NextStep> => [];
 
 /** The document a command answers: its bytes, its format (its `$schema` URL, none unless said)
  *  and the files written beside it (none unless said). */

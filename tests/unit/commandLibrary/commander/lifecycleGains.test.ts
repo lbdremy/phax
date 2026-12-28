@@ -19,23 +19,18 @@ import {
   type Group,
   type StdinDocument,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT, messageLines } from "../../../helpers/messageLines.js";
 import { call } from "./support/memoryIo.js";
 
 const programOf = (...entries: ReadonlyArray<Command<never> | Group<never>>) =>
   defineProgram({
     name: "phax",
     version: "1.0.0",
+    messageFormat: MESSAGE_FORMAT,
     exits: { refused: 64, defect: 70 },
     refusalHint: "Run `phax --help` for usage.",
     commands: entries,
   });
-
-const lines = (written: ReadonlyArray<string>): ReadonlyArray<unknown> =>
-  written
-    .join("")
-    .split("\n")
-    .filter((each) => each !== "")
-    .map((each): unknown => JSON.parse(each));
 
 const Yes = Schema.optionalKey(Schema.Boolean).annotateKey({
   description: "Proceed without confirmation",
@@ -153,7 +148,7 @@ describe("say", () => {
     const called = await call(programOf(author()), { argv: ["author", "--json"] });
     expect(called.code).toBe(0);
     expect(called.out).toEqual([`${JSON.stringify({ path: "docs/specs/garden.md" }, null, 2)}\n`]);
-    expect(lines(called.err)).toEqual([
+    expect(messageLines(called.err)).toEqual([
       { kind: "note", text: "authoring spec garden — opus / high" },
       { kind: "note", text: "retrying once" },
     ]);
@@ -236,7 +231,7 @@ describe("a document's check", () => {
     });
     expect(called.code).toBe(64);
     expect(called.out).toEqual([]);
-    expect(lines(called.err)).toEqual([
+    expect(messageLines(called.err)).toEqual([
       {
         kind: "refused",
         source: "stdin",
@@ -339,7 +334,7 @@ describe("a group's retired words", () => {
     const called = await call(programOf(artifact().group), {
       argv: ["artifact", "new", "archive", "--json"],
     });
-    expect(lines(called.err)).toEqual([
+    expect(messageLines(called.err)).toEqual([
       {
         kind: "refused",
         source: "command",

@@ -841,9 +841,11 @@ interface Presented {
 /** What the value `run` succeeded with becomes. Without `--json`: a document's bytes, else the
  *  rendered text when the command has a render, else the output's encoded form, then the notes as
  *  text. With it: a document's bytes, else the encoded form, never the render, then one `written`
- *  line for each file beside a document and one `note` line for each line of notes. A command that
- *  writes a document and is given `--out <path>` writes it there and answers the record. */
+ *  line for each file beside a document and one `note` line for each line of notes, in the
+ *  program's message `format`. A command that writes a document and is given `--out <path>` writes
+ *  it there and answers the record. */
 function compose<R>(
+  format: string,
   io: Io,
   command: Command<R>,
   value: unknown,
@@ -912,7 +914,7 @@ function compose<R>(
     }
     const said = notes === undefined ? "" : yield* Effect.sync(() => notes(view, io.terminal));
     const err = json
-      ? (document?.written ?? []).map(messages.written).join("") + noteLines(said)
+      ? (document?.written ?? []).map(messages(format).written).join("") + noteLines(format, said)
       : said === ""
         ? ""
         : line(said);
@@ -936,7 +938,7 @@ const defectOut = (
   text: string,
 ): Effect.Effect<ExitCode> =>
   io
-    .err(json ? defectLine(text, program.exits.defect) : text)
+    .err(json ? defectLine(program.messageFormat, text, program.exits.defect) : text)
     .pipe(Effect.as(program.exits.defect));
 
 const refusedOut = (
@@ -949,6 +951,7 @@ const refusedOut = (
     .err(
       json
         ? refusedLine(
+            program.messageFormat,
             {
               source: refused.source,
               path: refused.path,
@@ -972,7 +975,7 @@ function present<R>(
   value: unknown,
   json: boolean,
 ): Effect.Effect<ExitCode> {
-  return compose(io, ready.command, value, json, ready.out).pipe(
+  return compose(program.messageFormat, io, ready.command, value, json, ready.out).pipe(
     Effect.flatMap((presented) =>
       Effect.gen(function* () {
         if (presented.out !== "") yield* io.out(presented.out);
@@ -1026,15 +1029,16 @@ function execute<R>(
 ): Effect.Effect<ExitCode, never, R> {
   // Gain carried for upstream (progress notes): each note is written at once, while `run` runs.
   // Gain carried for upstream (stdout progress): a person's line on stdout, a note under `--json`.
+  const format = program.messageFormat;
   const context: RunContext<Inputs> = {
     input: ready.input,
     progress: (text) => {
-      const note = json ? noteLines(text) : text === "" ? "" : line(text);
+      const note = json ? noteLines(format, text) : text === "" ? "" : line(text);
       return note === "" ? Effect.void : io.err(note);
     },
     say: (text) => {
       if (text === "") return Effect.void;
-      return json ? io.err(noteLines(text)) : io.out(line(text));
+      return json ? io.err(noteLines(format, text)) : io.out(line(text));
     },
     document: ready.document,
     program: ready.program,
@@ -1045,26 +1049,34 @@ function execute<R>(
   };
   return Effect.suspend(() => ready.command.run(context)).pipe(
     Effect.matchCauseEffect({
-      onFailure: (cause) => {
-        const outcome = outcomeOf(program, ready.command, cause);
-        if (!json) {
-          const sentence = sentenceOf(ready.command, cause);
-          if (sentence === undefined) return io.err(outcome.text).pipe(Effect.as(outcome.code));
-          return Effect.sync(sentence).pipe(
-            Effect.flatMap((text) =>
-              typeof text === "string"
-                ? io.err(line(text))
-                : Effect.andThen(
-                    text.out === "" ? Effect.void : io.out(`${text.out}\n`),
-                    io.err(line(text.err)),
-                  ),
-            ),
-            Effect.as(outcome.code),
+      onFailure: (cause) =>
+        Effect.gen(function* () {
+          // A `next` that throws is a defect, as a text that throws is.
+          const outcome = yield* Effect.sync(() =>
+            outcomeOf(program, ready.command, cause, ready.input),
           );
-        }
-        const answer = outcomeLine(outcome, program.exits.defect);
-        return io.err(answer.line).pipe(Effect.as(answer.code));
-      },
+          if (json) {
+            const answer = outcomeLine(program, outcome);
+            yield* io.err(answer.line);
+            return answer.code;
+          }
+          const steps = outcome.declared?.next ?? [];
+          const { renderNext } = program;
+          const help =
+            steps.length === 0 || renderNext === undefined
+              ? ""
+              : yield* Effect.sync(() => line(renderNext(steps)));
+          const sentence = sentenceOf(ready.command, cause);
+          const text = sentence === undefined ? outcome.text : yield* Effect.sync(sentence);
+          if (typeof text === "string") {
+            yield* io.err(line(text));
+          } else {
+            if (text.out !== "") yield* io.out(`${text.out}\n`);
+            yield* io.err(line(text.err));
+          }
+          if (help !== "") yield* io.err(help);
+          return outcome.code;
+        }),
       onSuccess: (value: unknown) => present(program, io, ready, value, json),
     }),
     Effect.catchCause((cause) => defectOut(io, program, json, describe(cause))),
@@ -1539,6 +1551,7 @@ function envRefusedOut<R>(
               .err(
                 json
                   ? refusedLine(
+                      program.messageFormat,
                       { source: "env", path: [variable], expected: mapped.expected },
                       mapped.text,
                       mapped.exit,
@@ -1617,6 +1630,7 @@ function guardThen<R>(
         if (refused === undefined) return next();
         const text = json
           ? refusedLine(
+              program.messageFormat,
               {
                 source: "command",
                 path,
@@ -1831,6 +1845,7 @@ function preflightThen<R>(
         }
         const text = json
           ? refusedLine(
+              program.messageFormat,
               { source: failure.source, path: failure.path, expected: failure.expected },
               failure.text,
               failure.exit,
@@ -1860,7 +1875,9 @@ function noticeThen<R>(
       onSuccess: (text) =>
         text === undefined || text === ""
           ? next()
-          : io.err(json ? noteLines(text) : line(text)).pipe(Effect.flatMap(next)),
+          : io
+              .err(json ? noteLines(program.messageFormat, text) : line(text))
+              .pipe(Effect.flatMap(next)),
     }),
   );
 }

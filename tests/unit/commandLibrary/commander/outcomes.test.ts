@@ -7,6 +7,7 @@ import {
   reject,
   strip,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 import { TodoArchived, TodoNotFound, TodoView } from "../support/renameTodo.js";
 import { call } from "./support/memoryIo.js";
 import { makeTodos, programOf, type RenameRun, type RenameValue } from "./support/todos.js";
@@ -338,6 +339,7 @@ describe("a command declaring a program option", () => {
     const program = defineProgram({
       name: "todos",
       version: "1.0.0",
+      messageFormat: MESSAGE_FORMAT,
       exits: { refused: 2, defect: 70 },
       options: reject(Schema.Struct({ verbose: Schema.optionalKey(Schema.Boolean) })),
       commands: [loud],
@@ -354,6 +356,7 @@ describe("a command declaring a program option", () => {
     const program = defineProgram({
       name: "todos",
       version: "1.0.0",
+      messageFormat: MESSAGE_FORMAT,
       exits: { refused: 2, defect: 70 },
       options: reject(Schema.Struct({ json: Schema.optionalKey(Schema.Boolean) })),
       commands: [],

@@ -9,6 +9,7 @@ import {
   reject,
   strip,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 
 const Flags = Schema.Struct({ to: Schema.String });
 
@@ -42,6 +43,7 @@ describe("definitions are the values they are given", () => {
     const p = {
       name: "tool",
       version: "1.0.0",
+      messageFormat: MESSAGE_FORMAT,
       exits: { refused: 64, defect: 99 },
       commands: [],
     };
@@ -67,6 +69,7 @@ describe("definitions are the values they are given", () => {
       defineProgram({
         name: "tool",
         version: "1.0.0",
+        messageFormat: MESSAGE_FORMAT,
         exits: { refused: 64, defect: 99 },
         commands: [],
       });
@@ -100,6 +103,7 @@ describe("the gains' declarations", () => {
     const program = defineProgram({
       name: "tool",
       version: "1.0.0",
+      messageFormat: MESSAGE_FORMAT,
       exits: { refused: 64, defect: 70 },
       commands: [
         top,
@@ -152,6 +156,7 @@ describe("the gains' declarations", () => {
     const program = defineProgram({
       name: "tool",
       version: "1.0.0",
+      messageFormat: MESSAGE_FORMAT,
       exits: { refused: 64, defect: 70 },
       commands: [defineGroup({ name: "g", summary: "G", commands: [leaf] })],
       usage: { flag: "usage", format: "usage-format", jsonSchema: "program" },

@@ -362,6 +362,7 @@ describe("the hold is fixed for the run and comes only from the flag", () => {
       defineProgram({
         name: "phax",
         version: "1.0.0",
+        messageFormat: currentSchemaUrl("message-line"),
         exits: { refused: 64, defect: 70 },
         commands: [makeRunCommand(), makeResumeCommand()],
       }),

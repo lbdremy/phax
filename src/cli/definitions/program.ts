@@ -1,6 +1,7 @@
 // phax's program for the command runner (src/cli/commandLibrary/): every command, its two exit
-// codes, its usage flag and header, the options every command takes, the phase guard, and its
-// variable PHAX_HOME with the preflight that checks it and the notice that names a moved home.
+// codes, its usage flag and header, the options every command takes, the phase guard, the format of
+// its message lines, how the steps that follow from an error are given, and its variable PHAX_HOME
+// with the preflight that checks it and the notice that names a moved home.
 // main.ts hands every call but `--usage` to the runner over this program. A file under
 // src/cli/definitions/ never imports `commander`.
 import { Effect, type Layer } from "effect";
@@ -12,9 +13,12 @@ import {
   phaxHomeOf,
   type UsableHome,
 } from "../../app/phaxHome.js";
+import { forCaller } from "../../domain/nextSteps/caller.js";
+import { helpLines } from "../../domain/nextSteps/render.js";
 import { invalidPhaxHomeMessage, phaxHomeNotice } from "../../domain/phaxHome.js";
 import { phaseGuardRefusal } from "../../domain/security/phaseGuard.js";
 import type { FileSystem } from "../../ports/fs.js";
+import { currentSchemaUrl } from "../../schemas/persisted.js";
 import { PhaxHomeVariables } from "../../schemas/phaxHome.js";
 import { PHAX_RELEASE } from "../../schemas/release.js";
 import { makePhaxHomeFileSystemLayer } from "../commands/runLayers.js";
@@ -192,6 +196,11 @@ export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<F
     options: phaxProgramOptions,
     // Written after each refusal, as phax always has.
     refusalHint: "Run `phax --help` for usage.",
+    // The `$schema` of every message line under `--json`.
+    messageFormat: currentSchemaUrl("message-line"),
+    // Inside a phase worktree, a step the guard refuses there names the main checkout instead.
+    nextFor: (steps) => forCaller(steps, isInPhaseWorktree(process.cwd())),
+    renderNext: helpLines,
     // In today's root order, which root help and the usage spec keep.
     commands: [
       validateCommand,
