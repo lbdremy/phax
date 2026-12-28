@@ -359,9 +359,18 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       - Its gate failed once on a timing test unrelated to the change ("takes no more than about
         three times as long on a 2 MB Edit", `tests/integration/skillEditHookAllow.test.ts`), while
         another run's gate loaded the machine. It passed on resume.
-- [ ] **`customizable-authoring-skills`** — `docs/briefs/customizable-authoring-skills.md`: each
-      skill splits into phax's contract and a doctrine that a project replaces. Moved up from Later
-      on 2026-12-27 (operator), ahead of `brief-config-root`. Spec approved the same day.
+- [x] **`customizable-authoring-skills`** — merged 2026-12-28 (#367; briefs archived; restore #368).
+      Each authoring, review and decide skill splits into phax's contract and a default doctrine, and
+      a project replaces the doctrine with `.phax/doctrine/<kind>.md`. **0.52.0 must be released
+      before the next run in this repository**, because 0.51.0 reads the split skills as project
+      copies and finds only the contract. Left over:
+      - Three gates paused on exports that only tests used, which knip reported. The operator's
+        session fixed each one and resumed.
+      - The twelve review findings were fixed in one commit made by hand, without the finding
+        trailers, and a rebase then lost it. It was recorded again, and it is found on main by patch
+        id. `finding-fix-runs` (wave C) comes from that.
+      - The compliance review notes that phase-08's acceptance tests stop at their first failing
+        assertion, so their later assertions were never shown to fail before the code existed.
 - [ ] **`brief-config-root`** — `docs/briefs/brief-config-root.md`: SEC-03. `phax brief` and
       `phax architecture` take their config only from the run's main checkout, and the acceptance
       test replays the audit's proof. Chosen on 2026-12-22 for the holidays; SEC-01 waits for
