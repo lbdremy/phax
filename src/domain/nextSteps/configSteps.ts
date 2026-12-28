@@ -15,6 +15,13 @@ export const SETUP_PROVIDERS_STEP = phaxStep(
   "operator",
 );
 
+/** Creating the phax.json that does not exist. */
+export const INIT_STEP = phaxStep(
+  ["init"],
+  "Create `phax.json`, then run the command again.",
+  "none",
+);
+
 /** Checking the configuration again once its problem is fixed. */
 export const VALIDATE_CONFIG_STEP = phaxStep(
   ["validate"],

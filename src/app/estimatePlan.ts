@@ -16,8 +16,11 @@ import {
   type WindowsReading,
 } from "../domain/cost/estimate.js";
 import { lastObservedWindows } from "../domain/cost/history.js";
+import { planLintStep } from "../domain/nextSteps/artifactSteps.js";
 import {
+  helpWith,
   PlanUnparseableError,
+  withProblemText,
   type ArtifactValidationError,
   type ConfigValidationError,
   type RegistryCorruptionError,
@@ -102,11 +105,18 @@ export function readEstimatePlan(
       if (Result.isFailure(validated)) return yield* Effect.fail(validated.failure);
     }
 
-    const unparseable = (reason: string) =>
-      new PlanUnparseableError({
-        path: repoRelPath,
-        message: `\`${repoRelPath}\` cannot be parsed: ${reason}\nhelp: run \`phax plans lint ${repoRelPath}\` for every finding`,
-      });
+    const unparseable = (reason: string) => {
+      const problem = `\`${repoRelPath}\` cannot be parsed: ${reason}`;
+      const help = helpWith(
+        "run ",
+        planLintStep(repoRelPath, "Read every finding of the plan."),
+        " for every finding",
+      );
+      return withProblemText(
+        new PlanUnparseableError({ path: repoRelPath, message: `${problem}\n${help}` }),
+        problem,
+      );
+    };
     // A departing test line is left out and never blocks the estimate, and the
     // gate profile is not read: a plan written before `## Gate profile` is sized.
     const extracted = readPlanForDisplay(planMd);

@@ -2,6 +2,7 @@ import type { OutputPort } from "../../ports/output.js";
 import {
   type ConfigValidationError,
   OlderConfigLayersError,
+  OlderStampConfigError,
   isOlderConfigLayersMessage,
 } from "../../domain/errors.js";
 import { UPGRADE_CONFIG_STEP, VALIDATE_CONFIG_STEP } from "../../domain/nextSteps/configSteps.js";
@@ -84,6 +85,9 @@ export function configErrorText(err: ConfigValidationError): string {
  *  states is kept as it is, and the generic one keeps the edit it asks for. */
 export function configProblemText(err: ConfigValidationError): string {
   if (err instanceof OlderConfigLayersError) return `error: ${err.problemText}`;
+  if (err instanceof OlderStampConfigError) {
+    return configProblemLines({ message: err.problemText, path: err.path }, false).join("\n");
+  }
   const lines = configProblemLines(err, false);
   const stated = err.message.split("\n").some((line) => line.startsWith("help: "));
   if (stated) return lines.join("\n");
@@ -95,7 +99,8 @@ export function configProblemText(err: ConfigValidationError): string {
 /** The step that follows a configuration phax does not read: the upgrade of its older layers, or
  *  the check to run once it is fixed. */
 export function configErrorSteps(err: ConfigValidationError): ReadonlyArray<NextStep> {
-  return [err instanceof OlderConfigLayersError ? UPGRADE_CONFIG_STEP : VALIDATE_CONFIG_STEP];
+  const older = err instanceof OlderConfigLayersError || err instanceof OlderStampConfigError;
+  return [older ? UPGRADE_CONFIG_STEP : VALIDATE_CONFIG_STEP];
 }
 
 export function reportConfigError(err: ConfigValidationError, out: OutputPort): void {

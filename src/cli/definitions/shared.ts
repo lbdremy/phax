@@ -62,6 +62,11 @@ export function exposeMessage<E extends { readonly _tag: string; readonly messag
 /** An error's sentence before its steps: the text of a refusal whose command declares `next`. */
 export const problemText = (error: { readonly message: string }): string => problemTextOf(error);
 
+/** The step that follows a routing file phax does not read: rewriting a providers.json that
+ *  holds what phax no longer reads. Any other problem is corrected by hand. */
+export const routingFileSteps = (error: ConfigValidationError): ReadonlyArray<NextStep> =>
+  error instanceof ObsoleteProviderFileError ? [SETUP_PROVIDERS_STEP] : [];
+
 /** A path phax found itself, given from the repository root, as a command run from the
  *  invocation directory names it. */
 export function callerPath(repoRelPath: string): string {
@@ -461,8 +466,12 @@ export function sessionConfigRefusal(error: ConfigValidationError): SessionComma
 /** A session command's refusal of a routing file it could not load. */
 export function sessionRoutingRefusal(error: ConfigValidationError): SessionCommandError {
   const failed = "Failed to load routing config: ";
-  const next = error instanceof ObsoleteProviderFileError ? [SETUP_PROVIDERS_STEP] : [];
-  return sessionCommandRefusal(1, `${failed}${error.message}`, next, failed + problemTextOf(error));
+  return sessionCommandRefusal(
+    1,
+    `${failed}${error.message}`,
+    routingFileSteps(error),
+    failed + problemTextOf(error),
+  );
 }
 
 /** What a session command declares of its errors: the codes, the fields and today's text — its

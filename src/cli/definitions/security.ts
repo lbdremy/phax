@@ -9,7 +9,14 @@ import { formatSecurityStatusReport, getSecurityStatus } from "../../app/securit
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { defineGroup, reject } from "../commandLibrary/contract/index.js";
-import { exposeMessage, MessageFields, usableHomeOf, defineHomeCommand } from "./shared.js";
+import {
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  defineHomeCommand,
+  problemText,
+  routingFileSteps,
+} from "./shared.js";
 
 /** What a secure session of the provider is told under one MCP mode. */
 const McpSupportOutput = Schema.Literals(["enforced", "narrowed", "unsupported"]);
@@ -44,8 +51,9 @@ const securityStatusCommand = defineHomeCommand({
     }).pipe(Effect.mapError(exposeMessage)),
   exits: { ConfigValidationError: 2 },
   errors: { ConfigValidationError: MessageFields },
+  next: { ConfigValidationError: routingFileSteps },
   texts: {
-    ConfigValidationError: (error) => `Failed to load provider config: ${error.message}`,
+    ConfigValidationError: (error) => `Failed to load provider config: ${problemText(error)}`,
   },
   render: (value) => formatSecurityStatusReport(value),
 });

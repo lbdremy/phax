@@ -33,13 +33,15 @@ import {
   RevisionRecordOutcomeSchema,
 } from "../../schemas/revisionRecord.js";
 import { ProviderIdSchema } from "../../schemas/providerId.js";
-import { reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { configErrorSteps } from "../commands/reportConfigError.js";
 import {
   configured,
   exposeMessage,
   MessageFields,
   usableHomeOf,
   defineHomeCommand,
+  problemText,
 } from "./shared.js";
 
 const DISABLED_TEXT = "Records are not configured for this project. Run `phax records init` first.";
@@ -1043,8 +1045,16 @@ export const recordsExplainCommand = defineHomeCommand({
     NotPhaxCommitError: MessageFields,
     RecordNotFoundError: MessageFields,
   },
+  next: {
+    ConfigValidationError: configErrorSteps,
+    GitError: noSteps,
+    ShellError: noSteps,
+    CommitNotFoundError: noSteps,
+    NotPhaxCommitError: noSteps,
+    RecordNotFoundError: noSteps,
+  },
   texts: {
-    ConfigValidationError: (error) => error.message,
+    ConfigValidationError: problemText,
     GitError: (error) => error.message,
     ShellError: (error) => error.message,
     CommitNotFoundError: (error) => error.message,

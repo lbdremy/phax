@@ -1,10 +1,11 @@
 // `phax plans overview <plan>` as the runner reads it: the plan-overview document, today's
 // overview as its text, and the architecture provider's failure as a note. Its run reads the
 // filesystem and the shell only, no Backend, so the overview cannot reach a model.
-import { configErrorText } from "../commands/reportConfigError.js";
-import { Data, Effect, Layer } from "effect";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
+import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
-import { planOverview, type PlanOverviewFailure } from "../../app/planOverview.js";
+import { planOverview } from "../../app/planOverview.js";
+import { planLintStep } from "../../domain/nextSteps/artifactSteps.js";
 import { renderOverview } from "../../domain/plan/overviewRender.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
@@ -12,6 +13,7 @@ import { PlanOverviewFileSchema } from "../../schemas/planOverview.js";
 import { reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { PlanArgs } from "./plansLint.js";
+import { overviewFailed, overviewText } from "./setupErrors.js";
 import {
   configured,
   exposeMessage,
@@ -21,13 +23,6 @@ import {
   repoPaths,
   defineHomeCommand,
 } from "./shared.js";
-
-/** A plan the overview cannot lay out: unreadable, unparsable or an invalid artifact, with the
- *  one line that says so. */
-class PlanOverviewFailedError extends Data.TaggedError("PlanOverviewFailedError")<{
-  readonly kind: PlanOverviewFailure["kind"];
-  readonly line: string;
-}> {}
 
 export const plansOverviewCommand = defineHomeCommand({
   name: "overview",
@@ -72,7 +67,7 @@ export const plansOverviewCommand = defineHomeCommand({
         repoRelPath,
         config,
       }).pipe(
-        Effect.mapError((failure) => new PlanOverviewFailedError(failure)),
+        Effect.mapError(overviewFailed),
         Effect.provide(Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeShellLayer)),
       );
       return withSchemaUrl("plan-overview", overview);
@@ -86,9 +81,15 @@ export const plansOverviewCommand = defineHomeCommand({
       line: Schema.String,
     }),
   },
+  next: {
+    ConfigValidationError: configErrorSteps,
+    // Only a plan that does not parse has something for lint to say.
+    PlanOverviewFailedError: (error, { args }) =>
+      error.kind === "unparsable" ? [planLintStep(args[0], "Read every finding of the plan.")] : [],
+  },
   texts: {
-    ConfigValidationError: configErrorText,
-    PlanOverviewFailedError: (error) => error.line,
+    ConfigValidationError: configProblemText,
+    PlanOverviewFailedError: overviewText,
   },
   render: (overview) => renderOverview(overview),
   notes: (overview) =>

@@ -410,6 +410,7 @@ describe("the overview of a plan nested over the limit", () => {
     expect(await failureFor(planMd)).toEqual({
       kind: "unparsable",
       line: "plan.md: line 38: blockquotes and lists nest over 32 levels deep — run phax plans lint plan.md",
+      problem: "plan.md: line 38: blockquotes and lists nest over 32 levels deep",
     });
   });
 
@@ -417,6 +418,7 @@ describe("the overview of a plan nested over the limit", () => {
     expect(await failureFor(`# Shallow\n\n${nestedList(32)}\n`)).toEqual({
       kind: "unparsable",
       line: "plan.md: the plan does not parse — run phax plans lint plan.md",
+      problem: "plan.md: the plan does not parse",
     });
   });
 });

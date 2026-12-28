@@ -1012,6 +1012,16 @@ function isOlderPhaxConfigStamp(input: Readonly<Record<string, unknown>>): boole
   );
 }
 
+/** Whether a phax.json that did not read is refused only for a key that its older stamp does not
+ *  take. */
+export function isOlderStampRefusal(input: unknown): boolean {
+  return (
+    isDocumentObject(input) &&
+    isOlderPhaxConfigStamp(input) &&
+    olderStampKeyRefusal(input) !== undefined
+  );
+}
+
 /**
  * The refusal of a phax.json stamped at an older release whose only problem is
  * a key that only the current stamp takes (`do`), or undefined. It names the

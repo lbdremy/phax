@@ -2,7 +2,7 @@
 // none, derived from its kept streams. Its answer is today's result (the runs it wrote a ledger
 // for, the runs it skipped, the totals) and the cost-ledger.json files it wrote as written-file
 // records, each with its absolute path (the ledgers live under ~/.phax, outside any repository).
-import { configErrorText } from "../commands/reportConfigError.js";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { join } from "node:path";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -12,7 +12,13 @@ import { readRegistry } from "../../app/registry.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { FileSystem } from "../../ports/fs.js";
-import { defineGroup, reject, Written, written } from "../commandLibrary/contract/index.js";
+import {
+  defineGroup,
+  noSteps,
+  reject,
+  Written,
+  written,
+} from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
@@ -20,7 +26,8 @@ import {
   MessageFields,
   olderConfigErrors,
   olderConfigExits,
-  olderConfigTexts,
+  olderConfigNext,
+  olderConfigProblemTexts,
   usableHomeOf,
   defineHomeCommand,
 } from "./shared.js";
@@ -98,9 +105,15 @@ const costBackfillCommand = defineHomeCommand({
     RegistryCorruptionError: MessageFields,
     ...olderConfigErrors,
   },
+  next: {
+    ...olderConfigNext,
+    ConfigValidationError: configErrorSteps,
+    FsError: noSteps,
+    RegistryCorruptionError: noSteps,
+  },
   texts: {
-    ...olderConfigTexts,
-    ConfigValidationError: configErrorText,
+    ...olderConfigProblemTexts,
+    ConfigValidationError: configProblemText,
     FsError: (error) => `phax cost backfill failed: ${error.message}`,
     RegistryCorruptionError: (error) => `phax cost backfill failed: ${error.message}`,
   },

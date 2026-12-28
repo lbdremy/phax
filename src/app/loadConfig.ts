@@ -7,6 +7,7 @@ import {
   ConfigValidationError,
   type OlderConfigLayer,
   OlderConfigLayersError,
+  OlderStampConfigError,
 } from "../domain/errors.js";
 import { decodeNamespace } from "../domain/branded.js";
 import { mergeConfigLayers } from "../domain/config/mergeLayers.js";
@@ -46,6 +47,7 @@ import { resolveSecurityConfig, DEFAULT_SECURITY_PROFILE } from "../schemas/secu
 import { resolveRecordsConfig } from "../schemas/recordsConfig.js";
 import {
   classifyConfigLayerStamp,
+  isOlderStampRefusal,
   readPhaxConfigFile,
   readPhaxUserOverlayFile,
 } from "../schemas/persisted.js";
@@ -1107,8 +1109,11 @@ export function resolveConfigLayers(
 
   const read = readPhaxConfigFile(configPath, raw);
   if (Result.isFailure(read)) {
+    const refused = { message: read.failure.message, path: configPath };
     return Result.fail(
-      new ConfigValidationError({ message: read.failure.message, path: configPath }),
+      isOlderStampRefusal(raw)
+        ? new OlderStampConfigError(refused)
+        : new ConfigValidationError(refused),
     );
   }
 

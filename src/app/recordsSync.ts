@@ -2,6 +2,7 @@ import { Effect, Result } from "effect";
 import { dirname, join } from "node:path";
 import { decodeBranchName, type BranchName } from "../domain/branded.js";
 import { helpWith } from "../domain/errors.js";
+import { commandLine } from "../domain/nextSteps/render.js";
 import { RECORDS_SYNC_STEP } from "../domain/nextSteps/recordSteps.js";
 import type { NextStep } from "../schemas/nextStep.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -34,6 +35,9 @@ export type RecordsSyncResult =
       readonly path: string;
       readonly remote: string;
       readonly message: string;
+      /** The part of the remedy that no phax command does. */
+      readonly manual: string;
+      /** `manual`, then the sync to run after it. */
       readonly remedy: string;
     };
 
@@ -74,24 +78,28 @@ export function reconcileRecordsSync(
 
     const originUrl = yield* git.remoteUrl(ORIGIN, path);
     if (originUrl === null) {
+      const manual = `remove or relocate \`${path}\``;
       return {
         kind: "refused",
         reason: "local-only-history",
         path,
         remote,
         message: `\`${path}\` already exists but is not a clone of any \`origin\` remote, and \`records.destination.remote\` is configured to \`${remote}\``,
-        remedy: `remove or relocate \`${path}\`, then run \`phax records sync\` to clone \`${remote}\` fresh`,
+        manual,
+        remedy: `${manual}, then run \`${commandLine(RECORDS_SYNC_STEP.argv)}\` to clone \`${remote}\` fresh`,
       } as const;
     }
 
     if (originUrl !== remote) {
+      const manual = `remove or relocate \`${path}\` if you intend to point records at a different remote`;
       return {
         kind: "refused",
         reason: "origin-mismatch",
         path,
         remote,
         message: `\`${path}\` is a clone of \`${originUrl}\`, but \`records.destination.remote\` is configured to \`${remote}\``,
-        remedy: `remove or relocate \`${path}\` if you intend to point records at a different remote, then run \`phax records sync\``,
+        manual,
+        remedy: `${manual}, then run \`${commandLine(RECORDS_SYNC_STEP.argv)}\``,
       } as const;
     }
 

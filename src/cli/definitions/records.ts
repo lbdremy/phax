@@ -24,6 +24,8 @@ import { makeClackPromptLayer } from "../../infra/prompt.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import { NodeShellLayer } from "../../infra/shell.js";
+import { INIT_STEP } from "../../domain/nextSteps/configSteps.js";
+import { RECORDS_REPLAY_STEP, RECORDS_SYNC_STEP } from "../../domain/nextSteps/recordSteps.js";
 import { FileSystem } from "../../ports/fs.js";
 import type { GitHub } from "../../ports/github.js";
 import type { Prompt } from "../../ports/prompt.js";
@@ -33,9 +35,17 @@ import { RevisionRecordOutcomeSchema } from "../../schemas/revisionRecord.js";
 import { ReviewRecordKindSchema } from "../../schemas/reviewRecord.js";
 import { RecordPhaseOutcomeSchema, RecordShapeSchema } from "../../schemas/runRecord.js";
 import { RecordedSurfaceSchema } from "../../schemas/surface.js";
-import { defineGroup, reject, Written, written } from "../commandLibrary/contract/index.js";
+import {
+  defineGroup,
+  noSteps,
+  reject,
+  Written,
+  written,
+} from "../commandLibrary/contract/index.js";
+import { configErrorSteps } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { recordsExplainCommand } from "./recordsExplain.js";
+import { configNotFound, recordsDiverged, recordsSyncRefused } from "./setupErrors.js";
 import {
   configured,
   exposeMessage,
@@ -43,37 +53,14 @@ import {
   usableHomeOf,
   recordedPath,
   defineHomeCommand,
+  problemText,
 } from "./shared.js";
 
 const DISABLED_TEXT = "Records are not configured for this project. Run `phax records init` first.";
 
-/** `phax.json` is nowhere between the invocation directory and the repository root. */
-class ConfigNotFoundError extends Data.TaggedError("ConfigNotFoundError")<{
-  readonly message: string;
-}> {}
-
 /** Records are configured, and `--force` was not given. */
 class RecordsAlreadyConfiguredError extends Data.TaggedError("RecordsAlreadyConfiguredError")<{
   readonly message: string;
-}> {}
-
-/** The records clone is not this project's records history: phax leaves it as it is. */
-class RecordsSyncRefusedError extends Data.TaggedError("RecordsSyncRefusedError")<{
-  readonly message: string;
-  readonly remedy: string;
-  readonly reason: "origin-mismatch" | "local-only-history";
-  readonly path: string;
-  readonly remote: string;
-}> {}
-
-/** The records branch has split from the remote's: sync moves nothing without `--replay`. */
-class RecordsBranchDivergedError extends Data.TaggedError("RecordsBranchDivergedError")<{
-  readonly message: string;
-  readonly reason: "diverged" | "unrelated";
-  readonly localTip: string;
-  readonly remoteTip: string;
-  readonly localOnly: number;
-  readonly remedy: "phax records sync --replay";
 }> {}
 
 // ── What a sync did ─────────────────────────────────────────────────────────────
@@ -172,11 +159,7 @@ export function makeRecordsInitCommand(
         const config = yield* configured(yield* usableHomeOf(preflight, "records init"));
         const configPath = locatePhaxConfig(process.cwd());
         if (configPath === undefined) {
-          return yield* Effect.fail(
-            new ConfigNotFoundError({
-              message: "`phax.json` is missing\nhelp: run `phax init` first",
-            }),
-          );
+          return yield* Effect.fail(configNotFound());
         }
         const fileSystem = makeRepoRootedFileSystemLayer(config);
         const outcome = yield* configureRecords({
@@ -235,9 +218,19 @@ export function makeRecordsInitCommand(
       GitHubError: MessageFields,
       PromptError: MessageFields,
     },
+    next: {
+      ConfigValidationError: configErrorSteps,
+      ConfigNotFoundError: () => [INIT_STEP],
+      // Reconfiguring overwrites, so the flag that does it stays in the sentence.
+      RecordsAlreadyConfiguredError: noSteps,
+      FsError: noSteps,
+      GitError: noSteps,
+      GitHubError: noSteps,
+      PromptError: noSteps,
+    },
     texts: {
-      ConfigValidationError: (error) => error.message,
-      ConfigNotFoundError: (error) => error.message,
+      ConfigValidationError: problemText,
+      ConfigNotFoundError: problemText,
       RecordsAlreadyConfiguredError: (error) => error.message,
       FsError: (error) => error.message,
       GitError: (error) => error.message,
@@ -379,32 +372,11 @@ const recordsSyncCommand = defineHomeCommand({
         config.records.destination.kind === "in-repo" ? config.publish.remote : ORIGIN;
       switch (sync.kind) {
         case "refused":
-          return yield* Effect.fail(
-            new RecordsSyncRefusedError({
-              message: sync.message,
-              remedy: sync.remedy,
-              reason: sync.reason,
-              path: sync.path,
-              remote: sync.remote,
-            }),
-          );
+          return yield* Effect.fail(recordsSyncRefused(sync));
         case "diverged":
           // The fetch did happen: say so before the refusal, as a successful sync does.
           yield* say(`Fetched records into ${sync.path}`);
-          return yield* Effect.fail(
-            new RecordsBranchDivergedError({
-              message: [
-                `the records branch is ${recordsBranchPhrase(sync.reason, remoteName)}`,
-                `  local tip ${short(sync.localTip)}, ${remoteName} tip ${short(sync.remoteTip)}, ${sync.localOnly} local-only record(s)`,
-                `help: replay them onto ${remoteName}'s tip with \`${sync.remedy}\``,
-              ].join("\n"),
-              reason: sync.reason,
-              localTip: sync.localTip,
-              remoteTip: sync.remoteTip,
-              localOnly: sync.localOnly,
-              remedy: sync.remedy,
-            }),
-          );
+          return yield* Effect.fail(recordsDiverged(sync, remoteName));
         case "cloned":
         case "fetched":
           return {
@@ -444,13 +416,20 @@ const recordsSyncCommand = defineHomeCommand({
       remedy: Schema.Literal("phax records sync --replay"),
     }),
   },
+  next: {
+    ConfigValidationError: configErrorSteps,
+    FsError: noSteps,
+    GitError: noSteps,
+    RecordsSyncRefusedError: () => [RECORDS_SYNC_STEP],
+    RecordsBranchDivergedError: () => [RECORDS_REPLAY_STEP],
+  },
   texts: {
-    ConfigValidationError: (error) => error.message,
+    ConfigValidationError: problemText,
     FsError: (error) => error.message,
     GitError: (error) => error.message,
-    // What it found, then how to put it right.
-    RecordsSyncRefusedError: (error) => `${error.message}\n${error.remedy}`,
-    RecordsBranchDivergedError: (error) => `✗ ${error.message}`,
+    // What it found and what only a person can do; the step holds the rest.
+    RecordsSyncRefusedError: problemText,
+    RecordsBranchDivergedError: (error) => `✗ ${problemText(error)}`,
   },
   render: (value) =>
     value.kind === "disabled"
@@ -561,8 +540,14 @@ const recordsStatusCommand = defineHomeCommand({
     GitError: MessageFields,
     RegistryCorruptionError: MessageFields,
   },
+  next: {
+    ConfigValidationError: configErrorSteps,
+    FsError: noSteps,
+    GitError: noSteps,
+    RegistryCorruptionError: noSteps,
+  },
   texts: {
-    ConfigValidationError: (error) => error.message,
+    ConfigValidationError: problemText,
     FsError: (error) => error.message,
     GitError: (error) => error.message,
     RegistryCorruptionError: (error) => error.message,
@@ -728,8 +713,9 @@ const recordsListCommand = defineHomeCommand({
     GitError: MessageFields,
     ShellError: MessageFields,
   },
+  next: { ConfigValidationError: configErrorSteps, GitError: noSteps, ShellError: noSteps },
   texts: {
-    ConfigValidationError: (error) => error.message,
+    ConfigValidationError: problemText,
     GitError: (error) => error.message,
     ShellError: (error) => error.message,
   },

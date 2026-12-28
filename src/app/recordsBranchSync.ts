@@ -63,6 +63,7 @@ export type RecordsBranchSyncResult =
       readonly path: string;
       readonly remote: string;
       readonly message: string;
+      readonly manual: string;
       readonly remedy: string;
     }
   | {

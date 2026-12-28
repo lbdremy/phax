@@ -62,9 +62,6 @@ function makeConfig(): ResolvedConfig {
   };
 }
 
-const CONFIG_HELP =
-  "help: fix the reported field in `phax.json`, or in the overlay that the error names (`phax.local.json` or the phax home's `config.json`), then run `phax validate` to check it again. Your editor checks each layer against the published schema that its `$schema` names.";
-
 const FRESH_STALE_REPORT: StalenessReport = [
   { path: "docs/plans/2609101210-fresh-plan.md", result: { kind: "fresh" } },
   {
@@ -421,7 +418,14 @@ describe("runPlansOverview", () => {
     const { code, errLines: errors } = await phaxCall(["plans", "overview", "plan.md"]);
 
     expect(code).toBe(2);
-    expect(errors).toEqual(["error: bad phax.json", "  at: /fake-repo/phax.json", CONFIG_HELP]);
+    expect(errors).toEqual([
+      "error: bad phax.json",
+      "  at: /fake-repo/phax.json",
+      "help: fix the reported field in `phax.json`, or in the overlay that the error names " +
+        "(`phax.local.json` or the phax home's `config.json`)",
+      "help: phax validate",
+      "      Check the configuration again, once it is fixed.",
+    ]);
     expect(planOverview).not.toHaveBeenCalled();
   });
 
@@ -477,8 +481,9 @@ describe("runPlansOverview", () => {
 
   it("prints a failure's line on stderr, nothing on stdout, and exits 1", async () => {
     await setupConfig();
-    const line = "plan.md: the plan does not parse — run phax plans lint plan.md";
-    await mockOverview(Effect.fail({ kind: "unparsable", line }));
+    const problem = "plan.md: the plan does not parse";
+    const line = `${problem} — run phax plans lint plan.md`;
+    await mockOverview(Effect.fail({ kind: "unparsable", line, problem }));
 
     const {
       code,
@@ -487,7 +492,11 @@ describe("runPlansOverview", () => {
     } = await phaxCall(["plans", "overview", "plan.md"]);
 
     expect(code).toBe(1);
-    expect(errors).toEqual([line]);
+    expect(errors).toEqual([
+      problem,
+      "help: phax plans lint plan.md",
+      "      Read every finding of the plan.",
+    ]);
     expect(lines).toEqual([]);
   });
 

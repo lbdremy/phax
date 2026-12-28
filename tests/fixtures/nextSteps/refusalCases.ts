@@ -29,6 +29,16 @@ import {
 } from "../../../src/cli/definitions/runOutcome.js";
 import { makeArtifactDecideCommand } from "../../../src/cli/definitions/artifactDecide.js";
 import {
+  configInvalid,
+  configNotFound,
+  estimateConfigRefused,
+  overviewFailed,
+  recordsDiverged,
+  recordsSyncRefused,
+  reportConfigRefused,
+  routingRefused,
+} from "../../../src/cli/definitions/setupErrors.js";
+import {
   makeArtifactNewPlanCommand,
   makeArtifactNewSpecCommand,
 } from "../../../src/cli/definitions/artifactNew.js";
@@ -62,7 +72,9 @@ import {
   type FollowUp,
   ObsoleteProviderFileError,
   OlderConfigLayersError,
+  OlderStampConfigError,
   PlanLintRefusedError,
+  PlanUnparseableError,
   RateLimitError,
   ReviseRefusedError,
   SecurityEnforcementError,
@@ -1224,7 +1236,120 @@ const reviewCases: readonly RefusalCase[] = [
   },
 ].map((each) => ({ ...each, input: {}, values: { run: RUN } }));
 
+// ── The plans, records, setup and agent commands ───────────────────────────
+
+const olderStamp = new OlderStampConfigError({
+  message: "/repo/phax.json: phax.json stamped 0.48.0 has a `do` key\nhelp: restamp it",
+  path: "/repo/phax.json",
+});
+
+const obsoleteProviders = new ObsoleteProviderFileError({
+  problem: "providers.json holds a field phax no longer reads",
+  path: "/home/ada/.phax/providers.json",
+});
+
+const badRouting = new ConfigValidationError({ message: "model-routing.json does not decode" });
+
+const overview = (kind: "unreadable" | "unparsable" | "invalid-artifact"): object => {
+  const line = `${PATH}: cannot be shown`;
+  return overviewFailed(
+    kind === "unparsable" ? { kind, line, problem: "it does not parse" } : { kind, line },
+  );
+};
+
+/** Each configuration failure under its situation id, as one entry's cases. */
+const configured = (
+  entry: string,
+  errorOf: (failure: ConfigValidationError) => object,
+  situations: readonly (readonly [string, ConfigValidationError])[],
+): readonly RefusalCase[] =>
+  situations.map(([situation, failure]) => ({
+    entry,
+    situation,
+    error: errorOf(failure),
+    input: onPath,
+    values: {},
+  }));
+
+const older = ["older-config", olderConfig] as const;
+const stamped = ["older-stamp", olderStamp] as const;
+const invalid = ["invalid-config", invalidConfig] as const;
+
+const otherCommandCases: readonly RefusalCase[] = [
+  {
+    entry: "shared#invalid-config",
+    situation: "older-stamp",
+    error: olderStamp,
+    input: onPath,
+    values: {},
+  },
+  ...configured("shared#config-refused", (failure) => failure, [older, stamped, invalid]),
+  ...configured("plans estimate EstimateConfigError", estimateConfigRefused, [older, invalid]),
+  ...configured("report ReportConfigError", reportConfigRefused, [older, invalid]),
+  ...configured("validate ConfigInvalidError", configInvalid, [older, stamped, invalid]),
+  ...configured("shared#routing-file", (failure) => failure, [
+    ["obsolete-providers", obsoleteProviders],
+    ["other", badRouting],
+  ]),
+  ...configured("shared#agent-routing", routingRefused, [
+    ["obsolete-providers", obsoleteProviders],
+    ["other", badRouting],
+  ]),
+  ...(["unparsable", "unreadable", "invalid-artifact"] as const).map((kind): RefusalCase => ({
+    entry: "plans overview PlanOverviewFailedError",
+    situation: kind,
+    error: overview(kind),
+    input: onPath,
+    values: kind === "unparsable" ? { path: PATH } : {},
+  })),
+  {
+    entry: "plans estimate PlanUnparseableError",
+    situation: "any",
+    error: new PlanUnparseableError({ path: PATH, message: "the plan cannot be parsed" }),
+    input: onPath,
+    values: { path: PATH },
+  },
+  {
+    entry: "records init ConfigNotFoundError",
+    situation: "any",
+    error: configNotFound(),
+    input: { flags: {} },
+    values: {},
+  },
+  {
+    entry: "records sync RecordsSyncRefusedError",
+    situation: "any",
+    error: recordsSyncRefused({
+      message: "the clone is not this project's",
+      manual: "remove or relocate it",
+      remedy: "remove or relocate it, then sync",
+      reason: "local-only-history",
+      path: "/state/records/acme",
+      remote: "git@example.com:acme/records.git",
+    }),
+    input: { flags: {} },
+    values: {},
+  },
+  {
+    entry: "records sync RecordsBranchDivergedError",
+    situation: "any",
+    error: recordsDiverged(
+      {
+        reason: "diverged",
+        localTip: "a1b2c3d4e5f6",
+        remoteTip: "d4e5f6a1b2c3",
+        localOnly: 2,
+        remedy: "phax records sync --replay",
+      },
+      "origin",
+    ),
+    input: { flags: {} },
+    values: {},
+  },
+];
+
 export const REFUSAL_CASES: readonly RefusalCase[] = [
+  ...otherCommandCases,
   ...findingCases,
   ...reviewCases,
   ...runSharedCases,

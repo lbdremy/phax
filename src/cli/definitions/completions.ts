@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { Data, Effect } from "effect";
 import * as Schema from "effect/Schema";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { defineCommand, noSteps, reject } from "../commandLibrary/contract/index.js";
 import { readUsageSpec } from "../commands/usageSpec.js";
 import { exposeMessage, MessageFields } from "./shared.js";
 
@@ -115,6 +115,13 @@ export const completionsCommand = defineCommand({
 
       return { shell, script: result.stdout };
     }).pipe(Effect.mapError(exposeMessage)),
+  // `--help` is text to read, not a next step, and the other remedies are no phax command.
+  next: {
+    InvalidShellError: noSteps,
+    UsageSpecMissingError: noSteps,
+    UsageCliMissingError: noSteps,
+    CompletionGenerationError: noSteps,
+  },
   exits: {
     InvalidShellError: 1,
     UsageSpecMissingError: 1,
