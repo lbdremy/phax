@@ -1,0 +1,1402 @@
+{
+  "format": "message-line",
+  "current": [
+    {
+      "name": "accepts a note",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "note",
+        "text": "phax is waiting for the lock"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "note",
+          "text": "phax is waiting for the lock"
+        }
+      }
+    },
+    {
+      "name": "accepts a written file",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "written",
+        "path": "out/report.json",
+        "format": "gate-report",
+        "digest": "sha256:ab"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "written",
+          "path": "out/report.json",
+          "format": "gate-report",
+          "digest": "sha256:ab"
+        }
+      }
+    },
+    {
+      "name": "accepts a written file with no format",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "written",
+        "path": "out/report.json",
+        "format": null,
+        "digest": "sha256:ab"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "written",
+          "path": "out/report.json",
+          "format": null,
+          "digest": "sha256:ab"
+        }
+      }
+    },
+    {
+      "name": "accepts an error setting every field",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "error",
+          "error": "AgentSessionFailedError",
+          "exit": 14,
+          "fields": {
+            "message": "the session lost the network"
+          },
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "resume",
+                "export",
+                "--yes"
+              ],
+              "why": "Resume the run once the network is back.",
+              "approval": "none"
+            }
+          ],
+          "written": [
+            {
+              "path": "out/report.json",
+              "format": "gate-report",
+              "digest": "sha256:ab"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts an error with no field, no next step and no file",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {},
+        "next": [],
+        "written": []
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "error",
+          "error": "AgentSessionFailedError",
+          "exit": 14,
+          "fields": {},
+          "next": [],
+          "written": []
+        }
+      }
+    },
+    {
+      "name": "accepts a step with no argv that a person must approve",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": null,
+            "why": "Answer the questions first.",
+            "approval": "operator"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "error",
+          "error": "AgentSessionFailedError",
+          "exit": 14,
+          "fields": {
+            "message": "the session lost the network"
+          },
+          "next": [
+            {
+              "argv": null,
+              "why": "Answer the questions first.",
+              "approval": "operator"
+            }
+          ],
+          "written": [
+            {
+              "path": "out/report.json",
+              "format": "gate-report",
+              "digest": "sha256:ab"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a step of phax alone",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "error",
+          "error": "AgentSessionFailedError",
+          "exit": 14,
+          "fields": {
+            "message": "the session lost the network"
+          },
+          "next": [
+            {
+              "argv": [
+                "phax"
+              ],
+              "why": "Resume the run once the network is back.",
+              "approval": "none"
+            }
+          ],
+          "written": [
+            {
+              "path": "out/report.json",
+              "format": "gate-report",
+              "digest": "sha256:ab"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a refused call",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "refused",
+        "source": "args",
+        "path": [
+          "plans",
+          0
+        ],
+        "expected": "a path",
+        "text": "error: expected a path",
+        "exit": 2
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "refused",
+          "source": "args",
+          "path": [
+            "plans",
+            0
+          ],
+          "expected": "a path",
+          "text": "error: expected a path",
+          "exit": 2
+        }
+      }
+    },
+    {
+      "name": "accepts a call refused from flags",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "refused",
+        "source": "flags",
+        "path": [],
+        "expected": "a path",
+        "text": "error: expected a path",
+        "exit": 2
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "refused",
+          "source": "flags",
+          "path": [],
+          "expected": "a path",
+          "text": "error: expected a path",
+          "exit": 2
+        }
+      }
+    },
+    {
+      "name": "accepts a call refused from env",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "refused",
+        "source": "env",
+        "path": [],
+        "expected": "a path",
+        "text": "error: expected a path",
+        "exit": 2
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "refused",
+          "source": "env",
+          "path": [],
+          "expected": "a path",
+          "text": "error: expected a path",
+          "exit": 2
+        }
+      }
+    },
+    {
+      "name": "accepts a call refused from stdin",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "refused",
+        "source": "stdin",
+        "path": [],
+        "expected": "a path",
+        "text": "error: expected a path",
+        "exit": 2
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "refused",
+          "source": "stdin",
+          "path": [],
+          "expected": "a path",
+          "text": "error: expected a path",
+          "exit": 2
+        }
+      }
+    },
+    {
+      "name": "accepts a call refused from command",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "refused",
+        "source": "command",
+        "path": [],
+        "expected": "a path",
+        "text": "error: expected a path",
+        "exit": 2
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "refused",
+          "source": "command",
+          "path": [],
+          "expected": "a path",
+          "text": "error: expected a path",
+          "exit": 2
+        }
+      }
+    },
+    {
+      "name": "accepts a defect",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "defect",
+        "text": "TypeError: boom",
+        "exit": 70
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+          "kind": "defect",
+          "text": "TypeError: boom",
+          "exit": 70
+        }
+      }
+    },
+    {
+      "name": "refuses a document that is not an object",
+      "input": [
+        "not",
+        "an",
+        "object"
+      ],
+      "expected": {
+        "ok": false,
+        "refusal": ": a message line is a JSON object, got an array"
+      }
+    },
+    {
+      "name": "refuses a stamp naming another format",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/registry/0.17.0.json",
+        "kind": "note",
+        "text": "phax is waiting for the lock"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/registry/0.17.0.json is a registry document, not a message-line"
+      }
+    },
+    {
+      "name": "refuses a malformed $schema",
+      "input": {
+        "$schema": "not a schema url",
+        "kind": "note",
+        "text": "phax is waiting for the lock"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"not a schema url\""
+      }
+    },
+    {
+      "name": "refuses a stamp newer than the package",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/9.0.0.json",
+        "kind": "note",
+        "text": "phax is waiting for the lock"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: message-line 9.0.0 is newer than @lbdremy/phax-schemas {package-version} — upgrade the package"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "the package refuses a stamp newer than its own version"
+      }
+    },
+    {
+      "name": "refuses a stamp below the first supported release",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.1.0.json",
+        "kind": "note",
+        "text": "phax is waiting for the lock"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/message-line/0.1.0.json was written by a development build of phax before 0.17.0, the first supported release — not supported"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "the package refuses a stamp older than its first supported release"
+      }
+    },
+    {
+      "name": "refuses a document without $schema",
+      "input": {
+        "kind": "note",
+        "text": "phax is waiting for the lock"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: message line has no $schema — every message line is written with one"
+      }
+    },
+    {
+      "name": "refuses an unknown kind",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "warning",
+        "text": "phax is waiting for the lock"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "kind: Expected \"note\" | \"written\" | \"error\" | \"refused\" | \"defect\", actual \"warning\""
+      }
+    },
+    {
+      "name": "refuses an unexpected key",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "note",
+        "text": "phax is waiting for the lock",
+        "unexpectedKey": 1
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "unexpectedKey: is unexpected, expected: \"$schema\" | \"kind\" | \"text\""
+      }
+    },
+    {
+      "name": "refuses a key of another kind",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "note",
+        "text": "phax is waiting for the lock",
+        "exit": 1
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "exit: is unexpected, expected: \"$schema\" | \"kind\" | \"text\""
+      }
+    },
+    {
+      "name": "refuses an unexpected key in a step",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none",
+            "cwd": "/"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.cwd: is unexpected, expected: \"argv\" | \"why\" | \"approval\""
+      }
+    },
+    {
+      "name": "refuses next of the wrong type",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": 42,
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next: Expected an array, actual 42"
+      }
+    },
+    {
+      "name": "refuses fields of the wrong type",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": [],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "fields: Expected an object, actual []"
+      }
+    },
+    {
+      "name": "refuses an argv word of the wrong type",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              1
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.argv.1: Expected string, actual 1"
+      }
+    },
+    {
+      "name": "refuses an exit that is not an integer",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "defect",
+        "text": "TypeError: boom",
+        "exit": 1.5
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "exit: Expected an integer, actual 1.5"
+      }
+    },
+    {
+      "name": "refuses a path element that is neither a string nor an integer",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "refused",
+        "source": "args",
+        "path": [
+          true
+        ],
+        "expected": "a path",
+        "text": "error: expected a path",
+        "exit": 2
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "path.0: Expected one of string | number, actual true"
+      }
+    },
+    {
+      "name": "refuses a why with trailing whitespace",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run.\n",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.why: Expected a non-empty string with no leading or trailing whitespace"
+      }
+    },
+    {
+      "name": "constraint $schema pattern",
+      "input": {
+        "$schema": "",
+        "kind": "note",
+        "text": "phax is waiting for the lock"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"\""
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: message line has no $schema — every message line is written with one"
+      }
+    },
+    {
+      "name": "constraint kind enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "kind: Expected \"note\" | \"written\" | \"error\" | \"refused\" | \"defect\", actual \"\""
+      }
+    },
+    {
+      "name": "constraint kind required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "text": "phax is waiting for the lock"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "kind: is missing"
+      }
+    },
+    {
+      "name": "constraint text required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "note"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "text: is missing"
+      }
+    },
+    {
+      "name": "constraint path required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "written",
+        "format": "gate-report",
+        "digest": "sha256:ab"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "path: is missing"
+      }
+    },
+    {
+      "name": "constraint format required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "written",
+        "path": "out/report.json",
+        "digest": "sha256:ab"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "format: is missing"
+      }
+    },
+    {
+      "name": "constraint digest required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "written",
+        "path": "out/report.json",
+        "format": "gate-report"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "digest: is missing"
+      }
+    },
+    {
+      "name": "constraint error required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "error: is missing"
+      }
+    },
+    {
+      "name": "constraint exit required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "exit: is missing"
+      }
+    },
+    {
+      "name": "constraint fields required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "fields: is missing"
+      }
+    },
+    {
+      "name": "constraint next required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next: is missing"
+      }
+    },
+    {
+      "name": "constraint written required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "written: is missing"
+      }
+    },
+    {
+      "name": "constraint next[].argv required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.argv: is missing"
+      }
+    },
+    {
+      "name": "constraint next[].argv minItems",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.argv.0: is missing"
+      }
+    },
+    {
+      "name": "constraint next[].argv[] enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "git",
+              "status"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.argv.0: Expected \"phax\", actual \"git\""
+      }
+    },
+    {
+      "name": "constraint next[].why required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.why: is missing"
+      }
+    },
+    {
+      "name": "constraint next[].why pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.why: Expected a non-empty string with no leading or trailing whitespace"
+      }
+    },
+    {
+      "name": "constraint next[].approval required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back."
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.approval: is missing"
+      }
+    },
+    {
+      "name": "constraint next[].approval enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "agent"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.approval: Expected \"operator\" | \"none\", actual \"agent\""
+      }
+    },
+    {
+      "name": "constraint written[].path required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "format": "gate-report",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "written.0.path: is missing"
+      }
+    },
+    {
+      "name": "constraint written[].format required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "digest": "sha256:ab"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "written.0.format: is missing"
+      }
+    },
+    {
+      "name": "constraint written[].digest required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "error",
+        "error": "AgentSessionFailedError",
+        "exit": 14,
+        "fields": {
+          "message": "the session lost the network"
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "resume",
+              "export",
+              "--yes"
+            ],
+            "why": "Resume the run once the network is back.",
+            "approval": "none"
+          }
+        ],
+        "written": [
+          {
+            "path": "out/report.json",
+            "format": "gate-report"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "written.0.digest: is missing"
+      }
+    },
+    {
+      "name": "constraint source enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "refused",
+        "source": "file",
+        "path": [
+          "plans",
+          0
+        ],
+        "expected": "a path",
+        "text": "error: expected a path",
+        "exit": 2
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "source: Expected \"args\" | \"flags\" | \"env\" | \"stdin\" | \"command\", actual \"file\""
+      }
+    },
+    {
+      "name": "constraint source required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "refused",
+        "path": [
+          "plans",
+          0
+        ],
+        "expected": "a path",
+        "text": "error: expected a path",
+        "exit": 2
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "source: is missing"
+      }
+    },
+    {
+      "name": "constraint expected required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/message-line/0.53.0.json",
+        "kind": "refused",
+        "source": "args",
+        "path": [
+          "plans",
+          0
+        ],
+        "text": "error: expected a path",
+        "exit": 2
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "expected: is missing"
+      }
+    }
+  ],
+  "shapes": {}
+}

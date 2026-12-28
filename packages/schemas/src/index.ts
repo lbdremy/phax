@@ -44,6 +44,7 @@ import {
   type PlanAuditReportShapes,
   type PlanAuditRequestShapes,
 } from "./formats/planAudit.js";
+import { messageLineFormat, type MessageLineShapes } from "./formats/messageLine.js";
 import {
   acceptanceRequestFormat,
   oracleRequestFormat,
@@ -595,6 +596,20 @@ export {
   type PlanAuditRequestShape,
   type PlanAuditRequestShapes,
 } from "./formats/planAudit.js";
+
+// The lines a command writes on stderr under `--json`, born at 0.53.0: one
+// union told apart by `kind`. The schema and type are phax's own.
+export {
+  MessageLineFileSchema as MessageLineSchema,
+  type MessageLineFile as MessageLine,
+} from "../../../src/schemas/messageLine.js";
+export {
+  parseMessageLine,
+  toLatestMessageLine,
+  type LatestMessageLine,
+  type MessageLineShape,
+  type MessageLineShapes,
+} from "./formats/messageLine.js";
 
 // The run-folder files phax wrote before $schema and stamps since the
 // stamped-run-files spec. Each schema and type is phax's own file schema and
@@ -1241,6 +1256,7 @@ type DocumentShapes = EveryFormat<{
   "do-request": DoRequestShapes;
   "plan-audit-request": PlanAuditRequestShapes;
   "plan-audit-report": PlanAuditReportShapes;
+  "message-line": MessageLineShapes;
 }>;
 
 /** The id of every format `parseDocument` reads: every `FormatId`. */
@@ -1318,4 +1334,5 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "do-request": doRequestFormat,
     "plan-audit-request": planAuditRequestFormat,
     "plan-audit-report": planAuditReportFormat,
+    "message-line": messageLineFormat,
   });

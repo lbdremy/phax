@@ -67,6 +67,7 @@ import {
   parseDoRequest,
   parseDoTask,
   parseFindingList,
+  parseMessageLine,
   parsePlanAuditReport,
   parsePlanAuditRequest,
   parsePlanLint,
@@ -537,6 +538,7 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   "do-request": parseDoRequest,
   "plan-audit-request": parsePlanAuditRequest,
   "plan-audit-report": parsePlanAuditReport,
+  "message-line": parseMessageLine,
 };
 
 function isFormatId(id: string): id is FormatId {

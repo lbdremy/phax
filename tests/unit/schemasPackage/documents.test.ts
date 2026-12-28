@@ -28,6 +28,7 @@ import {
   decodePlanAuditReportFile,
   decodePlanAuditRequestFile,
 } from "../../../src/schemas/planAudit.js";
+import { decodeMessageLineFile } from "../../../src/schemas/messageLine.js";
 import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import { decodeCodeReviewSessionPreSchema } from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import { decodePublicationFile } from "../../../src/schemas/publication.js";
@@ -178,6 +179,7 @@ const PHAX_DECODERS: { readonly [F in FormatId]: Decode } = {
   "do-request": decodeDoRequestFile,
   "plan-audit-request": decodePlanAuditRequestFile,
   "plan-audit-report": decodePlanAuditReportFile,
+  "message-line": decodeMessageLineFile,
   "first-reading": decodeFirstReadingFile,
   "interactive-handoff": decodeInteractiveHandoffFile,
   "interactive-session": decodeInteractiveSessionFile,
