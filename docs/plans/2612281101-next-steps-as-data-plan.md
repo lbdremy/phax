@@ -41,7 +41,7 @@ Every required command is already in `security.agentCommands` of phax.json (`pnp
 - A pause whose protected paths changed while another gate step also failed is a state the coverage file does not list. Its steps are those of `paused:gates-exhausted/protected-paths`, followed by the failed step's own steps that are not already there. A phase reset is never offered, as today. The phase that builds it names the order in its handoff. Loss accepted: plan 2's coverage test does not hold this composed state.
 - The run status's persisted `details.resumeCommand` (src/domain/reducer.ts) stays a shell string. It is part of the run-status format, not of an answer this spec names, and changing it is a persisted format change of its own. Loss accepted: one shell string remains in data phax writes.
 
-## Open questions
+## Arbitrated questions
 
 ### q-stopped-reset — The review-stop document's `commands.reset` is `phax reset-phase <run> <phase>` with no `--yes`, while the coverage file's `run#stopped` gives `phax reset-phase <run> <phase> --yes` (marked `operator`). Which argv does the stopped outcome's reset step carry, given that ac-stopped asks for the review-stop's argv?
 
@@ -50,12 +50,23 @@ Every required command is already in `security.agentCommands` of phax.json (`pnp
 
 Recommendation: file-wins — §5.24 itself lists `reset-phase <run> <phase> --yes` as the operator-marked step, and §10 says the coverage file wins where it differs. The operator mark already makes an agent ask first, so the `--yes` costs no safety, and the step stays runnable once the person agrees.
 
+Decision: file-wins — by operator (Rémy Loubradou), 2026-12-28
+Why: §5.24 itself lists `reset-phase <run> <phase> --yes` as the operator-marked step, and §10 says the coverage file wins where it differs. The operator mark already makes an agent ask first, so the `--yes` costs no safety, and the step stays runnable once the person agrees. Advocate: The strongest case for stop-wins: §5.8 and ac-stopped ask for the review-stop document's own argv, so following them literally gives one source for the stop's commands, and no reader ever sees two reset commands for the same stop that differ by a word. Principles: C1, C5. Reversibility: cheap. Revised: none. Phase: phase-07.
+
 ### q-cut — This plan takes 13 phases in one run, with a review stop after the first refusal family. Is it run as one plan, or cut in two?
 
 - one-run — One run of 13 phases, with the stop at phase-05 to review the refusal pattern before three later phases repeat it. — abandons: A short run: a fault found late, for example a frozen acceptance test that is wrong, costs a restart of a long run.
 - two-runs — Cut after phase-07: this plan ends with the shape, the runner, the artifact family and the run outcomes, and a plan 1b takes the run-family refusals, review and finding, the other families, the completeness of the refusals file and the docs. — abandons: One release state: until plan 1b merges, main holds error lines whose `next: []` claims that nothing follows for every family not yet looked at, and an extra plan needs its own approval.
 
 Recommendation: one-run — Each phase is one coherent commit and the gate judges it. The stop at phase-05 catches a wrong pattern before it is repeated, and a paused run resumes without losing its phases. Cutting in two leaves main with `next: []` lines that claim nothing follows, which is the very meaning q-scope protects.
+
+Decision: one-run — by operator (Rémy Loubradou), 2026-12-28
+Why: Each phase is one coherent commit and the gate judges it. The stop at phase-05 catches a wrong pattern before it is repeated, and a paused run resumes without losing its phases. Cutting in two leaves main with `next: []` lines that claim nothing follows, which is the very meaning q-scope protects. Advocate: The strongest case for two-runs: with three frozen acceptance tests in a run of 13 phases, one wrong test found late costs a restart that loses many phases, while a cut after phase-07 would secure the shape, the runner and the run outcomes on main first. Principles: P2, C3. Reversibility: cheap. Revised: none. Phase: phase-05.
+
+## Decision log
+
+- 2026-12-28 q-stopped-reset decided file-wins — operator (Rémy Loubradou)
+- 2026-12-28 q-cut decided one-run — operator (Rémy Loubradou)
 
 ---
 

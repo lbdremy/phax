@@ -31,7 +31,8 @@
       "A pause whose protected paths changed while another gate step also failed is a state the coverage file does not list. Its steps are those of `paused:gates-exhausted/protected-paths`, followed by the failed step's own steps that are not already there. A phase reset is never offered, as today. The phase that builds it names the order in its handoff. Loss accepted: plan 2's coverage test does not hold this composed state.",
       "The run status's persisted `details.resumeCommand` (src/domain/reducer.ts) stays a shell string. It is part of the run-status format, not of an answer this spec names, and changing it is a persisted format change of its own. Loss accepted: one shell string remains in data phax writes."
     ],
-    "openQuestions": [
+    "openQuestions": [],
+    "arbitratedQuestions": [
       {
         "id": "q-stopped-reset",
         "question": "The review-stop document's `commands.reset` is `phax reset-phase <run> <phase>` with no `--yes`, while the coverage file's `run#stopped` gives `phax reset-phase <run> <phase> --yes` (marked `operator`). Which argv does the stopped outcome's reset step carry, given that ac-stopped asks for the review-stop's argv?",
@@ -48,7 +49,29 @@
           }
         ],
         "recommendation": "file-wins",
-        "rationale": "§5.24 itself lists `reset-phase <run> <phase> --yes` as the operator-marked step, and §10 says the coverage file wins where it differs. The operator mark already makes an agent ask first, so the `--yes` costs no safety, and the step stays runnable once the person agrees."
+        "rationale": "§5.24 itself lists `reset-phase <run> <phase> --yes` as the operator-marked step, and §10 says the coverage file wins where it differs. The operator mark already makes an agent ask first, so the `--yes` costs no safety, and the step stays runnable once the person agrees.",
+        "verdict": {
+          "kind": "decided",
+          "chosen": "file-wins",
+          "abandoned": [
+            "stop-wins"
+          ],
+          "why": "§5.24 itself lists `reset-phase <run> <phase> --yes` as the operator-marked step, and §10 says the coverage file wins where it differs. The operator mark already makes an agent ask first, so the `--yes` costs no safety, and the step stays runnable once the person agrees.",
+          "advocate": "The strongest case for stop-wins: §5.8 and ac-stopped ask for the review-stop document's own argv, so following them literally gives one source for the stop's commands, and no reader ever sees two reset commands for the same stop that differ by a word.",
+          "principles": [
+            "C1",
+            "C5"
+          ],
+          "reversibility": "cheap",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-28T12:47:52.132Z",
+          "revised": [],
+          "phase": "phase-07"
+        },
+        "history": []
       },
       {
         "id": "q-cut",
@@ -66,10 +89,31 @@
           }
         ],
         "recommendation": "one-run",
-        "rationale": "Each phase is one coherent commit and the gate judges it. The stop at phase-05 catches a wrong pattern before it is repeated, and a paused run resumes without losing its phases. Cutting in two leaves main with `next: []` lines that claim nothing follows, which is the very meaning q-scope protects."
+        "rationale": "Each phase is one coherent commit and the gate judges it. The stop at phase-05 catches a wrong pattern before it is repeated, and a paused run resumes without losing its phases. Cutting in two leaves main with `next: []` lines that claim nothing follows, which is the very meaning q-scope protects.",
+        "verdict": {
+          "kind": "decided",
+          "chosen": "one-run",
+          "abandoned": [
+            "two-runs"
+          ],
+          "why": "Each phase is one coherent commit and the gate judges it. The stop at phase-05 catches a wrong pattern before it is repeated, and a paused run resumes without losing its phases. Cutting in two leaves main with `next: []` lines that claim nothing follows, which is the very meaning q-scope protects.",
+          "advocate": "The strongest case for two-runs: with three frozen acceptance tests in a run of 13 phases, one wrong test found late costs a restart that loses many phases, while a cut after phase-07 would secure the shape, the runner and the run outcomes on main first.",
+          "principles": [
+            "P2",
+            "C3"
+          ],
+          "reversibility": "cheap",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-28T12:47:52.132Z",
+          "revised": [],
+          "phase": "phase-05"
+        },
+        "history": []
       }
-    ],
-    "arbitratedQuestions": []
+    ]
   },
   "phases": [
     {
