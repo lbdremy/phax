@@ -19,8 +19,8 @@ import { Shell } from "../../src/ports/shell.js";
 import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer, type SystemTelemetry } from "../../src/ports/systemTelemetry.js";
 import { makeInMemoryTelemetryLayer } from "../../src/infra/telemetry/inMemory.js";
-import { resumeRetryCommand } from "../../src/cli/commands/sessionFailureOutput.js";
 import { renderStopCloseRefusal } from "../../src/cli/commands/stopOutput.js";
+import { closeRefusedPause } from "../../src/cli/definitions/runOutcome.js";
 import { decodeReviewStopV0_26_0 } from "../../src/schemas/history/review-stop/0.26.0.js";
 import { decodeRunListV0_26_0 } from "../../src/schemas/history/run-list/0.26.0.js";
 import { decodeRunListV0_30_0 } from "../../src/schemas/history/run-list/0.30.0.js";
@@ -204,7 +204,7 @@ describe("a closing turn that loses the network", () => {
 });
 
 describe("the terminal after a closing turn that lost the network", () => {
-  it("prints the failed session, its files and the retry, then the refusal", async () => {
+  it("prints the failed session and its files, then the refusal, then the steps", async () => {
     const run = await stopRun(world);
     writeFileSync(join(run.worktree, "src/invoiceRow.ts"), "export const header = 'x';\n");
 
@@ -212,11 +212,37 @@ describe("the terminal after a closing turn that lost the network", () => {
 
     if (Result.isSuccess(result)) throw new Error("the close was not refused");
     const error = result.failure as StopCloseRefusedError;
-    const retry = resumeRetryCommand(run.shortName);
-    expect(renderStopCloseRefusal(error, retry)).toEqual([
+    const pause = closeRefusedPause(
+      error,
+      {
+        qualifiedName: run.runKey,
+        shortName: run.shortName,
+        runFolder: run.runPath,
+        limitVerb: "paused again",
+      },
+      run.shortName,
+    );
+    expect(pause).toMatchObject({ reason: "close-refused", phase: "phase-03", exit: 14 });
+    expect(pause.next).toEqual([
+      {
+        argv: ["phax", "resume", run.shortName, "--yes"],
+        why: "Close the stop again, once its cause is fixed.",
+        approval: "operator",
+      },
+      {
+        argv: ["phax", "enter-phase", run.shortName, "phase-03"],
+        why: "Correct the phase in its worktree.",
+        approval: "none",
+      },
+    ]);
+    const refusal = renderStopCloseRefusal(error);
+    expect(pause.lines.slice(0, refusal.length)).toEqual(refusal);
+    expect(pause.lines.join("\n")).toContain(
+      `  • Close the stop again, once its cause is fixed. A person must agree first.\n    phax resume ${run.shortName} --yes\n`,
+    );
+    expect(refusal).toEqual([
       `✗ claude-code session failed (network): ${PROVIDER_MESSAGE}`,
       "  session: X1",
-      `help: retry once the network is back: \`phax resume ${run.shortName} --yes\``,
       `more: ${join(run.phaseFolder, "agent-error.log")} and closing-turn-01.jsonl`,
       expect.stringMatching(
         /^✗ phase-03 stays awaiting review, because the closing turn could not reach the provider/,

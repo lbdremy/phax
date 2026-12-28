@@ -3,6 +3,15 @@ import {
   buildResumeInstructions,
   type ResumeInstructionsInput,
 } from "../../src/app/resumeInstructions.js";
+import { stopPhaxCommands } from "../../src/domain/interactive/reviewStop.js";
+import { commandLine } from "../../src/domain/nextSteps/render.js";
+import { buildWhatsNext, type WhatsNextScenario } from "../../src/domain/whatsNext.js";
+
+/** The phax commands of the document's bash blocks, in order. */
+const phaxCommandsIn = (md: string): ReadonlyArray<string> =>
+  [...md.matchAll(/```bash\n([\s\S]*?)```/g)]
+    .flatMap((block) => (block[1] ?? "").split("\n"))
+    .filter((line) => line.startsWith("phax "));
 
 const NOW = new Date("2026-06-19T12:00:00.000Z");
 const FUTURE_RESET = "2026-06-19T13:00:00.000Z";
@@ -18,8 +27,8 @@ const BASE: ResumeInstructionsInput = {
 describe("buildResumeInstructions — limit variant", () => {
   it("contains caffeinate command for darwin when resetAt is in the future", () => {
     const md = buildResumeInstructions({ ...BASE, resetAt: FUTURE_RESET });
-    expect(md).toContain("caffeinate -i");
-    expect(md).toContain("phax resume my-run --yes --verbose");
+    expect(md).toContain("caffeinate -i sh -c 'sleep 3660; phax resume my-run --yes'");
+    expect(md).toContain("```bash\nphax resume my-run --yes\n```");
   });
 
   it("contains systemd-inhibit command for linux", () => {
@@ -29,12 +38,12 @@ describe("buildResumeInstructions — limit variant", () => {
       resetAt: FUTURE_RESET,
     });
     expect(md).toContain("systemd-inhibit --what=idle:sleep");
-    expect(md).toContain("phax resume my-run --yes --verbose");
+    expect(md).toContain("sh -c 'sleep 3660; phax resume my-run --yes'");
   });
 
   it("falls back to plain resume command when resetAt is absent", () => {
     const md = buildResumeInstructions({ ...BASE, resetAt: undefined });
-    expect(md).toContain("phax resume my-run --yes --verbose");
+    expect(md).toContain("```bash\nphax resume my-run --yes\n```");
     expect(md).not.toContain("caffeinate");
   });
 
@@ -83,9 +92,12 @@ describe("buildResumeInstructions — gates_exhausted variant", () => {
     expect(md).toContain("## Why it stopped");
   });
 
-  it("uses placeholder when phaseId is absent", () => {
+  it("names the phase as the missing value, in no bash block, when phaseId is absent", () => {
     const md = buildResumeInstructions({ ...gateBase, phaseId: undefined });
-    expect(md).toContain("<phase-id>");
+    expect(md).toContain(
+      "## Fix the gate in the phase worktree with `phax enter-phase my-run <phase>`: the phase.",
+    );
+    expect(phaxCommandsIn(md)).toEqual(["phax resume my-run --yes"]);
   });
 });
 
@@ -163,7 +175,7 @@ describe("buildResumeInstructions — protected paths", () => {
   it("gives the two ways on and never offers a phase reset", () => {
     const md = buildResumeInstructions(exhausted);
     expect(md).toContain("phax resume my-run --yes");
-    expect(md).toContain("make it on the base branch yourself and start a new run");
+    expect(md).toContain("make it on the base branch and start a new run");
     expect(md).not.toContain("reset-phase");
   });
 
@@ -274,15 +286,117 @@ describe("buildResumeInstructions — protected paths", () => {
   });
 });
 
-describe("buildResumeInstructions — resume command blocks", () => {
-  it.each([
-    ["awaiting_review", "## Close the stop (from the main checkout)"],
-    ["hold_point_failed", "## Resume"],
-    ["stop_record_refused", "## Resume"],
-    ["network_failure", "## Resume"],
-  ])("%s prints a command that resumes the run under %s", (kind, heading) => {
-    const md = buildResumeInstructions({ ...BASE, kind, phaseId: "phase-02" });
-    expect(md).toContain([heading, "", "```bash", "phax resume my-run --yes", "```"].join("\n"));
+// ac-instructions-same
+describe("buildResumeInstructions — its phax commands are the state's steps", () => {
+  const phase = { shortName: "my-run", phaseId: "phase-02" } as const;
+  const exhausted = {
+    ...phase,
+    kind: "gates_exhausted",
+    protectedChanges: [],
+    lastFixTranscript: null,
+  } as const;
+  const refusal = { command: "node ./audit.mjs", reason: "r", remedy: "m" };
+  const refused = { ...phase, ...refusal, kind: "gate_refused", protectedChanges: [] } as const;
+
+  const cases: ReadonlyArray<
+    readonly [string, Partial<ResumeInstructionsInput>, WhatsNextScenario]
+  > = [
+    [
+      "a limit",
+      { resetAt: FUTURE_RESET },
+      { ...phase, kind: "limit", resetAt: FUTURE_RESET, platform: "darwin" },
+    ],
+    ["a lost network", { kind: "network_failure" }, { ...phase, kind: "network" }],
+    [
+      "an exhausted gate",
+      { kind: "gates_exhausted", failedStep: "configured" },
+      { ...exhausted, failedStep: "configured" },
+    ],
+    [
+      "an exhausted acceptance step",
+      { kind: "gates_exhausted", failedStep: "acceptance" },
+      { ...exhausted, failedStep: "acceptance" },
+    ],
+    [
+      "a refused gate step",
+      { kind: "gate_refused", failedStep: "configured", refusal },
+      { ...refused, failedStep: "configured" },
+    ],
+    [
+      "a refused before-gate step",
+      { kind: "gate_refused", failedStep: "before-gate", refusal },
+      { ...refused, failedStep: "before-gate" },
+    ],
+    [
+      "protected paths changed after the commit",
+      { kind: "protected_paths_changed" },
+      { ...phase, kind: "protected_paths_changed", protectedChanges: [] },
+    ],
+    [
+      "planned changes not made",
+      { kind: "planned_no_changes", plannedFiles: ["a.ts"] },
+      { ...phase, kind: "phase_planned_no_changes", plannedFiles: ["a.ts"] },
+    ],
+    [
+      "a failed commit",
+      { kind: "commit_failed" },
+      { ...phase, kind: "interrupted", owed: "commit" },
+    ],
+    [
+      "a failed cleanup",
+      { kind: "cleanup_failed" },
+      { ...phase, kind: "interrupted", owed: "cleanup" },
+    ],
+    [
+      "a dirty worktree",
+      {
+        kind: "cleanup_failed",
+        worktreePath: "/wt",
+        dirtyPaths: [{ kind: "modified", path: "a.ts" }],
+      },
+      { ...phase, kind: "interrupted", owed: "dirty-worktree" },
+    ],
+    [
+      "a failed artifact completion",
+      { kind: "artifact_completion_failed" },
+      { ...phase, kind: "interrupted", owed: "artifact-completion" },
+    ],
+    [
+      "a hold point that failed",
+      { kind: "hold_point_failed" },
+      { ...phase, kind: "interrupted", owed: "stop" },
+    ],
+    [
+      "a refused stop record",
+      { kind: "stop_record_refused" },
+      { ...phase, kind: "interrupted", owed: "record" },
+    ],
+    [
+      "a stop",
+      { kind: "awaiting_review" },
+      { kind: "stopped", commands: stopPhaxCommands("my-run", "phase-02") },
+    ],
+  ];
+
+  it.each(cases)("%s", (_name, input, scenario) => {
+    const md = buildResumeInstructions({ ...BASE, phaseId: "phase-02", ...input });
+    const { steps } = buildWhatsNext(scenario, NOW);
+    expect(phaxCommandsIn(md)).toEqual(
+      steps.flatMap((step) => (step.argv === null ? [] : [commandLine(step.argv)])),
+    );
+    // Each step is a section: its why, its command, then the operator's mark.
+    for (const { argv, why, approval } of steps) {
+      const section = [
+        `## ${why}`,
+        "",
+        ...(argv === null ? [] : ["```bash", commandLine(argv), "```", ""]),
+        ...(approval === "operator" ? ["A person must agree first.", ""] : []),
+      ];
+      expect(md).toContain(section.join("\n"));
+    }
+    expect(md.split("A person must agree first.")).toHaveLength(
+      steps.filter((step) => step.approval === "operator").length + 1,
+    );
   });
 });
 
@@ -322,14 +436,17 @@ describe("buildResumeInstructions — gate_refused variant", () => {
         remedy: 'make the before-gate step "prune-debt" write only its protectedWrites',
       },
     });
-    expect(md).toContain("`phax resume hello-world.greet --yes --reload-config`");
-    expect(md).toContain("a plain resume reads the run's configuration snapshot");
-    expect(md).toContain("phax reset-phase hello-world.greet phase-01");
+    expect(phaxCommandsIn(md)).toEqual(["phax resume hello-world.greet --yes --reload-config"]);
+    expect(md).toContain("A plain resume reads the run's configuration snapshot");
+    expect(md).toContain("must reach the run's base, or be followed by a reset of the phase");
   });
 
-  it("ends with phax resume <short name>", () => {
+  it("resumes, or enters the phase to apply the remedy, and offers no reset", () => {
     const md = buildResumeInstructions(refusedBase);
-    expect(md.trimEnd().endsWith("phax resume hello-world.greet --yes\n```")).toBe(true);
+    expect(phaxCommandsIn(md)).toEqual([
+      "phax resume hello-world.greet --yes",
+      "phax enter-phase hello-world.greet phase-01",
+    ]);
     expect(md).not.toContain("reset-phase");
   });
 });
@@ -367,19 +484,21 @@ describe("buildResumeInstructions — planned_no_changes variant", () => {
         "- `src/a.ts`",
         "- `docs/c.md`",
         "",
-        "## Inspect the phase",
+        "## Inspect the phase.",
         "",
         "```bash",
         "phax enter-phase my-run phase-02",
         "```",
         "",
-        "## Restart the phase",
+        "## Restart the phase.",
         "",
         "```bash",
         "phax reset-phase my-run phase-02 --yes",
         "```",
         "",
-        "## Then resume",
+        "A person must agree first.",
+        "",
+        "## Then resume.",
         "",
         "```bash",
         "phax resume my-run --yes",
@@ -426,6 +545,11 @@ describe("buildResumeInstructions — cleanup_failed variant", () => {
         "```bash",
         "git -C '/wt/phase-01' reset --hard HEAD",
         "git -C '/wt/phase-01' clean -fd",
+        "```",
+        "",
+        "## Resume once the worktree is back to the phase commit.",
+        "",
+        "```bash",
         "phax resume my-run --yes",
         "```",
       ].join("\n"),

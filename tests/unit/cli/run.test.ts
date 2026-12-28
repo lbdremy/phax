@@ -691,7 +691,8 @@ describe("runRun — a refused gate report", () => {
       "phase-01 gate: `node ./audit.mjs` refused to run: the checks need hw-rules 2, and 1 is installed",
     );
     expect(warned).toContain("remedy: pnpm add -D hw-rules@2");
-    expect(warned).toContain("No fix attempt was made. Fix the cause, then: phax resume fixbug");
+    expect(warned).toContain("No fix attempt was made.");
+    expect(warned).toContain("    phax resume fixbug --yes");
     expect(warned).toContain("resume-instructions.md");
   });
 });
@@ -815,7 +816,7 @@ describe("runRun — success recap output", () => {
 
     const recapText = warnings.join("\n");
     expect(recapText).toContain("phax publish-pr fixbug");
-    expect(recapText).not.toContain("View the pull request");
+    expect(recapText).not.toContain("Pull request:");
   });
 
   it("shows PR URL when prUrl is present", async () => {
@@ -829,8 +830,7 @@ describe("runRun — success recap output", () => {
     await runRun({ plan: "plan.md" }, out);
 
     const recapText = warnings.join("\n");
-    expect(recapText).toContain("https://github.com/acme/repo/pull/42");
-    expect(recapText).toContain("View the pull request");
+    expect(recapText).toContain("  Pull request: https://github.com/acme/repo/pull/42");
     expect(recapText).not.toContain("phax publish-pr");
   });
 });
@@ -1210,6 +1210,16 @@ async function answering(which: "run" | "resume", answer: RunAnswer, json: boole
 
 describe("run and resume outcomes on the runner: today's lines on today's streams, today's codes", () => {
   const FINAL_REPORT = "/fake-state/runs/acme.fixbug/final-report.md";
+  const RESUME_STEP = {
+    argv: ["phax", "resume", "fixbug", "--yes"],
+    why: "Run the gate again, once it is fixed.",
+    approval: "none",
+  } as const;
+  const OPEN_STEP = {
+    argv: ["phax", "open", "fixbug"],
+    why: "Open the review worktree in your editor.",
+    approval: "none",
+  } as const;
   const reviewOpen: RunAnswer = {
     qualifiedName: "acme.fixbug",
     crossProject: false,
@@ -1217,6 +1227,14 @@ describe("run and resume outcomes on the runner: today's lines on today's stream
       kind: "review_open",
       phaseCount: 2,
       pullRequest: null,
+      next: [
+        {
+          argv: ["phax", "publish-pr", "fixbug"],
+          why: "Publish a pull request for review.",
+          approval: "operator",
+        },
+        OPEN_STEP,
+      ],
       completions: {
         transitions: [
           {
@@ -1246,6 +1264,7 @@ describe("run and resume outcomes on the runner: today's lines on today's stream
         unverifiedProvider: false,
         freshStartNote: null,
       },
+      next: [{ ...RESUME_STEP, approval: "operator" }],
     },
   };
   const alreadyInReview: RunAnswer = {
@@ -1256,6 +1275,7 @@ describe("run and resume outcomes on the runner: today's lines on today's stream
       message: "Run is already in review-open state.",
       phaseCount: 2,
       pullRequest: "https://github.com/acme/repo/pull/42",
+      next: [OPEN_STEP],
     },
   };
   const PAUSE_LINES = [
@@ -1269,7 +1289,7 @@ describe("run and resume outcomes on the runner: today's lines on today's stream
       kind: "paused",
       reason: "gates-exhausted",
       phase: "phase-01",
-      resumeCommand: "phax resume fixbug --yes",
+      next: [RESUME_STEP],
       resumeInstructions: "/fake-state/runs/acme.fixbug/resume-instructions.md",
       resetAt: null,
       exit,
@@ -1284,7 +1304,10 @@ describe("run and resume outcomes on the runner: today's lines on today's stream
       "✓ completed docs/plans/archive/2609101270-run-carry-plan.md — 9c2d411 (on run branch)",
       `See ${FINAL_REPORT} for details.`,
     ]);
-    expect(run.err).toContain("phax publish-pr fixbug");
+    // The text renders the steps the answer carries.
+    expect(run.err).toContain(
+      "  • Publish a pull request for review. A person must agree first.\n    phax publish-pr fixbug\n",
+    );
     expect(run.code).toBe(0);
 
     const resume = await answering("resume", reviewOpen, false);

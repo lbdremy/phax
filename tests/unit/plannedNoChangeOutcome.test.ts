@@ -32,11 +32,11 @@ const RECOVERY = [
   "The agent may have stopped on a command it was not granted; its transcript is in the phase folder.",
   "",
   "Next steps:",
-  "  • Inspect the phase",
+  "  • Inspect the phase.",
   "    phax enter-phase remove-tooling phase-02",
-  "  • Restart the phase",
+  "  • Restart the phase. A person must agree first.",
   "    phax reset-phase remove-tooling phase-02 --yes",
-  "  • Then resume",
+  "  • Then resume.",
   "    phax resume remove-tooling --yes",
 ];
 

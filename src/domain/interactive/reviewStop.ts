@@ -63,7 +63,19 @@ export interface HeldReviewStopInput {
   readonly freshStart: ReviewStopCommand;
 }
 
-function phaxCommand(cwd: string, ...argv: [string, ...string[]]): ReviewStopCommand {
+/** The phax commands of a stop at `phaseId`, as its review-stop document writes them. */
+export function stopPhaxCommands(run: string, phaseId: string) {
+  return {
+    enterPhase: { argv: ["phax", "enter-phase", run, phaseId] },
+    close: { argv: ["phax", "resume", run, "--yes"] },
+    reset: { argv: ["phax", "reset-phase", run, phaseId] },
+  } as const;
+}
+
+function phaxCommand(
+  cwd: string,
+  { argv }: { readonly argv: ReviewStopCommand["argv"] },
+): ReviewStopCommand {
   return { cwd, argv, env: {} };
 }
 
@@ -83,7 +95,8 @@ function stopSessionAndCommands<Origin extends string>(input: {
   readonly continueCommand: ReviewStopCommand | null;
   readonly freshStart: ReviewStopCommand;
 }) {
-  const { run, phaseId, mainCheckout } = input;
+  const { mainCheckout } = input;
+  const { enterPhase, close, reset } = stopPhaxCommands(input.run, input.phaseId);
   return {
     session:
       input.session === null
@@ -100,9 +113,9 @@ function stopSessionAndCommands<Origin extends string>(input: {
           ? input.continueCommand
           : null,
       freshStart: input.freshStart,
-      enterPhase: phaxCommand(mainCheckout, "phax", "enter-phase", run, phaseId),
-      close: phaxCommand(mainCheckout, "phax", "resume", run, "--yes"),
-      reset: phaxCommand(mainCheckout, "phax", "reset-phase", run, phaseId),
+      enterPhase: phaxCommand(mainCheckout, enterPhase),
+      close: phaxCommand(mainCheckout, close),
+      reset: phaxCommand(mainCheckout, reset),
     },
   };
 }

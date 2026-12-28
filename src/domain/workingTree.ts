@@ -58,19 +58,20 @@ interface DirtyWorktreeInput {
 }
 
 /**
- * The commands that put a worktree left dirty after the phase commit back to that commit, then
- * resume: `reset --hard HEAD` when a path is modified, deleted or staged, `clean -fd` when a path
- * is untracked, and `phax resume`. It is never a checkout: a new file staged after the commit
- * survives a checkout, and the next cleanup would stop on it again.
+ * The git commands that put a worktree left dirty after the phase commit back to that commit:
+ * `reset --hard HEAD` when a path is modified, deleted or staged, and `clean -fd` when a path is
+ * untracked. It is never a checkout: a new file staged after the commit survives a checkout, and
+ * the next cleanup would stop on it again.
  */
-export function dirtyRestoreCommands(input: DirtyWorktreeInput): readonly string[] {
+export function dirtyRestoreCommands(
+  input: Omit<DirtyWorktreeInput, "shortName">,
+): readonly string[] {
   const git = `git -C ${shellQuote(input.worktreePath)}`;
   const hasTracked = input.dirtyPaths.some((p) => p.kind !== "untracked");
   const hasUntracked = input.dirtyPaths.some((p) => p.kind === "untracked");
   return [
     ...(hasTracked ? [`${git} reset --hard HEAD`] : []),
     ...(hasUntracked ? [`${git} clean -fd`] : []),
-    `phax resume ${input.shortName} --yes`,
   ];
 }
 
@@ -84,5 +85,6 @@ export function dirtyWorktreeLines(input: DirtyWorktreeInput): readonly string[]
     ...input.dirtyPaths.map((p, i) => `  ${(labels[i] ?? "").padEnd(width)}${p.path}`),
     "help: put the worktree back to the phase commit, then resume:",
     ...dirtyRestoreCommands(input).map((command) => `  ${command}`),
+    `  phax resume ${input.shortName} --yes`,
   ];
 }

@@ -768,7 +768,7 @@ describe("a protected file the agent leaves changed at every attempt", () => {
       );
       expect(observed.prompts[1]).toContain(`to its content at base commit ${base}`);
       expect(instructions).toContain("phax resume invoice-export --yes");
-      expect(instructions).toContain("make it on the base branch yourself and start a new run");
+      expect(instructions).toContain("make it on the base branch and start a new run");
       expect(instructions).not.toContain("reset-phase");
     },
   );

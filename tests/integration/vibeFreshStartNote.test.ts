@@ -220,7 +220,7 @@ describe("a Vibe review stop at mistral-medium-3.5 / off", () => {
       line.includes("VIBE_ACTIVE_MODEL='mistral-medium-3.5'"),
     );
     expect(command).toBeGreaterThanOrEqual(0);
-    const or = lines.findIndex((line, i) => i > command && line.startsWith("    or: "));
+    const or = lines.findIndex((line, i) => i > command && line.startsWith("  Or work "));
     expect(or).toBeGreaterThan(command);
     const between = lines.slice(command + 1, or);
     expect(

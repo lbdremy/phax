@@ -17,10 +17,10 @@ import { executePlan } from "../../src/app/executePlan.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { exitCodeForError } from "../../src/cli/commands/runLayers.js";
 import {
+  handoffTurnPause,
+  networkPause,
   pausedHandoffFailure,
   pausedNetworkFailure,
-  renderHandoffTurnPause,
-  renderNetworkPause,
   renderSessionFailure,
 } from "../../src/cli/commands/sessionFailureOutput.js";
 import {
@@ -433,7 +433,7 @@ describe("a run whose phase session loses the network", { timeout: 60_000 }, () 
     expect(handledEvents(harness)).not.toContain("RunFailed");
 
     // The terminal lines: the failure, the pause, the one command to run.
-    const lines = renderNetworkPause(
+    const { lines } = networkPause(
       err as AgentSessionFailedError,
       SHORT,
       join(harness.runPath, "resume-instructions.md"),
@@ -442,7 +442,7 @@ describe("a run whose phase session loses the network", { timeout: 60_000 }, () 
     expect(lines).toContain(`  session: ${SESSION}`);
     const printed = lines.join("\n");
     expect(printed).toContain(`Run ${SHORT} is paused at phase-02.`);
-    expect(printed).toContain("Retry once the network is back");
+    expect(printed).toContain("  • Resume once the network is back.");
     // The plain resume: the run records its provider priority.
     expect(printed).toContain(`    phax resume ${SHORT} --yes\n`);
     expect(printed).not.toContain("--provider-priority");
@@ -507,9 +507,12 @@ describe("a phase whose handoff turn fails", { timeout: 60_000 }, () => {
     expect(status["lastError"]).toBe(`claude-code session failed (network): ${API_ERROR}`);
     expect(phaseStatus(harness, "phase-01")["state"]).toBe("handoff_failed");
 
-    const lines = renderHandoffTurnPause(failure!, SHORT);
+    const { lines, next } = handoffTurnPause(failure!, SHORT);
     expect(lines[0]).toBe(`✗ claude-code session failed (network): ${API_ERROR}`);
-    expect(lines).toContain(`help: retry once the network is back: \`phax resume ${SHORT} --yes\``);
+    expect(next.map((step) => step.argv)).toEqual([["phax", "resume", SHORT, "--yes"]]);
+    expect(lines.join("\n")).toContain(
+      `  • Run the handoff turn again.\n    phax resume ${SHORT} --yes`,
+    );
   });
 
   it("a resume re-runs only the handoff and continues to review", async () => {
@@ -539,7 +542,7 @@ describe("a phase whose handoff turn fails", { timeout: 60_000 }, () => {
 
       expect(err).toBeInstanceOf(HandoffPausedError);
       expect(exitCodeForError(err)).toBe(code);
-      const lines = renderHandoffTurnPause(pausedHandoffFailure(err)!, SHORT);
+      const { lines } = handoffTurnPause(pausedHandoffFailure(err)!, SHORT);
       expect(lines[0]).toContain(`claude-code session failed (${kind})`);
       expect(lines.join("\n")).toContain(`phax resume ${SHORT} --yes`);
       expect(handledEvents(harness)).not.toContain("HandoffMissing");

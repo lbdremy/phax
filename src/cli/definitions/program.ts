@@ -58,7 +58,7 @@ import { initCommand } from "./init.js";
 import { publishPrCommand } from "./publishPr.js";
 import { pruneCommand } from "./prune.js";
 import { resetPhaseCommand } from "./resetPhase.js";
-import { resumeCommand } from "./resume.js";
+import { resumeRunCommand } from "./resume.js";
 import { runCommand } from "./run.js";
 import { makeDoCommand } from "./do.js";
 import { reviewCodeCommand, reviewComplianceCommand, reviewHandoffCommand } from "./review.js";
@@ -229,7 +229,7 @@ export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<F
       initCommand,
       reportCommand,
       completionsCommand,
-      resumeCommand,
+      resumeRunCommand,
       resetPhaseCommand,
       agentGroup,
       securityGroup,

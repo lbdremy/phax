@@ -358,7 +358,7 @@ const textIn = (run: Run, other: Run): string =>
 // ── The tests ──────────────────────────────────────────────────────────────
 
 describe("the next steps of a paused, stopped or reviewed run", { timeout: 180_000 }, () => {
-  it.fails("a network pause carries the plain resume first and drops resumeCommand", () => {
+  it("a network pause carries the plain resume first and drops resumeCommand", () => {
     const run = networkPausedRun();
 
     const paused = outcomeOf(resume(run, "--json"), "paused");
@@ -368,7 +368,7 @@ describe("the next steps of a paused, stopped or reviewed run", { timeout: 180_0
     expect(stepsOf(paused["next"])[0]?.argv).toStrictEqual(RESUME);
   });
 
-  it.fails("an acceptance pause lists the plain resume first and only marks the skip", () => {
+  it("an acceptance pause lists the plain resume first and only marks the skip", () => {
     const run = acceptancePausedRun();
 
     const paused = outcomeOf(resume(run, "--json"), "paused");
@@ -388,7 +388,7 @@ describe("the next steps of a paused, stopped or reviewed run", { timeout: 180_0
     expect(steps[skip]?.approval).toBe("operator");
   });
 
-  it.fails("the text of an acceptance pause gives the same steps and marks only the skip", () => {
+  it("the text of an acceptance pause gives the same steps and marks only the skip", () => {
     const run = acceptancePausedRun();
     const steps = stepsOf(outcomeOf(resume(run, "--json"), "paused")["next"]);
 
@@ -400,7 +400,7 @@ describe("the next steps of a paused, stopped or reviewed run", { timeout: 180_0
     expect(marked).toStrictEqual([SKIP_ACCEPTANCE]);
   });
 
-  it.fails("a pause that names no phase puts no placeholder in an argv", () => {
+  it("a pause that names no phase puts no placeholder in an argv", () => {
     const run = limitPausedRun();
 
     const paused = outcomeOf(resume(run, "--json"), "paused");
@@ -430,7 +430,7 @@ describe("the next steps of a paused, stopped or reviewed run", { timeout: 180_0
     );
   });
 
-  it.fails("a stop carries the review-stop's close, enter-phase and reset commands", () => {
+  it("a stop carries the review-stop's close, enter-phase and reset commands", () => {
     const run = stoppedRun("--json");
 
     const stopped = outcomeOf(run.call, "stopped");
@@ -450,7 +450,7 @@ describe("the next steps of a paused, stopped or reviewed run", { timeout: 180_0
     ]);
   });
 
-  it.fails("a run in review with no pull request suggests publish-pr to the operator", () => {
+  it("a run in review with no pull request suggests publish-pr to the operator", () => {
     const run = reviewRun("--json");
 
     const reviewed = outcomeOf(run.call, "review_open");
@@ -463,7 +463,7 @@ describe("the next steps of a paused, stopped or reviewed run", { timeout: 180_0
     });
   });
 
-  it.fails("resume-instructions.md runs the same phax commands as next, in order", () => {
+  it("resume-instructions.md runs the same phax commands as next, in order", () => {
     cli.setScript(PHASE_TURN);
     const run = startRun(newProject({}, { gate: "false" }), "--json");
     expect(run.call.status, run.call.stderr).toBe(4);
@@ -483,7 +483,7 @@ describe("the next steps of a paused, stopped or reviewed run", { timeout: 180_0
     );
   });
 
-  it.fails("the resume contract lists next on the pauses, stops and review outcomes", () => {
+  it("the resume contract lists next on the pauses, stops and review outcomes", () => {
     const contract = runPhax(newProject().repo, ["resume", "--json-schema"]);
 
     expect(contract.status, contract.stderr).toBe(0);
@@ -507,7 +507,7 @@ describe("the next steps of a paused, stopped or reviewed run", { timeout: 180_0
     expect(JSON.stringify(output)).not.toContain("resumeCommand");
   });
 
-  it.fails("the text of a network pause, a stop and a run in review names the steps of next", () => {
+  it("the text of a network pause, a stop and a run in review names the steps of next", () => {
     const paused = networkPausedRun();
     const pauseSteps = stepsOf(outcomeOf(resume(paused, "--json"), "paused")["next"]);
     const printedPause = resume(paused);

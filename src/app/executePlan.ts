@@ -238,6 +238,17 @@ function isRateLimitError(e: unknown): e is RateLimitError | UsageLimitError {
   return e instanceof RateLimitError || e instanceof UsageLimitError;
 }
 
+/** The limit, naming the phase it paused; unchanged when it names one or none is in flight. */
+function limitAtPhase(
+  e: RateLimitError | UsageLimitError,
+  phaseId: string | undefined,
+): RateLimitError | UsageLimitError {
+  if (e.phaseId !== undefined || phaseId === undefined) return e;
+  const { message, rawMessage, resetAt, agentErrorLog, transcript } = e;
+  const fields = { message, rawMessage, resetAt, phaseId, agentErrorLog, transcript };
+  return e instanceof UsageLimitError ? new UsageLimitError(fields) : new RateLimitError(fields);
+}
+
 /** A session that lost the network: the only failed session a run pauses on besides a limit. */
 function isNetworkFailureError(e: unknown): e is AgentSessionFailedError {
   return e instanceof AgentSessionFailedError && e.failure.kind === "network";
@@ -3622,8 +3633,11 @@ export function executePlan(
     // writes resume-instructions.md, and emits the trace events. Then re-raise
     // so the CLI still sets a non-zero exit code. Worktree, logs, and session
     // id are deliberately preserved by the dispatcher (no cleanup effect).
-    Effect.catchIf(isRateLimitError, (e) =>
-      Effect.gen(function* () {
+    // The re-raised error carries the paused phase id, as a network failure's
+    // does: an adapter's own limit names none.
+    Effect.catchIf(isRateLimitError, (limit) => {
+      const e = limitAtPhase(limit, currentPhaseId);
+      return Effect.gen(function* () {
         const kind: "rate_limit" | "usage_limit" =
           e instanceof UsageLimitError ? "usage_limit" : "rate_limit";
         const rateLimitEvent: PhaxEvent = {
@@ -3637,8 +3651,8 @@ export function executePlan(
         };
         yield* dispatch(rateLimitEvent, dispatchCtx(currentPhaseFolderPath, currentPhaseId));
         return yield* Effect.fail(e);
-      }).pipe(Effect.catch(() => Effect.fail(e))),
-    ),
+      }).pipe(Effect.catch(() => Effect.fail(e)));
+    }),
     // A network failure pauses the run the same way: NetworkFailureDetected
     // moves run and phase to `rate_limited` and writes resume-instructions.md.
     // The re-raised error carries the paused phase id, and the session id the

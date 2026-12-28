@@ -25,11 +25,19 @@ import {
   UsageLimitError,
 } from "../../domain/errors.js";
 import { boundSource } from "../../domain/doTask/footprint.js";
-import { buildWhatsNext, renderWhatsNext, toKeepAwakePlatform } from "../../domain/whatsNext.js";
+import { commandLine } from "../../domain/nextSteps/render.js";
+import {
+  buildWhatsNext,
+  completeProcessPlanStep,
+  renderWhatsNext,
+  toKeepAwakePlatform,
+  type WhatsNextScenario,
+} from "../../domain/whatsNext.js";
 import type { OutputPort } from "../../ports/output.js";
 import { DoRequestFileSchema } from "../../schemas/doRequest.js";
 import { HandoffFindingsFileSchema } from "../../schemas/handoffFindings.js";
 import { InteractiveSessionFileSchema } from "../../schemas/interactiveSession.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import { PhaseHandoffFileSchema } from "../../schemas/phaseHandoff.js";
 import { ProviderIdSchema } from "../../schemas/providerId.js";
 import {
@@ -38,17 +46,16 @@ import {
 } from "../../schemas/reviewStop.js";
 import { exitCodeForError, renderAgentInvocationError } from "../commands/runLayers.js";
 import {
+  handoffRefusedPause,
+  handoffTurnPause,
   isSessionFailureError,
+  networkPause,
   pausedHandoffFailure,
   pausedHandoffRefusal,
   pausedNetworkFailure,
-  renderHandoffRefusedPause,
-  renderHandoffTurnPause,
-  renderNetworkPause,
   renderSessionFailure,
-  resumeRetryCommand,
 } from "../commands/sessionFailureOutput.js";
-import { renderStop, renderStopCloseRefusal } from "../commands/stopOutput.js";
+import { renderStop, renderStopCloseRefusal, stopSteps } from "../commands/stopOutput.js";
 import type { RunContext } from "../commandLibrary/contract/index.js";
 import { exposeMessage } from "./shared.js";
 
@@ -248,7 +255,10 @@ const StopReportSchema = Schema.Union([
   }),
 ]);
 
-/** Why a run paused: each a resumable state with its next command. */
+/** The steps an outcome suggests, the recommended one first. */
+const Next = Schema.Array(NextStep);
+
+/** Why a run paused: each a resumable state with its next steps. */
 const PauseReason = Schema.Literals([
   "limit",
   "network",
@@ -336,6 +346,7 @@ const Outcome = Schema.Union([
     message: Schema.String,
     phaseCount: Schema.Number,
     pullRequest: Schema.NullOr(Schema.String),
+    next: Next,
   }),
   Schema.Struct({
     kind: Schema.Literal("review_open"),
@@ -343,6 +354,7 @@ const Outcome = Schema.Union([
     pullRequest: Schema.NullOr(Schema.String),
     completions: Schema.NullOr(CompletionsSchema),
     finalReport: Schema.String,
+    next: Next,
     /** The plan's path in its process repository, present only for a linked run: completing it
      *  stays the operator's, from there. */
     processPlanPath: Schema.optionalKey(Schema.String),
@@ -351,12 +363,12 @@ const Outcome = Schema.Union([
     /** The gaps that handoff left, `[]` when none, present exactly for a do run. */
     handoffGaps: Schema.optionalKey(Schema.Array(HandoffFindingsFileSchema.fields.findings.value)),
   }),
-  Schema.Struct({ kind: Schema.Literal("stopped"), report: StopReportSchema }),
+  Schema.Struct({ kind: Schema.Literal("stopped"), report: StopReportSchema, next: Next }),
   Schema.Struct({
     kind: Schema.Literal("paused"),
     reason: PauseReason,
     phase: Schema.NullOr(Schema.String),
-    resumeCommand: Schema.String,
+    next: Next,
     resumeInstructions: Schema.NullOr(Schema.String),
     resetAt: Schema.NullOr(Schema.String),
     /** The code the call exits with: a verdict read from the pause. */
@@ -379,8 +391,53 @@ export type PausedOutcome = Extract<Outcome, { readonly kind: "paused" }>;
 
 /** The stop as the answer carries it. */
 export function stoppedOutcome(err: AwaitingReviewStopError): Outcome {
-  return { kind: "stopped", report: err.report as typeof StopReportSchema.Type };
+  return {
+    kind: "stopped",
+    report: err.report as typeof StopReportSchema.Type,
+    next: stopSteps(err.report),
+  };
 }
+
+/** A run in review as every surface reads it: its headline and its steps. */
+const inReview = (run: {
+  readonly shortName: string;
+  readonly phaseCount: number;
+  readonly pullRequest: string | null;
+  readonly processPlanPath?: string | undefined;
+}) =>
+  buildWhatsNext(
+    {
+      kind: "review_open",
+      shortName: run.shortName,
+      phaseCount: run.phaseCount,
+      prUrl: run.pullRequest ?? undefined,
+      processPlanPath: run.processPlanPath,
+    },
+    new Date(),
+  );
+
+type ReviewOutcome = Extract<Outcome, { readonly kind: "review_open" }>;
+type AlreadyInReviewOutcome = Extract<Outcome, { readonly kind: "already-in-review" }>;
+
+/** The outcome of the run `shortName` that reached review, with its steps. */
+export const reviewOutcome = (
+  shortName: string,
+  fields: Omit<ReviewOutcome, "kind" | "next">,
+): ReviewOutcome => ({
+  kind: "review_open",
+  ...fields,
+  next: inReview({ shortName, ...fields }).steps,
+});
+
+/** The outcome of a resume of the run `shortName` when it is already in review, with its steps. */
+export const alreadyInReviewOutcome = (
+  shortName: string,
+  fields: Omit<AlreadyInReviewOutcome, "kind" | "next">,
+): AlreadyInReviewOutcome => ({
+  kind: "already-in-review",
+  ...fields,
+  next: inReview({ shortName, ...fields }).steps,
+});
 
 // ── Render, notes, verdicts ─────────────────────────────────────────────────────
 
@@ -394,7 +451,7 @@ const shortNameOf = (qualifiedName: string): string =>
 function processPlanLines(processPlanPath: string): ReadonlyArray<string> {
   return [
     "The plan lives in the process repository: once merged, run there",
-    `  phax artifact complete ${processPlanPath}`,
+    `  ${commandLine(completeProcessPlanStep(processPlanPath).argv)}`,
   ];
 }
 
@@ -490,18 +547,12 @@ export function renderOutcome(headline: boolean): (value: RunAnswer) => string {
   return (value) => outcomeSections(value, headline).join("\n");
 }
 
-const reviewOpenNext = (value: RunAnswer, phaseCount: number, prUrl: string | null): string =>
-  renderWhatsNext(
-    buildWhatsNext(
-      {
-        kind: "review_open",
-        shortName: shortNameOf(value.qualifiedName),
-        prUrl: prUrl ?? undefined,
-        phaseCount,
-      },
-      new Date(),
-    ),
-  );
+/** The what's-next text of a run in review, its steps those the outcome carries. */
+const reviewText = (value: RunAnswer, outcome: ReviewOutcome | AlreadyInReviewOutcome): string =>
+  renderWhatsNext({
+    ...inReview({ shortName: shortNameOf(value.qualifiedName), ...outcome }),
+    steps: outcome.next,
+  });
 
 /** Today's stderr lines of an outcome: the what's-next of a run in review, the refusal of one
  *  already there, a pause's lines. */
@@ -509,11 +560,9 @@ export function outcomeNotes(value: RunAnswer): string {
   const { outcome } = value;
   switch (outcome.kind) {
     case "review_open":
-      return reviewOpenNext(value, outcome.phaseCount, outcome.pullRequest);
+      return reviewText(value, outcome);
     case "already-in-review":
-      return [outcome.message, reviewOpenNext(value, outcome.phaseCount, outcome.pullRequest)].join(
-        "\n",
-      );
+      return [outcome.message, reviewText(value, outcome)].join("\n");
     case "paused":
       return outcome.lines.join("\n");
     case "dry-run":
@@ -553,15 +602,17 @@ interface PauseContext {
   readonly limitVerb: string;
 }
 
+const instructionsPath = (ctx: Pick<PauseContext, "runFolder">): string =>
+  join(ctx.runFolder, "resume-instructions.md");
+
 function paused(
   err: unknown,
-  ctx: PauseContext,
   fields: {
     readonly reason: PausedOutcome["reason"];
     readonly phase: string | undefined;
+    readonly next: PausedOutcome["next"];
     readonly resetAt: string | null;
     readonly resumeInstructions: string | null;
-    readonly resumeCommand?: string;
     readonly lines: ReadonlyArray<string>;
   },
 ): PausedOutcome {
@@ -569,7 +620,7 @@ function paused(
     kind: "paused",
     reason: fields.reason,
     phase: fields.phase ?? null,
-    resumeCommand: fields.resumeCommand ?? resumeRetryCommand(ctx.shortName),
+    next: fields.next,
     resumeInstructions: fields.resumeInstructions,
     resetAt: fields.resetAt,
     exit: exitCodeForError(err),
@@ -577,134 +628,131 @@ function paused(
   };
 }
 
-/** The pause a run's failure is, with today's stderr lines, or null for a failure that is not one. */
+/** A pause that wrote resume-instructions.md: `lines`, the scenario's steps, where the
+ *  instructions are, then `more`. */
+function pausedWithInstructions(
+  err: unknown,
+  ctx: PauseContext,
+  pause: {
+    readonly reason: PausedOutcome["reason"];
+    readonly phase: string | undefined;
+    readonly resetAt?: string | null | undefined;
+    readonly scenario: WhatsNextScenario;
+    readonly lines: ReadonlyArray<string>;
+    readonly more?: ReadonlyArray<string>;
+  },
+): PausedOutcome {
+  const instructions = instructionsPath(ctx);
+  const whatsNext = buildWhatsNext(pause.scenario, new Date());
+  return paused(err, {
+    reason: pause.reason,
+    phase: pause.phase,
+    next: whatsNext.steps,
+    resetAt: pause.resetAt ?? null,
+    resumeInstructions: instructions,
+    lines: [
+      ...pause.lines,
+      renderWhatsNext(whatsNext),
+      `See ${instructions} for details.`,
+      ...(pause.more ?? []),
+    ],
+  });
+}
+
+/** The pause a run's failure is, with its steps and its stderr lines, or null for a failure that
+ *  is not one. */
 export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
-  const instructions = join(ctx.runFolder, "resume-instructions.md");
-  const see = `See ${instructions} for details.`;
+  const { qualifiedName, shortName } = ctx;
   if (err instanceof RateLimitError || err instanceof UsageLimitError) {
-    return paused(err, ctx, {
+    return pausedWithInstructions(err, ctx, {
       reason: "limit",
       phase: err.phaseId,
-      resetAt: err.resetAt ?? null,
-      resumeInstructions: instructions,
-      lines: [
-        `run \`${ctx.qualifiedName}\` ${ctx.limitVerb}: ${err.message}`,
-        renderWhatsNext(
-          buildWhatsNext(
-            {
-              kind: "limit",
-              shortName: ctx.shortName,
-              resetAt: err.resetAt,
-              phaseId: err.phaseId,
-              platform: toKeepAwakePlatform(process.platform),
-            },
-            new Date(),
-          ),
-        ),
-        see,
-        ...renderSessionFailure(err, null).slice(1),
-      ],
+      resetAt: err.resetAt,
+      scenario: {
+        kind: "limit",
+        shortName,
+        resetAt: err.resetAt,
+        phaseId: err.phaseId,
+        platform: toKeepAwakePlatform(process.platform),
+      },
+      lines: [`run \`${qualifiedName}\` ${ctx.limitVerb}: ${err.message}`],
+      more: renderSessionFailure(err, null).slice(1),
     });
   }
-  const networkPause = pausedNetworkFailure(err);
-  if (networkPause !== null) {
-    return paused(err, ctx, {
+  const offline = pausedNetworkFailure(err);
+  if (offline !== null) {
+    const instructions = instructionsPath(ctx);
+    return paused(err, {
       reason: "network",
-      phase: networkPause.phaseId,
+      phase: offline.phaseId,
       resetAt: null,
       resumeInstructions: instructions,
-      lines: renderNetworkPause(networkPause, ctx.shortName, instructions),
+      ...networkPause(offline, shortName, instructions),
     });
   }
   const handoffTurn = pausedHandoffFailure(err);
   if (handoffTurn !== null) {
-    return paused(err, ctx, {
+    return paused(err, {
       reason: "handoff-turn",
       phase: handoffTurn.phaseId,
       resetAt: null,
       resumeInstructions: null,
-      lines: renderHandoffTurnPause(handoffTurn, ctx.shortName),
+      ...handoffTurnPause(handoffTurn, shortName),
     });
   }
   const handoffRefusal = pausedHandoffRefusal(err);
   if (handoffRefusal !== null) {
-    return paused(err, ctx, {
+    return paused(err, {
       reason: "handoff-refused",
       phase: handoffRefusal.phaseId,
       resetAt: null,
       resumeInstructions: null,
-      lines: renderHandoffRefusedPause(handoffRefusal, ctx.shortName),
+      ...handoffRefusedPause(handoffRefusal, shortName),
     });
   }
   if (err instanceof GateAttemptsExhaustedError) {
-    return paused(err, ctx, {
+    return pausedWithInstructions(err, ctx, {
       reason: "gates-exhausted",
       phase: err.phaseId,
-      resetAt: null,
-      resumeInstructions: instructions,
-      lines: [
-        `run \`${ctx.qualifiedName}\` paused: ${err.message}`,
-        renderWhatsNext(
-          buildWhatsNext(
-            {
-              kind: "gates_exhausted",
-              shortName: ctx.shortName,
-              phaseId: err.phaseId,
-              failedStep: err.failure.failedStep,
-              protectedChanges: err.failure.protectedChanges,
-              lastFixTranscript: err.lastFixTranscript,
-            },
-            new Date(),
-          ),
-        ),
-        see,
-      ],
+      scenario: {
+        kind: "gates_exhausted",
+        shortName,
+        phaseId: err.phaseId,
+        failedStep: err.failure.failedStep,
+        protectedChanges: err.failure.protectedChanges,
+        lastFixTranscript: err.lastFixTranscript,
+      },
+      lines: [`run \`${qualifiedName}\` paused: ${err.message}`],
     });
   }
   if (err instanceof GateStepRefusedError) {
-    return paused(err, ctx, {
+    return pausedWithInstructions(err, ctx, {
       reason: "gate-refused",
       phase: err.phaseId,
-      resetAt: null,
-      resumeInstructions: instructions,
+      scenario: {
+        kind: "gate_refused",
+        shortName,
+        phaseId: err.phaseId,
+        failedStep: err.failedStep,
+        protectedChanges: err.protectedChanges,
+        command: err.command,
+        reason: err.reason,
+        remedy: err.remedy,
+      },
       lines: [
         err.failedStep === "before-gate"
-          ? `run \`${ctx.qualifiedName}\` paused, because phax refused a before-gate step`
-          : `run \`${ctx.qualifiedName}\` paused, because a gate step refused to run`,
-        renderWhatsNext(
-          buildWhatsNext(
-            {
-              kind: "gate_refused",
-              shortName: ctx.shortName,
-              phaseId: err.phaseId,
-              failedStep: err.failedStep,
-              protectedChanges: err.protectedChanges,
-              command: err.command,
-              reason: err.reason,
-              remedy: err.remedy,
-            },
-            new Date(),
-          ),
-        ),
-        see,
+          ? `run \`${qualifiedName}\` paused, because phax refused a before-gate step`
+          : `run \`${qualifiedName}\` paused, because a gate step refused to run`,
       ],
     });
   }
   if (err instanceof PhaseHadNoChangesError) {
-    return paused(err, ctx, {
+    return pausedWithInstructions(err, ctx, {
       reason: "no-changes",
       phase: err.phaseId,
-      resetAt: null,
-      resumeInstructions: instructions,
+      scenario: { kind: "phase_no_changes", shortName, phaseId: err.phaseId },
       lines: [
-        `run \`${ctx.qualifiedName}\` paused, because phase \`${err.phaseId}\` produced no changes`,
-        renderWhatsNext(
-          buildWhatsNext(
-            { kind: "phase_no_changes", shortName: ctx.shortName, phaseId: err.phaseId },
-            new Date(),
-          ),
-        ),
-        see,
+        `run \`${qualifiedName}\` paused, because phase \`${err.phaseId}\` produced no changes`,
       ],
     });
   }
@@ -739,7 +787,7 @@ function plannedNoChangeLines(
         new Date(),
       ),
     ),
-    `See ${join(ctx.runFolder, "resume-instructions.md")} for details.`,
+    `See ${instructionsPath(ctx)} for details.`,
   ];
 }
 
@@ -757,21 +805,20 @@ export function plannedNoChangeFailure(
   return runError(exitCodeForError(err), [...plannedNoChangeLines(err, ctx), ...followUps]);
 }
 
-/** A refused close of a stop, on resume: the stop stays awaiting review, with the retry. */
+/** A refused close of a stop, on resume: the stop stays awaiting review, and its steps close it
+ *  again under the name the call gave the run. */
 export function closeRefusedPause(
   err: StopCloseRefusedError,
   ctx: PauseContext,
-  retry: string,
+  runRef: string,
 ): PausedOutcome {
-  const instructions = join(ctx.runFolder, "resume-instructions.md");
   const lastClose = err.lastClose;
-  return paused(err, ctx, {
+  return pausedWithInstructions(err, ctx, {
     reason: "close-refused",
     phase: err.phase,
     resetAt: lastClose.result === "limit" ? lastClose.resetAt : null,
-    resumeInstructions: instructions,
-    resumeCommand: retry,
-    lines: [...renderStopCloseRefusal(err, retry), `See ${instructions} for details.`],
+    scenario: { kind: "close_refused", shortName: runRef, phaseId: err.phase },
+    lines: renderStopCloseRefusal(err),
   });
 }
 

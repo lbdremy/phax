@@ -555,8 +555,17 @@ describe("phax run on a plan with a declared interactive phase", { timeout: 30_0
     expect(lines).toContain(`  Worktree:  ${stopTree}`);
     expect(lines).toContain("  Continue the session phax started:");
     expect(lines.some((l) => l.includes("'claude' '--resume'"))).toBe(true);
-    expect(lines).toContain(`    or: phax enter-phase ${SHORT} phase-03`);
-    expect(lines).toContain(`    phax resume ${SHORT} --yes`);
+    // The stop's steps, in order: close it, open the phase, start it over.
+    expect(lines.at(-1)).toBe(
+      [
+        "  • Close the stop: the gate runs, then the run goes on. A person must agree first.",
+        `    phax resume ${SHORT} --yes`,
+        "  • Open the stopped phase.",
+        `    phax enter-phase ${SHORT} phase-03`,
+        "  • Or start the phase over. A person must agree first.",
+        `    phax reset-phase ${SHORT} phase-03 --yes`,
+      ].join("\n"),
+    );
     expect(lines).toContain(`  Stop: ${join(harness.runPath, "review-stop.json")}`);
     expect(lines.some((l) => l.includes("The InvoiceRow column order"))).toBe(true);
     expect(harness.lock.impl.statuses.get(`${NAMESPACE}.${SHORT}`)).toEqual({ kind: "none" });

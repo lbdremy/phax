@@ -34,7 +34,6 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
-import { resumeRetryCommand } from "../../src/cli/commands/sessionFailureOutput.js";
 import {
   makeResetPhaseCommand,
   type ResetPhaseLayers,
@@ -148,7 +147,6 @@ describe("next-step lines carry --yes (table)", () => {
       "a network failure (resume instructions)",
       instructions({ kind: "network_failure", reason: "Network failure" }),
     ],
-    ["a network failure (retry line)", resumeRetryCommand(SHORT)],
     [
       "exhausted gates (what's next)",
       whatsNext({

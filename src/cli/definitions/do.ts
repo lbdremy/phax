@@ -43,7 +43,7 @@ import {
   exitCodeForError,
   provideRunLayers,
 } from "../commands/runLayers.js";
-import { resumeRetryCommand, splitFollowUps } from "../commands/sessionFailureOutput.js";
+import { retryCommandLine, splitFollowUps } from "../commands/sessionFailureOutput.js";
 import { readPackageVersion } from "../commands/usage.js";
 import { clearRunInterruptContext, setRunInterruptContext } from "../interruptHandler.js";
 import { UNSAFE_BANNER } from "../unsafeBanner.js";
@@ -56,6 +56,7 @@ import {
   pauseOf,
   plannedNoChangeFailure,
   renderOutcome,
+  reviewOutcome,
   RunAnswer,
   type RunCommandError,
   runError,
@@ -294,7 +295,12 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
       return yield* Effect.fail(
         runErrorOf(
           err,
-          failureLines(err, followUps, "phax do failed", resumeRetryCommand(shortName)),
+          failureLines(
+            err,
+            followUps,
+            "phax do failed",
+            retryCommandLine(["resume", shortName, "--yes"]),
+          ),
           shortName,
         ),
       );
@@ -304,15 +310,14 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
     const done: RunAnswer = {
       qualifiedName,
       crossProject: false,
-      outcome: {
-        kind: "review_open",
+      outcome: reviewOutcome(shortName, {
         phaseCount: result.completedPhaseCount,
         pullRequest: result.prUrl ?? null,
         completions: completionsValue(result.artifactCompletions),
         finalReport: join(runFolder, "final-report.md"),
         handoff: answer.handoff,
         handoffGaps: answer.handoffGaps,
-      },
+      }),
     };
     return done;
   });

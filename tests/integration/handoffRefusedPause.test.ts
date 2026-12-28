@@ -175,11 +175,11 @@ function pausedAnswer(out: string): PausedAnswer {
   return { ...answer, outcome };
 }
 
-/** The finding lines a pause prints: every line between its head and its resume line. */
+/** The finding lines a pause prints: every line between its head and its steps. */
 const findingLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> => lines.slice(1, -1);
 
 const REFUSED_HEAD = "⏸ phase-01: handoff refused after 2 corrective resumes";
-const RESUME_LINE = "help: `phax resume foo --yes` runs the handoff turn again";
+const RESUME_LINE = "    phax resume foo --yes";
 
 describe("an undecodable handoff pauses the run", { timeout: 180_000 }, () => {
   // ac-undecodable
@@ -195,14 +195,17 @@ describe("an undecodable handoff pauses the run", { timeout: 180_000 }, () => {
       kind: "paused",
       reason: "handoff-refused",
       phase: "phase-01",
-      resumeCommand: "phax resume foo --yes",
+      next: [
+        { argv: ["phax", "resume", "foo", "--yes"], approval: "none" },
+        { argv: ["phax", "enter-phase", "foo", "phase-01"], approval: "none" },
+      ],
       resumeInstructions: null,
       resetAt: null,
       exit: 1,
     });
     const { lines } = answer.outcome;
     expect(lines[0]).toBe(REFUSED_HEAD);
-    expect(lines.at(-1)).toBe(RESUME_LINE);
+    expect(lines.at(-1)?.split("\n")).toContain(RESUME_LINE);
     expect(findingLines(lines).length).toBeGreaterThan(0);
     for (const finding of findingLines(lines)) expect(finding).toMatch(/^ {2}\S/);
     // The turn, then its two corrective resumes; phase-02 never started, and no handoff was

@@ -186,6 +186,7 @@ describe("the review text of a run", () => {
       pullRequest: null,
       completions: null,
       finalReport: "/state/runs/proj.csv-export/final-report.md",
+      next: [],
       ...extra,
     },
   });
