@@ -1,6 +1,13 @@
 import { Effect } from "effect";
 import { join } from "node:path";
-import { type KeepAwakePlatform, type NextStep, buildWhatsNext } from "../domain/whatsNext.js";
+import { stopPhaxCommands } from "../domain/interactive/reviewStop.js";
+import { commandLine, OPERATOR_MARK } from "../domain/nextSteps/render.js";
+import {
+  type KeepAwakePlatform,
+  type OwedWork,
+  type WhatsNext,
+  buildWhatsNext,
+} from "../domain/whatsNext.js";
 import { type DirtyPath, dirtyRestoreCommands } from "../domain/workingTree.js";
 import type { GateRefusal } from "../domain/effects.js";
 import {
@@ -55,21 +62,23 @@ export interface ResumeInstructionsInput {
 const AcceptanceSkipSentence =
   "Either resume as is — the gate, acceptance step included, is re-run first — or, if the acceptance test itself is wrong, correct it in the phase worktree and resume with --skip-acceptance: the phase's configured gate still runs, with the usual fix loop, and the acceptance step is recorded as skipped.";
 
-function stepsToMarkdown(steps: readonly NextStep[]): string[] {
-  const lines: string[] = [];
-  for (const step of steps) {
-    lines.push(`## ${step.title}`, "");
-    if (step.detail) {
-      for (const d of step.detail) {
-        lines.push(d);
-      }
-      lines.push("");
-    }
-    if (step.command !== undefined) {
-      lines.push("```bash", step.command, "```", "");
-    }
-  }
-  return lines;
+/**
+ * What to know before the steps, the wait for a limit, then each step: its why as a heading, its
+ * command in a bash block, and the mark when a person must agree first.
+ */
+function whatsNextMarkdown({ notes, wait, steps }: WhatsNext): string[] {
+  return [
+    ...(notes.length === 0 ? [] : [...notes, ""]),
+    ...(wait === null
+      ? []
+      : ["To wait for the limit to clear and then resume:", "", "```bash", wait, "```", ""]),
+    ...steps.flatMap((step) => [
+      `## ${step.why}`,
+      "",
+      ...(step.argv === null ? [] : ["```bash", commandLine(step.argv), "```", ""]),
+      ...(step.approval === "operator" ? [OPERATOR_MARK, ""] : []),
+    ]),
+  ];
 }
 
 /** The commit a protected path is put back from, and what it is to the phase. */
@@ -199,7 +208,7 @@ function buildGateExhaustionInstructions(input: ResumeInstructionsInput): string
     `- **Claude session:** ${input.sessionId ?? "(not captured)"}`,
     "",
     ...protectedPathsSection(protectedChanges, input.protectedRestore, lastFixTranscript),
-    ...stepsToMarkdown(wn.steps),
+    ...whatsNextMarkdown(wn),
   ];
   return lines.join("\n");
 }
@@ -218,7 +227,7 @@ function buildBeforeGateRefusalInstructions(
     {
       kind: "gate_refused",
       shortName: input.shortName,
-      phaseId,
+      phaseId: input.phaseId,
       failedStep: "before-gate",
       protectedChanges: [],
       ...refusal,
@@ -230,7 +239,7 @@ function buildBeforeGateRefusalInstructions(
     "",
     `This run paused because phax refused the before-gate step \`${refusal.command}\`: ${refusal.reason}.`,
     "The worktree is back as it was before the step; no fix attempt was counted.",
-    `After a fix to phax.json, \`phax resume ${input.shortName} --yes --reload-config\` runs the agent check, the before-gate steps and the gate again, with the full fix budget: a plain resume reads the run's configuration snapshot, not phax.json.`,
+    "After a fix to phax.json, a resume with --reload-config runs the agent check, the before-gate steps and the gate again.",
     "",
     "## Why it stopped",
     "",
@@ -242,7 +251,7 @@ function buildBeforeGateRefusalInstructions(
     `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
     `- **Claude session:** ${input.sessionId ?? "(not captured)"}`,
     "",
-    ...stepsToMarkdown(wn.steps),
+    ...whatsNextMarkdown(wn),
   ].join("\n");
 }
 
@@ -261,7 +270,7 @@ function buildGateRefusalInstructions(input: ResumeInstructionsInput): string {
     {
       kind: "gate_refused",
       shortName: input.shortName,
-      phaseId,
+      phaseId: input.phaseId,
       failedStep,
       protectedChanges,
       ...refusal,
@@ -296,7 +305,7 @@ function buildGateRefusalInstructions(input: ResumeInstructionsInput): string {
     `- **Claude session:** ${input.sessionId ?? "(not captured)"}`,
     "",
     ...protectedPathsSection(protectedChanges, input.protectedRestore),
-    ...stepsToMarkdown(wn.steps),
+    ...whatsNextMarkdown(wn),
   ];
   return lines.join("\n");
 }
@@ -328,7 +337,7 @@ function buildProtectedPathsChangedInstructions(input: ResumeInstructionsInput):
     `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
     "",
     ...protectedPathsSection(protectedChanges, input.protectedRestore),
-    ...stepsToMarkdown(wn.steps),
+    ...whatsNextMarkdown(wn),
   ];
   return lines.join("\n");
 }
@@ -360,7 +369,7 @@ function buildRateLimitInstructions(input: ResumeInstructionsInput): string {
     `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
     `- **Claude session:** ${input.sessionId ?? "(not captured)"}`,
     "",
-    ...stepsToMarkdown(wn.steps),
+    ...whatsNextMarkdown(wn),
   ];
 
   if (input.rawMessage !== undefined && input.rawMessage.trim().length > 0) {
@@ -372,12 +381,17 @@ function buildRateLimitInstructions(input: ResumeInstructionsInput): string {
 
 function buildNetworkFailureInstructions(input: ResumeInstructionsInput): string {
   const phaseId = input.phaseId ?? "(unknown)";
+  // The resume starts a new provider session in the same worktree, with the
+  // provider priority the run recorded.
+  const wn = buildWhatsNext(
+    { kind: "network", shortName: input.shortName, phaseId: input.phaseId },
+    input.now,
+  );
   const lines: string[] = [
     `# Resume Instructions: ${input.shortName}`,
     "",
     "This run paused before completing: the provider session lost the network.",
-    "Nothing waits for a reset time, so the resume can run as soon as the network is back —",
-    "completed phases are not re-run.",
+    "The resume can run as soon as the network is back — completed phases are not re-run.",
     "",
     "## Why it stopped",
     "",
@@ -386,14 +400,7 @@ function buildNetworkFailureInstructions(input: ResumeInstructionsInput): string
     `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
     `- **Provider session:** ${input.sessionId ?? "(not reported)"}`,
     "",
-    "## Resume",
-    "",
-    // The resume starts a new provider session in the same worktree, with the
-    // provider priority the run recorded.
-    "```bash",
-    `phax resume ${input.shortName} --yes`,
-    "```",
-    "",
+    ...whatsNextMarkdown(wn),
   ];
 
   if (input.rawMessage !== undefined && input.rawMessage.trim().length > 0) {
@@ -403,19 +410,16 @@ function buildNetworkFailureInstructions(input: ResumeInstructionsInput): string
   return lines.join("\n");
 }
 
-function buildCommitFailedInstructions(input: ResumeInstructionsInput): string {
-  const phaseId = input.phaseId ?? "(unknown)";
-  const wn = buildWhatsNext(
-    {
-      kind: "gates_exhausted",
-      shortName: input.shortName,
-      phaseId: input.phaseId,
-      failedStep: "configured",
-      protectedChanges: [],
-      lastFixTranscript: null,
-    },
+/** The steps of a run interrupted by a failure that is neither a session's nor a gate's. */
+const interruptedNext = (input: ResumeInstructionsInput, owed: OwedWork): WhatsNext =>
+  buildWhatsNext(
+    { kind: "interrupted", shortName: input.shortName, phaseId: input.phaseId, owed },
     input.now,
   );
+
+function buildCommitFailedInstructions(input: ResumeInstructionsInput): string {
+  const phaseId = input.phaseId ?? "(unknown)";
+  const wn = interruptedNext(input, "commit");
 
   const lines: string[] = [
     `# Resume Instructions: ${input.shortName}`,
@@ -431,7 +435,7 @@ function buildCommitFailedInstructions(input: ResumeInstructionsInput): string {
     `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
     `- **Claude session:** ${input.sessionId ?? "(not captured)"}`,
     "",
-    ...stepsToMarkdown(wn.steps),
+    ...whatsNextMarkdown(wn),
   ];
   return lines.join("\n");
 }
@@ -442,17 +446,7 @@ function buildCleanupFailedInstructions(input: ResumeInstructionsInput): string 
   if (dirtyPaths.length > 0 && input.worktreePath !== undefined) {
     return buildDirtyWorktreeInstructions(input, input.worktreePath, dirtyPaths);
   }
-  const wn = buildWhatsNext(
-    {
-      kind: "gates_exhausted",
-      shortName: input.shortName,
-      phaseId: input.phaseId,
-      failedStep: "configured",
-      protectedChanges: [],
-      lastFixTranscript: null,
-    },
-    input.now,
-  );
+  const wn = interruptedNext(input, "cleanup");
 
   const lines: string[] = [
     `# Resume Instructions: ${input.shortName}`,
@@ -467,14 +461,14 @@ function buildCleanupFailedInstructions(input: ResumeInstructionsInput): string 
     `- **Current phase:** ${phaseId}`,
     `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
     "",
-    ...stepsToMarkdown(wn.steps),
+    ...whatsNextMarkdown(wn),
   ];
   return lines.join("\n");
 }
 
 // The cleanup stopped on a worktree left dirty after the phase commit: each dirty path with its
-// kind, then the commands that put the worktree back to the phase commit and resume. The
-// commands come from the same domain function as the cleanup message.
+// kind, then the git commands that put the worktree back to the phase commit, from the same domain
+// function as the cleanup message, and the resume step.
 function buildDirtyWorktreeInstructions(
   input: ResumeInstructionsInput,
   worktreePath: string,
@@ -497,12 +491,13 @@ function buildDirtyWorktreeInstructions(
     "",
     ...dirtyPaths.map((p) => `- ${p.kind}: ${p.path}`),
     "",
-    "## Put the worktree back to the phase commit, then resume",
+    "## Put the worktree back to the phase commit",
     "",
     "```bash",
-    ...dirtyRestoreCommands({ worktreePath, shortName: input.shortName, dirtyPaths }),
+    ...dirtyRestoreCommands({ worktreePath, dirtyPaths }),
     "```",
     "",
+    ...whatsNextMarkdown(interruptedNext(input, "dirty-worktree")),
   ];
   return lines.join("\n");
 }
@@ -523,12 +518,7 @@ function buildHoldPointFailedInstructions(input: ResumeInstructionsInput): strin
     `- **Worktree:** ${input.worktreePath ?? "(not recorded)"}`,
     ...(input.rawMessage !== undefined ? [`- **Error:** ${input.rawMessage}`] : []),
     "",
-    "## Resume",
-    "",
-    "```bash",
-    `phax resume ${input.shortName} --yes`,
-    "```",
-    "",
+    ...whatsNextMarkdown(interruptedNext(input, "stop")),
   ];
   return lines.join("\n");
 }
@@ -549,29 +539,14 @@ function buildStopRecordRefusedInstructions(input: ResumeInstructionsInput): str
     `- **Worktree:** ${input.worktreePath ?? "(not recorded)"}`,
     ...(input.rawMessage !== undefined ? [`- **Error:** ${input.rawMessage}`] : []),
     "",
-    "## Resume",
-    "",
-    "```bash",
-    `phax resume ${input.shortName} --yes`,
-    "```",
-    "",
+    ...whatsNextMarkdown(interruptedNext(input, "record")),
   ];
   return lines.join("\n");
 }
 
 function buildArtifactCompletionFailedInstructions(input: ResumeInstructionsInput): string {
   const phaseId = input.phaseId ?? "(unknown)";
-  const wn = buildWhatsNext(
-    {
-      kind: "gates_exhausted",
-      shortName: input.shortName,
-      phaseId: input.phaseId,
-      failedStep: "configured",
-      protectedChanges: [],
-      lastFixTranscript: null,
-    },
-    input.now,
-  );
+  const wn = interruptedNext(input, "artifact-completion");
 
   const lines: string[] = [
     `# Resume Instructions: ${input.shortName}`,
@@ -588,7 +563,7 @@ function buildArtifactCompletionFailedInstructions(input: ResumeInstructionsInpu
     `- **Current phase:** ${phaseId}`,
     `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
     "",
-    ...stepsToMarkdown(wn.steps),
+    ...whatsNextMarkdown(wn),
   ];
   return lines.join("\n");
 }
@@ -627,13 +602,21 @@ function buildPlannedNoChangesInstructions(input: ResumeInstructionsInput): stri
     "",
     ...plannedFiles.map((path) => `- \`${path}\``),
     "",
-    ...stepsToMarkdown(wn.steps),
+    ...whatsNextMarkdown(wn),
   ];
   return lines.join("\n");
 }
 
 function buildAwaitingReviewInstructions(input: ResumeInstructionsInput): string {
   const phaseId = input.phaseId ?? "(unknown)";
+  const { shortName } = input;
+  // A stop always names its phase; without one, the steps name the phase as the missing value.
+  const wn = buildWhatsNext(
+    input.phaseId === undefined
+      ? { kind: "close_refused", shortName }
+      : { kind: "stopped", commands: stopPhaxCommands(shortName, input.phaseId) },
+    input.now,
+  );
   const lines: string[] = [
     `# Resume Instructions: ${input.shortName}`,
     "",
@@ -649,24 +632,7 @@ function buildAwaitingReviewInstructions(input: ResumeInstructionsInput): string
     `- **Worktree:** ${input.worktreePath ?? "(not recorded)"}`,
     ...(input.rawMessage !== undefined ? [`- **Last close:** ${input.rawMessage}`] : []),
     "",
-    "## Open the phase",
-    "",
-    "```bash",
-    `phax enter-phase ${input.shortName} ${phaseId}`,
-    "```",
-    "",
-    "## Close the stop (from the main checkout)",
-    "",
-    "```bash",
-    `phax resume ${input.shortName} --yes`,
-    "```",
-    "",
-    "## Start the phase over",
-    "",
-    "```bash",
-    `phax reset-phase ${input.shortName} ${phaseId} --yes`,
-    "```",
-    "",
+    ...whatsNextMarkdown(wn),
   ];
   return lines.join("\n");
 }

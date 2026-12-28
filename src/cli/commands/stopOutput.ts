@@ -13,8 +13,11 @@ import type {
 } from "../../domain/errors.js";
 import { displayStepCommand } from "../../domain/gate/stepCommand.js";
 import { renderCommandLine } from "../../domain/interactive/commandLine.js";
-import { renderSessionFailure } from "./sessionFailureOutput.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { buildWhatsNext } from "../../domain/whatsNext.js";
+import type { NextStep } from "../../schemas/nextStep.js";
 import type { ReviewStopCommand } from "../../schemas/reviewStop.js";
+import { renderSessionFailure } from "./sessionFailureOutput.js";
 
 const TRUST_NOTE =
   "(the first time codex opens the worktree, it asks you to trust the directory, then to review its hooks)";
@@ -27,7 +30,9 @@ const indent = (text: string, by: string): string[] =>
 
 const commandLine = (command: ReviewStopCommand): string => renderCommandLine(command);
 
-const phaxCommand = (command: ReviewStopCommand): string => command.argv.join(" ");
+/** The steps of a stop, from its review-stop document's commands. */
+export const stopSteps = (report: StopReport): readonly NextStep[] =>
+  buildWhatsNext({ kind: "stopped", commands: report.reviewStop.commands }, new Date()).steps;
 
 const isCodex = (command: ReviewStopCommand): boolean => command.argv[0] === "codex";
 
@@ -54,12 +59,12 @@ function firstReadingLines(report: DeclaredStopReport): string[] {
   ];
 }
 
-// The session command a stop offers, the way in through phax, the close and
-// the stop document: the tail both causes print.
-function sessionAndCloseLines(
+// The session command a stop offers, the stop document, then the stop's steps:
+// the tail both causes print.
+function sessionAndStepLines(
   report: StopReport,
   continueHeading: string,
-  enterPhaseNote: string,
+  notes: readonly string[],
 ): string[] {
   const { commands } = report.reviewStop;
   const sessionCommand = commands.continue ?? commands.freshStart;
@@ -77,10 +82,12 @@ function sessionAndCloseLines(
     );
   }
   lines.push(
-    `    or: ${phaxCommand(commands.enterPhase)}${enterPhaseNote}`,
-    "  Or work by hand or with any agent. Then, from the main checkout:",
-    `    ${phaxCommand(commands.close)}`,
+    "  Or work by hand or with any agent in the worktree.",
+    ...notes.map((note) => `  ${note}`),
     `  Stop: ${report.reviewStopPath}`,
+    "",
+    "Next steps, from the main checkout:",
+    stepList(stopSteps(report)),
   );
   return lines;
 }
@@ -95,7 +102,7 @@ function renderDeclaredStop(report: DeclaredStopReport): string[] {
     "",
     `  Worktree:  ${reviewStop.worktree}`,
     `  Seed:      ${reviewStop.seed}`,
-    ...sessionAndCloseLines(report, "Continue the session phax started:", ""),
+    ...sessionAndStepLines(report, "Continue the session phax started:", []),
   ];
 }
 
@@ -109,11 +116,9 @@ function renderHeldStop(report: HeldStopReport): string[] {
     `  Handoff:   ${report.handoffPath}`,
     `  Worktree:  ${reviewStop.worktree}`,
     `  Seed:      ${reviewStop.seed}`,
-    ...sessionAndCloseLines(
-      report,
-      `Continue the session that built ${reviewStop.phase.id}:`,
-      "   (add --new-session for a fresh read-only look)",
-    ),
+    ...sessionAndStepLines(report, `Continue the session that built ${reviewStop.phase.id}:`, [
+      "For a fresh read-only look, open the phase with --new-session.",
+    ]),
   ];
 }
 
@@ -258,14 +263,13 @@ export function renderStopCloseRefused(phaseId: string, lastClose: RefusedClose)
 }
 
 /**
- * The lines printed for a refused close. A closing turn that lost the network
- * first prints its failed session as any failed session prints (provider,
- * kind, message, session, files) with `retry`, the command to run once the
- * network is back.
+ * The lines printed for a refused close, before its steps. A closing turn that
+ * lost the network first prints its failed session as any failed session
+ * prints (provider, kind, message, session, files).
  */
-export function renderStopCloseRefusal(err: StopCloseRefusedError, retry: string): string[] {
+export function renderStopCloseRefusal(err: StopCloseRefusedError): string[] {
   const refused = renderStopCloseRefused(err.phase, err.lastClose);
   return err.sessionFailure === null
     ? [refused]
-    : [...renderSessionFailure(err.sessionFailure, retry), refused];
+    : [...renderSessionFailure(err.sessionFailure, null), refused];
 }

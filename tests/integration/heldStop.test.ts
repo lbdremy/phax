@@ -140,10 +140,10 @@ describe("a run holding phase-02", { timeout: 30_000 }, () => {
     expect(lines).toContain("  Continue the session that built phase-02:");
     expect(lines.some((l) => l.includes("'codex' 'resume' 'X0'"))).toBe(true);
     expect(lines.some((l) => l.includes("trust the directory"))).toBe(true);
-    expect(lines).toContain(
-      `    or: phax enter-phase ${SHORT} phase-02   (add --new-session for a fresh read-only look)`,
-    );
-    expect(lines).toContain(`    phax resume ${SHORT} --yes`);
+    expect(lines.some((l) => l.includes("--new-session"))).toBe(true);
+    const steps = lines.at(-1)?.split("\n");
+    expect(steps).toContain(`    phax resume ${SHORT} --yes`);
+    expect(steps).toContain(`    phax enter-phase ${SHORT} phase-02`);
     expect(lines).toContain(`  Stop: ${reviewStopPath}`);
   });
 

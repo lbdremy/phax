@@ -1,4 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Schema } from "effect";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { stopPhaxCommands } from "../../src/domain/interactive/reviewStop.js";
+import { commandLine } from "../../src/domain/nextSteps/render.js";
+import { phaxStep } from "../../src/domain/nextSteps/step.js";
 import {
   RESUME_BUFFER_SECONDS,
   buildWhatsNext,
@@ -6,12 +13,56 @@ import {
   resumeWhenClearCommand,
   secondsUntil,
   toKeepAwakePlatform,
+  type WhatsNext,
+  type WhatsNextScenario,
 } from "../../src/domain/whatsNext.js";
 
 const NOW = new Date("2026-06-19T12:00:00.000Z");
 const FUTURE = "2026-06-19T13:00:00.000Z"; // 3600s ahead
 const PAST = "2026-06-19T11:00:00.000Z";
 const GARBAGE = "not-a-date";
+
+const RUN = "proj";
+const PHASE = "phase-03";
+const PLAN = "docs/plans/2609091413-prune-plan.md";
+const PR = "https://github.com/org/repo/pull/1";
+
+const CHANGE = {
+  path: "packages/a/steme.baseline.json",
+  kind: "edited",
+  entry: "protectedPaths[0]",
+  glob: "**/steme.baseline.json",
+} as const;
+
+const EXHAUSTED = {
+  kind: "gates_exhausted",
+  shortName: RUN,
+  phaseId: PHASE,
+  failedStep: "configured",
+  protectedChanges: [],
+  lastFixTranscript: null,
+} as const;
+
+const REFUSED = {
+  kind: "gate_refused",
+  shortName: RUN,
+  phaseId: PHASE,
+  failedStep: "configured",
+  command: "node ./audit.mjs",
+  reason: "the checks need hw-rules 2, and 1 is installed",
+  remedy: "pnpm add -D hw-rules@2",
+  protectedChanges: [],
+} as const;
+
+const build = (scenario: WhatsNextScenario): WhatsNext => buildWhatsNext(scenario, NOW);
+
+/** Each step's command as a shell writes it, or null. */
+const commandsOf = (wn: WhatsNext): ReadonlyArray<string | null> =>
+  wn.steps.map((step) => (step.argv === null ? null : commandLine(step.argv)));
+
+const RESUME = `phax resume ${RUN} --yes`;
+const ENTER_PHASE = `phax enter-phase ${RUN} ${PHASE}`;
+const SKIP_ACCEPTANCE = `${RESUME} --skip-acceptance`;
 
 describe("secondsUntil", () => {
   it("returns positive ceil for a future ISO string", () => {
@@ -52,454 +103,394 @@ describe("toKeepAwakePlatform", () => {
 });
 
 describe("resumeWhenClearCommand", () => {
-  it("returns undefined when resetAt is undefined", () => {
-    expect(resumeWhenClearCommand("my-run", undefined, NOW, "darwin")).toBeUndefined();
+  const resume = phaxStep(["resume", "my-run", "--yes"], "Resume.", "none");
+  const PAYLOAD = `sh -c 'sleep ${3600 + RESUME_BUFFER_SECONDS}; phax resume my-run --yes'`;
+
+  it("returns undefined when resetAt is undefined or in the past", () => {
+    expect(resumeWhenClearCommand(resume, undefined, NOW, "darwin")).toBeUndefined();
+    expect(resumeWhenClearCommand(resume, PAST, NOW, "darwin")).toBeUndefined();
   });
 
-  it("returns undefined when resetAt is in the past", () => {
-    expect(resumeWhenClearCommand("my-run", PAST, NOW, "darwin")).toBeUndefined();
-  });
-
-  it("returns a caffeinate command for darwin", () => {
-    const cmd = resumeWhenClearCommand("my-run", FUTURE, NOW, "darwin");
-    expect(cmd).toContain("caffeinate -i");
-    expect(cmd).toContain(`sleep ${3600 + RESUME_BUFFER_SECONDS}`);
-    expect(cmd).toContain("phax resume my-run --yes --verbose");
-  });
-
-  it("returns a systemd-inhibit command for linux", () => {
-    const cmd = resumeWhenClearCommand("my-run", FUTURE, NOW, "linux");
-    expect(cmd).toContain("systemd-inhibit --what=idle:sleep");
-    expect(cmd).toContain(`sleep ${3600 + RESUME_BUFFER_SECONDS}`);
-    expect(cmd).toContain("phax resume my-run --yes --verbose");
-  });
-
-  it("returns a bare sh -c command for other", () => {
-    const cmd = resumeWhenClearCommand("my-run", FUTURE, NOW, "other");
-    expect(cmd).toMatch(/^sh -c /);
-    expect(cmd).not.toContain("caffeinate");
-    expect(cmd).not.toContain("systemd-inhibit");
-    expect(cmd).toContain(`sleep ${3600 + RESUME_BUFFER_SECONDS}`);
-    expect(cmd).toContain("phax resume my-run --yes --verbose");
+  it.each([
+    ["darwin", `caffeinate -i ${PAYLOAD}`],
+    ["linux", `systemd-inhibit --what=idle:sleep --why="phax: waiting for limit reset" ${PAYLOAD}`],
+    ["other", PAYLOAD],
+  ] as const)("wraps the resume step's command for %s", (platform, expected) => {
+    expect(resumeWhenClearCommand(resume, FUTURE, NOW, platform)).toBe(expected);
   });
 });
 
+// ── The coverage file ──────────────────────────────────────────────────────
+
+const FileStep = Schema.Struct({
+  argv: Schema.NullOr(Schema.Array(Schema.String)),
+  missing: Schema.Array(Schema.String),
+  approval: Schema.String,
+  why: Schema.String,
+});
+
+const CoverageFile = Schema.Struct({
+  commands: Schema.Array(
+    Schema.Struct({
+      command: Schema.Array(Schema.String),
+      answers: Schema.Array(
+        Schema.Struct({ id: Schema.String, next: Schema.optionalKey(Schema.Array(FileStep)) }),
+      ),
+    }),
+  ),
+});
+
+const coverage = Schema.decodeUnknownSync(CoverageFile)(
+  JSON.parse(
+    readFileSync(join(import.meta.dirname, "../fixtures/nextSteps/coverage.json"), "utf8"),
+  ),
+);
+
+const runAnswers =
+  coverage.commands.find(({ command }) => command.join(" ") === "run")?.answers ?? [];
+
+const SLOTS: Readonly<Record<string, string>> = { "{run}": RUN, "{phase}": PHASE, "{plan}": PLAN };
+
+/** The coverage file's steps of a state of `phax run`, their values filled in. */
+function fileSteps(id: string) {
+  const steps = runAnswers.find((answer) => answer.id === id)?.next;
+  if (steps === undefined) throw new Error(`the coverage file has no steps for run#${id}`);
+  return steps.map((step) => ({
+    ...step,
+    argv: step.argv?.map((word) => SLOTS[word] ?? word) ?? null,
+  }));
+}
+
+const review = { kind: "review_open", shortName: RUN, phaseCount: 2 } as const;
+
+const STATES: ReadonlyArray<readonly [string, WhatsNextScenario]> = [
+  [
+    "paused:limit",
+    { kind: "limit", shortName: RUN, phaseId: PHASE, resetAt: FUTURE, platform: "darwin" },
+  ],
+  ["paused:network", { kind: "network", shortName: RUN, phaseId: PHASE }],
+  ["paused:handoff-turn", { kind: "handoff_turn", shortName: RUN, phaseId: PHASE }],
+  ["paused:handoff-refused", { kind: "handoff_refused", shortName: RUN, phaseId: PHASE }],
+  ["paused:gates-exhausted/configured", EXHAUSTED],
+  ["paused:gates-exhausted/acceptance", { ...EXHAUSTED, failedStep: "acceptance" }],
+  [
+    "paused:gates-exhausted/protected-paths",
+    { ...EXHAUSTED, failedStep: "protected-paths", protectedChanges: [CHANGE] },
+  ],
+  ["paused:gate-refused/configured", REFUSED],
+  ["paused:gate-refused/before-gate", { ...REFUSED, failedStep: "before-gate" }],
+  ["paused:no-changes", { kind: "phase_no_changes", shortName: RUN, phaseId: PHASE }],
+  ["paused:close-refused", { kind: "close_refused", shortName: RUN, phaseId: PHASE }],
+  ["stopped", { kind: "stopped", commands: stopPhaxCommands(RUN, PHASE) }],
+  ["review_open/no-pull-request", review],
+  ["review_open/pull-request", { ...review, prUrl: PR }],
+];
+
+describe("each state's steps are the coverage file's", () => {
+  it.each(STATES)("run#%s", (id, scenario) => {
+    const expected = fileSteps(id);
+    expect(expected.every((step) => step.missing.length === 0)).toBe(true);
+    expect(build(scenario).steps).toEqual(
+      expected.map(({ argv, why, approval }) => ({ argv, why, approval })),
+    );
+  });
+
+  it("run#review_open/process-plan, after the steps of the run in review", () => {
+    const [complete, ...none] = fileSteps("review_open/process-plan");
+    expect(none).toEqual([]);
+    const { steps } = build({ ...review, processPlanPath: PLAN });
+    expect(steps.slice(0, -1)).toEqual(build(review).steps);
+    expect(steps.at(-1)).toMatchObject({ argv: complete?.argv, approval: complete?.approval });
+    // The file's why goes on to say where the step stands in the list.
+    expect(complete?.why.startsWith(steps.at(-1)?.why ?? "-")).toBe(true);
+  });
+
+  it("covers every pause, stop and review of the file but the findings of the end review", () => {
+    const states = runAnswers
+      .map(({ id }) => id)
+      .filter((id) => /^(?:paused|stopped|review_open)/.test(id));
+    expect(states.toSorted()).toEqual(
+      [...STATES.map(([id]) => id), "review_open/process-plan", "review_open/findings"].toSorted(),
+    );
+  });
+});
+
+// ac-no-placeholder
+describe("no argv holds a placeholder", () => {
+  const phaseId = fc.option(fc.constantFrom("phase-01", "phase-12"), { nil: undefined });
+  const changes = fc.constantFrom([], [CHANGE]);
+  const run = fc.record({ shortName: fc.constantFrom("proj", "acme.proj"), phaseId });
+  const scenario: fc.Arbitrary<WhatsNextScenario> = fc.oneof(
+    fc
+      .tuple(run, fc.constantFrom(undefined, PAST, FUTURE), fc.constantFrom("darwin", "linux"))
+      .map(([r, resetAt, platform]) => ({ ...r, kind: "limit" as const, resetAt, platform })),
+    fc
+      .tuple(
+        run,
+        fc.constantFrom(
+          "network" as const,
+          "handoff_turn" as const,
+          "handoff_refused" as const,
+          "phase_no_changes" as const,
+          "close_refused" as const,
+        ),
+      )
+      .map(([r, kind]) => ({ ...r, kind })),
+    run.map((r) => ({ ...r, kind: "phase_planned_no_changes" as const, plannedFiles: ["a.ts"] })),
+    fc.tuple(run, changes).map(([r, protectedChanges]) => ({
+      ...r,
+      kind: "protected_paths_changed" as const,
+      protectedChanges,
+    })),
+    fc
+      .tuple(run, changes, fc.constantFrom("configured", "acceptance", "protected-paths"))
+      .map(([r, protectedChanges, failedStep]) => ({
+        ...EXHAUSTED,
+        ...r,
+        protectedChanges,
+        failedStep,
+      })),
+    fc
+      .tuple(run, changes, fc.constantFrom("configured", "acceptance", "before-gate"))
+      .map(([r, protectedChanges, failedStep]) => ({
+        ...REFUSED,
+        ...r,
+        protectedChanges,
+        failedStep,
+      })),
+    fc
+      .tuple(
+        run,
+        fc.constantFrom(
+          "commit",
+          "cleanup",
+          "dirty-worktree",
+          "artifact-completion",
+          "stop",
+          "record",
+        ),
+      )
+      .map(([r, owed]) => ({ ...r, kind: "interrupted" as const, owed })),
+  );
+
+  it("names a phase it does not know as the missing value of a step without a command", () => {
+    fc.assert(
+      fc.property(scenario, (generated) => {
+        const { steps } = build(generated);
+        expect(steps.length).toBeGreaterThan(0);
+        for (const step of steps) {
+          for (const word of step.argv ?? []) expect(word).not.toMatch(/[<>]|unknown|undefined/);
+          if (step.why.includes("<")) {
+            expect("phaseId" in generated ? generated.phaseId : undefined).toBeUndefined();
+            expect(step.argv).toBeNull();
+            expect(step.why).toMatch(/<phase>(?: --yes)?`: the phase\.$/);
+          }
+        }
+      }),
+      { seed: 20261228, numRuns: 400 },
+    );
+  });
+
+  it("gives the enter and reset steps of an exhausted gate with no phase id", () => {
+    expect(build({ ...EXHAUSTED, phaseId: undefined }).steps.slice(1)).toEqual([
+      {
+        argv: null,
+        why: "Fix the gate in the phase worktree with `phax enter-phase proj <phase>`: the phase.",
+        approval: "none",
+      },
+      {
+        argv: null,
+        why: "Or start the phase over when its session is lost with `phax reset-phase proj <phase> --yes`: the phase.",
+        approval: "operator",
+      },
+    ]);
+  });
+});
+
+// ── What the steps leave to the text ───────────────────────────────────────
+
 describe("buildWhatsNext", () => {
-  describe("limit scenario", () => {
-    it("produces a timed auto-resume step with caffeinate for darwin + future resetAt", () => {
-      const wn = buildWhatsNext(
-        { kind: "limit", shortName: "proj", resetAt: FUTURE, platform: "darwin" },
-        NOW,
-      );
+  describe("limit", () => {
+    const limit = { kind: "limit", shortName: RUN, phaseId: PHASE, platform: "darwin" } as const;
+
+    it("keeps the wait out of the steps, around the resume step's command", () => {
+      const wn = build({ ...limit, resetAt: FUTURE });
       expect(wn.headline).toContain("provider limit");
-      const step = wn.steps[0];
-      expect(step?.command).toContain("caffeinate -i");
-      expect(step?.detail?.[0]).toContain(FUTURE);
+      expect(wn.notes).toEqual([`Limit resets at ${FUTURE}.`]);
+      expect(wn.wait).toBe(`caffeinate -i sh -c 'sleep 3660; ${RESUME}'`);
+      expect(commandsOf(wn)).toEqual([RESUME, ENTER_PHASE]);
     });
 
-    it("produces a timed auto-resume step with systemd-inhibit for linux", () => {
-      const wn = buildWhatsNext(
-        { kind: "limit", shortName: "proj", resetAt: FUTURE, platform: "linux" },
-        NOW,
-      );
-      expect(wn.steps[0]?.command).toContain("systemd-inhibit --what=idle:sleep");
-    });
-
-    it("produces a bare sh -c step for other", () => {
-      const wn = buildWhatsNext(
-        { kind: "limit", shortName: "proj", resetAt: FUTURE, platform: "other" },
-        NOW,
-      );
-      expect(wn.steps[0]?.command).toMatch(/^sh -c /);
-      expect(wn.steps[0]?.command).not.toContain("caffeinate");
-    });
-
-    it("falls back to a plain resume step when resetAt is absent", () => {
-      const wn = buildWhatsNext({ kind: "limit", shortName: "proj", platform: "darwin" }, NOW);
-      expect(wn.steps[0]?.command).toContain("phax resume proj --yes --verbose");
-      expect(wn.steps[0]?.detail?.[0]).toContain("Reset time was not reported");
-    });
-
-    it("falls back when resetAt is in the past", () => {
-      const wn = buildWhatsNext(
-        { kind: "limit", shortName: "proj", resetAt: PAST, platform: "darwin" },
-        NOW,
-      );
-      expect(wn.steps[0]?.command).toContain("phax resume proj --yes --verbose");
-      expect(wn.steps[0]?.detail?.[0]).toContain(PAST);
-    });
-
-    it("appends enter-phase step when phaseId is present", () => {
-      const wn = buildWhatsNext(
-        {
-          kind: "limit",
-          shortName: "proj",
-          resetAt: FUTURE,
-          phaseId: "phase-02",
-          platform: "darwin",
-        },
-        NOW,
-      );
-      expect(wn.steps).toHaveLength(2);
-      expect(wn.steps[1]?.command).toContain("phax enter-phase proj phase-02");
-    });
-
-    it("does not append enter-phase step when phaseId is absent", () => {
-      const wn = buildWhatsNext(
-        { kind: "limit", shortName: "proj", resetAt: FUTURE, platform: "darwin" },
-        NOW,
-      );
-      expect(wn.steps).toHaveLength(1);
+    it("has no wait without a reset time to come", () => {
+      expect(build(limit)).toMatchObject({
+        wait: null,
+        notes: ["Reset time was not reported — retry later."],
+      });
+      expect(build({ ...limit, resetAt: PAST })).toMatchObject({
+        wait: null,
+        notes: [`Limit resets at ${PAST}.`],
+      });
     });
   });
 
-  describe("gates_exhausted scenario", () => {
-    it("produces the three expected steps with phaseId", () => {
-      const wn = buildWhatsNext(
-        {
-          kind: "gates_exhausted",
-          shortName: "proj",
-          phaseId: "phase-03",
-          failedStep: "configured",
-          protectedChanges: [],
-          lastFixTranscript: null,
-        },
-        NOW,
-      );
-      expect(wn.headline).toContain("Gates failed");
-      expect(wn.steps[0]?.command).toContain("phax enter-phase proj phase-03");
-      expect(wn.steps[1]?.command).toContain("phax resume proj --yes");
-      expect(wn.steps[2]?.command).toBe("phax reset-phase proj phase-03 --yes");
-    });
-
-    it("uses <phase-id> placeholder when phaseId is absent", () => {
-      const wn = buildWhatsNext(
-        {
-          kind: "gates_exhausted",
-          shortName: "proj",
-          failedStep: "configured",
-          protectedChanges: [],
-          lastFixTranscript: null,
-        },
-        NOW,
-      );
-      expect(wn.steps[0]?.command).toContain("phax enter-phase proj <phase-id>");
-      expect(wn.steps[2]?.command).toBe("phax reset-phase proj <phase-id> --yes");
-    });
-
-    it("names the oracle step and the --skip-acceptance correction, and no reset, for an oracle failure", () => {
-      const wn = buildWhatsNext(
-        {
-          kind: "gates_exhausted",
-          shortName: "proj",
-          phaseId: "phase-03",
-          failedStep: "acceptance",
-          protectedChanges: [],
-          lastFixTranscript: null,
-        },
-        NOW,
-      );
-      expect(wn.headline).toBe("The acceptance step failed after all fix attempts.");
-      expect(wn.steps.map((s) => s.command)).toEqual([
-        "phax resume proj --yes",
-        "phax enter-phase proj phase-03",
-        "phax resume proj --yes --skip-acceptance",
-      ]);
-      expect(wn.steps[2]?.title).toContain("the configured gate still runs");
-      expect(renderWhatsNext(wn)).not.toContain("reset-phase");
-    });
-  });
-
-  describe("protected changes", () => {
-    const change = {
-      path: "packages/a/steme.baseline.json",
-      kind: "edited",
-      entry: "protectedPaths[0]",
-      glob: "**/steme.baseline.json",
-    } as const;
+  describe("protected changes beside a failed step", () => {
     const exhausted = {
-      kind: "gates_exhausted",
-      shortName: "proj",
-      phaseId: "phase-03",
+      ...EXHAUSTED,
       failedStep: "protected-paths",
-      protectedChanges: [change],
+      protectedChanges: [CHANGE],
       lastFixTranscript: "/runs/proj/phase-03/fix-attempt-02.jsonl",
     } as const;
+    const PROTECTED = fileSteps("paused:gates-exhausted/protected-paths").map(
+      ({ argv, why, approval }) => ({ argv, why, approval }),
+    );
 
-    it("names each path, says no phase may change it and gives the two ways on, with no reset", () => {
-      const wn = buildWhatsNext(exhausted, NOW);
-      expect(wn.headline).toContain("protected paths changed");
-      expect(wn.headline).toContain(
+    it("names each path, says no phase may change it, and points to the last fix transcript", () => {
+      const { headline } = build(exhausted);
+      expect(headline).toContain("protected paths changed");
+      expect(headline).toContain(
         "packages/a/steme.baseline.json — edited (protectedPaths[0] **/steme.baseline.json)",
       );
-      expect(wn.headline).toContain("No phase of this run may change these paths");
-      expect(wn.headline).toContain("/runs/proj/phase-03/fix-attempt-02.jsonl");
-      expect(wn.steps.map((s) => s.command)).toEqual([
-        "phax enter-phase proj phase-03",
-        "phax resume proj --yes",
-        undefined,
-      ]);
-      expect(wn.steps[2]?.title).toContain("base branch");
-      expect(renderWhatsNext(wn)).not.toContain("reset-phase");
-    });
-
-    it("says when no fix attempt was made", () => {
-      const wn = buildWhatsNext({ ...exhausted, lastFixTranscript: null }, NOW);
-      expect(wn.headline).toContain("No fix attempt was made.");
-    });
-
-    it("lists the paths after a failed step's own exhaustion", () => {
-      const wn = buildWhatsNext({ ...exhausted, failedStep: "configured" }, NOW);
-      expect(wn.headline).toContain("and protected paths changed");
-      expect(renderWhatsNext(wn)).not.toContain("reset-phase");
-    });
-
-    it("keeps the fix-the-gate steps of a configured step's exhaustion and adds the protected ways", () => {
-      const wn = buildWhatsNext({ ...exhausted, failedStep: "configured" }, NOW);
-      expect(wn.steps.map((s) => [s.title, s.command])).toEqual([
-        ["Fix the gate in the phase worktree", "phax enter-phase proj phase-03"],
-        [
-          "Resume — the gate is re-run first; if it passes the phase commits",
-          "phax resume proj --yes",
-        ],
-        [
-          "Or, if the protected change is wanted, make it on the base branch yourself and start a new run",
-          undefined,
-        ],
-      ]);
-      expect(wn.steps[0]?.detail).toEqual([
-        "Put each protected file back to its content at the phase base.",
-      ]);
-    });
-
-    it("keeps the oracle correction with --skip-acceptance after an oracle step's exhaustion", () => {
-      const wn = buildWhatsNext({ ...exhausted, failedStep: "acceptance" }, NOW);
-      expect(wn.headline).toContain(
-        "The acceptance step failed after all fix attempts, and protected paths changed.",
+      expect(headline).toContain("No phase of this run may change these paths");
+      expect(headline).toContain("/runs/proj/phase-03/fix-attempt-02.jsonl");
+      expect(build({ ...exhausted, lastFixTranscript: null }).headline).toContain(
+        "No fix attempt was made.",
       );
-      expect(wn.headline).toContain("packages/a/steme.baseline.json — edited");
-      expect(wn.steps.map((s) => s.command)).toEqual([
-        "phax enter-phase proj phase-03",
-        "phax resume proj --yes",
-        undefined,
-        "phax enter-phase proj phase-03",
-        "phax resume proj --yes --skip-acceptance",
-      ]);
-      expect(wn.steps[2]?.title).toContain("base branch");
-      expect(wn.steps[3]?.title).toContain("the acceptance test itself is wrong");
-      expect(wn.steps[3]?.detail?.[0]).toContain("The protected-path check still runs");
-      expect(renderWhatsNext(wn)).not.toContain("reset-phase");
     });
 
-    it("lists the paths after a refusal and keeps the refusal", () => {
-      const wn = buildWhatsNext(
-        {
-          kind: "gate_refused",
-          shortName: "proj",
-          phaseId: "phase-03",
-          failedStep: "configured",
-          command: "node ./audit.mjs",
-          reason: "the checks need hw-rules 2",
-          remedy: "pnpm add -D hw-rules@2",
-          protectedChanges: [change],
-        },
-        NOW,
+    it.each([
+      ["an exhausted configured step", { ...exhausted, failedStep: "configured" }, []],
+      [
+        "an exhausted acceptance step",
+        { ...exhausted, failedStep: "acceptance" },
+        [SKIP_ACCEPTANCE],
+      ],
+      ["a refused configured step", { ...REFUSED, protectedChanges: [CHANGE] }, []],
+      [
+        "a refused acceptance step",
+        { ...REFUSED, failedStep: "acceptance", protectedChanges: [CHANGE] },
+        [SKIP_ACCEPTANCE],
+      ],
+    ] as const)(
+      "%s: the protected steps, then its own not already there, never a reset",
+      (_name, scenario, own) => {
+        const wn = build(scenario);
+        expect(wn.headline).toContain("packages/a/steme.baseline.json — edited");
+        expect(wn.steps.slice(0, PROTECTED.length)).toEqual(PROTECTED);
+        expect(commandsOf(wn).slice(PROTECTED.length)).toEqual(own);
+        expect(wn.notes.length).toBeGreaterThan(0);
+        expect(renderWhatsNext(wn)).not.toContain("reset-phase");
+      },
+    );
+
+    it("says the protected-path check still runs without the acceptance step", () => {
+      expect(build({ ...exhausted, failedStep: "acceptance" }).notes.join("\n")).toContain(
+        "The protected-path check still runs",
       );
-      expect(wn.headline).toContain("`node ./audit.mjs` refused to run");
-      expect(wn.headline).toContain("packages/a/steme.baseline.json — edited");
-      expect(renderWhatsNext(wn)).not.toContain("reset-phase");
+    });
+
+    it("gives the same ways on after the phase committed", () => {
+      const wn = build({
+        kind: "protected_paths_changed",
+        shortName: RUN,
+        phaseId: PHASE,
+        protectedChanges: [CHANGE],
+      });
+      expect(commandsOf(wn)).toEqual([RESUME, ENTER_PHASE, null]);
     });
   });
 
-  describe("gate_refused scenario", () => {
-    const refusal = {
-      kind: "gate_refused",
-      shortName: "hello-world.greet",
-      phaseId: "phase-01",
-      failedStep: "configured",
-      command: "node ./audit.mjs",
-      reason: "the checks need hw-rules 2, and 1 is installed",
-      remedy: "pnpm add -D hw-rules@2",
-      protectedChanges: [],
-    } as const;
-
-    it("appends the --skip-acceptance correction, and no reset, for an oracle refusal", () => {
-      const configured = buildWhatsNext(refusal, NOW);
-      const wn = buildWhatsNext({ ...refusal, failedStep: "acceptance" }, NOW);
-      expect(wn.headline).toBe(configured.headline);
-      expect(wn.steps.slice(0, 2)).toEqual(configured.steps);
-      expect(wn.steps.slice(2).map((s) => s.command)).toEqual([
-        "phax enter-phase hello-world.greet phase-01",
-        "phax resume hello-world.greet --yes --skip-acceptance",
-      ]);
-      expect(renderWhatsNext(wn)).not.toContain("reset-phase");
+  describe("acceptance step", () => {
+    it("names the step and says the configured gate still runs without it", () => {
+      const wn = build({ ...EXHAUSTED, failedStep: "acceptance" });
+      expect(wn.headline).toBe("The acceptance step failed after all fix attempts.");
+      expect(wn.notes.join("\n")).toContain("still runs the configured gate");
     });
 
+    it("adds the skip to the steps of a refusal", () => {
+      const configured = build(REFUSED);
+      const wn = build({ ...REFUSED, failedStep: "acceptance" });
+      expect(wn.headline).toBe(configured.headline);
+      expect(commandsOf(wn)).toEqual([...commandsOf(configured), SKIP_ACCEPTANCE]);
+      expect(wn.steps.at(-1)?.approval).toBe("operator");
+    });
+  });
+
+  describe("gate_refused", () => {
     it("names the step, the reason and the remedy, and says no fix attempt was made", () => {
-      const wn = buildWhatsNext(refusal, NOW);
-      expect(wn.headline).toBe(
+      expect(build(REFUSED).headline).toBe(
         [
-          "phase-01 gate: `node ./audit.mjs` refused to run: the checks need hw-rules 2, and 1 is installed",
+          "phase-03 gate: `node ./audit.mjs` refused to run: the checks need hw-rules 2, and 1 is installed",
           "  remedy: pnpm add -D hw-rules@2",
-          "  No fix attempt was made. Fix the cause, then: phax resume hello-world.greet --yes",
+          "  No fix attempt was made. A resume runs the gate first, with the full fix budget.",
         ].join("\n"),
       );
     });
 
-    it("names --reload-config for a phax.json fix after a refused before-gate writer", () => {
-      const wn = buildWhatsNext(
-        {
-          ...refusal,
-          failedStep: "before-gate",
-          command: "prune-debt",
-          reason: "it changed .ruleset.json, a protected path outside its protectedWrites",
-          remedy: 'make the before-gate step "prune-debt" write only its protectedWrites',
-        },
-        NOW,
-      );
-      const text = renderWhatsNext(wn);
-      expect(wn.headline).toContain("phax resume hello-world.greet --yes --reload-config");
-      expect(wn.steps.at(-1)?.command).toBe("phax resume hello-world.greet --yes --reload-config");
-      expect(text).toContain("takes effect only with --reload-config");
-      expect(text).toContain("phax reset-phase hello-world.greet phase-01 --yes:");
-    });
-
-    it("ends with resuming the run, which re-runs the gate first", () => {
-      const wn = buildWhatsNext(refusal, NOW);
-      expect(wn.steps[0]?.detail).toEqual(["pnpm add -D hw-rules@2"]);
-      expect(wn.steps[0]?.command).toBe("phax enter-phase hello-world.greet phase-01");
-      expect(wn.steps.at(-1)?.command).toBe("phax resume hello-world.greet --yes");
-      expect(renderWhatsNext(wn)).toContain("refused to run");
+    it("says why a refused before-gate step needs --reload-config", () => {
+      const remedy = 'make the before-gate step "prune-debt" write only its protectedWrites';
+      const wn = build({ ...REFUSED, failedStep: "before-gate", command: "prune-debt", remedy });
+      expect(wn.headline).toContain('before-gate step "prune-debt" refused');
+      expect(wn.headline).toContain(remedy);
+      expect(wn.notes.join("\n")).toContain("takes effect only with --reload-config");
+      expect(wn.notes.join("\n")).toContain("must reach the run's base");
     });
   });
 
-  describe("phase_no_changes scenario", () => {
-    it("produces resume and enter-phase steps", () => {
-      const wn = buildWhatsNext(
-        { kind: "phase_no_changes", shortName: "proj", phaseId: "phase-01" },
-        NOW,
-      );
-      expect(wn.headline).toContain("no changes");
-      expect(wn.steps[0]?.command).toContain("phax resume proj --yes");
-      expect(wn.steps[1]?.command).toContain("phax enter-phase proj phase-01");
+  it("phase_planned_no_changes inspects, resets, then resumes: never the next phase", () => {
+    const wn = build({
+      kind: "phase_planned_no_changes",
+      shortName: RUN,
+      phaseId: PHASE,
+      plannedFiles: ["src/a.ts"],
     });
-  });
-
-  describe("phase_planned_no_changes scenario", () => {
-    const wn = buildWhatsNext(
-      {
-        kind: "phase_planned_no_changes",
-        shortName: "proj",
-        phaseId: "phase-02",
-        plannedFiles: ["src/a.ts"],
-      },
-      NOW,
+    expect(wn.headline).toBe(
+      "The agent may have stopped on a command it was not granted; its transcript is in the phase folder.",
     );
-
-    it("says the agent may have stopped on a command it was not granted", () => {
-      expect(wn.headline).toBe(
-        "The agent may have stopped on a command it was not granted; its transcript is in the phase folder.",
-      );
-    });
-
-    it("inspects, then resets the phase, then resumes: never the next phase", () => {
-      expect(wn.steps).toEqual([
-        { title: "Inspect the phase", command: "phax enter-phase proj phase-02" },
-        { title: "Restart the phase", command: "phax reset-phase proj phase-02 --yes" },
-        { title: "Then resume", command: "phax resume proj --yes" },
-      ]);
-      expect(renderWhatsNext(wn)).not.toContain("Continue with the next phase");
-    });
+    expect(commandsOf(wn)).toEqual([ENTER_PHASE, `phax reset-phase ${RUN} ${PHASE} --yes`, RESUME]);
+    expect(renderWhatsNext(wn)).not.toContain("Continue with the next phase");
   });
 
-  describe("review_open scenario", () => {
-    it("without prUrl: first step is publish-pr command", () => {
-      const wn = buildWhatsNext({ kind: "review_open", shortName: "proj", phaseCount: 2 }, NOW);
-      expect(wn.steps[0]?.title).toContain("Publish a pull request");
-      expect(wn.steps[0]?.command).toContain("phax publish-pr proj");
-    });
-
-    it("with prUrl: first step shows URL in detail with no command", () => {
-      const wn = buildWhatsNext(
-        {
-          kind: "review_open",
-          shortName: "proj",
-          prUrl: "https://github.com/org/repo/pull/1",
-          phaseCount: 2,
-        },
-        NOW,
-      );
-      expect(wn.steps[0]?.title).toContain("View the pull request");
-      expect(wn.steps[0]?.detail).toContain("https://github.com/org/repo/pull/1");
-      expect(wn.steps[0]?.command).toBeUndefined();
-    });
-
-    it("steps appear in order: PR, open, shell, enter, archive", () => {
-      const wn = buildWhatsNext({ kind: "review_open", shortName: "proj", phaseCount: 2 }, NOW);
-      expect(wn.steps).toHaveLength(5);
-      expect(wn.steps[0]?.command).toContain("phax publish-pr proj");
-      expect(wn.steps[1]?.command).toContain("phax open proj");
-      expect(wn.steps[2]?.command).toContain("phax shell proj");
-      expect(wn.steps[3]?.command).toContain("phax enter proj");
-      expect(wn.steps[4]?.command).toContain("phax archive proj");
-    });
-
-    it("always includes open, shell, enter, and archive steps", () => {
-      const wn = buildWhatsNext(
-        {
-          kind: "review_open",
-          shortName: "proj",
-          prUrl: "https://github.com/org/repo/pull/1",
-          phaseCount: 2,
-        },
-        NOW,
-      );
-      const commands = wn.steps.map((s) => s.command);
-      expect(commands).toContain("phax open proj");
-      expect(commands).toContain("phax shell proj");
-      expect(commands).toContain("phax enter proj");
-      expect(commands).toContain("phax archive proj");
-    });
-
-    it("headline carries the phase count", () => {
-      const wn = buildWhatsNext({ kind: "review_open", shortName: "proj", phaseCount: 3 }, NOW);
-      expect(wn.headline).toBe("The run reached review — 3 phase(s) complete.");
-    });
+  it("review_open counts the phases and gives the pull request as text, not as a step", () => {
+    const wn = build({ ...review, prUrl: PR });
+    expect(wn.headline).toBe("The run reached review — 2 phase(s) complete.");
+    expect(wn.notes).toEqual([`Pull request: ${PR}`]);
+    expect(JSON.stringify(wn.steps)).not.toContain(PR);
   });
 });
 
 describe("renderWhatsNext", () => {
-  it("starts with a blank line then the headline", () => {
-    const wn = buildWhatsNext({ kind: "review_open", shortName: "proj", phaseCount: 2 }, NOW);
-    const rendered = renderWhatsNext(wn);
-    expect(rendered).toMatch(/^\n/);
-    expect(rendered).toContain(wn.headline);
-  });
-
-  it("includes the Next steps: label", () => {
-    const wn = buildWhatsNext({ kind: "review_open", shortName: "proj", phaseCount: 2 }, NOW);
-    expect(renderWhatsNext(wn)).toContain("Next steps:");
-  });
-
-  it("renders bullet titles with • prefix", () => {
-    const wn = buildWhatsNext({ kind: "review_open", shortName: "proj", phaseCount: 2 }, NOW);
-    const rendered = renderWhatsNext(wn);
-    expect(rendered).toContain("  • Open the review worktree");
-  });
-
-  it("renders commands on indented lines without a shell prefix", () => {
-    const wn = buildWhatsNext({ kind: "review_open", shortName: "proj", phaseCount: 2 }, NOW);
-    const rendered = renderWhatsNext(wn);
-    expect(rendered).toContain("    phax open proj");
-    expect(rendered).not.toContain("$ phax");
-  });
-
-  it("renders detail lines indented under the step", () => {
-    const wn = buildWhatsNext(
-      { kind: "limit", shortName: "proj", resetAt: FUTURE, platform: "darwin" },
-      NOW,
+  it("writes the headline, the notes and the wait, then each step: its why, its mark, its command", () => {
+    const wn: WhatsNext = {
+      headline: "The run is paused.",
+      notes: ["Nothing is lost."],
+      wait: "sh -c 'sleep 1; phax resume proj --yes'",
+      steps: [
+        phaxStep(["resume", "my run", "--yes"], "Resume it.", "none"),
+        phaxStep(["reset-phase", RUN, PHASE, "--yes"], "Or start over.", "operator"),
+        { argv: null, why: "Or start a new run.", approval: "none" },
+      ],
+    };
+    expect(renderWhatsNext(wn)).toBe(
+      [
+        "",
+        "The run is paused.",
+        "  Nothing is lost.",
+        "  To wait for the limit to clear and then resume:",
+        "    sh -c 'sleep 1; phax resume proj --yes'",
+        "",
+        "Next steps:",
+        "  • Resume it.",
+        "    phax resume 'my run' --yes",
+        "  • Or start over. A person must agree first.",
+        "    phax reset-phase proj phase-03 --yes",
+        "  • Or start a new run.",
+      ].join("\n"),
     );
-    const rendered = renderWhatsNext(wn);
-    expect(rendered).toContain(`    Limit resets at ${FUTURE}.`);
+  });
+
+  it("writes no note and no wait when there is none", () => {
+    expect(renderWhatsNext(build(review))).toMatch(
+      /^\nThe run reached review — 2 phase\(s\) complete\.\n\nNext steps:\n {2}• Publish/,
+    );
   });
 });

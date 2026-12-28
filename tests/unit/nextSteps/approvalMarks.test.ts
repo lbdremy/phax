@@ -24,6 +24,8 @@ import {
   RECORDS_SYNC_STEP,
   RECORDS_SYNC_THEN_PUSH_STEP,
 } from "../../../src/domain/nextSteps/recordSteps.js";
+import { stopPhaxCommands } from "../../../src/domain/interactive/reviewStop.js";
+import { buildWhatsNext, type WhatsNextScenario } from "../../../src/domain/whatsNext.js";
 import type { NextStep } from "../../../src/schemas/nextStep.js";
 
 const PATH = "docs/plans/2609091413-plan-prune-plan.md";
@@ -31,6 +33,10 @@ const GRANT = { kind: "machine", grant: "roadmap-loop" } as const;
 
 const commandOf = ({ argv, why }: NextStep): string =>
   argv === null ? (/`([^`]*)`/.exec(why)?.[1] ?? why) : argv.join(" ");
+
+const PAUSED = { shortName: "paused", phaseId: "phase-02" } as const;
+const runSteps = (scenario: WhatsNextScenario): readonly NextStep[] =>
+  buildWhatsNext(scenario, new Date(0)).steps;
 
 const built: readonly NextStep[] = [
   ...approveSteps(PATH, null),
@@ -63,6 +69,43 @@ const built: readonly NextStep[] = [
   RECORDS_SYNC_THEN_PUSH_STEP,
   RECORDS_REPLAY_STEP,
   RECORDS_STATUS_STEP,
+  // The runs `paused`, `halted` (at a stop) and `reviewed`.
+  ...runSteps({
+    kind: "gates_exhausted",
+    ...PAUSED,
+    failedStep: "configured",
+    protectedChanges: [],
+    lastFixTranscript: null,
+  }),
+  ...runSteps({
+    kind: "gates_exhausted",
+    ...PAUSED,
+    failedStep: "acceptance",
+    protectedChanges: [],
+    lastFixTranscript: null,
+  }),
+  ...runSteps({
+    kind: "gate_refused",
+    ...PAUSED,
+    failedStep: "before-gate",
+    command: "fmt",
+    reason: "r",
+    remedy: "m",
+    protectedChanges: [],
+  }),
+  ...runSteps({ kind: "limit", ...PAUSED, platform: "other" }),
+  ...runSteps({ kind: "network", ...PAUSED }),
+  ...runSteps({ kind: "handoff_turn", ...PAUSED }),
+  ...runSteps({ kind: "handoff_refused", ...PAUSED }),
+  ...runSteps({ kind: "phase_no_changes", ...PAUSED }),
+  ...runSteps({ kind: "stopped", commands: stopPhaxCommands("halted", "phase-02") }),
+  ...runSteps({ kind: "close_refused", shortName: "halted", phaseId: "phase-02" }),
+  ...runSteps({
+    kind: "review_open",
+    shortName: "reviewed",
+    phaseCount: 2,
+    processPlanPath: PATH,
+  }),
 ];
 
 const marked = (approval: NextStep["approval"]): readonly string[] =>
@@ -80,6 +123,12 @@ describe("the approval marks", () => {
         `phax artifact decide ${PATH} --verdicts <verdicts> --by operator`,
         `phax artifact decide ${PATH} --verdicts v.json`,
         `phax artifact reopen ${PATH} --by operator`,
+        // The resume that closes a stop; the plain resume of a paused run is below.
+        "phax resume halted --yes",
+        "phax reset-phase halted phase-02 --yes",
+        "phax resume paused --yes --skip-acceptance",
+        "phax reset-phase paused phase-02 --yes",
+        "phax publish-pr reviewed",
       ].toSorted(),
     );
   });
@@ -104,6 +153,15 @@ describe("the approval marks", () => {
         "phax records sync --replay",
         "phax schema upgrade",
         "phax validate",
+        "phax resume paused --yes",
+        "phax resume paused --yes --reload-config",
+        "phax enter-phase paused phase-02",
+        "phax enter-phase halted phase-02",
+        "phax open reviewed",
+        "phax shell reviewed",
+        "phax enter reviewed",
+        "phax archive reviewed",
+        `phax artifact complete ${PATH}`,
       ].toSorted(),
     );
   });

@@ -64,14 +64,21 @@ const priorityRun = () =>
 const shortNameOf = (qualifiedName: string): string =>
   qualifiedName.slice(qualifiedName.lastIndexOf(".") + 1);
 
-/** The paused answer's resume command, and the one in the resume-instructions.md it names. */
-function expectPlainHints(answer: PausedAnswer): void {
-  const plain = `phax resume ${shortNameOf(answer.qualifiedName)} --yes`;
-  expect(answer.outcome).toMatchObject({ kind: "paused", reason: "limit", resumeCommand: plain });
+/** The paused answer's steps, and the commands of the resume-instructions.md it names: the plain
+ *  resume first, then the phase the limit paused. */
+function expectPlainHints(answer: PausedAnswer, phase: string): void {
+  const shortName = shortNameOf(answer.qualifiedName);
+  const plain = `phax resume ${shortName} --yes`;
+  expect(answer.outcome).toMatchObject({ kind: "paused", reason: "limit", phase });
+  expect(answer.outcome.next.map((step) => step.argv)).toEqual([
+    ["phax", "resume", shortName, "--yes"],
+    ["phax", "enter-phase", shortName, phase],
+  ]);
   expect(answer.outcome.lines.join("\n")).not.toContain("--provider-priority");
   expect(answer.outcome.resumeInstructions).not.toBeNull();
   const instructions = readFileSync(answer.outcome.resumeInstructions ?? "", "utf8");
-  expect(instructions).toContain(plain);
+  expect(instructions).toContain(`\`\`\`bash\n${plain}\n\`\`\``);
+  expect(instructions).toContain(`phax enter-phase ${shortName} ${phase}\n`);
   expect(instructions).not.toContain("--provider-priority");
 }
 
@@ -93,13 +100,10 @@ describe("pause hints name the plain resume", { timeout: 120_000 }, () => {
     expect(paused.code, paused.err).not.toBe(0);
     const answer = pausedAnswer(paused.out);
     expect(answer.qualifiedName).not.toBe(run.runRef);
-    expectPlainHints(answer);
-    expect(
-      readFileSync(
-        join(run.stateRoot, "runs", answer.qualifiedName, "resume-instructions.md"),
-        "utf8",
-      ),
-    ).toContain(answer.outcome.resumeCommand);
+    expectPlainHints(answer, "phase-01");
+    expect(answer.outcome.resumeInstructions).toBe(
+      join(run.stateRoot, "runs", answer.qualifiedName, "resume-instructions.md"),
+    );
   });
 
   // ac-plain-hints
@@ -112,6 +116,6 @@ describe("pause hints name the plain resume", { timeout: 120_000 }, () => {
     expect(paused.code, paused.err).not.toBe(0);
     const answer = pausedAnswer(paused.out);
     expect(answer.qualifiedName).toBe(run.runRef);
-    expectPlainHints(answer);
+    expectPlainHints(answer, "phase-03");
   });
 });

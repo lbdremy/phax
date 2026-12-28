@@ -75,16 +75,13 @@ import {
   makeRepoRootedFileSystemLayer,
   provideRunLayers,
 } from "../commands/runLayers.js";
-import {
-  resumeRetryCommand,
-  retryCommandLine,
-  splitFollowUps,
-} from "../commands/sessionFailureOutput.js";
+import { retryCommandLine, splitFollowUps } from "../commands/sessionFailureOutput.js";
 import { renderStopClosed } from "../commands/stopOutput.js";
 import { readPackageVersion } from "../commands/usage.js";
 import { clearRunInterruptContext, setRunInterruptContext } from "../interruptHandler.js";
 import { UNSAFE_BANNER } from "../unsafeBanner.js";
 import {
+  alreadyInReviewOutcome,
   closeRefusedPause,
   completionsValue,
   failureLines,
@@ -93,6 +90,7 @@ import {
   pauseOf,
   plannedNoChangeFailure,
   renderOutcome,
+  reviewOutcome,
   RunAnswer,
   type RunCommandError,
   runError,
@@ -370,12 +368,11 @@ function runResumeCommand(
       const answer: RunAnswer = {
         qualifiedName: checked.located.qualifiedName,
         crossProject: checked.located.crossProject,
-        outcome: {
-          kind: "already-in-review",
+        outcome: alreadyInReviewOutcome(checked.located.shortName, {
           message: checked.message,
           phaseCount: checked.completedPhaseCount,
           pullRequest: checked.pullRequestUrl,
-        },
+        }),
       };
       return answer;
     }
@@ -550,7 +547,7 @@ function runResumeCommand(
         const answer: RunAnswer = {
           qualifiedName,
           crossProject,
-          outcome: closeRefusedPause(err, pauseContext, resumeRetryCommand(call.runRefArg)),
+          outcome: closeRefusedPause(err, pauseContext, call.runRefArg),
         };
         return answer;
       }
@@ -593,8 +590,7 @@ function runResumeCommand(
     const answer: RunAnswer = {
       qualifiedName,
       crossProject,
-      outcome: {
-        kind: "review_open",
+      outcome: reviewOutcome(shortName, {
         phaseCount: execResult.completedPhaseCount,
         pullRequest: execResult.prUrl ?? null,
         completions: completionsValue(execResult.artifactCompletions),
@@ -603,7 +599,7 @@ function runResumeCommand(
         ...(handoff === undefined
           ? {}
           : { handoff: handoff.handoff, handoffGaps: handoff.handoffGaps }),
-      },
+      }),
     };
     return answer;
   });
@@ -684,4 +680,4 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
   });
 }
 
-export const resumeCommand = makeResumeCommand();
+export const resumeRunCommand = makeResumeCommand();

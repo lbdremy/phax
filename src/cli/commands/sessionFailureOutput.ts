@@ -193,64 +193,62 @@ export function pausedHandoffRefusal(err: unknown): HandoffRefusal | null {
     : null;
 }
 
-/**
- * What a run whose handoff was refused prints: the phase and its refusal, then,
- * indented, each finding and the resume that runs the handoff turn again.
- */
-export function renderHandoffRefusedPause(
-  refusal: HandoffRefusal,
-  shortName: string,
-): readonly string[] {
-  return [
-    `⏸ ${refusal.phaseId}: handoff refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes`,
-    ...refusal.findings.map((finding) => `  ${finding}`),
-    `help: \`${resumeRetryCommand(shortName)}\` runs the handoff turn again`,
-  ];
+/** A pause as a run reports it: its steps, and the lines a person reads, which render them. */
+interface PauseReport {
+  readonly next: readonly NextStep[];
+  readonly lines: readonly string[];
 }
 
 /**
- * The `phax resume` that retries a paused run: the plain `phax resume <run> --yes`, since the run
- * records its provider priority and every resume keeps it.
+ * The pause of a run whose handoff was refused: the phase and its refusal, then,
+ * indented, each finding, then the steps.
  */
-export function resumeRetryCommand(shortName: string): string {
-  return retryCommandLine(["resume", shortName, "--yes"]);
+export function handoffRefusedPause(refusal: HandoffRefusal, shortName: string): PauseReport {
+  const whatsNext = buildWhatsNext(
+    { kind: "handoff_refused", shortName, phaseId: refusal.phaseId },
+    new Date(),
+  );
+  return {
+    next: whatsNext.steps,
+    lines: [
+      `⏸ ${refusal.phaseId}: handoff refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes`,
+      ...refusal.findings.map((finding) => `  ${finding}`),
+      renderWhatsNext(whatsNext),
+    ],
+  };
 }
 
 /**
- * What a run that paused on a network failure prints: the failure, the run's
- * pause with the one command to run once the network is back, and where the
- * resume instructions are.
+ * The pause of a run that lost the network: the failure, the steps, and where
+ * the resume instructions are.
  */
-export function renderNetworkPause(
+export function networkPause(
   err: AgentSessionFailedError,
   shortName: string,
   resumeInstructionsPath: string,
-): readonly string[] {
-  const next = buildWhatsNext({ kind: "network", shortName, phaseId: err.phaseId }, new Date());
-  return [
-    ...renderSessionFailure(err, null),
-    renderWhatsNext(next),
-    `See ${resumeInstructionsPath} for details.`,
-  ];
+): PauseReport {
+  const whatsNext = buildWhatsNext(
+    { kind: "network", shortName, phaseId: err.phaseId },
+    new Date(),
+  );
+  return {
+    next: whatsNext.steps,
+    lines: [
+      ...renderSessionFailure(err, null),
+      renderWhatsNext(whatsNext),
+      `See ${resumeInstructionsPath} for details.`,
+    ],
+  };
 }
 
-/**
- * What a run whose handoff turn failed prints: the failure, then the resume
- * that re-runs only the handoff (for a network failure, the retry line).
- */
-export function renderHandoffTurnPause(
-  err: AgentSessionFailedError,
-  shortName: string,
-): readonly string[] {
-  const resume = resumeRetryCommand(shortName);
-  const lines = renderSessionFailure(err, resume);
-  if (err.failure.kind === "network") return lines;
-  // The remedy goes before the files to read, as in every failure.
-  const more = lines.findIndex((line) => line.startsWith("more: "));
-  const at = more === -1 ? lines.length : more;
-  return [
-    ...lines.slice(0, at),
-    `help: \`${resume}\` re-runs only the handoff`,
-    ...lines.slice(at),
-  ];
+/** The pause of a run whose handoff turn failed: the failure, then the steps. */
+export function handoffTurnPause(err: AgentSessionFailedError, shortName: string): PauseReport {
+  const whatsNext = buildWhatsNext(
+    { kind: "handoff_turn", shortName, phaseId: err.phaseId },
+    new Date(),
+  );
+  return {
+    next: whatsNext.steps,
+    lines: [...renderSessionFailure(err, null), renderWhatsNext(whatsNext)],
+  };
 }

@@ -1,5 +1,5 @@
 // The one renderer of a command for a shell, a word quoted only where a shell needs it, and of the
-// steps a person reads after a refusal.
+// steps a person reads, after a refusal or in a list.
 import type { NextStep } from "../../schemas/nextStep.js";
 
 const SAFE_WORD = /^[A-Za-z0-9_@%+=:,./-]+$/;
@@ -16,7 +16,11 @@ export function commandLine(argv: readonly string[]): string {
 }
 
 /** What follows the why of a step marked `operator`. */
-const OPERATOR_MARK = "A person must agree first.";
+export const OPERATOR_MARK = "A person must agree first.";
+
+/** A step's why, followed by `OPERATOR_MARK` when the step is the operator's. */
+const markedWhy = (step: NextStep): string =>
+  step.approval === "operator" ? `${step.why} ${OPERATOR_MARK}` : step.why;
 
 /** The indent that puts a step's why under its command, past `help: `. */
 const WHY_INDENT = " ".repeat("help: ".length);
@@ -25,11 +29,22 @@ const WHY_INDENT = " ".repeat("help: ".length);
  *  or its why alone when it has no command. An operator step's why ends with `OPERATOR_MARK`. */
 export function helpLines(steps: readonly NextStep[]): string {
   return steps
-    .map((step) => {
-      const why = step.approval === "operator" ? `${step.why} ${OPERATOR_MARK}` : step.why;
-      return step.argv === null
-        ? `help: ${why}`
-        : `help: ${commandLine(step.argv)}\n${WHY_INDENT}${why}`;
-    })
+    .map((step) =>
+      step.argv === null
+        ? `help: ${markedWhy(step)}`
+        : `help: ${commandLine(step.argv)}\n${WHY_INDENT}${markedWhy(step)}`,
+    )
+    .join("\n");
+}
+
+/** The steps as a bulleted list, joined by newlines: a step's why, with the operator's mark, then
+ *  its command on the next line when it has one. */
+export function stepList(steps: readonly NextStep[]): string {
+  return steps
+    .map((step) =>
+      step.argv === null
+        ? `  • ${markedWhy(step)}`
+        : `  • ${markedWhy(step)}\n    ${commandLine(step.argv)}`,
+    )
     .join("\n");
 }
