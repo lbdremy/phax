@@ -6,7 +6,9 @@
 // a PhaxContextRefusedError before a byte is created, written or removed.
 import { Effect } from "effect";
 import { join } from "node:path";
-import { PhaxContextRefusedError } from "../domain/errors.js";
+import { helpWith, PhaxContextRefusedError } from "../domain/errors.js";
+import { commandLine } from "../domain/nextSteps/render.js";
+import { phaxStep } from "../domain/nextSteps/step.js";
 import { type EntryKind, FileSystem, type FsError } from "../ports/fs.js";
 
 export const PHAX_CONTEXT_DIR = ".phax-context";
@@ -38,11 +40,34 @@ function phaxContextRefusal(
   return new PhaxContextRefusedError({
     message: [
       `${name} is ${what}, not a directory`,
-      // resume alone reuses the worktree, which still holds the entry: reset-phase recreates it.
-      `phax writes and reads ${PHAX_CONTEXT_DIR} only as a real directory; remove ${removed} from the branch it came from, then run phax reset-phase and phax resume.`,
+      `phax writes and reads ${PHAX_CONTEXT_DIR} only as a real directory; remove ${removed} from the branch it came from, then start the phase over.`,
     ].join("\n"),
     path,
     kind: entry.kind,
+    linkTarget,
+  });
+}
+
+/** The refusal at a phase of a run, with the steps that start the phase over. A resume alone would
+ *  reuse the worktree, which still holds the entry: `reset-phase` recreates it. */
+export function phaxContextRefusedAt(
+  refused: PhaxContextRefusedError,
+  run: string,
+  phaseId: string,
+): PhaxContextRefusedError {
+  const reset = phaxStep(
+    ["reset-phase", run, phaseId, "--yes"],
+    `Start the phase over, once \`${PHAX_CONTEXT_DIR}\` is gone from the branch it came from.`,
+    "operator",
+  );
+  const resume = phaxStep(["resume", run, "--yes"], "Then resume the run.", "none");
+  const { message, path, kind, linkTarget } = refused;
+  return new PhaxContextRefusedError({
+    message: `${message}\n${helpWith("run ", reset, `, then \`${commandLine(resume.argv)}\``)}`,
+    problemText: message,
+    steps: [reset, resume],
+    path,
+    kind,
     linkTarget,
   });
 }
