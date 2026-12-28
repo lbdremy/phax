@@ -6,19 +6,15 @@ Asked by the operator on 2026-12-28, before approving the spec.
 
 ## What the file holds
 
-It has one entry for each of the 65 commands that `phax --json-schema` lists on 0.52.0, under the command's own name.
+It has one entry for each command that `phax --json-schema` lists on the release that `cli` names, under the command's
+own name. It holds only declarations, which are the links between commands and the reasons for having none. It holds no
+total, because whoever reads the file can count.
 
-- `answers` lists every way a successful answer can end, 196 in all, each with an `id` and the condition in `when`. An
-  answer holds its steps in `next`. When `next` is empty, `because` says why nothing follows. When another command ends
-  in the same state, `sameAs` names that command's answer instead of copying its steps.
+- `answers` lists every way a successful answer can end, each with an `id` and the condition in `when`. An answer holds
+  its steps in `next`. When `next` is empty, `because` says why nothing follows. When another command ends in the same
+  state, `sameAs` names that command's answer instead of copying its steps.
 - `suggestedByRefusals` names refusals that already lead to this command. It is not a full inventory of the refusals.
 - `neverSuggested` is null when an answer or a refusal suggests the command. Otherwise it says why nothing does.
-
-| | Commands |
-| --- | --- |
-| At least one answer suggests a step | 43 |
-| No answer suggests anything, with the reason | 22 |
-| Never suggested by another command, with the reason | 20 |
 
 ## Rules used to fill the file
 
