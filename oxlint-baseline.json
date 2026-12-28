@@ -4185,7 +4185,7 @@
       "file": "tests/integration/runCommandsAnswers.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
-      "count": 4,
+      "count": 3,
       "reason": "debt"
     },
     {
@@ -4976,7 +4976,7 @@
       "file": "tests/unit/cli/definitionsRender.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
-      "count": 5,
+      "count": 4,
       "reason": "debt"
     },
     {
