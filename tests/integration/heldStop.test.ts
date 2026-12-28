@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderStop } from "../../src/cli/commands/stopOutput.js";
+import { renderStop, stopSteps } from "../../src/cli/commands/stopOutput.js";
 import { exitCodeForError } from "../../src/cli/commands/runLayers.js";
 import { AwaitingReviewStopError, type HeldStopReport } from "../../src/domain/errors.js";
 import { DEFAULT_MODEL_ROUTING } from "../../src/domain/routing/defaults.js";
@@ -131,7 +131,7 @@ describe("a run holding phase-02", { timeout: 30_000 }, () => {
     expect(exitCodeForError(error)).toBe(13);
     const reviewStopPath = join(run.runPath, "review-stop.json");
     expect(report.reviewStopPath).toBe(reviewStopPath);
-    const lines = renderStop(report);
+    const lines = renderStop(report, stopSteps(report, "invoice-export"));
     expect(lines[0]).toBe("◐ phase-02  Invoice CSV record — awaiting review (held: --hold)");
     expect(lines).toContain(`  Phase commit: ${c2.slice(0, 7)} feat(export): invoice csv record`);
     expect(lines).toContain(`  Handoff:   ${join(run.runPath, "phase-02", "phase-handoff.md")}`);
@@ -219,7 +219,7 @@ describe("a run holding phase-02", { timeout: 30_000 }, () => {
     expect(session["current"]).toBeNull();
     expect(report.reviewStop.session).toBeNull();
     expect(report.reviewStop.commands.continue).toBeNull();
-    const lines = renderStop(report);
+    const lines = renderStop(report, stopSteps(report, "invoice-export"));
     expect(lines).toContain("  Start a session:");
     expect(lines.some((l) => l.includes("'codex' '-m'"))).toBe(true);
     expect(lines.some((l) => l.includes("'resume'"))).toBe(false);
@@ -271,14 +271,23 @@ describe("a held stop's fresh-start note", () => {
       model: "mistral-medium-3.5",
       effort: "off",
     });
-    const lines = renderStop(heldReport(note));
+    const lines = renderStop(heldReport(note), stopSteps(heldReport(note), "invoice-export"));
     const command = lines.findIndex((line) => line.includes("VIBE_ACTIVE_MODEL"));
     expect(command).toBeGreaterThanOrEqual(0);
     expect(lines.slice(command + 1).some((line) => line === `    ${note}`)).toBe(true);
   });
 
+  it("names the run in each step as the call did, for a run of another project", () => {
+    const steps = stopSteps(heldReport(null), "example.invoice-export");
+    expect(steps.map(({ argv }) => argv?.[2])).toEqual([
+      "example.invoice-export",
+      "example.invoice-export",
+      "example.invoice-export",
+    ]);
+  });
+
   it("prints nothing extra when there is no note", () => {
-    const lines = renderStop(heldReport(null));
+    const lines = renderStop(heldReport(null), stopSteps(heldReport(null), "invoice-export"));
     expect(lines.some((line) => line.includes("default thinking level"))).toBe(false);
   });
 });

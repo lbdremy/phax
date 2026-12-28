@@ -290,9 +290,7 @@ describe("resumePreflight", () => {
 
     expect(run.kind).toBe("in-review");
     if (run.kind !== "in-review") return;
-    expect(run.message).toBe(
-      "run `foo` is open for review\nhelp: use `phax enter foo` to resume the Claude session interactively",
-    );
+    expect(run.message).toBe("run `foo` is open for review");
     expect(run.pullRequestUrl).toBe("https://github.com/acme/repo/pull/42");
     expect(run.completedPhaseCount).toBeGreaterThanOrEqual(1);
   });

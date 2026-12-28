@@ -305,7 +305,7 @@ function runResumeCommand(
     if (Result.isFailure(configurationResult)) {
       const err = configurationResult.failure;
       if (err instanceof ConfigSnapshotUnreadableError) {
-        return yield* Effect.fail(causeRefusal(err, {}, "", 2));
+        return yield* Effect.fail(causeRefusal(err, { runRef: call.runRefArg }, "", 2));
       }
       if (err instanceof ConfigValidationError) return yield* Effect.fail(configRefusal(1, err));
       return yield* refuse(1, err.message);
@@ -358,7 +358,9 @@ function runResumeCommand(
       // it: exit 2, its sentence, and under --json its run, stamp and release.
       if (err instanceof LegacyRunRefusedError) return yield* Effect.fail(exposeMessage(err));
       if (isResumePreflightRefusal(err)) {
-        return yield* Effect.fail(causeRefusal(err, {}, "", resumeRefusalExit(err)));
+        return yield* Effect.fail(
+          causeRefusal(err, { runRef: call.runRefArg }, "", resumeRefusalExit(err)),
+        );
       }
       if (err instanceof ConfigValidationError) return yield* Effect.fail(routingRefusal(err));
       if (
@@ -383,7 +385,7 @@ function runResumeCommand(
       const answer: RunAnswer = {
         qualifiedName: checked.located.qualifiedName,
         crossProject: checked.located.crossProject,
-        outcome: alreadyInReviewOutcome(checked.located.shortName, {
+        outcome: alreadyInReviewOutcome(call.runRefArg, {
           message: checked.message,
           phaseCount: checked.completedPhaseCount,
           pullRequest: checked.pullRequestUrl,
@@ -550,12 +552,16 @@ function runResumeCommand(
       const ridden = splitFollowUps(result.failure);
       const err = ridden.cause;
       if (err instanceof AwaitingReviewStopError) {
-        const answer: RunAnswer = { qualifiedName, crossProject, outcome: stoppedOutcome(err) };
+        const answer: RunAnswer = {
+          qualifiedName,
+          crossProject,
+          outcome: stoppedOutcome(err, call.runRefArg),
+        };
         return answer;
       }
       const pauseContext = {
         qualifiedName,
-        shortName,
+        runRef: call.runRefArg,
         runFolder: runPath,
         limitVerb: "paused again",
       };
@@ -563,7 +569,7 @@ function runResumeCommand(
         const answer: RunAnswer = {
           qualifiedName,
           crossProject,
-          outcome: closeRefusedPause(err, pauseContext, call.runRefArg),
+          outcome: closeRefusedPause(err, pauseContext),
         };
         return answer;
       }
@@ -577,7 +583,12 @@ function runResumeCommand(
       // A failure outside a pause (a stop's close, for one) keeps the
       // invoked command as its retry hint.
       return yield* Effect.fail(
-        runFailure(err, ridden, { prefix: "phax resume failed", retry, shortName }),
+        runFailure(err, ridden, {
+          prefix: "phax resume failed",
+          retry,
+          shortName,
+          caller: { runRef: call.runRefArg },
+        }),
       );
     }
 
@@ -607,7 +618,7 @@ function runResumeCommand(
       qualifiedName,
       crossProject,
       outcome: reviewOutcome(
-        shortName,
+        call.runRefArg,
         {
           phaseCount: execResult.completedPhaseCount,
           pullRequest: execResult.prUrl ?? null,

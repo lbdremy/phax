@@ -6,7 +6,7 @@ import { Effect, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readExecutedHandoffs } from "../../src/app/interactiveFiles.js";
 import { stopAtDeclaredPhase, type DeclaredStopInput } from "../../src/app/interactiveStop.js";
-import { renderStop } from "../../src/cli/commands/stopOutput.js";
+import { renderStop, stopSteps } from "../../src/cli/commands/stopOutput.js";
 import type { ClaudeSessionId, RunId } from "../../src/domain/branded.js";
 import type { DeclaredStopReport } from "../../src/domain/errors.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
@@ -215,7 +215,7 @@ async function vibeStop(): Promise<DeclaredStopReport> {
 describe("a Vibe review stop at mistral-medium-3.5 / off", () => {
   it("ac-fresh-note: prints the default-thinking-level note next to the fresh-start command", async () => {
     const report = await vibeStop();
-    const lines = renderStop(report);
+    const lines = renderStop(report, stopSteps(report, "invoice-export"));
     const command = lines.findIndex((line) =>
       line.includes("VIBE_ACTIVE_MODEL='mistral-medium-3.5'"),
     );

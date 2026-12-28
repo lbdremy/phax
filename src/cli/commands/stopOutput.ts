@@ -14,6 +14,7 @@ import type {
 import { displayStepCommand } from "../../domain/gate/stepCommand.js";
 import { renderCommandLine } from "../../domain/interactive/commandLine.js";
 import { stepList } from "../../domain/nextSteps/render.js";
+import { namingRunAs } from "../../domain/nextSteps/runRef.js";
 import { buildWhatsNext } from "../../domain/whatsNext.js";
 import type { NextStep } from "../../schemas/nextStep.js";
 import type { ReviewStopCommand } from "../../schemas/reviewStop.js";
@@ -30,9 +31,13 @@ const indent = (text: string, by: string): string[] =>
 
 const commandLine = (command: ReviewStopCommand): string => renderCommandLine(command);
 
-/** The steps of a stop, from its review-stop document's commands. */
-export const stopSteps = (report: StopReport): readonly NextStep[] =>
-  buildWhatsNext({ kind: "stopped", commands: report.reviewStop.commands }, new Date()).steps;
+/** The steps of a stop, from its review-stop document's commands, naming the run `runRef` as the
+ *  call did: the document's commands carry the run's own directory, and a step carries none. */
+export function stopSteps(report: StopReport, runRef: string): readonly NextStep[] {
+  const scenario = { kind: "stopped", commands: report.reviewStop.commands } as const;
+  const { steps } = buildWhatsNext(scenario, new Date());
+  return namingRunAs(runRef, { message: "", steps }).steps;
+}
 
 const isCodex = (command: ReviewStopCommand): boolean => command.argv[0] === "codex";
 
@@ -65,6 +70,7 @@ function sessionAndStepLines(
   report: StopReport,
   continueHeading: string,
   notes: readonly string[],
+  steps: readonly NextStep[],
 ): string[] {
   const { commands } = report.reviewStop;
   const sessionCommand = commands.continue ?? commands.freshStart;
@@ -87,13 +93,13 @@ function sessionAndStepLines(
     `  Stop: ${report.reviewStopPath}`,
     "",
     "Next steps, from the main checkout:",
-    stepList(stopSteps(report)),
+    stepList(steps),
   );
   return lines;
 }
 
 /** The lines `phax run` and `phax resume` print when a run stops at a declared phase. */
-function renderDeclaredStop(report: DeclaredStopReport): string[] {
+function renderDeclaredStop(report: DeclaredStopReport, steps: readonly NextStep[]): string[] {
   const { reviewStop } = report;
   return [
     `◐ ${reviewStop.phase.id}  ${reviewStop.phase.title} — awaiting review (declared: interactive phase)`,
@@ -102,12 +108,12 @@ function renderDeclaredStop(report: DeclaredStopReport): string[] {
     "",
     `  Worktree:  ${reviewStop.worktree}`,
     `  Seed:      ${reviewStop.seed}`,
-    ...sessionAndStepLines(report, "Continue the session phax started:", []),
+    ...sessionAndStepLines(report, "Continue the session phax started:", [], steps),
   ];
 }
 
 /** The lines `phax run` and `phax resume` print when a run stops at a held phase. */
-function renderHeldStop(report: HeldStopReport): string[] {
+function renderHeldStop(report: HeldStopReport, steps: readonly NextStep[]): string[] {
   const { reviewStop } = report;
   return [
     `◐ ${reviewStop.phase.id}  ${reviewStop.phase.title} — awaiting review (held: --hold)`,
@@ -116,19 +122,23 @@ function renderHeldStop(report: HeldStopReport): string[] {
     `  Handoff:   ${report.handoffPath}`,
     `  Worktree:  ${reviewStop.worktree}`,
     `  Seed:      ${reviewStop.seed}`,
-    ...sessionAndStepLines(report, `Continue the session that built ${reviewStop.phase.id}:`, [
-      "For a fresh read-only look, open the phase with --new-session.",
-    ]),
+    ...sessionAndStepLines(
+      report,
+      `Continue the session that built ${reviewStop.phase.id}:`,
+      ["For a fresh read-only look, open the phase with --new-session."],
+      steps,
+    ),
   ];
 }
 
-/** The lines `phax run` and `phax resume` print when a run stops, by its cause. */
-export function renderStop(report: StopReport): string[] {
+/** The lines `phax run` and `phax resume` print when a run stops, by its cause, with the steps the
+ *  answer carries. */
+export function renderStop(report: StopReport, steps: readonly NextStep[]): string[] {
   switch (report.cause) {
     case "declared":
-      return renderDeclaredStop(report);
+      return renderDeclaredStop(report, steps);
     case "held":
-      return renderHeldStop(report);
+      return renderHeldStop(report, steps);
   }
 }
 

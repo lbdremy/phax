@@ -212,16 +212,12 @@ describe("the terminal after a closing turn that lost the network", () => {
 
     if (Result.isSuccess(result)) throw new Error("the close was not refused");
     const error = result.failure as StopCloseRefusedError;
-    const pause = closeRefusedPause(
-      error,
-      {
-        qualifiedName: run.runKey,
-        shortName: run.shortName,
-        runFolder: run.runPath,
-        limitVerb: "paused again",
-      },
-      run.shortName,
-    );
+    const pause = closeRefusedPause(error, {
+      qualifiedName: run.runKey,
+      runRef: run.shortName,
+      runFolder: run.runPath,
+      limitVerb: "paused again",
+    });
     expect(pause).toMatchObject({ reason: "close-refused", phase: "phase-03", exit: 14 });
     expect(pause.next).toEqual([
       {

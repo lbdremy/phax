@@ -624,13 +624,13 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         const answer: RunAnswer = {
           qualifiedName,
           crossProject: false,
-          outcome: stoppedOutcome(err),
+          outcome: stoppedOutcome(err, shortName),
         };
         return answer;
       }
       const pause = pauseOf(err, {
         qualifiedName,
-        shortName,
+        runRef: shortName,
         runFolder,
         limitVerb: "paused",
       });
@@ -640,7 +640,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       }
       const plannedNoChange = plannedNoChangeFailure(
         err,
-        { qualifiedName, shortName, runFolder },
+        { qualifiedName, runRef: shortName, runFolder },
         ridden,
       );
       if (plannedNoChange !== null) return yield* Effect.fail(plannedNoChange);
@@ -651,7 +651,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
           prefix: "phax run failed",
           retry: runRetryStep(call.shortNameArg, flags),
           shortName,
-          caller: { ...caller, shortName },
+          caller: { ...caller, runRef: shortName },
         }),
       );
     }
