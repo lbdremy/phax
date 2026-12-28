@@ -1,4 +1,4 @@
-import { Effect, absurd } from "effect";
+import { Effect } from "effect";
 import type { ArtifactKind } from "../domain/artifact/status.js";
 import type { DoctrineSource } from "../domain/doctrine/sources.js";
 import { selectRecordArtifacts } from "../domain/records/assemble.js";
@@ -17,10 +17,10 @@ import {
   commitRecordTree,
   computeSessionUsage,
   RECORD_TRANSCRIPT_FILE,
-  resolveRecordDestination,
+  resolveUnguardedRecordDestination,
   type RecordWriteResult,
 } from "./recordPlumbing.js";
-import { describeRecordsPushFailure } from "./recordsBranch.js";
+import { sessionRecordFollowUp, sessionRecordPushFollowUp } from "./recordFollowUps.js";
 import type { RecordsPushResult } from "./recordsSync.js";
 
 /**
@@ -157,7 +157,7 @@ export function writeDecisionRecord(
   input: WriteDecisionRecordInput,
 ): Effect.Effect<WriteDecisionRecordResult, GitError | FsError, Git | FileSystem | GitHub> {
   return Effect.gen(function* () {
-    const destination = yield* resolveRecordDestination(input);
+    const destination = yield* resolveUnguardedRecordDestination(input);
     if (destination.kind !== "write") return destination;
 
     const fs = yield* FileSystem;
@@ -256,24 +256,8 @@ export type DecisionRecordPush = RecordsPushResult | { readonly kind: "no-record
  * nothing to say (written, or records off). A refused destination names its
  * remedy, as authoring records do.
  */
-export function decisionRecordWarning(
-  record: DecisionRecordStatus,
-  followingFailedSession = false,
-): string | undefined {
-  switch (record.kind) {
-    case "written":
-      return record.branchNote === null ? undefined : `decision ${record.branchNote}`;
-    case "records-off":
-      return undefined;
-    case "deferred-destination":
-      return "decision record not written — the dedicated records clone is not configured (run `phax records sync`)";
-    case "refused":
-      return `decision record refused${followingFailedSession ? ", following the failed session" : ""}: ${record.message} (remedy: ${record.remedy})`;
-    case "write-failed":
-      return `failed to write the decision record (${record.message})`;
-    default:
-      return absurd(record);
-  }
+export function decisionRecordWarning(record: DecisionRecordStatus): string | undefined {
+  return sessionRecordFollowUp("decision", record)?.text;
 }
 
 /**
@@ -282,6 +266,5 @@ export function decisionRecordWarning(
  * share it.
  */
 export function decisionRecordPushWarning(push: DecisionRecordPush): string | undefined {
-  if (push.kind !== "failed") return undefined;
-  return describeRecordsPushFailure(push, "decision record");
+  return sessionRecordPushFollowUp("decision", push)?.text;
 }

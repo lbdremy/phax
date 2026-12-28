@@ -19,7 +19,6 @@ import {
 import { interactiveFindings } from "../domain/plan/interactiveCheck.js";
 import { acceptanceFindings } from "../domain/plan/acceptanceCheck.js";
 import { testLineFindings } from "../domain/plan/testLineCheck.js";
-import { renderLintFindingRow } from "../domain/plan/lintRender.js";
 import { readPhaseHeaders, type PhaseHeader } from "../domain/plan/phaseHeader.js";
 import { readSourceSpecCriteria } from "./sourceSpecCriteria.js";
 
@@ -201,19 +200,6 @@ export function planIntrinsicLint(
 
     return result(head, tail, headers, plan);
   });
-}
-
-/**
- * Why approval refused a plan: the count of the lint's errors in it, each
- * error's lint report row indented by two spaces, and the lint to rerun.
- */
-export function planLintRefusalMessage(path: string, errors: readonly LintFinding[]): string {
-  const count = `${errors.length} error${errors.length === 1 ? "" : "s"}`;
-  return [
-    `${path} is not approved, because \`phax plans lint\` reports ${count} in it`,
-    ...errors.map((finding) => `  ${renderLintFindingRow(finding)}`),
-    `help: fix the plan, check it with \`phax plans lint ${path}\`, then approve it again`,
-  ].join("\n");
 }
 
 /** The errors among the plan-intrinsic findings: what refuses an approval. */

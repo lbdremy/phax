@@ -24,14 +24,21 @@ describe("phax artifact decide — flag rules", () => {
     [
       "--verdicts with --question",
       ["--verdicts", "v.json", "--question", "q-keep"],
-      "--question and --verdicts are exclusive — the verdicts file names the questions",
+      ["✗ --question and --verdicts are exclusive — the verdicts file names the questions"],
     ],
-    ["--by without --verdicts", ["--by", "operator"], "--by needs --verdicts"],
-  ])("%s exits 12 naming the flags, before anything is loaded", async (_name, argv, message) => {
+    [
+      "--by without --verdicts",
+      ["--by", "operator"],
+      [
+        "✗ --by needs --verdicts",
+        expect.stringMatching(/^help: .*--verdicts <verdicts> --by operator`/),
+      ],
+    ],
+  ])("%s exits 12 naming the flags, before anything is loaded", async (_name, argv, lines) => {
     const called = await decide(argv);
 
     expect(called.code).toBe(12);
-    expect(called.errLines).toEqual([`✗ ${message}`]);
+    expect(called.errLines).toEqual(lines);
     expect(called.outLines).toEqual([]);
   });
 
@@ -107,7 +114,7 @@ describe("renderVerdictsReport", () => {
       "q-names    open      (not in the verdicts file)",
       "--- a/x.md\n+++ b/x.md\n@@ -1 +1 @@\n-keep 10\n+keep 20",
       "commit     c4d5e6f — docs(specs): decide log-rotation q-keep, q-scope",
-      "status     Draft — read the verdicts and the diff above, then `phax artifact approve docs/specs/2610250900-log-rotation.md --by operator`",
+      "status     Draft — read the verdicts and the diff above",
     ]);
   });
 

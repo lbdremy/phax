@@ -288,7 +288,7 @@ describe("a 0.47 project is refused before any other check (ac-older-refused)", 
 
   // ac-refusal-form: each command that wrapped a configuration error in its own `Config error:`
   // text prints the refusal in the error type's order, the problem first, each older layer by its
-  // path, then the help line naming phax schema upgrade. Each keeps its own exit code.
+  // path, then the remedy naming phax schema upgrade. Each keeps its own exit code.
   it.each([
     [["adjust-plan", "plan.md", "--landed", "garden"], 1],
     [["archive", "garden"], 1],
@@ -318,13 +318,25 @@ describe("a 0.47 project is refused before any other check (ac-older-refused)", 
       "error: configuration written for phax 0.47 or earlier is not read",
     );
     expect(first, result.stderr).toBeGreaterThanOrEqual(0);
-    expect(lines.slice(first, first + 5)).toEqual([
+    const problem = [
       "error: configuration written for phax 0.47 or earlier is not read",
       expect.stringContaining(`  ${join(p.repo, "phax.json")}: `),
       expect.stringContaining(`  ${join(p.repo, "phax.local.json")}: `),
-      "help: run `phax schema upgrade`, review the change, then commit `phax.json`",
-      "more: docs/upgrading.md",
-    ]);
+    ];
+    // The artifact commands give the upgrade as a next step, which comes after the whole text.
+    const remedy =
+      argv[0] === "artifact"
+        ? [
+            "more: docs/upgrading.md",
+            "help: phax schema upgrade",
+            "      Upgrade the configuration, then review the change and commit `phax.json`.",
+          ]
+        : [
+            "help: run `phax schema upgrade`, review the change, then commit `phax.json`",
+            "more: docs/upgrading.md",
+          ];
+    const expected = [...problem, ...remedy];
+    expect(lines.slice(first, first + expected.length)).toEqual(expected);
     expect(result.status, result.stderr).toBe(exit);
   });
 });

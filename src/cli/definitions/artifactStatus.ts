@@ -17,8 +17,16 @@ import {
   ArtifactStatusFileSchema,
 } from "../../schemas/artifactStatusDocument.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
-import { exposeMessage, findGitRoot, MessageFields, publishedFormat, repoPaths } from "./shared.js";
+import { MIGRATE_APPROVALS_STEP } from "../../domain/nextSteps/artifactSteps.js";
+import { defineCommand, noSteps, reject } from "../commandLibrary/contract/index.js";
+import {
+  exposeMessage,
+  findGitRoot,
+  MessageFields,
+  problemText,
+  publishedFormat,
+  repoPaths,
+} from "./shared.js";
 
 type Authoring = ArtifactStatusDocument["authoring"];
 type Questions = ArtifactStatusDocument["questions"];
@@ -210,10 +218,16 @@ export const artifactStatusCommand = defineCommand({
     ApprovalLedgerMigrationRequiredError: MessageFields,
   },
   texts: {
-    FsError: (error) => error.message,
-    ArtifactValidationError: (error) => error.message,
-    ApprovalRecordUnreadableError: (error) => error.message,
-    ApprovalLedgerMigrationRequiredError: (error) => error.message,
+    FsError: problemText,
+    ArtifactValidationError: problemText,
+    ApprovalRecordUnreadableError: problemText,
+    ApprovalLedgerMigrationRequiredError: problemText,
+  },
+  next: {
+    FsError: noSteps,
+    ArtifactValidationError: noSteps,
+    ApprovalRecordUnreadableError: noSteps,
+    ApprovalLedgerMigrationRequiredError: () => [MIGRATE_APPROVALS_STEP],
   },
   render: (document) => renderArtifactStatus(document),
 });

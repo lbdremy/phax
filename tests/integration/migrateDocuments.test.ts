@@ -1343,7 +1343,9 @@ describe("phax artifact migrate-documents — the command", { timeout: 30_000 },
       `ERROR: migrate refused: ${LOG_ROTATION} is not its sidecar's spec-document 0.17.0 rendering — a hand edit would be overwritten\n` +
         "  Re-author it headless (remove the artifact and its sidecar, then run " +
         "`phax artifact new spec log-rotation --headless --brief <file|->`), " +
-        `or delete ${sidecarOf(LOG_ROTATION)} to demote the artifact to hand-authored. Then rerun.`,
+        `or delete ${sidecarOf(LOG_ROTATION)} to demote the artifact to hand-authored. Then rerun.\n` +
+        "help: phax artifact migrate-documents\n" +
+        "      Fix each artifact as its line says, then run the migration again.",
     );
 
     writeRepoFile(LOG_ROTATION, md);

@@ -10,17 +10,30 @@ import { transitionArtifactBy } from "../../app/artifactStatus.js";
 import { resolveApprovalCodeLink } from "../../app/codeLink.js";
 import { describeArbiter } from "../../domain/artifact/arbiter.js";
 import type { ArtifactStatus } from "../../domain/artifact/status.js";
+import type { ArtifactArbiterRefusedError, SpecNotApprovedError } from "../../domain/errors.js";
+import {
+  approveSteps,
+  callArbiter,
+  decideSteps,
+  MIGRATE_APPROVALS_STEP,
+  MIGRATE_DOCUMENTS_STEP,
+  planLintStep,
+  reopenSteps,
+} from "../../domain/nextSteps/artifactSteps.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeTerminalLayer } from "../../infra/terminal.js";
 import { ApprovedBySchema } from "../../schemas/approvedBy.js";
-import { defineCommand, reject, Written } from "../commandLibrary/contract/index.js";
+import type { NextStep } from "../../schemas/nextStep.js";
+import { defineCommand, noSteps, reject, Written } from "../commandLibrary/contract/index.js";
 import {
+  callerPath,
   CommitFailedError,
   CommitFailedFields,
   exposeMessage,
   findGitRoot,
   MessageFields,
+  problemText,
   repoPaths,
   writtenRecords,
 } from "./shared.js";
@@ -197,31 +210,76 @@ const errors = {
   ArtifactArbiterRefusedError: MessageFields,
 } as const;
 
-const sentence = (error: { readonly message: string }): string => error.message;
-
 const texts = {
   ConfigValidationError: (error: typeof ConfigFields.Type) =>
     error.path === undefined ? error.message : `${error.message}\n  at: ${error.path}`,
-  FsError: sentence,
-  GitError: sentence,
-  ArtifactCommitFailedError: sentence,
-  ApprovalRecordUnreadableError: sentence,
-  ApprovalLedgerMigrationRequiredError: sentence,
-  ArtifactValidationError: sentence,
-  InvalidArtifactTransitionError: sentence,
-  SpecNotApprovedError: sentence,
-  SpecApprovalUnrecordedError: sentence,
-  SpecEditedSinceApprovalError: sentence,
-  SpecRetirementBlockedError: sentence,
-  ArtifactSidecarDivergedError: sentence,
-  SurfaceSummariesUnwrittenError: sentence,
-  ArtifactDirtyWriteSetError: sentence,
-  DocumentMigrationRequiredError: sentence,
-  ArtifactOpenQuestionsError: sentence,
-  ArtifactQuestionsUnparsedError: sentence,
-  PlanLintRefusedError: sentence,
-  ArtifactArbiterRefusedError: sentence,
+  FsError: problemText,
+  GitError: problemText,
+  ArtifactCommitFailedError: problemText,
+  ApprovalRecordUnreadableError: problemText,
+  ApprovalLedgerMigrationRequiredError: problemText,
+  ArtifactValidationError: problemText,
+  InvalidArtifactTransitionError: problemText,
+  SpecNotApprovedError: problemText,
+  SpecApprovalUnrecordedError: problemText,
+  SpecEditedSinceApprovalError: problemText,
+  SpecRetirementBlockedError: problemText,
+  ArtifactSidecarDivergedError: problemText,
+  SurfaceSummariesUnwrittenError: problemText,
+  ArtifactDirtyWriteSetError: problemText,
+  DocumentMigrationRequiredError: problemText,
+  ArtifactOpenQuestionsError: problemText,
+  ArtifactQuestionsUnparsedError: problemText,
+  PlanLintRefusedError: problemText,
+  ArtifactArbiterRefusedError: problemText,
 } as const;
+
+/** What the steps of a refusal read of the call: its path, and who `--by` named. */
+interface TransitionInput {
+  readonly args: readonly [string];
+  readonly flags?: { readonly by?: string };
+}
+
+/** Approving the source spec, whose path phax read from the plan. */
+const approveSpecSteps = (
+  { specPath }: { readonly specPath: string },
+  { flags }: TransitionInput,
+): ReadonlyArray<NextStep> => approveSteps(callerPath(specPath), callArbiter(flags?.by));
+
+// The steps of each refusal. `noSteps` is a refusal whose remedy is an edit, a git command or a
+// choice between two ways out, none of them a phax command that runs as is.
+const next = {
+  ConfigValidationError: noSteps,
+  FsError: noSteps,
+  GitError: noSteps,
+  ArtifactCommitFailedError: noSteps,
+  ApprovalRecordUnreadableError: noSteps,
+  ApprovalLedgerMigrationRequiredError: () => [MIGRATE_APPROVALS_STEP],
+  ArtifactValidationError: noSteps,
+  InvalidArtifactTransitionError: noSteps,
+  SpecNotApprovedError: (error: SpecNotApprovedError, input: TransitionInput) =>
+    error.approvable ? approveSpecSteps(error, input) : [],
+  SpecApprovalUnrecordedError: approveSpecSteps,
+  SpecEditedSinceApprovalError: approveSpecSteps,
+  SpecRetirementBlockedError: noSteps,
+  ArtifactSidecarDivergedError: noSteps,
+  SurfaceSummariesUnwrittenError: noSteps,
+  ArtifactDirtyWriteSetError: noSteps,
+  DocumentMigrationRequiredError: () => [MIGRATE_DOCUMENTS_STEP],
+  ArtifactOpenQuestionsError: (_: unknown, { args }: TransitionInput) => decideSteps(args[0]),
+  ArtifactQuestionsUnparsedError: noSteps,
+  PlanLintRefusedError: (_: unknown, { args }: TransitionInput) => [
+    planLintStep(args[0], "Fix the plan, then check it before you approve it again."),
+  ],
+  // Only approve and reopen ask who gives the gesture.
+  ArtifactArbiterRefusedError: noSteps,
+} as const;
+
+/** The gesture again with a `--by` that reads; none for an operator git has no name for. */
+const withArbiter =
+  (steps: typeof approveSteps) =>
+  (error: ArtifactArbiterRefusedError, { args }: TransitionInput): ReadonlyArray<NextStep> =>
+    error.reason === "identity" ? [] : steps(args[0], null);
 
 const APPROVE_HELP =
   "phax artifact approve transitions an artifact to Approved, by rewriting its frontmatter status key in place. The transition is legal from Draft for both kinds, and from Stale for plans only. Approving an artifact that is already Approved records the approval again and refreshes its timestamp and baseline. That is the correct way to record an in-place revision of a spec, rather than editing the date by hand. An Approved artifact goes back to Draft only through `phax artifact reopen`, which voids the approval.\n\nThe command commits the transition's write-set in a single commit. The write-set is the artifact file, its JSON document sidecar when it was authored headless, and its own approval record file under docs/plans/approvals/ or docs/specs/approvals/. No transition touches another artifact's record file. The command refuses with exit code 12 when any path of the write-set already has uncommitted changes. It also refuses a plan with exit code 12 when `phax plans lint` reports a structure, tests, interactive or acceptance error in it, and it lists each of those errors. Both refusals come before anything is written.";
@@ -260,6 +318,7 @@ export const artifactApproveCommand = defineCommand({
   exits,
   errors,
   texts,
+  next: { ...next, ArtifactArbiterRefusedError: withArbiter(approveSteps) },
   render: renderTransition,
 });
 
@@ -274,6 +333,7 @@ export const artifactStaleCommand = defineCommand({
   exits,
   errors,
   texts,
+  next,
   render: renderTransition,
 });
 
@@ -288,6 +348,7 @@ export const artifactAbandonCommand = defineCommand({
   exits,
   errors,
   texts,
+  next,
   render: renderTransition,
 });
 
@@ -302,6 +363,7 @@ export const artifactCompleteCommand = defineCommand({
   exits,
   errors,
   texts,
+  next,
   render: renderTransition,
 });
 
@@ -336,5 +398,6 @@ export const artifactReopenCommand = defineCommand({
   exits,
   errors,
   texts,
+  next: { ...next, ArtifactArbiterRefusedError: withArbiter(reopenSteps) },
   render: renderTransition,
 });

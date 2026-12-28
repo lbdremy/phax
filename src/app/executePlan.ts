@@ -61,6 +61,7 @@ import {
   UnsafeGitStateError,
   UsageLimitError,
   type FailureWithFollowUpsError,
+  type FollowUp,
   failWithFollowUps,
   isSessionFailureCause,
   WorktreeCreationError,
@@ -712,7 +713,7 @@ export function executePlan(
   // Warnings a failed phase's record owes after its failed session: the CLI
   // prints them after the cause, so they ride on the error instead of
   // reaching stderr first.
-  const failedRecordFollowUps: string[] = [];
+  const failedRecordFollowUps: FollowUp[] = [];
   function writeRecordForPhase(args: {
     readonly phaseId: string;
     readonly phaseFolderPath: string;
@@ -785,9 +786,10 @@ export function executePlan(
         const message = `Phase "${args.phaseId}" — records destination refused: ${result.message} (remedy: ${result.remedy})`;
         if (args.failOnRefusal === false) {
           if (args.followingFailedSession === true) {
-            failedRecordFollowUps.push(
-              `phase record refused, following the failed session: ${message}`,
-            );
+            failedRecordFollowUps.push({
+              text: `phase record refused, following the failed session: ${message}`,
+              next: [],
+            });
           } else {
             output.warn(`[phax] Warning: ${message}`);
           }

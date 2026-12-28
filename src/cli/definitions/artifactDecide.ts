@@ -8,7 +8,6 @@
 // answers its outcome. The session's progress lines are said on stdout as they happen (note lines
 // under `--json`), its warnings are progress lines, and the record's and push's warnings notes. A
 // call that would wait on a person (no `--verdicts`, or no `--by`) is refused under `--json`.
-import { configErrorText } from "../commands/reportConfigError.js";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { decideArtifact, readArtifact } from "../../app/decideArtifact.js";
@@ -26,7 +25,14 @@ import {
   verdictsFieldPath,
   verdictsStampViolation,
 } from "../../domain/decide/verdicts.js";
-import { AgentInvocationError } from "../../domain/errors.js";
+import {
+  callArbiter,
+  decidedSteps,
+  decideVerdictsStep,
+  type SessionCall,
+} from "../../domain/nextSteps/artifactSteps.js";
+import { helpLines } from "../../domain/nextSteps/render.js";
+import type { TemplateWord } from "../../domain/nextSteps/step.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
@@ -40,6 +46,7 @@ import type { Prompt } from "../../ports/prompt.js";
 import type { Session } from "../../ports/session.js";
 import type { Terminal } from "../../ports/terminal.js";
 import { DecideVerdictsFileSchema } from "../../schemas/decideVerdicts.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import {
   reject,
@@ -48,16 +55,8 @@ import {
   strip,
   Written,
 } from "../commandLibrary/contract/index.js";
-import {
-  makeProviderBackendLayer,
-  makeRepoRootedFileSystemLayer,
-  renderAgentInvocationError,
-} from "../commands/runLayers.js";
-import {
-  isSessionFailureError,
-  renderSessionFailure,
-  retryCommandLine,
-} from "../commands/sessionFailureOutput.js";
+import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
+import { sessionCauseReport } from "../commands/sessionFailureOutput.js";
 import { readDecideInstructions } from "../commands/bundledInstructions.js";
 import {
   exposeMessage,
@@ -68,9 +67,12 @@ import {
   repoPaths,
   sessionCommandErrors,
   sessionCommandExits,
+  sessionCommandNext,
   sessionCommandRefusal,
   sessionCommandTexts,
+  sessionConfigRefusal,
   sessionFailure,
+  sessionRoutingRefusal,
   writtenRecords,
   defineHomeCommand,
 } from "./shared.js";
@@ -143,6 +145,9 @@ const VerdictsStdin = reject(
 
 const Commit = Schema.Struct({ hash: Schema.String, subject: Schema.String });
 
+/** What follows the decide: deciding again while a question is open, else approving. */
+const Next = Schema.Array(NextStep);
+
 const VerdictsOutput = Schema.Struct({
   artifact: Schema.String,
   status: Schema.Literal("Draft"),
@@ -168,6 +173,7 @@ const VerdictsOutput = Schema.Struct({
   decisionId: Schema.String,
   written: Schema.Array(Written),
   record: RecordOutcome,
+  next: Next,
 });
 
 const InteractiveOutput = Schema.Struct({
@@ -176,6 +182,7 @@ const InteractiveOutput = Schema.Struct({
   commit: Schema.NullOr(Commit),
   written: Schema.Array(Written),
   record: Schema.NullOr(RecordOutcome),
+  next: Next,
 });
 
 /** What decide answers: the verdicts report, or an interactive session's outcome. */
@@ -186,7 +193,6 @@ type VerdictsOutput = typeof VerdictsOutput.Type;
 
 /** What the verdicts report reads: the result of a verdicts-mode decide, or the answer made of it. */
 interface VerdictsReport {
-  readonly path: string;
   readonly verdicts: ReadonlyArray<{
     readonly question: string;
     readonly chosen: string;
@@ -220,14 +226,12 @@ export function renderVerdictsReport(result: VerdictsReport): readonly string[] 
   }
   if (result.diff.trim() !== "") lines.push(result.diff.replace(/\n+$/, ""));
   lines.push(`commit     ${result.commit.hash.slice(0, 7)} — ${result.commit.subject}`);
-  lines.push(
-    `status     Draft — read the verdicts and the diff above, then \`phax artifact approve ${result.path} --by operator\``,
-  );
+  lines.push("status     Draft — read the verdicts and the diff above");
   return lines;
 }
 
-/** The report's twelve keys, in today's order, no `$schema`: the answer adds `written` and
- *  `record` after them. */
+/** The report's twelve keys, in today's order, no `$schema`: the answer adds `written`, `record`
+ *  and `next` after them. */
 export function verdictsReportJson(result: DecideVerdictsResult) {
   return {
     artifact: result.path,
@@ -260,30 +264,29 @@ function recordLine(record: RecordOutcome | null): ReadonlyArray<string> {
   return [];
 }
 
-/** Today's lines, from the answer alone. */
-function renderDecide(value: DecideOutput): string {
-  if ("artifact" in value) {
-    return [
-      ...renderVerdictsReport({ ...value, path: value.artifact }),
-      ...recordLine(value.record),
-    ].join("\n");
-  }
+/** The answer's own lines, before its steps. */
+function decideLines(value: DecideOutput): ReadonlyArray<string> {
+  if ("artifact" in value) return [...renderVerdictsReport(value), ...recordLine(value.record)];
   switch (value.kind) {
     case "nothing":
-      return `nothing to decide: ${value.path} has no open question`;
+      return [`nothing to decide: ${value.path} has no open question`];
     case "undecided":
-      return `nothing decided: the session arbitrated no question — ${value.path} is unchanged`;
+      return [`nothing decided: the session arbitrated no question — ${value.path} is unchanged`];
     case "declined":
-      return "body diff declined — nothing written";
+      return ["body diff declined — nothing written"];
     case "committed":
       return [
         ...(value.commit === null
           ? []
           : [`commit     ${value.commit.hash.slice(0, 7)} — ${value.commit.subject}`]),
         ...recordLine(value.record),
-      ].join("\n");
+      ];
   }
 }
+
+/** The text of a decide, from the answer alone: its lines, then its steps. */
+const renderDecide = (value: DecideOutput): string =>
+  [...decideLines(value), helpLines(value.next)].join("\n");
 
 /** The record's and its push's warnings; an interactive decide warns only once committed. */
 function notesOf(value: DecideOutput): string {
@@ -300,19 +303,6 @@ const decisionRecordSentences = {
 /** How a verdicts document reads in a sentence: the path as the call gave it, or `stdin`. */
 const labelOf = (document: StdinDocument): string =>
   document.origin.kind === "file" ? document.origin.path : "stdin";
-
-/** The lines of a decide's failure, as today: a failed session's report with its retry, a
- *  handback that could not resume with Claude Code's stderr, else the cause's sentence. */
-function causeLines(retry: string): (cause: unknown) => ReadonlyArray<string> {
-  return (cause) => {
-    if (isSessionFailureError(cause)) return renderSessionFailure(cause, retry);
-    if (cause instanceof AgentInvocationError) {
-      const { message, logHint } = renderAgentInvocationError(cause);
-      return logHint === undefined ? [`✗ ${message}`] : [`✗ ${message}`, `  ${logHint}`];
-    }
-    return [`✗ ${(cause as { readonly message: string }).message}`];
-  };
-}
 
 /** A decide contract whose layout markers are malformed: refused input, before any session. */
 const contractRefusal = (reason: string) =>
@@ -339,23 +329,55 @@ interface DecideCall {
   readonly providerVariables: ProviderVariablesValue;
 }
 
+const optionWords = (name: string, value: string | undefined): readonly string[] =>
+  value === undefined ? [] : [name, value];
+
+/** The call as its refusals correct it, and as it is run again. */
+function sessionCallOf({ pathArg, flags, verdicts }: DecideCall): SessionCall {
+  const shared = [
+    ...optionWords("--doctrine", flags.doctrine),
+    ...optionWords("--model", flags.model),
+    ...optionWords("--effort", flags.effort),
+  ];
+  const head = ["artifact", "decide", pathArg];
+  return {
+    command: "decide",
+    path: pathArg,
+    by: callArbiter(flags.by),
+    words: (by: TemplateWord | undefined = flags.by) => {
+      if (verdicts === undefined) {
+        return [...head, ...optionWords("--question", flags.question), ...shared];
+      }
+      const source: TemplateWord =
+        verdicts.origin.kind === "file" ? verdicts.origin.path : [{ missing: "verdicts" }];
+      return [...head, "--verdicts", source, ...(by === undefined ? [] : ["--by", by]), ...shared];
+    },
+  };
+}
+
 function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
   return Effect.gen(function* () {
     const { pathArg, flags, verdicts, home } = call;
-    const flagRefusal =
-      verdicts === undefined
-        ? flags.by === undefined
-          ? null
-          : "--by needs --verdicts"
-        : flags.question === undefined
-          ? null
-          : "--question and --verdicts are exclusive — the verdicts file names the questions";
-    if (flagRefusal !== null) {
-      return yield* Effect.fail(sessionCommandRefusal(12, `✗ ${flagRefusal}`));
+    if (verdicts === undefined && flags.by !== undefined) {
+      const verdictsStep = decideVerdictsStep(pathArg, "Record the operator's answers");
+      return yield* Effect.fail(
+        sessionCommandRefusal(12, "✗ --by needs --verdicts", [verdictsStep]),
+      );
     }
+    if (verdicts !== undefined && flags.question !== undefined) {
+      return yield* Effect.fail(
+        sessionCommandRefusal(
+          12,
+          "✗ --question and --verdicts are exclusive — the verdicts file names the questions",
+        ),
+      );
+    }
+    const sessionCall = sessionCallOf(call);
+    const reportOf = (cause: unknown) => sessionCauseReport(cause, sessionCall);
+    const by = callArbiter(flags.by);
     const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult)) {
-      return yield* Effect.fail(sessionCommandRefusal(1, configErrorText(configResult.failure)));
+      return yield* Effect.fail(sessionConfigRefusal(configResult.failure));
     }
     const config = configResult.success;
     const repoRoot = config.repoRoot;
@@ -364,12 +386,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
       loadProviderConfig(home).pipe(Effect.provide(fsLayer)),
     );
     if (Result.isFailure(providerConfig)) {
-      return yield* Effect.fail(
-        sessionCommandRefusal(
-          1,
-          `Failed to load routing config: ${providerConfig.failure.message}`,
-        ),
-      );
+      return yield* Effect.fail(sessionRoutingRefusal(providerConfig.failure));
     }
     const layer = Layer.mergeAll(
       fsLayer,
@@ -386,11 +403,6 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
       warn: (text: string): void => Effect.runSync(call.progress(text)),
     };
     const repoRelative = (path: string): string => repoPaths(path, repoRoot).repoRelPath;
-    const sharedFlags = [
-      ...(flags.doctrine === undefined ? [] : ["--doctrine", flags.doctrine]),
-      ...(flags.model === undefined ? [] : ["--model", flags.model]),
-      ...(flags.effort === undefined ? [] : ["--effort", flags.effort]),
-    ];
     const common = {
       path: repoRelative(pathArg),
       doctrinePath: flags.doctrine === undefined ? null : repoRelative(flags.doctrine),
@@ -420,7 +432,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
     );
     if (Result.isFailure(read)) {
       // A bundle that cannot be read fails before any session: there is nothing to retry.
-      return yield* Effect.fail(yield* sessionFailure(read.failure, causeLines(""), repoRoot));
+      return yield* Effect.fail(yield* sessionFailure(read.failure, reportOf, repoRoot));
     }
     const { spec, plan } = read.success;
     if (Result.isFailure(spec)) return yield* Effect.fail(contractRefusal(spec.failure));
@@ -429,17 +441,6 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
 
     if (verdicts !== undefined) {
       const label = labelOf(verdicts);
-      const source = verdicts.origin.kind === "file" ? verdicts.origin.path : "-";
-      const retry =
-        retryCommandLine([
-          "artifact",
-          "decide",
-          pathArg,
-          "--verdicts",
-          source,
-          ...(flags.by === undefined ? [] : ["--by", flags.by]),
-          ...sharedFlags,
-        ]) + (source === "-" ? " (pipe the same verdicts again)" : "");
       const decided = yield* Effect.result(
         Effect.gen(function* () {
           const routing = yield* loadModelRouting(home);
@@ -456,26 +457,17 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
         }).pipe(Effect.provide(layer)),
       );
       if (Result.isFailure(decided)) {
-        return yield* Effect.fail(
-          yield* sessionFailure(decided.failure, causeLines(retry), repoRoot),
-        );
+        return yield* Effect.fail(yield* sessionFailure(decided.failure, reportOf, repoRoot));
       }
       const result = decided.success;
       const answer: VerdictsOutput = {
         ...verdictsReportJson(result),
         written: yield* writtenRecords(result.paths, repoRoot),
         record: recordOutcome(result.record, result.recordPush, decisionRecordSentences),
+        next: decidedSteps(result.artifactKind, pathArg, result.open, by),
       };
       return answer as DecideOutput;
     }
-
-    const retry = retryCommandLine([
-      "artifact",
-      "decide",
-      pathArg,
-      ...(flags.question === undefined ? [] : ["--question", flags.question]),
-      ...sharedFlags,
-    ]);
     const decided = yield* Effect.result(
       decideArtifact({
         ...common,
@@ -484,9 +476,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
       }).pipe(Effect.provide(layer)),
     );
     if (Result.isFailure(decided)) {
-      return yield* Effect.fail(
-        yield* sessionFailure(decided.failure, causeLines(retry), repoRoot),
-      );
+      return yield* Effect.fail(yield* sessionFailure(decided.failure, reportOf, repoRoot));
     }
     const result = decided.success;
     const answer: DecideOutput = {
@@ -501,6 +491,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
         result.kind === "nothing"
           ? null
           : recordOutcome(result.record, result.recordPush, decisionRecordSentences),
+      next: decidedSteps(result.artifactKind, pathArg, result.open, by),
     };
     return answer;
   }).pipe(Effect.mapError(exposeMessage));
@@ -593,7 +584,7 @@ const DECIDE_TOPICS = [
   },
   {
     name: "verdicts-mode",
-    text: "Verdicts mode: --verdicts <file|-> reads decisions a person has already made, from a file or from a pipe on stdin (-; a terminal on stdin is refused with exit 64), and writes them into the artifact without a prompt. The file is JSON with a `$schema` naming the decide-verdicts format of this release (`phax artifact schema verdicts` prints it), an `artifact` key naming the artifact's repo-relative path, and a non-empty `verdicts` list of { question, chosen, note }: `chosen` is one of the question's option ids or the reserved id `other`, and `note` is the person's reason, a non-empty string or null. A note is required when the verdict departs from the recommendation, `other` included; a null note on a question with an empty rationale is refused, since nothing would stand as its why. Every key is required and unknown keys are refused. Questions the file does not name stay open; an arbitrated question it names is re-arbitrated. No terminal is needed with --by operator, which names the operator as git commits; any other --by, machine:<grant> included, is refused (a verdict always comes from the operator), and without --by a terminal is required. One headless writer session, running under the same doctrine, writes the verdicts into the revised document and revises the body where a departing verdict implies it. It runs on the model --model and --effort name, else claude-sonnet-5-6 at medium, routed to a provider like headless authoring (a model with no equivalent on the selected provider runs as the concrete model routing chose, and the report names it beside the requested one); the writer runs read-only on whatever provider routing selects, Mistral Vibe included. It resumes the kept authoring session when that session ran on the same provider in this checkout, and starts a new one otherwise, and says which. phax refuses a bad file before anything runs, with exit 64 and a refused line naming the file and the field: a file that cannot be read, is not a verdicts file of this release, or does not fit the artifact (another artifact's path, an unknown question or option, a question named twice, a missing note). It checks the writer's answer against the file (each question's options first, then the question set, each chosen and abandoned option, the history, the revised sections, the body outside them; a following verdict revises nothing, except one restoring the recommendation after a departing verdict: it names the sections it restores when that verdict named revised sections, none when it named none, and either when it records none) and asks once more when the check fails, then sets each verdict's why (the note, else the question's rationale), by and at itself. It writes and commits without asking, leaves the artifact Draft, and prints the report to read before approving: each verdict (chosen, followed or departed with the sections revised, and why), the questions left open, the body diff, the commit and the Draft status. With --json it prints that report as one indented JSON object on stdout (artifact, status, session, provider, model, requestedModel, effort, verdicts, open, diff, commit, decisionId, then written, the files its commit holds, and record, the decision record's outcome); progress and warnings are note lines on stderr. The commit subject is as in interactive mode, and its body is followed by the trailers Artifact, Decided-By, Decided-Via: verdicts and Decision-Id; the decision record has mode verdicts. --question is refused with --verdicts, and --by without it, exit 12; --json without --verdicts or without --by is refused with exit 64 before anything starts, since the call would wait on a person. The exit codes are 0 decided and committed, 1 inside a phase worktree, 5 a refused answer after the one corrective resume or a failed agent session, 8 a provider limit, 12 a refusal, 14 the provider unreachable (a network failure), 64 a verdicts file refused before anything runs.",
+    text: "Verdicts mode: --verdicts <file|-> reads decisions a person has already made, from a file or from a pipe on stdin (-; a terminal on stdin is refused with exit 64), and writes them into the artifact without a prompt. The file is JSON with a `$schema` naming the decide-verdicts format of this release (`phax artifact schema verdicts` prints it), an `artifact` key naming the artifact's repo-relative path, and a non-empty `verdicts` list of { question, chosen, note }: `chosen` is one of the question's option ids or the reserved id `other`, and `note` is the person's reason, a non-empty string or null. A note is required when the verdict departs from the recommendation, `other` included; a null note on a question with an empty rationale is refused, since nothing would stand as its why. Every key is required and unknown keys are refused. Questions the file does not name stay open; an arbitrated question it names is re-arbitrated. No terminal is needed with --by operator, which names the operator as git commits; any other --by, machine:<grant> included, is refused (a verdict always comes from the operator), and without --by a terminal is required. One headless writer session, running under the same doctrine, writes the verdicts into the revised document and revises the body where a departing verdict implies it. It runs on the model --model and --effort name, else claude-sonnet-5-6 at medium, routed to a provider like headless authoring (a model with no equivalent on the selected provider runs as the concrete model routing chose, and the report names it beside the requested one); the writer runs read-only on whatever provider routing selects, Mistral Vibe included. It resumes the kept authoring session when that session ran on the same provider in this checkout, and starts a new one otherwise, and says which. phax refuses a bad file before anything runs, with exit 64 and a refused line naming the file and the field: a file that cannot be read, is not a verdicts file of this release, or does not fit the artifact (another artifact's path, an unknown question or option, a question named twice, a missing note). It checks the writer's answer against the file (each question's options first, then the question set, each chosen and abandoned option, the history, the revised sections, the body outside them; a following verdict revises nothing, except one restoring the recommendation after a departing verdict: it names the sections it restores when that verdict named revised sections, none when it named none, and either when it records none) and asks once more when the check fails, then sets each verdict's why (the note, else the question's rationale), by and at itself. It writes and commits without asking, and leaves the artifact Draft.\n\nThe report is what to read before approving. It lists each verdict (the option chosen, whether it follows the recommendation or departs from it, the sections revised and why), the questions left open, the body diff and the commit. It ends with the next steps. While a question is open, they decide it. Otherwise they approve the artifact, and for a plan they first check it with `phax plans lint` and show it with `phax plans overview`. With --json the report is one indented JSON object on stdout. Its keys are artifact, status, session, provider, model, requestedModel, effort, verdicts, open, diff, commit and decisionId, then written (the files its commit holds), record (the decision record's outcome) and next (the steps, each with its argv, its why and whether the operator must approve it). Progress and warnings are note lines on stderr.\n\nThe commit subject is as in interactive mode, and its body is followed by the trailers Artifact, Decided-By, Decided-Via: verdicts and Decision-Id; the decision record has mode verdicts. --question is refused with --verdicts, and --by without it, exit 12; --json without --verdicts or without --by is refused with exit 64 before anything starts, since the call would wait on a person. The exit codes are 0 decided and committed, 1 inside a phase worktree, 5 a refused answer after the one corrective resume or a failed agent session, 8 a provider limit, 12 a refusal, 14 the provider unreachable (a network failure), 64 a verdicts file refused before anything runs.",
   },
   {
     name: "side-effects",
@@ -652,6 +643,7 @@ export function makeArtifactDecideCommand(deps: ArtifactDecideDeps = {}) {
     exits: sessionCommandExits,
     errors: sessionCommandErrors,
     texts: sessionCommandTexts,
+    next: sessionCommandNext,
     render: renderDecide,
     notes: notesOf,
   });

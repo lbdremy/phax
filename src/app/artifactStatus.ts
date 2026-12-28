@@ -13,7 +13,7 @@ import {
   ArtifactQuestionsUnparsedError,
   ArtifactSidecarDivergedError,
   ArtifactValidationError,
-  type DocumentMigrationRequiredError,
+  DocumentMigrationRequiredError,
   InvalidArtifactTransitionError,
   PlanLintRefusedError,
   PlanNotApprovedError,
@@ -47,6 +47,7 @@ import {
 import { decodeArtifactFrontmatter, setFrontmatterKeys } from "../domain/artifact/frontmatter.js";
 import { parseArtifactName } from "../domain/artifact/name.js";
 import { unwrittenSummaries } from "../domain/artifact/surfaceSummaries.js";
+import { renderLintFindingRow } from "../domain/plan/lintRender.js";
 import {
   type SidecarAgreement,
   describeStampedShape,
@@ -82,11 +83,7 @@ import {
 } from "../domain/artifact/approvalRecordFile.js";
 import { resolveArbiter } from "./resolveArbiter.js";
 import { refuseUnmigratedDocuments } from "./unmigratedDocuments.js";
-import {
-  planIntrinsicErrors,
-  planIntrinsicLint,
-  planLintRefusalMessage,
-} from "./planIntrinsicLint.js";
+import { planIntrinsicErrors, planIntrinsicLint } from "./planIntrinsicLint.js";
 
 /** A spec's or plan's approval as status reports it. */
 export type ApprovalInfo =
@@ -559,16 +556,21 @@ export function transitionArtifact(
       const slug =
         parseArtifactName(kind, repoRelPath.slice(repoRelPath.lastIndexOf("/") + 1))?.slug ??
         repoRelPath;
-      const unmigrated =
-        typeof sidecar.agreement === "object" && sidecar.agreement.kind === "unmigrated";
+      if (typeof sidecar.agreement === "object" && sidecar.agreement.kind === "unmigrated") {
+        const { format, shape } = sidecar.agreement;
+        return yield* Effect.fail(
+          new DocumentMigrationRequiredError({
+            gesture: REFUSED_GESTURE[target],
+            sidecars: [{ sidecarPath: sidecar.path, shape: describeStampedShape(format, shape) }],
+          }),
+        );
+      }
       return yield* Effect.fail(
         new ArtifactSidecarDivergedError({
           path: repoRelPath,
           sidecarPath: sidecar.path,
           problem: describeDisagreement(sidecar.agreement),
-          remedy: unmigrated
-            ? `run \`phax artifact migrate-documents\` first, to rewrite \`${sidecar.path}\` at its current shape`
-            : sidecarRemedy(kind, slug, sidecar.path),
+          remedy: sidecarRemedy(kind, slug, sidecar.path),
         }),
       );
     }
@@ -614,7 +616,7 @@ export function transitionArtifact(
           new PlanLintRefusedError({
             path: repoRelPath,
             findings: errors,
-            message: planLintRefusalMessage(repoRelPath, errors),
+            rows: errors.map(renderLintFindingRow),
           }),
         );
       }
@@ -890,6 +892,7 @@ export function transitionArtifactBy(
         Effect.fail(
           new ArtifactArbiterRefusedError({
             message: `${REFUSED_GESTURE[target]}: ${refused.message}`,
+            reason: refused.reason,
           }),
         ),
       ),

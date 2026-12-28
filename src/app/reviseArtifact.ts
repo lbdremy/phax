@@ -1,6 +1,5 @@
 import { Effect, Result } from "effect";
 import { join } from "node:path";
-import { parseArbiterDeclaration } from "../domain/artifact/arbiter.js";
 import type { SidecarDocument } from "../domain/artifact/sidecar.js";
 import type { ArtifactKind } from "../domain/artifact/status.js";
 import {
@@ -21,6 +20,8 @@ import {
   type DocumentMigrationRequiredError,
   type FailureWithFollowUpsError,
   type RateLimitError,
+  type RefusalHelp,
+  sessionRefusal,
   ReviseDocumentError,
   ReviseRefusedError,
   type RoutingRefusedError,
@@ -90,10 +91,9 @@ import {
   type RevisionRecordEnd,
   type RevisionRecordPush,
   type RevisionRecordStatus,
-  revisionRecordPushWarning,
-  revisionRecordWarning,
   writeRevisionRecord,
 } from "./writeRevisionRecord.js";
+import { sessionRecordFollowUp, sessionRecordPushFollowUp } from "./recordFollowUps.js";
 
 // The entry of `phax artifact revise`. Phase-05 freezes its input and result
 // here and its acceptance tests against a body that dies; phase-06 replaces the
@@ -207,8 +207,12 @@ export type ReviseArtifactError =
 
 const REFUSED = "Revise refused: ";
 
-function refused(reason: ReviseRefusedError["reason"], message: string): ReviseRefusedError {
-  return new ReviseRefusedError({ reason, message: `${REFUSED}${message}` });
+function refused(
+  reason: ReviseRefusedError["reason"],
+  message: string,
+  help?: RefusalHelp,
+): ReviseRefusedError {
+  return new ReviseRefusedError({ reason, ...sessionRefusal(`${REFUSED}${message}`, help) });
 }
 
 /** The refusal of a hand-authored artifact, which revise never rewrites. */
@@ -321,8 +325,8 @@ export function reviseArtifact(
       path,
       repoRoot: input.repoRoot,
       verb: "revised",
-      refuse: (reason, message) =>
-        refused(reason === "hand-format" ? "hand-authored" : reason, message),
+      refuse: (reason, message, help) =>
+        refused(reason === "hand-format" ? "hand-authored" : reason, message, help),
       hand: {
         kind: "refuse",
         refusal: refused("hand-authored", handAuthoredMessage(path)),
@@ -337,10 +341,9 @@ export function reviseArtifact(
     const requester = yield* resolveArbiter(input.by, input.repoRoot).pipe(
       Effect.mapError((e) => {
         if (!(e instanceof ArtifactArbiterRefusedError)) return e;
-        const invalid =
-          input.by !== undefined && Result.isFailure(parseArbiterDeclaration(input.by));
-        const reason = invalid ? "by" : e.message.startsWith("no terminal") ? "no-by" : "identity";
-        return refused(reason, e.message);
+        // The sentence names both forms of `--by` itself, so its help adds nothing.
+        const help = e.reason === "identity" ? undefined : ({ remedy: "by", help: "" } as const);
+        return refused(e.reason, e.message, help);
       }),
     );
     const committer = yield* git.committerName(input.repoRoot);
@@ -519,8 +522,8 @@ export function reviseArtifact(
       // The cause prints first: the record's warnings ride on the error.
       return yield* Effect.fail(
         failWithFollowUps(ended.failure, [
-          revisionRecordWarning(record, isSessionFailureCause(ended.failure)),
-          revisionRecordPushWarning(recordPush),
+          sessionRecordFollowUp("revision", record, isSessionFailureCause(ended.failure)),
+          sessionRecordPushFollowUp("revision", recordPush),
         ]),
       );
     }
@@ -672,7 +675,8 @@ function concludeRevision(
       changed: (changedPath) =>
         refused(
           "changed",
-          `\`${changedPath}\` changed while the revise session ran, and its change is left in place\nhelp: rerun revise`,
+          `\`${changedPath}\` changed while the revise session ran, and its change is left in place`,
+          { remedy: "rerun", help: "\nhelp: rerun revise" },
         ),
     });
     return {

@@ -313,7 +313,9 @@ describe("phax artifact <transition>", () => {
     );
 
     expect(code).toBe(12);
-    expect(errors.join("\n")).toContain("approve the spec first");
+    expect(errors).toContain(
+      "help: phax artifact approve docs/specs/2609101222-foo.md --by operator",
+    );
   });
 
   it("returns exit code 12 and names both remedies when the sidecar diverged", async () => {
@@ -462,6 +464,7 @@ describe("phax artifact <transition>", () => {
     transitionArtifactBy.mockReturnValue(
       Effect.fail(
         new ArtifactArbiterRefusedError({
+          reason: "no-by",
           message:
             "Approval refused: no terminal and no --by — pass `--by operator` or `--by machine:<grant>`",
         }),

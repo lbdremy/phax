@@ -1103,7 +1103,11 @@ describe("authorArtifact — authoring record", () => {
       AuthoringDocumentError,
     );
     expect(error instanceof FailureWithFollowUpsError && error.followUps).toEqual([
-      "authoring record not written — the dedicated records clone is not configured (run `phax records sync`)",
+      {
+        text: "authoring record not written — the dedicated records clone is not configured (run `phax records sync`)",
+        problem: "authoring record not written — the dedicated records clone is not configured",
+        next: [{ argv: ["phax", "records", "sync"], why: expect.any(String), approval: "none" }],
+      },
     ]);
   });
 
@@ -1183,7 +1187,9 @@ describe("authorArtifact — authoring record push", () => {
   });
 
   it("a dedicated repo destination pushes to origin at the records clone", async () => {
-    const { git, run } = setup(JSON.stringify(SPEC_DOCUMENT));
+    const { fs, git, run } = setup(JSON.stringify(SPEC_DOCUMENT));
+    // The clone `phax records sync` made.
+    fs.addDir(CLONE_PATH);
 
     const result = await run(
       input({
@@ -1273,7 +1279,9 @@ describe("authorArtifact — authoring record push", () => {
       `spec document refused — ${NOT_JSON_REFUSAL}\n  resuming the session once to ask for the whole document again`,
     ]);
     const error = Result.isFailure(result) ? result.failure : undefined;
-    expect(error instanceof FailureWithFollowUpsError && error.followUps).toEqual([
+    expect(
+      error instanceof FailureWithFollowUpsError && error.followUps.map(({ text }) => text),
+    ).toEqual([
       `authoring record not pushed to ${PUBLISH_REMOTE} (network unreachable) — it stays pending (\`phax records status\` lists it); share it with \`git -C ${REPO_ROOT} push ${PUBLISH_REMOTE} phax/records/v1\``,
     ]);
   });

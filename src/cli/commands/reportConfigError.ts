@@ -4,6 +4,8 @@ import {
   OlderConfigLayersError,
   isOlderConfigLayersMessage,
 } from "../../domain/errors.js";
+import { UPGRADE_CONFIG_STEP, VALIDATE_CONFIG_STEP } from "../../domain/nextSteps/configSteps.js";
+import type { NextStep } from "../../schemas/nextStep.js";
 
 /** How to check the fix: `phax validate`; the editor checks a layer against the published schema
  *  its `$schema` names, so no command refreshes it. */
@@ -12,9 +14,11 @@ const CONFIG_RECHECK =
   "Your editor checks each layer against the published schema that its `$schema` names.";
 
 /** The remedy of a configuration error whose message states none: the field, then the recheck. */
-const CONFIG_HELP =
+const CONFIG_FIX =
   "help: fix the reported field in `phax.json`, or in the overlay that the error names " +
-  `(\`phax.local.json\` or the phax home's \`config.json\`), then ${CONFIG_RECHECK}`;
+  "(`phax.local.json` or the phax home's `config.json`)";
+
+const CONFIG_HELP = `${CONFIG_FIX}, then ${CONFIG_RECHECK}`;
 
 /** A message's own help line, followed by the recheck: after `, then` when the line is one clause,
  *  or as a sentence of its own when the line already ends with one. */
@@ -74,6 +78,24 @@ function configErrorLines(err: ConfigValidationError): ReadonlyArray<string> {
 /** The same lines as one text, for a declared error's sentence. */
 export function configErrorText(err: ConfigValidationError): string {
   return configErrorLines(err).join("\n");
+}
+
+/** The same text without the commands `configErrorSteps` holds as steps: a remedy the message
+ *  states is kept as it is, and the generic one keeps the edit it asks for. */
+export function configProblemText(err: ConfigValidationError): string {
+  if (err instanceof OlderConfigLayersError) return `error: ${err.problemText}`;
+  const lines = configProblemLines(err, false);
+  const stated = err.message.split("\n").some((line) => line.startsWith("help: "));
+  if (stated) return lines.join("\n");
+  const moreAt = lines.findIndex((line) => line.startsWith("more: "));
+  const at = moreAt === -1 ? lines.length : moreAt;
+  return [...lines.slice(0, at), CONFIG_FIX, ...lines.slice(at)].join("\n");
+}
+
+/** The step that follows a configuration phax does not read: the upgrade of its older layers, or
+ *  the check to run once it is fixed. */
+export function configErrorSteps(err: ConfigValidationError): ReadonlyArray<NextStep> {
+  return [err instanceof OlderConfigLayersError ? UPGRADE_CONFIG_STEP : VALIDATE_CONFIG_STEP];
 }
 
 export function reportConfigError(err: ConfigValidationError, out: OutputPort): void {

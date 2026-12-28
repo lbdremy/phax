@@ -5,6 +5,12 @@ import {
   recordsBranchRemedy,
   type RecordsBranchReading,
 } from "../domain/records/branchState.js";
+import type { FollowUp } from "../domain/errors.js";
+import {
+  RECORDS_REPLAY_STEP,
+  RECORDS_STATUS_STEP,
+  RECORDS_SYNC_THEN_PUSH_STEP,
+} from "../domain/nextSteps/recordSteps.js";
 import { Git, type GitError } from "../ports/git.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
 
@@ -97,6 +103,11 @@ export interface RecordsPushFailure {
  * `git push` remedy.
  */
 export function describeRecordsPushFailure(result: RecordsPushFailure, subject: string): string {
+  return recordsPushFollowUp(result, subject).text;
+}
+
+/** The same sentence as a follow-up, with the step of the phax command it names. */
+export function recordsPushFollowUp(result: RecordsPushFailure, subject: string): FollowUp {
   const { branch } = result;
   if (
     branch !== null &&
@@ -108,10 +119,23 @@ export function describeRecordsPushFailure(result: RecordsPushFailure, subject: 
     });
     const local = (branch.localTip ?? "").slice(0, SHORT_SHA_LENGTH);
     const remote = (branch.remoteTip ?? "").slice(0, SHORT_SHA_LENGTH);
-    return `${subject} push to ${result.remote} refused: the records branch is ${recordsBranchPhrase(branch.state, result.remote)} (local ${local}, ${result.remote} ${remote}) — records remain pending; run \`${remedy}\`, then push.`;
+    const problem = `${subject} push to ${result.remote} refused: the records branch is ${recordsBranchPhrase(branch.state, result.remote)} (local ${local}, ${result.remote} ${remote}) — records remain pending`;
+    return {
+      text: `${problem}; run \`${remedy}\`, then push.`,
+      problem,
+      next: [branch.state === "behind" ? RECORDS_SYNC_THEN_PUSH_STEP : RECORDS_REPLAY_STEP],
+    };
   }
-  const gitPush = `git -C ${result.path} push ${result.remote} ${RECORDS_BRANCH_NAME}`;
-  return subject === "Records"
-    ? `Records push to ${result.remote} failed: ${result.message} — records remain pending (see \`phax records status\`).`
-    : `${subject} not pushed to ${result.remote} (${result.message}) — it stays pending (\`phax records status\` lists it); share it with \`${gitPush}\``;
+  const next = [RECORDS_STATUS_STEP];
+  if (subject === "Records") {
+    const problem = `Records push to ${result.remote} failed: ${result.message} — records remain pending`;
+    return { text: `${problem} (see \`phax records status\`).`, problem, next };
+  }
+  const notPushed = `${subject} not pushed to ${result.remote} (${result.message}) — it stays pending`;
+  const share = `share it with \`git -C ${result.path} push ${result.remote} ${RECORDS_BRANCH_NAME}\``;
+  return {
+    text: `${notPushed} (\`phax records status\` lists it); ${share}`,
+    problem: `${notPushed}; ${share}`,
+    next,
+  };
 }

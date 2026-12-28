@@ -525,6 +525,7 @@ describe("decideDocumentMigration — plans", () => {
     const md = PLAN_FRONTMATTER + renderPlanBodyV0_38_0(liftedPlan());
     expect(decidePlan(md, PLAN_0_20_0_JSON, null)).toEqual({
       kind: "refuse",
+      needsGateProfile: true,
       refusal: {
         path: PLAN,
         problem: "declares no gate profile (run.gateProfile)",

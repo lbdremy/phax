@@ -85,7 +85,12 @@ export interface DocumentMigration {
 
 export type DocumentMigrationDecision =
   | { readonly kind: "migrate"; readonly migration: DocumentMigration }
-  | { readonly kind: "refuse"; readonly refusal: DocumentMigrationRefusal };
+  | {
+      readonly kind: "refuse";
+      readonly refusal: DocumentMigrationRefusal;
+      /** Set when the remedy is a rerun that names a gate profile. */
+      readonly needsGateProfile?: true;
+    };
 
 function refuse(path: string, problem: string, remedy: string): DocumentMigrationDecision {
   return { kind: "refuse", refusal: { path, problem, remedy } };
@@ -235,7 +240,12 @@ export function decideDocumentMigration(input: DocumentMigrationInput): Document
   // A plan sidecar older than the gate profile declares none, and phax never
   // invents one: the operator names it.
   if (lifted.kind === "no-gate-profile") {
-    return refuse(path, "declares no gate profile (run.gateProfile)", GATE_PROFILE_REMEDY);
+    const problem = "declares no gate profile (run.gateProfile)";
+    return {
+      kind: "refuse",
+      refusal: { path, problem, remedy: GATE_PROFILE_REMEDY },
+      needsGateProfile: true,
+    };
   }
   const { document } = lifted;
 

@@ -257,7 +257,7 @@ describe("artifact decide --verdicts <file|->", { timeout: TIMEOUT }, () => {
   });
 
   // ac-json-every-command
-  it("answers --json with one indented value: today's twelve keys, then written and record", async () => {
+  it("answers --json with one indented value: today's twelve keys, then written, record and next", async () => {
     const repo = fresh();
     const fakes = fakesOf(repo);
     const called = await call(
@@ -285,6 +285,7 @@ describe("artifact decide --verdicts <file|->", { timeout: TIMEOUT }, () => {
       "decisionId",
       "written",
       "record",
+      "next",
     ]);
     expect(answer["artifact"]).toBe(repo.specPath);
     // Everything on stderr is a message line.

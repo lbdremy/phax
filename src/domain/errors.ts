@@ -4,6 +4,17 @@ import type { GateFinding } from "../schemas/gateReport.js";
 import type { InteractiveSession } from "../schemas/interactiveSession.js";
 import type { DeclaredReviewStop, HeldReviewStop, LastClose } from "../schemas/reviewStop.js";
 import type { PipeSide } from "./gate/pipeOutcome.js";
+import type { NextStep } from "../schemas/nextStep.js";
+import {
+  decideStep,
+  MIGRATE_APPROVALS_STEP,
+  MIGRATE_DOCUMENTS_STEP,
+  planLintStep,
+  type SessionRemedy,
+} from "./nextSteps/artifactSteps.js";
+import { SETUP_PROVIDERS_STEP, UPGRADE_CONFIG_STEP } from "./nextSteps/configSteps.js";
+import { commandLine } from "./nextSteps/render.js";
+import type { RunnableStep } from "./nextSteps/step.js";
 import type { LintFinding } from "./plan/lint.js";
 import type { PruneRefusal } from "./prune.js";
 import { renderRefusal } from "./routing/refusal.js";
@@ -38,6 +49,37 @@ export interface OlderConfigLayer {
   readonly reason: string;
 }
 
+/** A `help:` line whose sentence holds a step's command. */
+const helpWith = (before: string, step: RunnableStep, after = ""): string =>
+  `help: ${before}\`${commandLine(step.argv)}\`${after}`;
+
+/** What a refusal's text prints before its steps: its `problemText`, which leaves out the help
+ *  line the steps replace, or its message when it has none. */
+export function problemTextOf(error: { readonly message: string }): string {
+  const text: unknown = Reflect.get(error, "problemText");
+  return typeof text === "string" ? text : error.message;
+}
+
+/**
+ * The phax home's providers.json carries fields or models an older phax wrote: `problemText` names
+ * each, and `phax agent setup providers --yes` drops them.
+ */
+export class ObsoleteProviderFileError extends ConfigValidationError {
+  readonly #problem: string;
+
+  constructor(input: { readonly problem: string; readonly path: string }) {
+    super({
+      message: `${input.problem}\n${helpWith("run ", SETUP_PROVIDERS_STEP, " to drop them, or delete them from the file")}`,
+      path: input.path,
+    });
+    this.#problem = input.problem;
+  }
+
+  get problemText(): string {
+    return this.#problem;
+  }
+}
+
 /** The problem line the older-shape refusal opens with. */
 const OLDER_CONFIG_PROBLEM = "configuration written for phax 0.47 or earlier is not read";
 
@@ -52,12 +94,18 @@ export function isOlderConfigLayersMessage(message: string): boolean {
  *  to read more. A renderer puts its `error: ` label before the first line. */
 function olderConfigLayersMessage(layers: readonly OlderConfigLayer[]): string {
   return [
-    OLDER_CONFIG_PROBLEM,
-    ...layers.map(({ path, reason }) => `  ${path}: ${reason}`),
-    "help: run `phax schema upgrade`, review the change, then commit `phax.json`",
-    "more: docs/upgrading.md",
+    ...olderConfigProblemLines(layers),
+    helpWith("run ", UPGRADE_CONFIG_STEP, ", review the change, then commit `phax.json`"),
+    OLDER_CONFIG_MORE,
   ].join("\n");
 }
+
+const olderConfigProblemLines = (layers: readonly OlderConfigLayer[]): readonly string[] => [
+  OLDER_CONFIG_PROBLEM,
+  ...layers.map(({ path, reason }) => `  ${path}: ${reason}`),
+];
+
+const OLDER_CONFIG_MORE = "more: docs/upgrading.md";
 
 /**
  * The refusal of a configuration that holds layers in the 0.47 shape, before any other check:
@@ -77,6 +125,10 @@ export class OlderConfigLayersError extends ConfigValidationError {
   /** Each older layer: phax.json, then phax.local.json, then the phax home's config.json. */
   get layers(): readonly OlderConfigLayer[] {
     return this.#layers;
+  }
+
+  get problemText(): string {
+    return [...olderConfigProblemLines(this.#layers), OLDER_CONFIG_MORE].join("\n");
   }
 }
 
@@ -176,8 +228,16 @@ export function isSessionFailureCause(error: unknown): boolean {
 export class FailureWithFollowUpsError extends Data.TaggedError("FailureWithFollowUpsError")<{
   message: string;
   cause: unknown;
-  followUps: readonly string[];
+  followUps: readonly FollowUp[];
 }> {}
+
+/** A secondary warning: its sentence, and the steps of the commands the sentence names. */
+export interface FollowUp {
+  readonly text: string;
+  readonly next: readonly NextStep[];
+  /** The sentence without the commands, for a text that renders the steps after it. */
+  readonly problem?: string;
+}
 
 /**
  * Fail with `cause`, wrapped with the follow-ups when there are any, else as
@@ -185,9 +245,9 @@ export class FailureWithFollowUpsError extends Data.TaggedError("FailureWithFoll
  */
 export function failWithFollowUps<E>(
   cause: E,
-  followUps: readonly (string | undefined)[],
+  followUps: readonly (FollowUp | undefined)[],
 ): E | FailureWithFollowUpsError {
-  const present = followUps.filter((line): line is string => line !== undefined);
+  const present = followUps.filter((followUp) => followUp !== undefined);
   if (present.length === 0) return cause;
   return new FailureWithFollowUpsError({
     message: cause instanceof Error ? cause.message : String(cause),
@@ -519,9 +579,16 @@ export class ApprovalRecordUnreadableError extends Data.TaggedError(
 export class ApprovalLedgerMigrationRequiredError extends Data.TaggedError(
   "ApprovalLedgerMigrationRequiredError",
 )<{
-  message: string;
   ledgerPath: string;
-}> {}
+}> {
+  get problemText(): string {
+    return `\`${this.ledgerPath}\` is an approval ledger from an older phax`;
+  }
+
+  override get message(): string {
+    return `${this.problemText}\n${helpWith("run ", MIGRATE_APPROVALS_STEP, " first")}`;
+  }
+}
 
 /**
  * `phax artifact migrate-approvals` refuses before writing anything: a ledger
@@ -548,33 +615,54 @@ export class DocumentMigrationRequiredError extends Data.TaggedError(
   gesture: string;
   sidecars: readonly { readonly sidecarPath: string; readonly shape: string }[];
 }> {
-  override get message(): string {
-    const remedy = "help: run `phax artifact migrate-documents` first";
+  get problemText(): string {
     const [only] = this.sidecars;
     if (this.sidecars.length === 1 && only !== undefined) {
-      return [`${this.gesture}: \`${only.sidecarPath}\` is stamped ${only.shape}`, remedy].join(
-        "\n",
-      );
+      return `${this.gesture}: \`${only.sidecarPath}\` is stamped ${only.shape}`;
     }
     return [
       `${this.gesture}: ${String(this.sidecars.length)} live sidecars are stamped below their current shape`,
       ...this.sidecars.map((s) => `  \`${s.sidecarPath}\` is stamped ${s.shape}`),
-      remedy,
     ].join("\n");
+  }
+
+  override get message(): string {
+    return `${this.problemText}\n${helpWith("run ", MIGRATE_DOCUMENTS_STEP, " first")}`;
   }
 }
 
 /**
  * `phax artifact migrate-documents` refuses before writing anything: a
  * sidecar is invalid, or a body is not its sidecar's own-shape rendering.
- * One entry per refused artifact; `message` renders them all.
+ * One entry per refused artifact; `message` renders them all, each with its
+ * remedy, an edit or a rerun. `needsGateProfile` says that a rerun must name a
+ * gate profile; it is not one of the error's fields.
  */
 export class DocumentMigrationRefusedError extends Data.TaggedError(
   "DocumentMigrationRefusedError",
 )<{
   message: string;
   refusals: readonly { readonly path: string; readonly problem: string; readonly remedy: string }[];
-}> {}
+}> {
+  readonly #needsGateProfile: boolean;
+
+  constructor(input: {
+    readonly message: string;
+    readonly refusals: readonly {
+      readonly path: string;
+      readonly problem: string;
+      readonly remedy: string;
+    }[];
+    readonly needsGateProfile: boolean;
+  }) {
+    super({ message: input.message, refusals: input.refusals });
+    this.#needsGateProfile = input.needsGateProfile;
+  }
+
+  get needsGateProfile(): boolean {
+    return this.#needsGateProfile;
+  }
+}
 
 /** The refusal of a run lock that a live process holds, as the lock adapter and its fake state it. */
 export function lockHeldMessage(key: string, pid: number): string {
@@ -797,11 +885,47 @@ export class ArtifactValidationError extends Data.TaggedError("ArtifactValidatio
  * A gesture that must name its arbiter could not: a `--by` that is not
  * `operator` or `machine:<grant>`, a grant that is not a kebab-case slug, no
  * terminal and no `--by`, or an operator without a git user.name. Refused
- * before anything is written.
+ * before anything is written. `reason` says which of them, and is not one of
+ * the error's fields: `by` for a `--by` that does not read, `no-by` for a
+ * missing one, `identity` for the operator git has no name for.
  */
 export class ArtifactArbiterRefusedError extends Data.TaggedError("ArtifactArbiterRefusedError")<{
   message: string;
-}> {}
+}> {
+  readonly #reason: "by" | "no-by" | "identity";
+
+  constructor(input: { readonly message: string; readonly reason: "by" | "no-by" | "identity" }) {
+    super({ message: input.message });
+    this.#reason = input.reason;
+  }
+
+  get reason(): "by" | "no-by" | "identity" {
+    return this.#reason;
+  }
+}
+
+/** What a session command's refusal asks for, and its sentence without the help that names it. */
+interface Remedied {
+  readonly remedy: SessionRemedy;
+  readonly problem: string;
+}
+
+/** The end of a refusal's sentence, which says what the remedy asks for. */
+export interface RefusalHelp {
+  readonly remedy: SessionRemedy;
+  readonly help: string;
+}
+
+/** The sentence of a session command's refusal: `problem`, then its help when a phax command is
+ *  the remedy. */
+export function sessionRefusal(
+  problem: string,
+  help: RefusalHelp | undefined,
+): { readonly message: string; readonly remedied: Remedied | undefined } {
+  return help === undefined
+    ? { message: problem, remedied: undefined }
+    : { message: `${problem}${help.help}`, remedied: { remedy: help.remedy, problem } };
+}
 
 export class ArtifactCreationError extends Data.TaggedError("ArtifactCreationError")<{
   message: string;
@@ -830,6 +954,8 @@ export class DecideRefusedError extends Data.TaggedError("DecideRefusedError")<{
     | "by-machine"
     | "no-by";
   message: string;
+  /** Set when the remedy is a phax command. */
+  remedied?: Remedied | undefined;
 }> {}
 
 /**
@@ -861,6 +987,8 @@ export class ReviseRefusedError extends Data.TaggedError("ReviseRefusedError")<{
     | "model"
     | "changed";
   message: string;
+  /** Set when the remedy is a phax command. */
+  remedied?: Remedied | undefined;
 }> {}
 
 /**
@@ -927,11 +1055,12 @@ export class ArtifactOpenQuestionsError extends Data.TaggedError("ArtifactOpenQu
   path: string;
   open: readonly string[];
 }> {
+  get problemText(): string {
+    return `Approval refused: \`${this.path}\` has open questions: ${this.open.join(", ")}`;
+  }
+
   override get message(): string {
-    return [
-      `Approval refused: \`${this.path}\` has open questions: ${this.open.join(", ")}`,
-      `help: answer them with \`phax artifact decide ${this.path}\``,
-    ].join("\n");
+    return `${this.problemText}\n${helpWith("answer them with ", decideStep(this.path))}`;
   }
 }
 
@@ -978,8 +1107,32 @@ export class ArtifactQuestionsUnparsedError extends Data.TaggedError(
 export class PlanLintRefusedError extends Data.TaggedError("PlanLintRefusedError")<{
   path: string;
   findings: readonly LintFinding[];
-  message: string;
-}> {}
+}> {
+  readonly #rows: readonly string[];
+
+  /** `rows` are the findings as the lint report writes them. */
+  constructor(input: {
+    readonly path: string;
+    readonly findings: readonly LintFinding[];
+    readonly rows: readonly string[];
+  }) {
+    super({ path: input.path, findings: input.findings });
+    this.#rows = input.rows;
+  }
+
+  get problemText(): string {
+    const count = `${this.findings.length} error${this.findings.length === 1 ? "" : "s"}`;
+    return [
+      `${this.path} is not approved, because \`phax plans lint\` reports ${count} in it`,
+      ...this.#rows.map((row) => `  ${row}`),
+    ].join("\n");
+  }
+
+  override get message(): string {
+    const lint = planLintStep(this.path, "Fix the plan, then check it.");
+    return `${this.problemText}\n${helpWith("fix the plan, check it with ", lint, ", then approve it again")}`;
+  }
+}
 
 export class PlanNotApprovedError extends Data.TaggedError("PlanNotApprovedError")<{
   path: string;
@@ -987,17 +1140,29 @@ export class PlanNotApprovedError extends Data.TaggedError("PlanNotApprovedError
   message: string;
 }> {}
 
+const APPROVE_SPEC_HELP = "help: approve the spec first";
+const REAPPROVE_SPEC_HELP = "help: re-approve the spec first";
+
 export class SpecNotApprovedError extends Data.TaggedError("SpecNotApprovedError")<{
   planPath: string;
   specPath: string;
   specStatus: string;
 }> {
-  override get message(): string {
-    return [
+  /** Whether approving the spec is a way out: only a Draft one can be approved. */
+  get approvable(): boolean {
+    return this.specStatus === "Draft";
+  }
+
+  get problemText(): string {
+    const lines = [
       `the source spec \`${this.specPath}\` has status \`${this.specStatus}\`, not Approved`,
       `  \`${this.planPath}\` declares Source-Spec: ${this.specPath}`,
-      "help: approve the spec first",
-    ].join("\n");
+    ];
+    return (this.approvable ? lines : [...lines, APPROVE_SPEC_HELP]).join("\n");
+  }
+
+  override get message(): string {
+    return this.approvable ? `${this.problemText}\n${APPROVE_SPEC_HELP}` : this.problemText;
   }
 }
 
@@ -1005,12 +1170,15 @@ export class SpecApprovalUnrecordedError extends Data.TaggedError("SpecApprovalU
   planPath: string;
   specPath: string;
 }> {
-  override get message(): string {
+  get problemText(): string {
     return [
       `the source spec \`${this.specPath}\` is Approved with no recorded approval`,
       `  \`${this.planPath}\` declares Source-Spec: ${this.specPath}`,
-      "help: re-approve the spec first",
     ].join("\n");
+  }
+
+  override get message(): string {
+    return `${this.problemText}\n${REAPPROVE_SPEC_HELP}`;
   }
 }
 
@@ -1019,12 +1187,15 @@ export class SpecEditedSinceApprovalError extends Data.TaggedError("SpecEditedSi
   specPath: string;
   baseline: string;
 }> {
-  override get message(): string {
+  get problemText(): string {
     return [
       `the source spec \`${this.specPath}\` is Approved, but it has been edited since its approval at \`${this.baseline.slice(0, 7)}\``,
       `  \`${this.planPath}\` declares Source-Spec: ${this.specPath}`,
-      "help: re-approve the spec first",
     ].join("\n");
+  }
+
+  override get message(): string {
+    return `${this.problemText}\n${REAPPROVE_SPEC_HELP}`;
   }
 }
 

@@ -1,19 +1,33 @@
 import { basename, dirname } from "node:path";
 import {
+  AgentInvocationError,
   AgentSessionFailedError,
+  DecideRefusedError,
+  DocumentMigrationRequiredError,
   FailureWithFollowUpsError,
   HandoffPausedError,
   HandoffRefusedError,
   RateLimitError,
+  ReviseRefusedError,
   UsageLimitError,
 } from "../../domain/errors.js";
 import { MAX_HANDOFF_CORRECTIONS } from "../../domain/handoff/prompt.js";
+import {
+  MIGRATE_DOCUMENTS_STEP,
+  rerunCommand,
+  rerunStep,
+  type SessionCall,
+  sessionRemedySteps,
+  type SessionRerun,
+} from "../../domain/nextSteps/artifactSteps.js";
 import { commandLine } from "../../domain/nextSteps/render.js";
 import { phaxStep } from "../../domain/nextSteps/step.js";
 import { NOT_AUTHENTICATED_REMEDY_LINES } from "../../domain/session/claudeAuthentication.js";
 import { sessionFailureLine } from "../../domain/session/failureError.js";
 import type { SessionFailure } from "../../domain/session/outcome.js";
 import { buildWhatsNext, renderWhatsNext } from "../../domain/whatsNext.js";
+import type { NextStep } from "../../schemas/nextStep.js";
+import { renderAgentInvocationError } from "./runLayers.js";
 
 /** What a command renders: a failed session's error, or a limit built from one. */
 export type SessionFailureError = AgentSessionFailedError | RateLimitError | UsageLimitError;
@@ -28,15 +42,25 @@ export function isSessionFailureError(err: unknown): err is SessionFailureError 
 
 /**
  * A failure split into its cause and the follow-up warnings that ride on it:
- * a command prints the cause's lines first, then each follow-up.
+ * a command prints the cause's lines first, then each follow-up. `followUps`
+ * are the sentences, `problems` the same sentences without the commands that
+ * `next` holds as steps.
  */
 export function splitFollowUps(err: unknown): {
   readonly cause: unknown;
   readonly followUps: readonly string[];
+  readonly problems: readonly string[];
+  readonly next: readonly NextStep[];
 } {
-  return err instanceof FailureWithFollowUpsError
-    ? { cause: err.cause, followUps: err.followUps }
-    : { cause: err, followUps: [] };
+  if (!(err instanceof FailureWithFollowUpsError)) {
+    return { cause: err, followUps: [], problems: [], next: [] };
+  }
+  return {
+    cause: err.cause,
+    followUps: err.followUps.map((followUp) => followUp.text),
+    problems: err.followUps.map((followUp) => followUp.problem ?? followUp.text),
+    next: err.followUps.flatMap((followUp) => followUp.next),
+  };
 }
 
 /** `phax` plus the words, each quoted only where a shell needs it. */
@@ -76,6 +100,63 @@ export function renderSessionFailure(
   const pointers = pointerLine(err.agentErrorLog ?? null, err.transcript ?? null);
   if (pointers !== null) lines.push(pointers);
   return lines;
+}
+
+/** A session command's failure, as the command's error carries it. */
+export interface CauseReport {
+  /** The lines of the sentence, with the commands it names. */
+  readonly lines: readonly string[];
+  /** The same lines without the commands that `next` holds as steps. */
+  readonly problem: readonly string[];
+  readonly next: readonly NextStep[];
+}
+
+/** A report whose sentence names no command. */
+const bareReport = (lines: readonly string[]): CauseReport => ({ lines, problem: lines, next: [] });
+
+/** The steps that correct a refused artifact command, or null for a cause that has none. */
+function refusalSteps(
+  cause: unknown,
+  call: SessionCall | SessionRerun,
+): { readonly problem: string; readonly next: readonly NextStep[] } | null {
+  if (cause instanceof DocumentMigrationRequiredError) {
+    return { problem: cause.problemText, next: [MIGRATE_DOCUMENTS_STEP] };
+  }
+  const refused = cause instanceof DecideRefusedError || cause instanceof ReviseRefusedError;
+  if (!refused || cause.remedied === undefined || !("path" in call)) return null;
+  const { problem, remedy } = cause.remedied;
+  return { problem, next: sessionRemedySteps(remedy, call) };
+}
+
+/**
+ * The report of a session command's failure: a failed session's, with the call
+ * to run again after a network failure; an agent that could not start, with its
+ * stderr; else the cause's sentence after `label`, with the steps of a refusal.
+ */
+export function sessionCauseReport(
+  cause: unknown,
+  call: SessionCall | SessionRerun,
+  label = "",
+): CauseReport {
+  if (isSessionFailureError(cause)) {
+    const problem = renderSessionFailure(cause, null);
+    const offline = cause instanceof AgentSessionFailedError && cause.failure.kind === "network";
+    if (!offline) return bareReport(problem);
+    return {
+      lines: renderSessionFailure(cause, rerunCommand(call)),
+      problem,
+      next: [rerunStep(call, "Once the network is back, run the command again")],
+    };
+  }
+  if (cause instanceof AgentInvocationError && label === "") {
+    const { message, logHint } = renderAgentInvocationError(cause);
+    return bareReport(logHint === undefined ? [`✗ ${message}`] : [`✗ ${message}`, `  ${logHint}`]);
+  }
+  const line = `✗ ${label}${cause instanceof Error ? cause.message : String(cause)}`;
+  const steps = refusalSteps(cause, call);
+  return steps === null
+    ? bareReport([line])
+    : { lines: [line], problem: [`✗ ${label}${steps.problem}`], next: steps.next };
 }
 
 /**

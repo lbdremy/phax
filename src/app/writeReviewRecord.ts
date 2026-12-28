@@ -16,7 +16,7 @@ import {
 import {
   commitRecordTree,
   RECORDS_BRANCH_NAME,
-  resolveRecordDestination,
+  resolveUnguardedRecordDestination,
   type RecordSkipped,
 } from "./recordPlumbing.js";
 import { describeRecordsPushFailure } from "./recordsBranch.js";
@@ -99,16 +99,8 @@ export function writeReviewRecord(
   input: WriteReviewRecordInput,
 ): Effect.Effect<ReviewRecordStatus, never, Git | FileSystem | GitHub> {
   return Effect.gen(function* () {
-    const destination = yield* resolveRecordDestination(input);
+    const destination = yield* resolveUnguardedRecordDestination(input);
     if (destination.kind !== "write") return destination;
-    // A dedicated clone that does not exist yet is deferred, not failed: no
-    // run preflight guards a by-hand review, and `phax records sync` makes it.
-    if (input.records.destination.kind === "repo") {
-      const fs = yield* FileSystem;
-      if (!(yield* fs.exists(destination.repo))) {
-        return { kind: "deferred-destination", destination: "repo" } as const;
-      }
-    }
 
     const key = reviewRecordKey(input.runId, input.review);
     const message = [

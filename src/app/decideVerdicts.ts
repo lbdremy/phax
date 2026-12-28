@@ -28,6 +28,7 @@ import {
   type ArtifactCommitFailedError,
   DecideDocumentError,
   type DecideRefusedError,
+  type RefusalHelp,
   type RoutingRefusedError,
   failWithFollowUps,
   isSessionFailureCause,
@@ -81,10 +82,9 @@ import {
   type DecisionRecordPush,
   type DecisionRecordStatus,
   type VerdictsRecordEnd,
-  decisionRecordPushWarning,
-  decisionRecordWarning,
   writeDecisionRecord,
 } from "./writeDecisionRecord.js";
+import { sessionRecordFollowUp, sessionRecordPushFollowUp } from "./recordFollowUps.js";
 import { decisionFailureOf } from "./decideFailure.js";
 
 /** Where the verdicts file is read from: a repo-relative or absolute path, stdin, or the text the
@@ -144,6 +144,7 @@ export interface DecideVerdictsInput {
 export interface DecideVerdictsResult {
   readonly kind: "committed";
   readonly path: string;
+  readonly artifactKind: ArtifactKind;
   /** The repo-relative paths the commit holds: the artifact, then its sidecar when it has one. */
   readonly paths: readonly string[];
   readonly status: "Draft";
@@ -304,7 +305,7 @@ function verdictsCommitMessage(input: {
 
 // ── The use case ───────────────────────────────────────────────────────────
 
-const BY_OPERATOR = "`--by operator`";
+const PASS_BY_OPERATOR: RefusalHelp = { remedy: "by", help: "\nhelp: pass `--by operator`" };
 
 /**
  * `phax artifact decide <artifact> --verdicts <file|->`: transcribe verdicts a
@@ -391,14 +392,16 @@ export function decideVerdicts(
     if (declared !== null && (Result.isFailure(declared) || declared.success.kind !== "operator")) {
       return yield* refused(
         Result.isFailure(declared) ? "by" : "by-machine",
-        `\`--by\` \`${input.by ?? ""}\` is not the operator, and a verdict always comes from the operator\nhelp: pass ${BY_OPERATOR}`,
+        `\`--by\` \`${input.by ?? ""}\` is not the operator, and a verdict always comes from the operator`,
+        PASS_BY_OPERATOR,
       );
     }
     const stdinIsTerminal = yield* terminal.stdinIsTerminal;
     if (declared === null && !stdinIsTerminal) {
       return yield* refused(
         "no-by",
-        `no terminal and no \`--by\`, and a verdict always comes from the operator\nhelp: pass ${BY_OPERATOR}`,
+        "no terminal and no `--by`, and a verdict always comes from the operator",
+        PASS_BY_OPERATOR,
       );
     }
     const arbiter = resolveArbiterFacts({
@@ -546,8 +549,8 @@ export function decideVerdicts(
       // The cause prints first: the record's warnings ride on the error.
       return yield* Effect.fail(
         failWithFollowUps(ended.failure, [
-          decisionRecordWarning(record, isSessionFailureCause(ended.failure)),
-          decisionRecordPushWarning(recordPush),
+          sessionRecordFollowUp("decision", record, isSessionFailureCause(ended.failure)),
+          sessionRecordPushFollowUp("decision", recordPush),
         ]),
       );
     }
@@ -555,6 +558,7 @@ export function decideVerdicts(
     return {
       kind: "committed",
       path,
+      artifactKind: kind,
       paths: landed.paths,
       status: "Draft",
       session: sessionKind,
@@ -685,7 +689,8 @@ function concludeVerdicts(
       changed: (changedPath) =>
         refused(
           "changed",
-          `\`${changedPath}\` changed while the decide session ran, and its change is left in place\nhelp: rerun decide`,
+          `\`${changedPath}\` changed while the decide session ran, and its change is left in place`,
+          { remedy: "rerun", help: "\nhelp: rerun decide" },
         ),
     });
     return { paths: landed.paths, verdicts: accepted.verdicts, diff, commit: landed.commit };

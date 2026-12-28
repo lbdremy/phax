@@ -23,9 +23,12 @@ import {
   ArtifactCommitFailedError,
   type ArtifactValidationError,
   type RateLimitError,
+  type RefusalHelp,
   type SecurityEnforcementError,
   type UsageLimitError,
 } from "../domain/errors.js";
+import { MIGRATE_DOCUMENTS_STEP, reopenSteps } from "../domain/nextSteps/artifactSteps.js";
+import { commandLine } from "../domain/nextSteps/render.js";
 import type { ProviderId } from "../domain/routing/types.js";
 import { Backend, type AgentRunOptions, type AgentRunResult } from "../ports/backend.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -72,8 +75,9 @@ type DraftRefusalReason = "not-draft" | "dirty" | "sidecar" | "hand-format";
 export interface ReadDraftArtifactInput<E> {
   readonly path: string;
   readonly repoRoot: string;
-  /** Builds the caller's refusal from a reason and its message (no caller prefix). */
-  readonly refuse: (reason: DraftRefusalReason, message: string) => E;
+  /** Builds the caller's refusal from a reason, its message (no caller prefix) and the help that
+   *  ends it when a phax command is the remedy. */
+  readonly refuse: (reason: DraftRefusalReason, message: string, help?: RefusalHelp) => E;
   /** The verb in `only a Draft artifact is <verb>`. */
   readonly verb: string;
   /** What a hand-authored artifact (no sidecar) gets: its §9 parsed, or the caller's refusal. */
@@ -101,11 +105,12 @@ export function readDraftArtifact<E>(
     if (Result.isFailure(validated)) return yield* Effect.fail(validated.failure);
     const { kind, status } = validated.success;
     if (status === "Approved" || status === "Stale") {
+      const [reopen] = reopenSteps(path, null);
       return yield* Effect.fail(
-        refuse(
-          "not-draft",
-          `${path} is ${status} — reopen it first with \`phax artifact reopen ${path}\``,
-        ),
+        refuse("not-draft", `${path} is ${status}`, {
+          remedy: "reopen",
+          help: ` — reopen it first with \`${commandLine(reopen.argv)}\``,
+        }),
       );
     }
     if (status !== "Draft") {
@@ -143,13 +148,20 @@ export function readDraftArtifact<E>(
         kind,
         sidecarPath,
       });
+      if (typeof agreement === "object" && agreement.kind === "unmigrated") {
+        const shape = describeStampedShape(agreement.format, agreement.shape);
+        return yield* Effect.fail(
+          refuse("sidecar", `${path} has a sidecar stamped ${shape}`, {
+            remedy: "migrate-documents",
+            help: ` — run \`${commandLine(MIGRATE_DOCUMENTS_STEP.argv)}\` first`,
+          }),
+        );
+      }
       if (agreement !== "in-sync" || sidecar === null || sidecar.shape !== "current") {
         const problem =
           agreement === "diverged"
             ? "has a body that differs from its sidecar's rendering"
-            : typeof agreement === "object" && agreement.kind === "unmigrated"
-              ? `has a sidecar stamped ${describeStampedShape(agreement.format, agreement.shape)} — run \`phax artifact migrate-documents\` first`
-              : `has an invalid sidecar (${typeof agreement === "object" && agreement.kind === "invalid" ? agreement.message : "unreadable"})`;
+            : `has an invalid sidecar (${typeof agreement === "object" && agreement.kind === "invalid" ? agreement.message : "unreadable"})`;
         return yield* Effect.fail(
           refuse("sidecar", `${path} ${problem}. ${sidecarRemedy(kind, slug, sidecarPath)}`),
         );

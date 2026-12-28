@@ -6,7 +6,6 @@
 // the session's retry warning is a progress line, and the record's and push's warnings are notes.
 // A failed session is a declared error with today's lines and code; a failed commit lists the
 // artifact and its sidecar it left written.
-import { configErrorText } from "../commands/reportConfigError.js";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { authorArtifact, recordPushWarning, recordWarning } from "../../app/authorArtifact.js";
@@ -18,6 +17,8 @@ import { recordsClonePath } from "../../app/recordsSync.js";
 import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
 import { DoctrineRefusedError, routingRefusedError } from "../../domain/errors.js";
+import { rerunStep, type SessionRerun } from "../../domain/nextSteps/artifactSteps.js";
+import type { TemplateWord } from "../../domain/nextSteps/step.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { securityFilterFor } from "../../domain/security/capabilities.js";
 import { resolveReviewSecurityPolicy } from "../../domain/security/resolveReviewPolicy.js";
@@ -30,14 +31,16 @@ import type { Backend } from "../../ports/backend.js";
 import type { GitHub } from "../../ports/github.js";
 import { type Effort, resolveAuthoringSelection } from "../../schemas/phaxConfig.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import { reject, type StdinDocument, strip, Written } from "../commandLibrary/contract/index.js";
+import {
+  noSteps,
+  reject,
+  type StdinDocument,
+  strip,
+  Written,
+} from "../commandLibrary/contract/index.js";
 import { readAuthoringInstructions } from "../commands/bundledInstructions.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import {
-  isSessionFailureError,
-  renderSessionFailure,
-  retryCommandLine,
-} from "../commands/sessionFailureOutput.js";
+import { sessionCauseReport } from "../commands/sessionFailureOutput.js";
 import {
   exposeMessage,
   findGitRoot,
@@ -49,9 +52,12 @@ import {
   repoPaths,
   sessionCommandErrors,
   sessionCommandExits,
+  sessionCommandNext,
   sessionCommandRefusal,
   sessionCommandTexts,
+  sessionConfigRefusal,
   sessionFailure,
+  sessionRoutingRefusal,
   writtenRecords,
   defineHomeCommand,
 } from "./shared.js";
@@ -224,40 +230,43 @@ function createBlank(context: NewContext) {
   });
 }
 
-/** The words of the call, to run it again after a network failure. */
-function retryOf(context: NewContext, brief: string): string {
-  const { kind, slug, flags } = context;
+/** The call as an authoring session's, to run it again: a brief read from stdin, or not given, is
+ *  a missing part. */
+function authoringCall({ kind, slug, flags, brief }: NewContext): SessionRerun {
   const completion = completionOf(kind, flags);
-  const retry = retryCommandLine([
-    "artifact",
-    "new",
-    kind,
-    slug,
-    ...(flags.spec === undefined ? [] : ["--spec", flags.spec]),
-    ...(completion.last ? ["--last"] : []),
-    ...(completion.notLast ? ["--not-last"] : []),
-    "--headless",
-    "--brief",
-    brief,
-    ...(flags.model === undefined ? [] : ["--model", flags.model]),
-    ...(flags.effort === undefined ? [] : ["--effort", flags.effort]),
-    ...(flags.doctrine === undefined ? [] : ["--doctrine", flags.doctrine]),
-  ]);
-  return brief === "-" ? `${retry} (pipe the same brief again)` : retry;
+  const source: TemplateWord =
+    brief?.origin.kind === "file" ? brief.origin.path : [{ missing: "brief" }];
+  return {
+    command: "new",
+    words: () => [
+      "artifact",
+      "new",
+      kind,
+      slug,
+      ...(flags.spec === undefined ? [] : ["--spec", flags.spec]),
+      ...(completion.last ? ["--last"] : []),
+      ...(completion.notLast ? ["--not-last"] : []),
+      "--headless",
+      "--brief",
+      source,
+      ...(flags.model === undefined ? [] : ["--model", flags.model]),
+      ...(flags.effort === undefined ? [] : ["--effort", flags.effort]),
+      ...(flags.doctrine === undefined ? [] : ["--doctrine", flags.doctrine]),
+    ],
+  };
 }
-
-/** Today's line for an authoring failure that is not a session's. */
-const failed = (cause: unknown): string[] => [
-  `✗ authoring failed: ${(cause as { message: string }).message}`,
-];
 
 /** An artifact authored by a recorded agent session from the brief. */
 function author(context: NewContext) {
   return Effect.gen(function* () {
     const { kind, slug, flags, brief } = context;
+    const call = authoringCall(context);
+    const reportOf = (cause: unknown) => sessionCauseReport(cause, call, "authoring failed: ");
     if (brief === undefined) {
       return yield* Effect.fail(
-        sessionCommandRefusal(12, "--brief <file|-> is required with --headless"),
+        sessionCommandRefusal(12, "--brief <file|-> is required with --headless", [
+          rerunStep(call, "Author it from a brief"),
+        ]),
       );
     }
     if (flags.effort !== undefined && !isValidEffort(flags.effort)) {
@@ -273,7 +282,7 @@ function author(context: NewContext) {
     const { home } = context;
     const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult)) {
-      return yield* Effect.fail(sessionCommandRefusal(1, configErrorText(configResult.failure)));
+      return yield* Effect.fail(sessionConfigRefusal(configResult.failure));
     }
     const config = configResult.success;
     const repoRoot = config.repoRoot;
@@ -302,9 +311,7 @@ function author(context: NewContext) {
       }).pipe(Effect.provide(fsGitLayer)),
     );
     if (Result.isFailure(routed)) {
-      return yield* Effect.fail(
-        sessionCommandRefusal(1, `Failed to load routing config: ${routed.failure.message}`),
-      );
+      return yield* Effect.fail(sessionRoutingRefusal(routed.failure));
     }
     const { routing, providerConfig } = routed.success;
     const outcome = resolveModel(
@@ -336,7 +343,7 @@ function author(context: NewContext) {
       readAuthoringInstructions(kind).pipe(Effect.provide(fsGitLayer)),
     );
     if (Result.isFailure(read)) {
-      return yield* Effect.fail(yield* sessionFailure(read.failure, failed, repoRoot));
+      return yield* Effect.fail(yield* sessionFailure(read.failure, reportOf, repoRoot));
     }
     if (Result.isFailure(read.success)) {
       return yield* Effect.fail(
@@ -382,15 +389,7 @@ function author(context: NewContext) {
           sessionCommandRefusal(12, `✗ authoring refused: ${authored.failure.message}`),
         );
       }
-      const retry = retryOf(context, brief.origin.kind === "file" ? brief.origin.path : "-");
-      return yield* Effect.fail(
-        yield* sessionFailure(
-          authored.failure,
-          (cause) =>
-            isSessionFailureError(cause) ? renderSessionFailure(cause, retry) : failed(cause),
-          repoRoot,
-        ),
-      );
+      return yield* Effect.fail(yield* sessionFailure(authored.failure, reportOf, repoRoot));
     }
     const { path, sidecarPath, commit, record, recordPush } = authored.success;
     const output: NewOutput = {
@@ -452,16 +451,20 @@ const texts = {
   FsError: sentence,
   ...sessionCommandTexts,
 } as const;
+const next = { ArtifactCreationError: noSteps, FsError: noSteps, ...sessionCommandNext } as const;
 
 /** One call of `artifact new <kind>`: a skeleton, or an authored artifact with `--headless`. */
 function runNew(context: NewContext) {
   return Effect.gen(function* () {
     if (context.flags.headless === true) return yield* author(context);
     if (context.flags.doctrine !== undefined) {
+      const problem = "--doctrine needs --headless: without a session, no one reads the doctrine";
       return yield* Effect.fail(
         sessionCommandRefusal(
           12,
-          "--doctrine needs --headless: without a session, no one reads the doctrine\nhelp: add `--headless --brief <file|->`, or leave out `--doctrine`",
+          `${problem}\nhelp: add \`--headless --brief <file|->\`, or leave out \`--doctrine\``,
+          [rerunStep(authoringCall(context), "Author it in a session, from a brief")],
+          problem,
         ),
       );
     }
@@ -506,6 +509,7 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
     exits,
     errors,
     texts,
+    next,
     render: renderNew,
     notes: notesOf,
   });
@@ -554,6 +558,7 @@ export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
     exits,
     errors,
     texts,
+    next,
     render: renderNew,
     notes: notesOf,
   });

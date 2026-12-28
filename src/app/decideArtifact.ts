@@ -51,6 +51,8 @@ import {
   failWithFollowUps,
   isSessionFailureCause,
   type RateLimitError,
+  type RefusalHelp,
+  sessionRefusal,
   type SecurityEnforcementError,
   type UsageLimitError,
 } from "../domain/errors.js";
@@ -91,10 +93,9 @@ import {
   type DecisionRecordEnd,
   type DecisionRecordPush,
   type DecisionRecordStatus,
-  decisionRecordPushWarning,
-  decisionRecordWarning,
   writeDecisionRecord,
 } from "./writeDecisionRecord.js";
+import { sessionRecordFollowUp, sessionRecordPushFollowUp } from "./recordFollowUps.js";
 import { decisionFailureOf } from "./decideFailure.js";
 
 export interface DecideArtifactInput {
@@ -154,18 +155,23 @@ interface DecideSessionFacts {
  * repository but in `committed`; every outcome after the session spawned
  * carries its decision record.
  */
-export type DecideArtifactResult =
-  | { readonly kind: "nothing"; readonly path: string }
-  | ({ readonly kind: "undecided"; readonly path: string } & DecideSessionFacts)
-  | ({ readonly kind: "declined"; readonly path: string } & DecideSessionFacts)
+export type DecideArtifactResult = {
+  readonly path: string;
+  readonly artifactKind: ArtifactKind;
+  /** The ids of the questions still open, in document order. */
+  readonly open: readonly string[];
+} & (
+  | { readonly kind: "nothing" }
+  | ({ readonly kind: "undecided" } & DecideSessionFacts)
+  | ({ readonly kind: "declined" } & DecideSessionFacts)
   | ({
       readonly kind: "committed";
-      readonly path: string;
       /** The repo-relative paths the commit holds: the artifact, then its sidecar. */
       readonly paths: readonly string[];
       readonly decided: readonly string[];
       readonly commit: { readonly hash: string; readonly subject: string };
-    } & DecideSessionFacts);
+    } & DecideSessionFacts)
+);
 
 export type DecideArtifactError =
   | DecideRefusedError
@@ -188,9 +194,17 @@ export type DecideArtifactError =
 
 export type { ArtifactSnapshot } from "./headlessWriter.js";
 
-/** A refusal of decide, whichever mode: the reason and the operator-facing message. */
-export function refused(reason: DecideRefusedError["reason"], message: string): DecideRefusedError {
-  return new DecideRefusedError({ reason, message: `Decide refused: ${message}` });
+/** A refusal of decide, whichever mode: the reason, the operator-facing message, and the help that
+ *  ends it when a phax command is the remedy. */
+export function refused(
+  reason: DecideRefusedError["reason"],
+  message: string,
+  help?: RefusalHelp,
+): DecideRefusedError {
+  return new DecideRefusedError({
+    reason,
+    ...sessionRefusal(`Decide refused: ${message}`, help),
+  });
 }
 
 /** What a decide session is sent first, the sources it names, and the ids a verdict may cite. */
@@ -622,12 +636,15 @@ export function decideArtifact(
     const scoped = decideScope(questionIds(snapshot.authored), input.question);
     if (Result.isFailure(scoped)) return yield* refused("unknown-question", scoped.failure);
     const scope = scoped.success;
-    if (scope.presented.length === 0) return { kind: "nothing", path } as const;
+    const open = questionIds(snapshot.authored).openQuestions.map((q) => q.id);
+    if (scope.presented.length === 0) {
+      return { kind: "nothing", path, artifactKind: kind, open } as const;
+    }
     if (!(yield* (yield* Terminal).stdinIsTerminal)) {
-      return yield* refused(
-        "no-terminal",
-        "no terminal, and interactive decide needs one\nhelp: decide headless with `--verdicts <file> --by operator`",
-      );
+      return yield* refused("no-terminal", "no terminal, and interactive decide needs one", {
+        remedy: "verdicts",
+        help: "\nhelp: decide headless with `--verdicts <file> --by operator`",
+      });
     }
     const model = resolveDecideModel(input.model, input.effort);
     if (Result.isFailure(model)) return yield* refused("model", model.failure);
@@ -767,8 +784,8 @@ export function decideArtifact(
       // The cause prints first: the record's warnings ride on the error.
       return yield* Effect.fail(
         failWithFollowUps(ended.failure, [
-          decisionRecordWarning(record, isSessionFailureCause(ended.failure)),
-          decisionRecordPushWarning(recordPush),
+          sessionRecordFollowUp("decision", record, isSessionFailureCause(ended.failure)),
+          sessionRecordPushFollowUp("decision", recordPush),
         ]),
       );
     }
@@ -779,7 +796,10 @@ export function decideArtifact(
       record,
       recordPush,
     };
-    return { ...ended.success, path, ...facts };
+    const concluded = ended.success;
+    const decided = concluded.kind === "committed" ? concluded.decided : [];
+    const stillOpen = open.filter((id) => !decided.includes(id));
+    return { ...concluded, path, artifactKind: kind, open: stillOpen, ...facts };
   });
 }
 
@@ -870,7 +890,8 @@ function concludeSession(
     if (mdNow !== snapshot.md || sidecarNow !== snapshot.sidecarText) {
       return yield* refused(
         "changed",
-        `\`${sidecarNow !== snapshot.sidecarText && mdNow === snapshot.md ? sidecarPath : path}\` changed while the decide session ran, and its change is left in place\nhelp: rerun decide`,
+        `\`${sidecarNow !== snapshot.sidecarText && mdNow === snapshot.md ? sidecarPath : path}\` changed while the decide session ran, and its change is left in place`,
+        { remedy: "rerun", help: "\nhelp: rerun decide" },
       );
     }
 
