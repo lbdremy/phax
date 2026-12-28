@@ -622,6 +622,8 @@ export function makeArtifactDecideCommand(deps: ArtifactDecideDeps = {}) {
       env: strip(ProviderVariables),
     },
     output: reject(DecideOutput),
+    // Without --verdicts, an interactive session takes the terminal.
+    terminal: true,
     // An interactive session waits on the operator; without --by a terminal stands for them.
     prompts: (input) => input.stdin === undefined || input.flags.by === undefined,
     unprompted: "pass --verdicts and --by",

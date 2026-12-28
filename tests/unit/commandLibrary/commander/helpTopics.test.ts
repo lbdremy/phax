@@ -14,6 +14,7 @@ import {
   type Command,
   type Group,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 import { call } from "./support/memoryIo.js";
 
 class Jammed extends Data.TaggedError("Jammed")<{ readonly message: string }> {}
@@ -60,6 +61,7 @@ function houseOf(
   return defineProgram({
     name: "house",
     version: "1.0.0",
+    messageFormat: MESSAGE_FORMAT,
     helpCommand: true,
     exits: { refused: 64, defect: 70 },
     ...(options.exitLabels === undefined ? {} : { exitLabels: options.exitLabels }),

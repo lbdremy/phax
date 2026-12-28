@@ -11,6 +11,7 @@ import {
   type Program,
   type Source,
 } from "../../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT } from "../../../../helpers/messageLines.js";
 import {
   RenameTodoArgs,
   RenameTodoFlags,
@@ -64,7 +65,13 @@ const exits = { refused: 2, defect: 70 } as const;
 
 /** A program named `todos`, as the samples' one is, from the commands it is given. */
 export function programOf(commands: ReadonlyArray<Command<never>>): Program<never> {
-  return defineProgram({ name: "todos", version: "1.0.0", exits, commands });
+  return defineProgram({
+    name: "todos",
+    version: "1.0.0",
+    messageFormat: MESSAGE_FORMAT,
+    exits,
+    commands,
+  });
 }
 
 /** The tests' `todos`: the samples' contracts and exits, with a `run` and a `render` of the tests'

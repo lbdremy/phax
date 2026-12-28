@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineProgram } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 import { listTodos, renameTodo } from "../support/renameTodo.js";
 import { call } from "./support/memoryIo.js";
 
 const todos = defineProgram({
   name: "todos",
   version: "1.0.0",
+  messageFormat: MESSAGE_FORMAT,
   exits: { refused: 2, defect: 70 },
   commands: [renameTodo, listTodos],
 });

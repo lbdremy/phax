@@ -11,6 +11,7 @@ import type { ExitCode } from "../../src/cli/commandLibrary/contract/index.js";
 import { makeResumeCommand } from "../../src/cli/definitions/resume.js";
 import { makeRunCommand } from "../../src/cli/definitions/run.js";
 import { makeRunCommandsRepo, type RunCommandsRepo } from "../fixtures/run/runCommandsRepo.js";
+import { messageLines } from "../helpers/messageLines.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
 vi.mock("node:os", async (importOriginal) =>
@@ -27,9 +28,6 @@ afterEach(() => {
   repo.dispose();
 });
 
-const splitLines = (text: string): string[] =>
-  text === "" ? [] : text.replace(/\n$/, "").split("\n");
-
 /** One call of `argv` against a program holding the factories' commands, over the memory Io. */
 async function call(argv: ReadonlyArray<string>, fakes = repo.fakes()) {
   const program = repo.program([makeRunCommand(fakes.deps), makeResumeCommand(fakes.deps)]);
@@ -39,14 +37,9 @@ async function call(argv: ReadonlyArray<string>, fakes = repo.fakes()) {
     code,
     out: memory.out(),
     err: memory.err(),
-    errLines: splitLines(memory.err()),
     writes: memory.writes(),
   };
 }
-
-/** Every stderr line of a --json call, parsed: a message line is a JSON object with a `kind`. */
-const parsed = (errLines: ReadonlyArray<string>): Array<Record<string, unknown>> =>
-  errLines.map((line) => JSON.parse(line) as Record<string, unknown>);
 
 describe("phax run and phax resume on the runner", () => {
   // ac-error-sentence
@@ -62,7 +55,7 @@ describe("phax run and phax resume on the runner", () => {
   it("resume --yes --json on a locked run writes the spec's error line, exit 7", async () => {
     const result = await call(["resume", repo.runShortName, "--yes", "--json"]);
     expect(result.code).toBe(7);
-    const lines = parsed(result.errLines);
+    const lines = messageLines(result.err);
     const errors = lines.filter((line) => line["kind"] === "error");
     expect(errors).toEqual([
       {
@@ -70,6 +63,7 @@ describe("phax run and phax resume on the runner", () => {
         error: "LockConflictError",
         exit: 7,
         fields: { run: repo.runShortName, pid: repo.pid },
+        next: [],
         written: [],
       },
     ]);
@@ -86,8 +80,8 @@ describe("phax run and phax resume on the runner", () => {
 
     const second = await call(["run", "--plan", repo.planPath, "--dry-run", "--json"], fakes);
     expect(second.code).toBe(0);
-    const note = JSON.stringify({ kind: "note", text: "using cached extraction" });
-    expect(second.errLines).toContain(note);
+    const note = "using cached extraction";
+    expect(messageLines(second.err)).toContainEqual({ kind: "note", text: note });
     const noteAt = second.writes.findIndex(
       (write) => write.stream === "err" && write.text.includes(note),
     );
@@ -111,7 +105,7 @@ describe("phax run and phax resume on the runner", () => {
     expect(result.out).toBe(`${JSON.stringify(answer, null, 2)}\n`);
     expect(answer.outcome.kind).toBe("preview");
     expect(answer.outcome.nextPhaseId).toBe(repo.nextPhaseId);
-    expect(parsed(result.errLines).every((line) => line["kind"] === "note")).toBe(true);
+    expect(messageLines(result.err).every((line) => line["kind"] === "note")).toBe(true);
     expect(repo.readLock()).toBe(lockBefore);
     expect(JSON.parse(repo.readLock())).toMatchObject({ pid: repo.pid });
   });

@@ -23,6 +23,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { messageLines } from "../helpers/messageLines.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import {
   type BoundedExit,
@@ -220,6 +221,7 @@ describe("phase guard — phaxProgram's guard on the runner", () => {
   const guarded = defineProgram({
     name: "phax",
     version: phaxProgram.version,
+    messageFormat: phaxProgram.messageFormat,
     exits: phaxProgram.exits,
     ...(phaxProgram.guard === undefined ? {} : { guard: phaxProgram.guard }),
     ...(phaxProgram.usage === undefined ? {} : { usage: phaxProgram.usage }),
@@ -261,15 +263,16 @@ describe("phase guard — phaxProgram's guard on the runner", () => {
     const result = await call(phaseWorktree, ["archive", "x", "--json"]);
     expect(result.code).toBe(1);
     expect(result.err.endsWith("\n")).toBe(true);
-    expect(result.err.split("\n")).toHaveLength(2);
-    expect(JSON.parse(result.err)).toEqual({
-      kind: "refused",
-      source: "command",
-      path: ["archive"],
-      expected: "a command allowed inside a phase worktree",
-      text: guardMessage("archive"),
-      exit: 1,
-    });
+    expect(messageLines(result.err)).toEqual([
+      {
+        kind: "refused",
+        source: "command",
+        path: ["archive"],
+        expected: "a command allowed inside a phase worktree",
+        text: guardMessage("archive"),
+        exit: 1,
+      },
+    ]);
     expect(result.out).toBe("");
   });
 
@@ -312,6 +315,7 @@ describe("phase guard — phaxProgram's guard on the runner", () => {
     const handoff = defineProgram({
       name: "phax",
       version: phaxProgram.version,
+      messageFormat: phaxProgram.messageFormat,
       exits: phaxProgram.exits,
       ...(phaxProgram.guard === undefined ? {} : { guard: phaxProgram.guard }),
       ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),

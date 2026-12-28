@@ -315,6 +315,7 @@ export async function makeRunCommandsRepo(): Promise<RunCommandsRepo> {
       defineProgram({
         name: "phax",
         version: "1.0.0",
+        messageFormat: phaxProgram.messageFormat,
         exits: { refused: 64, defect: 70 },
         refusalHint: "Run `phax --help` for usage.",
         // phax's variables and preflight: the home is checked and handed to each command's run.

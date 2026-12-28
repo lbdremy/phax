@@ -1,7 +1,13 @@
 import * as Schema from "effect/Schema";
 import { firstRefusal } from "../../../schemas/refusal/adapter.js";
 import { refusalMessage } from "../../../schemas/refusal/render.js";
-import { messages, Written, type ExitCode, type RefusalSource } from "../contract/index.js";
+import {
+  messages,
+  Written,
+  type ExitCode,
+  type Program,
+  type RefusalSource,
+} from "../contract/index.js";
 import type { Outcome } from "./outcome.js";
 import { END_OF_OPTIONS, isOption } from "./undeclared.js";
 
@@ -143,14 +149,19 @@ export function detailsOf(
   return { source, path: [], expected: "a value the contract accepts" };
 }
 
-/** The `refused` line for a call that ends with the program's refused code. */
-export function refusedLine(details: Details, text: string, exit: ExitCode): string {
-  return messages.refused({ ...details, text: unterminated(text), exit });
+/** The `refused` line, in the program's message `format`, for a call that ends with this code. */
+export function refusedLine(
+  format: string,
+  details: Details,
+  text: string,
+  exit: ExitCode,
+): string {
+  return messages(format).refused({ ...details, text: unterminated(text), exit });
 }
 
-/** The `defect` line for a defect with this text. */
-export function defectLine(text: string, exit: ExitCode): string {
-  return messages.defect({ text: unterminated(text), exit });
+/** The `defect` line, in the program's message `format`, for a defect with this text. */
+export function defectLine(format: string, text: string, exit: ExitCode): string {
+  return messages(format).defect({ text: unterminated(text), exit });
 }
 
 const isWritten = Schema.is(Written);
@@ -158,21 +169,25 @@ const isWritten = Schema.is(Written);
 const isWrittenList = (value: unknown): value is ReadonlyArray<Written> =>
   Array.isArray(value) && value.every((each) => isWritten(each));
 
-/** The line a failed run is written as under `--json`: an `error` line for a declared error, with
- *  its `written` field lifted out of `fields`, else a `defect` line. Fields JSON cannot encode (a
- *  bigint, a cycle) are a defect, with the program's defect code. */
+/** The line a failed run is written as under `--json`, in the program's message format: an `error`
+ *  line for a declared error, with its steps and with its `written` field lifted out of `fields`,
+ *  else a `defect` line. Fields JSON cannot encode (a bigint, a cycle) are a defect, with the
+ *  program's defect code. */
 export function outcomeLine(
+  program: Program<unknown>,
   outcome: Outcome,
-  defect: ExitCode,
 ): { readonly line: string; readonly code: ExitCode } {
+  const format = program.messageFormat;
+  const defect = program.exits.defect;
   const declared = outcome.declared;
   if (declared === undefined) {
-    return { line: defectLine(outcome.text, outcome.code), code: outcome.code };
+    return { line: defectLine(format, outcome.text, outcome.code), code: outcome.code };
   }
   const { written, ...fields } = declared.fields;
   if (written !== undefined && !isWrittenList(written)) {
     return {
       line: defectLine(
+        format,
         `defect: ${declared.tag} has a field written that is not an array of written-file records`,
         defect,
       ),
@@ -181,10 +196,11 @@ export function outcomeLine(
   }
   try {
     return {
-      line: messages.error({
+      line: messages(format).error({
         error: declared.tag,
         exit: outcome.code,
         fields,
+        next: declared.next,
         written: written ?? [],
       }),
       code: outcome.code,
@@ -192,6 +208,7 @@ export function outcomeLine(
   } catch (cause) {
     return {
       line: defectLine(
+        format,
         `defect: ${declared.tag} has fields JSON cannot encode: ${cause instanceof Error ? cause.message : String(cause)}`,
         defect,
       ),
@@ -200,11 +217,9 @@ export function outcomeLine(
   }
 }
 
-/** The lines `notes` says, one `note` line each; nothing for an empty text. */
-export function noteLines(notes: string): string {
+/** The lines `notes` says, one `note` line each in the program's message `format`; nothing for an
+ *  empty text. */
+export function noteLines(format: string, notes: string): string {
   if (notes === "") return "";
-  return unterminated(notes)
-    .split("\n")
-    .map((text) => messages.note(text))
-    .join("");
+  return unterminated(notes).split("\n").map(messages(format).note).join("");
 }

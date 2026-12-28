@@ -239,6 +239,7 @@ export function makeDoRepo(): DoRepo {
     const program = defineProgram({
       name: "phax",
       version: phaxProgram.version,
+      messageFormat: phaxProgram.messageFormat,
       exits: phaxProgram.exits,
       refusalHint: "Run `phax --help` for usage.",
       // phax's variables and preflight: the home is checked and handed to the command's run.

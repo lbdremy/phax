@@ -1,3 +1,4 @@
+import type { NextStep } from "../../../schemas/nextStep.js";
 import type { Written } from "./written.js";
 
 /** The dialect every schema of the catalogue is written in. */
@@ -23,60 +24,69 @@ export function encodedText(encoded: unknown): string {
  *  answers alone. */
 export type RefusalSource = "args" | "flags" | "env" | "stdin" | "command";
 
-/** One compact JSON object and its newline: a message line of stderr under `--json`. */
-const compact = (value: unknown): string => `${JSON.stringify(value)}\n`;
-
-/** The five message lines of `--json`, one compact JSON object each, the keys in this order. None
- *  carries a `$schema`: their shapes are published once, under `messages` in the catalogue. */
-export const messages = {
-  /** A note for the person reading, beside the output. */
-  note: (text: string): string => compact({ kind: "note", text }),
-  /** A file the command wrote. */
-  written: (record: Written): string =>
-    compact({
-      kind: "written",
-      path: record.path,
-      format: record.format,
-      digest: record.digest,
-    }),
-  /** A declared error: its tag, its code, its fields, and the files it wrote before failing. */
-  error: (line: {
-    readonly error: string;
-    readonly exit: number;
-    readonly fields: Readonly<Record<string, unknown>>;
-    readonly written: ReadonlyArray<Written>;
-  }): string =>
-    compact({
-      kind: "error",
-      error: line.error,
-      exit: line.exit,
-      fields: line.fields,
-      written: line.written.map((record) => ({
+/** The five message lines of `--json`, one compact JSON object and its newline each, the keys in
+ *  this order. Each starts with `$schema`, the URL of the program's message format
+ *  (`Program.messageFormat`). Their shapes are published once, under `messages` in the catalogue. */
+export function messages(format: string) {
+  const compact = (value: Readonly<Record<string, unknown>>): string =>
+    `${JSON.stringify({ $schema: format, ...value })}\n`;
+  return {
+    /** A note for the person reading, beside the output. */
+    note: (text: string): string => compact({ kind: "note", text }),
+    /** A file the command wrote. */
+    written: (record: Written): string =>
+      compact({
+        kind: "written",
         path: record.path,
         format: record.format,
         digest: record.digest,
-      })),
-    }),
-  /** A call the runner would not run. `text` is what the text form writes, without its newline. */
-  refused: (line: {
-    readonly source: RefusalSource;
-    readonly path: ReadonlyArray<string | number>;
-    readonly expected: string;
-    readonly text: string;
-    readonly exit: number;
-  }): string =>
-    compact({
-      kind: "refused",
-      source: line.source,
-      path: line.path,
-      expected: line.expected,
-      text: line.text,
-      exit: line.exit,
-    }),
-  /** What no command declared: a bug. `text` is what the text form writes, without its newline. */
-  defect: (line: { readonly text: string; readonly exit: number }): string =>
-    compact({ kind: "defect", text: line.text, exit: line.exit }),
-} as const;
+      }),
+    /** A declared error: its tag, its code, its fields, the steps that follow from it, and the
+     *  files it wrote before failing. */
+    error: (line: {
+      readonly error: string;
+      readonly exit: number;
+      readonly fields: Readonly<Record<string, unknown>>;
+      readonly next: ReadonlyArray<NextStep>;
+      readonly written: ReadonlyArray<Written>;
+    }): string =>
+      compact({
+        kind: "error",
+        error: line.error,
+        exit: line.exit,
+        fields: line.fields,
+        next: line.next.map((step) => ({
+          argv: step.argv,
+          why: step.why,
+          approval: step.approval,
+        })),
+        written: line.written.map((record) => ({
+          path: record.path,
+          format: record.format,
+          digest: record.digest,
+        })),
+      }),
+    /** A call the runner would not run. `text` is what the text form writes, without its newline. */
+    refused: (line: {
+      readonly source: RefusalSource;
+      readonly path: ReadonlyArray<string | number>;
+      readonly expected: string;
+      readonly text: string;
+      readonly exit: number;
+    }): string =>
+      compact({
+        kind: "refused",
+        source: line.source,
+        path: line.path,
+        expected: line.expected,
+        text: line.text,
+        exit: line.exit,
+      }),
+    /** What no command declared: a bug. `text` is what the text form writes, without its newline. */
+    defect: (line: { readonly text: string; readonly exit: number }): string =>
+      compact({ kind: "defect", text: line.text, exit: line.exit }),
+  } as const;
+}
 
 const object = (
   properties: Readonly<Record<string, unknown>>,
@@ -102,30 +112,37 @@ const record = {
   additionalProperties: false,
 } as const;
 
-/** The shapes of the five message lines, by kind, as JSON Schema 2020-12: fixed, and the same in
- *  both command libraries. */
-export const messageSchemas: Readonly<Record<string, JsonSchema>> = {
-  note: object({ kind: kind("note"), text: string }),
-  written: object({
-    kind: kind("written"),
-    path: string,
-    format: { type: ["string", "null"] },
-    digest: string,
-  }),
-  error: object({
-    kind: kind("error"),
-    error: string,
-    exit: integer,
-    fields: { type: "object" },
-    written: { type: "array", items: record },
-  }),
-  refused: object({
-    kind: kind("refused"),
-    source: { enum: ["args", "flags", "env", "stdin", "command"] },
-    path: { type: "array", items: { type: ["string", "integer"] } },
-    expected: string,
-    text: string,
-    exit: integer,
-  }),
-  defect: object({ kind: kind("defect"), text: string, exit: integer }),
-};
+/** The shapes of the five message lines of a program's message format, by kind, as JSON Schema
+ *  2020-12. An error's steps name `#/$defs/NextStep`, which the catalogue holds at its root. */
+export function messageSchemas(format: string): Readonly<Record<string, JsonSchema>> {
+  const $schema = { const: format };
+  return {
+    note: object({ $schema, kind: kind("note"), text: string }),
+    written: object({
+      $schema,
+      kind: kind("written"),
+      path: string,
+      format: { type: ["string", "null"] },
+      digest: string,
+    }),
+    error: object({
+      $schema,
+      kind: kind("error"),
+      error: string,
+      exit: integer,
+      fields: { type: "object" },
+      next: { type: "array", items: { $ref: "#/$defs/NextStep" } },
+      written: { type: "array", items: record },
+    }),
+    refused: object({
+      $schema,
+      kind: kind("refused"),
+      source: { enum: ["args", "flags", "env", "stdin", "command"] },
+      path: { type: "array", items: { type: ["string", "integer"] } },
+      expected: string,
+      text: string,
+      exit: integer,
+    }),
+    defect: object({ $schema, kind: kind("defect"), text: string, exit: integer }),
+  };
+}

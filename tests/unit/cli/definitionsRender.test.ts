@@ -9,6 +9,7 @@ import type { Io } from "../../../src/cli/commandLibrary/contract/index.js";
 import { renderArtifactStatus } from "../../../src/cli/definitions/artifactStatus.js";
 import { renderRunList } from "../../../src/cli/definitions/ls.js";
 import { phaxProgram as guardedProgram } from "../../../src/cli/definitions/program.js";
+import { messageLines } from "../../helpers/messageLines.js";
 import { withoutGuard } from "../../helpers/runnerCall.js";
 
 // The phase guard reads the process's cwd, which may be a phase worktree: proved on its own.
@@ -238,12 +239,6 @@ async function call(argv: ReadonlyArray<string>): Promise<Called> {
   return { code, out: out.join(""), err: err.join("") };
 }
 
-const errLines = (err: string): ReadonlyArray<Record<string, unknown>> =>
-  err
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => JSON.parse(line) as Record<string, unknown>);
-
 const CONFIG = {
   namespace: "acme",
   stateRoot: "/fake-state",
@@ -306,12 +301,13 @@ describe("a declared failure", () => {
       const json = await call([...argv, "--json"]);
       expect(json.code).toBe(code);
       expect(json.out).toBe("");
-      expect(errLines(json.err)).toEqual([
+      expect(messageLines(json.err)).toEqual([
         {
           kind: "error",
           error: "ConfigValidationError",
           exit: code,
           fields: { message: "bad phax.json" },
+          next: [],
           written: [],
         },
       ]);
@@ -370,7 +366,7 @@ describe("the notes", () => {
     expect(text.code).toBe(0);
     expect(text.err).toBe("Warning: architecture provider failed: boom\n");
     const json = await call(["plans", "overview", "plan.md", "--json"]);
-    expect(errLines(json.err)).toEqual([
+    expect(messageLines(json.err)).toEqual([
       { kind: "note", text: "Warning: architecture provider failed: boom" },
     ]);
   });
@@ -408,7 +404,7 @@ describe("the notes", () => {
       "docs/specs/2611011200-garden-sync.md",
       "--json",
     ]);
-    expect(errLines(json.err)).toEqual([{ kind: "note", text: warning }]);
+    expect(messageLines(json.err)).toEqual([{ kind: "note", text: warning }]);
     expect(JSON.parse(json.out)).toMatchObject({
       $schema: currentSchemaUrl("artifact-status"),
       path: "docs/specs/2611011200-garden-sync.md",

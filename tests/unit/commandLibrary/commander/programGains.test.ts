@@ -15,6 +15,7 @@ import {
   type GuardedCall,
   type GuardRefusal,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT, messageLines } from "../../../helpers/messageLines.js";
 import { call } from "./support/memoryIo.js";
 
 const ShortName = Schema.String.annotate({ identifier: "short-name" });
@@ -50,6 +51,7 @@ function makeProgram(guard?: (call: GuardedCall) => GuardRefusal | undefined) {
   const program = defineProgram({
     name: "phax",
     version: "1.2.3",
+    messageFormat: MESSAGE_FORMAT,
     summary: "Drive things through gates",
     license: "Apache-2.0",
     versionAlias: "V",
@@ -111,12 +113,7 @@ describe("the program's guard", () => {
     const result = await call(program, { argv: ["--verbose", "run", "x", "--json"] });
     expect(result.code).toBe(1);
     expect(result.out).toEqual([]);
-    const lines = result.err
-      .join("")
-      .split("\n")
-      .filter((each) => each !== "")
-      .map((each): unknown => JSON.parse(each));
-    expect(lines).toEqual([
+    expect(messageLines(result.err)).toEqual([
       {
         kind: "refused",
         source: "command",

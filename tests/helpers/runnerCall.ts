@@ -77,6 +77,8 @@ export async function runnerCall(
   const program = defineProgram({
     name: "phax",
     version: "1.0.0",
+    messageFormat: phaxProgram.messageFormat,
+    ...(phaxProgram.renderNext === undefined ? {} : { renderNext: phaxProgram.renderNext }),
     exits: { refused: 64, defect: 70 },
     refusalHint: "Run `phax --help` for usage.",
     commands,
@@ -100,11 +102,12 @@ export async function runnerCall(
   };
 }
 
-/** A program without its guard: phax's phase guard reads the process's working directory, and
- *  the suite may run inside a phase worktree, where it would refuse the commands under test. The
- *  guard is proved on its own in tests/integration/phaseGuard.test.ts. */
+/** A program without its guard, nor `nextFor`, which rewrites the steps the guard would refuse:
+ *  both read the process's working directory, and the suite may run inside a phase worktree, where
+ *  they would refuse the commands under test and change their steps. The guard is proved on its
+ *  own in tests/integration/phaseGuard.test.ts, `nextFor` in tests/unit/cli/messageLines.test.ts. */
 export function withoutGuard<R>(program: Program<R>): Program<R> {
-  const { guard: _guard, ...rest } = program;
+  const { guard: _guard, nextFor: _nextFor, ...rest } = program;
   return rest;
 }
 

@@ -8,11 +8,13 @@ import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { processIo, runner } from "../../../../src/cli/commandLibrary/commander/index.js";
 import { defineProgram } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 import { listTodos, renameTodo } from "../support/renameTodo.js";
 
 const program = defineProgram({
   name: "todos",
   version: "1.0.0",
+  messageFormat: MESSAGE_FORMAT,
   exits: { refused: 2, defect: 70 },
   commands: [renameTodo, listTodos],
 });

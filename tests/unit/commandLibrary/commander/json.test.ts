@@ -10,20 +10,13 @@ import {
   strip,
   type ExitCode,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { MESSAGE_FORMAT, messageLines as lines } from "../../../helpers/messageLines.js";
 import { TodoNotFound } from "../support/renameTodo.js";
 import { call, memoryIo } from "./support/memoryIo.js";
 import { makeTodos, programOf } from "./support/todos.js";
 
 const env = { TODOS_DB: "db" };
 const rename = ["rename-todo", "t1", "--to", "one"];
-
-/** The lines of stderr, each parsed. */
-const lines = (err: ReadonlyArray<string>): ReadonlyArray<unknown> =>
-  err
-    .join("")
-    .split("\n")
-    .filter((each) => each !== "")
-    .map((each): unknown => JSON.parse(each));
 
 describe("--json", () => {
   it("writes the encoded output, two-space indented, and never renders", async () => {
@@ -89,7 +82,7 @@ describe("--json", () => {
     expect(result.code).toBe(3);
     expect(result.out).toEqual([]);
     expect(result.err).toEqual([
-      '{"kind":"error","error":"TodoNotFound","exit":3,"fields":{"id":"t1"},"written":[]}\n',
+      `{"$schema":"${MESSAGE_FORMAT}","kind":"error","error":"TodoNotFound","exit":3,"fields":{"id":"t1"},"next":[],"written":[]}\n`,
     ]);
   });
 
@@ -510,9 +503,13 @@ describe("--json and the gains", () => {
     const memory = memoryIo({ argv: ["steps", "--json"] });
     const code = await Effect.runPromise(runner.run(programOf([stepping(false)]), memory.io));
     expect(code).toBe(1);
-    expect(memory.err).toEqual([
-      `{"kind":"note","text":"step one"}\n`,
-      `{"kind":"note","text":"step two"}\n{"kind":"note","text":"still two"}\n`,
+    // One write for each progress call, each a line for each line of its text.
+    expect(memory.err.map((text) => lines(text))).toEqual([
+      [{ kind: "note", text: "step one" }],
+      [
+        { kind: "note", text: "step two" },
+        { kind: "note", text: "still two" },
+      ],
     ]);
     expect(memory.out).toEqual([`${JSON.stringify({ done: 2 }, null, 2)}\n`]);
   });
@@ -531,7 +528,7 @@ describe("--json and the gains", () => {
       { kind: "note", text: "step one" },
       { kind: "note", text: "step two" },
       { kind: "note", text: "still two" },
-      { kind: "error", error: "Stalled", exit: 6, fields: { step: 2 }, written: [] },
+      { kind: "error", error: "Stalled", exit: 6, fields: { step: 2 }, next: [], written: [] },
     ]);
     const text = await call(programOf([stepping(true)]), { argv: ["steps"] });
     expect(text.code).toBe(6);

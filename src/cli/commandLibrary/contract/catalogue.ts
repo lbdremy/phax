@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
+import { NextStep } from "../../../schemas/nextStep.js";
 import type { Command, ExitCode, Inputs, Program, Source } from "./command.js";
 import { DIALECT, messageSchemas, type JsonSchema } from "./messages.js";
 import { argShapes, flagShapes, fullName, isEnvFree, kebabCase } from "./shapes.js";
@@ -43,6 +44,9 @@ export interface CommandContract {
   /** Gain carried for upstream (a handed-over exit): the command exits, without `--json`, with
    *  the code of the process it handed the terminal to; present only when it declares so. */
   readonly handsOver?: true;
+  /** Gain carried for upstream (a command that takes the terminal): whether some call of the
+   *  command hands the terminal to a session, so that an agent leaves it to a person. */
+  readonly terminal: boolean;
 }
 
 /** What `<program> --json-schema` prints. */
@@ -53,6 +57,8 @@ export interface Catalogue {
   readonly commands: ReadonlyArray<CommandContract>;
   /** The shapes of the message lines `--json` writes on stderr, by kind. */
   readonly messages: Readonly<Record<string, JsonSchema>>;
+  /** What the message lines' `$ref`s name: a next step. */
+  readonly $defs: { readonly NextStep: JsonSchema };
 }
 
 type Dictionary = Readonly<Record<string, unknown>>;
@@ -242,22 +248,23 @@ function commandEntry(program: Program<unknown>, command: Command<unknown>): Com
       return {
         tag,
         exit,
-        fields: fields === undefined ? {} : withoutWritten(schemaOf(fields, "strip")),
+        fields: fields === undefined ? {} : withoutLifted(schemaOf(fields, "strip")),
       };
     }),
     ...(verdicts.length === 0 ? {} : { verdicts }),
     ...(command.handsOver === undefined ? {} : { handsOver: true as const }),
+    terminal: command.handsOver !== undefined || command.terminal === true,
   };
 }
 
-/** An error's fields as its `error` line holds them: `written`, which the line lifts out of
- *  `fields` to its own key, is left out of the properties and of what they require. */
-function withoutWritten(schema: JsonSchema): JsonSchema {
+/** An error's fields as its `error` line holds them: `next` and `written`, which the line lifts out
+ *  of `fields` to their own keys, are left out of the properties and of what they require. */
+function withoutLifted(schema: JsonSchema): JsonSchema {
   const properties = dictionaryOf(schema["properties"]);
-  if (!("written" in properties)) return schema;
-  const { written: _written, ...kept } = properties;
+  if (!("written" in properties || "next" in properties)) return schema;
+  const { next: _next, written: _written, ...kept } = properties;
   const required = Array.isArray(schema["required"])
-    ? schema["required"].filter((name) => name !== "written")
+    ? schema["required"].filter((name) => name !== "written" && name !== "next")
     : undefined;
   return {
     ...schema,
@@ -266,7 +273,8 @@ function withoutWritten(schema: JsonSchema): JsonSchema {
   };
 }
 
-/** The contracts of every command of the program, and the shapes of the message lines. */
+/** The contracts of every command of the program, and the shapes of the message lines and of the
+ *  next steps an error line holds. */
 export function catalogue(program: Program<unknown>): Catalogue {
   return {
     program: program.name,
@@ -276,7 +284,8 @@ export function catalogue(program: Program<unknown>): Catalogue {
       defect: program.exits.defect,
     },
     commands: program.commands.map((command) => commandEntry(program, command)),
-    messages: messageSchemas,
+    messages: messageSchemas(program.messageFormat),
+    $defs: { NextStep: generated(NextStep, "reject").schema },
   };
 }
 

@@ -9,6 +9,8 @@ import {
   strip,
   Written,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { NextStep } from "../../../../src/schemas/nextStep.js";
+import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 import { call } from "./support/memoryIo.js";
 import { makeTodos, programOf } from "./support/todos.js";
 
@@ -69,6 +71,7 @@ describe("the program's contracts", () => {
       "exits",
       "commands",
       "messages",
+      "$defs",
     ]);
     expect(value).toMatchObject({
       program: "todos",
@@ -100,8 +103,10 @@ describe("the program's contracts", () => {
     ]);
     for (const schema of Object.values(Object(messages))) {
       expect(Reflect.get(Object(schema), "$schema")).toBe(DIALECT);
+      expect(schema).toHaveProperty(["properties", "$schema"], { const: MESSAGE_FORMAT });
     }
     expect(Reflect.get(Object(Reflect.get(Object(messages), "refused")), "required")).toEqual([
+      "$schema",
       "kind",
       "source",
       "path",
@@ -109,6 +114,25 @@ describe("the program's contracts", () => {
       "text",
       "exit",
     ]);
+  });
+
+  it("requires an error's next, whose items name the next step published at its root", async () => {
+    const { value } = await parsed(makeTodos().program, ["--json-schema"]);
+    expect(value).toMatchObject({
+      messages: {
+        error: {
+          required: ["$schema", "kind", "error", "exit", "fields", "next", "written"],
+          properties: { next: { type: "array", items: { $ref: "#/$defs/NextStep" } } },
+        },
+      },
+      $defs: {
+        NextStep: {
+          type: "object",
+          required: ["argv", "why", "approval"],
+          additionalProperties: false,
+        },
+      },
+    });
   });
 
   it("is refused for an unknown command, which runs and reads nothing", async () => {
@@ -232,7 +256,32 @@ describe("a command's contracts", () => {
     ]);
   });
 
-  it("leaves out of an error's fields the written files its line lifts to its own key", () => {
+  it("says of every command whether it takes the terminal", () => {
+    const quiet = {
+      summary: "quiet",
+      input: {},
+      output: strip(Schema.String),
+      exits: {},
+      run: () => Effect.succeed("x"),
+    };
+    const program = programOf([
+      defineCommand({ ...quiet, name: "quiet" }),
+      defineCommand({ ...quiet, name: "opens", terminal: true }),
+      defineCommand({
+        ...quiet,
+        name: "enters",
+        prompts: () => true,
+        handsOver: () => 0,
+      }),
+    ]);
+    expect(catalogue(program).commands).toMatchObject([
+      { name: ["quiet"], terminal: false },
+      { name: ["opens"], terminal: true },
+      { name: ["enters"], handsOver: true, terminal: true },
+    ]);
+  });
+
+  it("leaves out of an error's fields the keys its line lifts: the written files and the steps", () => {
     const partial = defineCommand({
       name: "partial",
       summary: "partial",
@@ -242,6 +291,7 @@ describe("a command's contracts", () => {
       errors: {
         Stopped: Schema.Struct({
           diagnostics: Schema.Array(Schema.String),
+          next: Schema.Array(NextStep),
           written: Schema.Array(Written),
         }),
       },

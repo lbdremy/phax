@@ -29,6 +29,7 @@ import { decodeShortName } from "../../src/domain/branded.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
+import { messageLines } from "../helpers/messageLines.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
@@ -658,13 +659,14 @@ describe.each([
     const result = await phaxCall([...c.argv, "--json"], { env: { PHAX_HOME: w.home } });
 
     expect(result.code).toBe(c.golden.exit);
-    const lines = result.errLines.map((line) => JSON.parse(normalise(line, w)) as unknown);
+    const lines = messageLines(normalise(result.err, w));
     expect(lines[0]).toEqual({ kind: "note", text: HOME_NOTE });
     expect(lines.at(-1)).toEqual({
       kind: "error",
       error: c.golden.tag,
       exit: c.golden.exit,
       fields: { message: c.golden.message.join("\n") },
+      next: [],
       written: [],
     });
   });

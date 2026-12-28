@@ -76,6 +76,7 @@ const makeProgram = (deps: Parameters<typeof makeRunCommand>[0]) =>
   defineProgram({
     name: "phax",
     version: phaxProgram.version,
+    messageFormat: phaxProgram.messageFormat,
     exits: phaxProgram.exits,
     refusalHint: "Run `phax --help` for usage.",
     ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),

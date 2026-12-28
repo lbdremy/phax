@@ -5,7 +5,7 @@
 // ./conformance/ to apply what each source declares. The names are the library's, so that
 // swapping in the published package is an import change; the gains the port carries for
 // upstream are the names after the library's (`AliasAnnotationId`, `Completer`,
-// `CompleterAnnotationId`, `GuardedCall`, `GuardRefusal`, `isEnvFree`,
+// `CompleterAnnotationId`, `GuardedCall`, `GuardRefusal`, `isEnvFree`, `noSteps`,
 // `OptionalValueAnnotationId`, `PreflightCall`, `PreflightRefused`, `ProgramUsage`, `Refused`,
 // `RunContext`, `StdinDocument`).
 export type {
@@ -40,6 +40,7 @@ export {
   defineProgram,
   document,
   DocumentOutput,
+  noSteps,
   PreflightRefused,
   Refused,
   reject,
