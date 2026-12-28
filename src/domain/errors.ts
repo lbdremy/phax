@@ -1158,7 +1158,8 @@ export class SpecNotApprovedError extends Data.TaggedError("SpecNotApprovedError
       `the source spec \`${this.specPath}\` has status \`${this.specStatus}\`, not Approved`,
       `  \`${this.planPath}\` declares Source-Spec: ${this.specPath}`,
     ];
-    return (this.approvable ? lines : [...lines, APPROVE_SPEC_HELP]).join("\n");
+    const otherSpec = `help: a ${this.specStatus} spec cannot be approved, so name another source spec in the plan`;
+    return (this.approvable ? lines : [...lines, otherSpec]).join("\n");
   }
 
   override get message(): string {

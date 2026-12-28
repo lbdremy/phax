@@ -736,6 +736,10 @@ describe("transitionArtifact", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(SpecNotApprovedError);
         if (result.failure instanceof SpecNotApprovedError) {
+          expect(result.failure.message).toContain(
+            "cannot be approved, so name another source spec",
+          );
+          expect(result.failure.message).not.toContain("approve the spec first");
           expect(result.failure.specStatus).toBe("Completed");
         }
       }

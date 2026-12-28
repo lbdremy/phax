@@ -1,5 +1,5 @@
-// One case per situation of refusals.json that has steps: the error a command fails with in that
-// situation, the decoded input of its call, and the value of each slot of the file's steps.
+// One case per situation of each refusals.json entry that has steps: the error a command fails
+// with in that situation, a situation without steps included, the decoded input of its call, and the value of each slot of the file's steps.
 // tests/unit/nextSteps/refusalsFile.test.ts builds the steps of each case and compares them with
 // the file's.
 import { Effect } from "effect";
@@ -24,6 +24,7 @@ import {
   AgentSessionFailedError,
   ApprovalLedgerMigrationRequiredError,
   ArtifactArbiterRefusedError,
+  ArtifactDirtyWriteSetError,
   ArtifactOpenQuestionsError,
   ConfigValidationError,
   DecideRefusedError,
@@ -49,6 +50,7 @@ import type {
 import type { TemplateWord } from "../../../src/domain/nextSteps/step.js";
 import type { RecordsBranchState } from "../../../src/domain/records/branchState.js";
 import type { FailureKind } from "../../../src/domain/session/outcome.js";
+import { FsError } from "../../../src/ports/fs.js";
 import { testHome } from "../../helpers/testHome.js";
 
 interface RefusalCase {
@@ -93,6 +95,9 @@ function callOn(command: "decide" | "revise", source: TemplateWord, givenBy?: st
   };
 }
 
+const decideCall = callOn("decide", FILE, "operator");
+const reviseCall = callOn("revise", FILE);
+
 const newCall = (kind: "spec" | "plan"): SessionRerun => ({
   command: "new",
   words: () => ["artifact", "new", kind, "plan-prune", "--headless", "--brief", FILE],
@@ -133,6 +138,9 @@ const refusedByPolicy = new SecurityEnforcementError({
   provider: "claude-code",
   mode: "secure",
 });
+
+/** A refusal whose remedy is no phax command. */
+const dirtyPath = new ArtifactDirtyWriteSetError({ paths: [PATH] });
 
 const refusedDecide = (remedy: SessionRemedy) =>
   new DecideRefusedError({
@@ -239,6 +247,13 @@ const sharedCases: readonly RefusalCase[] = [
     values: { spec: SPEC },
   },
   {
+    entry: "shared#spec-not-approved",
+    situation: "finished",
+    error: new SpecNotApprovedError({ planPath: PATH, specPath: SPEC, specStatus: "Completed" }),
+    input: onPath,
+    values: {},
+  },
+  {
     entry: "shared#spec-approval-unrecorded",
     situation: "any",
     error: new SpecApprovalUnrecordedError({ planPath: PATH, specPath: SPEC }),
@@ -311,6 +326,20 @@ const sharedCases: readonly RefusalCase[] = [
     values: {},
   },
   {
+    entry: "shared#session-command-failed",
+    situation: "other",
+    error: sessionError(new FsError({ message: "the file does not read" }), decideCall),
+    input: onPath,
+    values: {},
+  },
+  {
+    entry: "shared#session-failed",
+    situation: "session",
+    error: sessionError(failedSession("provider-error"), newCall("spec")),
+    input: onPath,
+    values: {},
+  },
+  {
     entry: "shared#session-failed",
     situation: "records-clone-missing",
     error: sessionError(failedSession("provider-error"), newCall("spec"), [noClone]),
@@ -340,8 +369,22 @@ const sharedCases: readonly RefusalCase[] = [
   },
   {
     entry: "shared#session-limit",
+    situation: "limit",
+    error: sessionError(limit, newCall("spec")),
+    input: onPath,
+    values: {},
+  },
+  {
+    entry: "shared#session-limit",
     situation: "records-clone-missing",
     error: sessionError(limit, newCall("spec"), [noClone]),
+    input: onPath,
+    values: {},
+  },
+  {
+    entry: "shared#session-security",
+    situation: "policy",
+    error: sessionError(refusedByPolicy, newCall("spec")),
     input: onPath,
     values: {},
   },
@@ -354,18 +397,20 @@ const sharedCases: readonly RefusalCase[] = [
   },
 ];
 
-const arbiterRefused = new ArtifactArbiterRefusedError({
-  message: "Approval refused: no terminal and no --by",
-  reason: "no-by",
-});
+const arbiterRefused = (reason: "no-by" | "identity") =>
+  new ArtifactArbiterRefusedError({ message: "Approval refused: a reason", reason });
 
-const transitionCases: readonly RefusalCase[] = ["approve", "reopen"].map((gesture) => ({
-  entry: `artifact ${gesture} ArtifactArbiterRefusedError`,
-  situation: "by",
-  error: arbiterRefused,
-  input: onPath,
-  values: { path: PATH },
-}));
+const transitionCases: readonly RefusalCase[] = ["approve", "reopen"].flatMap((gesture) =>
+  [
+    { situation: "by", error: arbiterRefused("no-by") },
+    { situation: "identity", error: arbiterRefused("identity") },
+  ].map((each) => ({
+    ...each,
+    entry: `artifact ${gesture} ArtifactArbiterRefusedError`,
+    input: onPath,
+    values: { path: PATH },
+  })),
+);
 
 const migrationRefused = (needsGateProfile: boolean) =>
   new DocumentMigrationRefusedError({
@@ -383,9 +428,6 @@ const migrationCases: readonly RefusalCase[] = [
   input: { flags: {} },
   values: {},
 }));
-
-const decideCall = callOn("decide", FILE, "operator");
-const reviseCall = callOn("revise", FILE);
 
 const decideCases: readonly RefusalCase[] = [
   { situation: "by-without-verdicts", error: decideByWithoutVerdicts(), values: { path: PATH } },
@@ -419,6 +461,7 @@ const decideCases: readonly RefusalCase[] = [
     error: sessionError(refusedDecide("rerun"), decideCall, [noClone]),
     values: { path: PATH, file: FILE },
   },
+  { situation: "other", error: sessionError(dirtyPath, decideCall), values: {} },
 ].map((each) => ({ ...each, entry: "artifact decide ArtifactRefusedError", input: onPath }));
 
 const reviseCases: readonly RefusalCase[] = [
@@ -443,6 +486,7 @@ const reviseCases: readonly RefusalCase[] = [
     error: sessionError(refusedRevise("rerun"), reviseCall),
     values: { path: PATH, file: FILE },
   },
+  { situation: "other", error: sessionError(dirtyPath, reviseCall), values: {} },
 ].map((each) => ({ ...each, entry: "artifact revise ArtifactRefusedError", input: onPath }));
 
 const DOCTRINE = "docs/doctrine/garden.md";
@@ -471,6 +515,18 @@ const newCases: readonly RefusalCase[] = [
     situation: "doctrine-without-headless",
     error: newPlanRefused({ doctrine: DOCTRINE }),
     values: { slug: "plan-prune", doctrine: DOCTRINE },
+  },
+  {
+    entry: "artifact new spec ArtifactRefusedError",
+    situation: "other",
+    error: sessionError(dirtyPath, newCall("spec")),
+    values: {},
+  },
+  {
+    entry: "artifact new plan ArtifactRefusedError",
+    situation: "other",
+    error: sessionError(dirtyPath, newCall("plan")),
+    values: {},
   },
 ].map((each) => ({ ...each, input: { args: ["plan-prune"] } }));
 

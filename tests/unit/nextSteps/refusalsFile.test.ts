@@ -30,7 +30,9 @@ const Step = Schema.Struct({
   why: Schema.String,
 });
 
-/** Steps with `because` null, or no step and the reason. */
+/** Steps with `because` null, or no step and the reason. A step's `why` is the code's, word for
+ *  word; for a step with a missing value, it is the code's without the command and the names of
+ *  the missing values. */
 const Situation = Schema.Struct({
   id: Schema.String,
   when: Schema.String,
@@ -117,6 +119,11 @@ const entries: readonly Entry[] = refusals.commands.flatMap(({ command, errors }
 
 const pairOf = ({ command, error }: Entry): string => `${command} ${error}`;
 
+/** The entries whose steps the code builds, in at least one situation. */
+const builtEntries = entries.filter(({ situations }) =>
+  situations.some(({ next }) => next.length > 0),
+);
+
 // ── The code ───────────────────────────────────────────────────────────────
 
 type StepsOf = (error: object, input: Readonly<Record<string, unknown>>) => readonly NextStep[];
@@ -154,6 +161,7 @@ function expectStep(
   expect(built?.approval).toBe(step.approval);
   if (step.missing.length === 0) {
     expect(built?.argv).toEqual(step.argv.map((word) => filled(word, known)));
+    expect(built?.why).toBe(step.why);
     return;
   }
   expect(built?.argv).toBeNull();
@@ -163,7 +171,9 @@ function expectStep(
       ? filled(word, (slot) => (step.missing.includes(slot) ? `<${slot}>` : known(slot)))
       : shellWord(filled(word, known));
   });
-  const [, rendered, named] = /`([^`]+)`: ([^`]+)\.$/.exec(built?.why ?? "") ?? [];
+  const [, lead, rendered, named] =
+    /^(.*?),? with `([^`]+)`: ([^`]+)\.$/.exec(built?.why ?? "") ?? [];
+  expect(`${lead}.`).toBe(step.why);
   expect(rendered).toBe(command.join(" "));
   for (const value of step.missing) expect(named).toContain(`the ${value}`);
 }
@@ -211,22 +221,25 @@ describe("the refusals file", () => {
     expect(marked.map(pairOf)).toEqual(without.map(pairOf));
   });
 
-  it("has one case for each situation with steps, and none for another", () => {
-    const withSteps = new Set(
-      entries.flatMap(({ source, situations }) =>
-        situations.filter(({ next }) => next.length > 0).map(({ id }) => `${source} ${id}`),
+  it("has one case for each situation of an entry that has steps, and none for another", () => {
+    const built = new Set(
+      builtEntries.flatMap(({ source, situations }) =>
+        situations.map(({ id }) => `${source} ${id}`),
       ),
     );
     const cases = REFUSAL_CASES.map(({ entry, situation }) => `${entry} ${situation}`);
-    expect(cases.toSorted()).toEqual([...withSteps].toSorted());
+    expect(cases.toSorted()).toEqual([...built].toSorted());
   });
 });
 
 describe("the steps the code builds for a refusal", () => {
-  const situations = entries.flatMap((entry) =>
-    entry.situations
-      .filter(({ next }) => next.length > 0)
-      .map((situation) => ({ name: `${pairOf(entry)}: ${situation.id}`, entry, situation })),
+  // A situation without steps is built too, so that the code cannot give it one.
+  const situations = builtEntries.flatMap((entry) =>
+    entry.situations.map((situation) => ({
+      name: `${pairOf(entry)}: ${situation.id}`,
+      entry,
+      situation,
+    })),
   );
 
   it.each(situations)("are the file's: $name", ({ entry, situation }) => {
