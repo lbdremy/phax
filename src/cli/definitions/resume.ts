@@ -20,7 +20,7 @@
 // warnings (stderr) and a `security:` and a `provider priority:` line naming each source, answers
 // both in the preview, and hands the mode and the priority owed to run-status.json to executePlan.
 // Every resume command it names is the plain `phax resume <run> --yes`: the run keeps its priority.
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { Effect, Match, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { executePlan, type ExecutePlanResult } from "../../app/executePlan.js";
@@ -36,7 +36,7 @@ import { type ResumeConfigSource, resumeConfiguration } from "../../app/resume.j
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
-import { resolvePlanLink } from "../../app/planLink.js";
+import { readOpenFindings, recordedPlanLink } from "../../app/reviewWaits.js";
 import { checkResume, isResumePreflightRefusal } from "../../app/resumeCheck.js";
 import type { ResumePreflightRefusal } from "../../app/resumePreflight.js";
 import type { RunId } from "../../domain/branded.js";
@@ -58,6 +58,7 @@ import {
 } from "../../domain/routing/priorityOverride.js";
 import type { ResumeRecorded } from "../../domain/resumeRecorded.js";
 import type { ProviderId } from "../../domain/routing/types.js";
+import type { ReviewFindings } from "../../domain/nextSteps/findingSteps.js";
 import { runKey } from "../../domain/runRef.js";
 import type { ProcessPlan } from "../../domain/whatsNext.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
@@ -68,6 +69,7 @@ import type { GitHub } from "../../ports/github.js";
 import type { Shell } from "../../ports/shell.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
+import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { AliasAnnotationId, noSteps, reject, strip } from "../commandLibrary/contract/index.js";
 import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
 import {
@@ -258,6 +260,57 @@ function resumeRefusalExit(refusal: ResumePreflightRefusal): 1 | 2 {
   });
 }
 
+/** The run as the steps of an answer name it: its short name, as resume-instructions.md does, or
+ *  its qualified name for a run of another project, which its short name does not find from here. */
+const stepRef = (run: {
+  readonly shortName: string;
+  readonly qualifiedName: string;
+  readonly crossProject: boolean;
+}): string => (run.crossProject ? run.qualifiedName : run.shortName);
+
+/** Where the plan of a linked run lives, derived again from the path the run recorded, which leaves
+ *  this repository. A link that cannot be read is a warning: it never fails the resume. */
+function processPlanOfRun(
+  call: Pick<ResumeCall, "progress">,
+  config: ResolvedConfig,
+  planRepoRelPath: string | undefined,
+): Effect.Effect<ProcessPlan | undefined> {
+  return recordedPlanLink(config.repoRoot, planRepoRelPath).pipe(
+    Effect.provide(makeRepoRootedFileSystemLayer(config)),
+    Effect.provide(makeNodeGitLayer()),
+    Effect.map(processPlanOf),
+    Effect.catch((reason) =>
+      Effect.as(
+        call.progress(
+          `Warning: the plan's process repository could not be read, so the artifact complete command is not printed: ${reason}`,
+        ),
+        undefined,
+      ),
+    ),
+  );
+}
+
+/** The open code-review findings of a run in review. Findings that cannot be read are a warning. */
+function openFindingsOfRun(
+  call: Pick<ResumeCall, "progress" | "runRefArg" | "home">,
+  config: ResolvedConfig,
+  runPath: string,
+): Effect.Effect<ReviewFindings | undefined> {
+  return readOpenFindings({ ref: call.runRefArg, runPath, config, home: call.home }).pipe(
+    Effect.provide(makeRepoRootedFileSystemLayer(config)),
+    Effect.provide(makeNodeGitLayer()),
+    Effect.map((findings) => findings ?? undefined),
+    Effect.catch((reason) =>
+      Effect.as(
+        call.progress(
+          `Warning: the run's findings could not be read, so no step names them: ${reason}`,
+        ),
+        undefined,
+      ),
+    ),
+  );
+}
+
 function runResumeCommand(
   call: ResumeCall,
   deps: ResumeDeps,
@@ -382,14 +435,22 @@ function runResumeCommand(
     const checked = checkedResult.success;
 
     if (checked.kind === "in-review") {
+      const { located, runStatus } = checked;
       const answer: RunAnswer = {
-        qualifiedName: checked.located.qualifiedName,
-        crossProject: checked.located.crossProject,
-        outcome: alreadyInReviewOutcome(call.runRefArg, {
-          message: checked.message,
-          phaseCount: checked.completedPhaseCount,
-          pullRequest: checked.pullRequestUrl,
-        }),
+        qualifiedName: located.qualifiedName,
+        crossProject: located.crossProject,
+        outcome: alreadyInReviewOutcome(
+          stepRef(located),
+          {
+            message: checked.message,
+            phaseCount: checked.completedPhaseCount,
+            pullRequest: checked.pullRequestUrl,
+          },
+          {
+            findings: yield* openFindingsOfRun(call, main.config, located.runPath),
+            processPlan: yield* processPlanOfRun(call, config, runStatus.planRepoRelPath),
+          },
+        ),
       };
       return answer;
     }
@@ -398,6 +459,7 @@ function runResumeCommand(
     const { cleared, runId, recorded } = checked.cleared;
     const { namespace, shortName, crossProject, qualifiedName, runPath } = resumable.located;
     const { runStatus, decision, plan } = resumable;
+    const runRef = stepRef(resumable.located);
 
     // An unconfirmed call that would resume is refused before anything is said, so stdout stays
     // empty and `--json` writes the one error line.
@@ -555,13 +617,13 @@ function runResumeCommand(
         const answer: RunAnswer = {
           qualifiedName,
           crossProject,
-          outcome: stoppedOutcome(err, call.runRefArg),
+          outcome: stoppedOutcome(err, runRef),
         };
         return answer;
       }
       const pauseContext = {
         qualifiedName,
-        runRef: call.runRefArg,
+        runRef,
         runFolder: runPath,
         limitVerb: "paused again",
       };
@@ -587,38 +649,18 @@ function runResumeCommand(
           prefix: "phax resume failed",
           retry,
           shortName,
-          caller: { runRef: call.runRefArg },
+          caller: { runRef },
         }),
       );
     }
 
     const { execResult, handoff } = result.success;
-    // A run of a plan that lives in a linked process repository records a path that leaves this
-    // repository: the link is derived again from it. A refusal never fails the resume.
-    let processPlan: ProcessPlan | undefined;
-    if (runStatus.planRepoRelPath !== undefined) {
-      const planLinkResult = yield* Effect.result(
-        resolvePlanLink({
-          runRepoRoot: config.repoRoot,
-          planAbsolute: resolve(config.repoRoot, runStatus.planRepoRelPath),
-        }).pipe(
-          Effect.provide(makeRepoRootedFileSystemLayer(config)),
-          Effect.provide(makeNodeGitLayer()),
-        ),
-      );
-      if (Result.isFailure(planLinkResult)) {
-        yield* call.progress(
-          `Warning: the plan's process repository could not be read, so the artifact complete command is not printed: ${planLinkResult.failure.message}`,
-        );
-      } else {
-        processPlan = processPlanOf(planLinkResult.success);
-      }
-    }
+    const processPlan = yield* processPlanOfRun(call, config, runStatus.planRepoRelPath);
     const answer: RunAnswer = {
       qualifiedName,
       crossProject,
       outcome: reviewOutcome(
-        call.runRefArg,
+        runRef,
         {
           phaseCount: execResult.completedPhaseCount,
           pullRequest: execResult.prUrl ?? null,

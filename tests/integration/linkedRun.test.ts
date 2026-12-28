@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { phaxCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import {
   createControlRepo,
@@ -167,6 +168,12 @@ describe(
       expect(answer.stderr).toContain(
         `once the work is merged. Run it from ${w.processRepo}: \`phax artifact complete ${PLAN_REL}\`.`,
       );
+
+      // A resume of the run, now in review, suggests the same.
+      const resumed = await phaxCall(["resume", "csv-export"]);
+      expect(resumed.code, resumed.err).toBe(0);
+      const steps = (stderr: string) => stderr.slice(stderr.indexOf("Next steps:")).trimEnd();
+      expect(steps(resumed.err)).toBe(steps(answer.stderr));
     });
   },
 );

@@ -83,7 +83,7 @@ import {
 
 const GLOBAL_RECONCILIATION_FILENAME = "global-file-reconciliation.json";
 const COMPLIANCE_REVIEW_JSON_FILENAME = "compliance-review.json";
-const CODE_REVIEW_SESSION_FILENAME = "code-review-session.json";
+export const CODE_REVIEW_SESSION_FILENAME = "code-review-session.json";
 const CODE_REVIEW_STREAM_FILENAME = "code-review.session.jsonl";
 
 export interface PrepareCodeReviewResultReady {
@@ -132,7 +132,7 @@ type ExistingCodeReviewSession =
  * by a newer phax answers `newer-release` with the reader's message, naming
  * the file and saying to upgrade phax.
  */
-function readExistingCodeReviewSession(
+export function readExistingCodeReviewSession(
   path: string,
 ): Effect.Effect<ExistingCodeReviewSession, never, FileSystem> {
   return Effect.gen(function* () {
