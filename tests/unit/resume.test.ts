@@ -403,7 +403,8 @@ describe("inspectResume", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isSuccess(result)) throw new Error("expected refusal");
     expect(result.failure.reason).toBe("review_open");
-    expect(result.failure.message).toContain("phax enter");
+    // What to run next is the answer's steps, not the sentence.
+    expect(result.failure.message).toBe(`run \`${shortName}\` is open for review`);
   });
 
   it("allows runs in rate_limited state", async () => {

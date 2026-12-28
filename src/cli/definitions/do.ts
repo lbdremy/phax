@@ -288,13 +288,18 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
       const ridden = splitFollowUps(outcome.failure);
       const err = ridden.cause;
       if (err instanceof AwaitingReviewStopError) {
-        return { qualifiedName, crossProject: false, outcome: stoppedOutcome(err) };
+        return { qualifiedName, crossProject: false, outcome: stoppedOutcome(err, shortName) };
       }
-      const pause = pauseOf(err, { qualifiedName, shortName, runFolder, limitVerb: "paused" });
+      const pause = pauseOf(err, {
+        qualifiedName,
+        runRef: shortName,
+        runFolder,
+        limitVerb: "paused",
+      });
       if (pause !== null) return { qualifiedName, crossProject: false, outcome: pause };
       const plannedNoChange = plannedNoChangeFailure(
         err,
-        { qualifiedName, shortName, runFolder },
+        { qualifiedName, runRef: shortName, runFolder },
         ridden,
       );
       if (plannedNoChange !== null) return yield* Effect.fail(plannedNoChange);

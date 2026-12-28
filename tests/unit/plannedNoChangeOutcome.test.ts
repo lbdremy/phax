@@ -5,7 +5,7 @@ import { PhaseHadNoChangesError, PhaseMadeNoPlannedChangesError } from "../../sr
 
 const ctx = {
   qualifiedName: "test-project.remove-tooling",
-  shortName: "remove-tooling",
+  runRef: "remove-tooling",
   runFolder: "/state/runs/test-project.remove-tooling",
 };
 

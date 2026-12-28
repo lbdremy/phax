@@ -313,7 +313,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
                   qualifiedName,
                   crossProject,
                 })
-              : resetFailed(error, { qualifiedName, crossProject });
+              : resetFailed(error, { qualifiedName, crossProject }, shortNameArg);
 
         const confirmation = confirmationOf({
           dryRun: input.flags.dryRun === true,
@@ -327,7 +327,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
             Effect.mapError((error) =>
               error instanceof LegacyRunRefusedError
                 ? error
-                : resetFailed(error, { qualifiedName, crossProject }),
+                : resetFailed(error, { qualifiedName, crossProject }, shortNameArg),
             ),
           );
           if (confirmation === "required") {

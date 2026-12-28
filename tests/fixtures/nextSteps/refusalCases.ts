@@ -702,7 +702,7 @@ const plannedNoChange = plannedNoChangeFailure(
     worktreePath: "/state/worktrees/refunds",
     runPath: "/state/runs/acme.refunds",
   }),
-  { qualifiedName: "acme.refunds", shortName: RUN, runFolder: "/state/runs/acme.refunds" },
+  { qualifiedName: "acme.refunds", runRef: RUN, runFolder: "/state/runs/acme.refunds" },
   noRiding,
 )!;
 
@@ -1036,7 +1036,7 @@ function resetRefused(
     ...rest,
   });
   if (refusal === null) throw new Error("expected a refusal");
-  return resetFailed(new ResetPhaseError(refusal), target);
+  return resetFailed(new ResetPhaseError(refusal), target, RUN);
 }
 
 const resetCases: readonly RefusalCase[] = [
@@ -1069,6 +1069,7 @@ const resetCases: readonly RefusalCase[] = [
       error: resetFailed(
         new ResetPhaseError({ reason: "run_not_found", message: "the run is not found" }),
         target,
+        RUN,
       ),
       values: {},
     },

@@ -39,6 +39,7 @@ import { approveSteps, planLintStep } from "../../domain/nextSteps/artifactSteps
 import { SETUP_PROVIDERS_STEP } from "../../domain/nextSteps/configSteps.js";
 import type { ReviewFindings } from "../../domain/nextSteps/findingSteps.js";
 import { commandLine } from "../../domain/nextSteps/render.js";
+import { namingRunAs } from "../../domain/nextSteps/runRef.js";
 import { type RunnableStep, stepRunFrom } from "../../domain/nextSteps/step.js";
 import {
   buildWhatsNext,
@@ -409,12 +410,12 @@ export type RunAnswer = typeof RunAnswer.Type;
 type Outcome = RunAnswer["outcome"];
 export type PausedOutcome = Extract<Outcome, { readonly kind: "paused" }>;
 
-/** The stop as the answer carries it. */
-export function stoppedOutcome(err: AwaitingReviewStopError): Outcome {
+/** The stop as the answer carries it, its steps naming the run `runRef` as the call did. */
+export function stoppedOutcome(err: AwaitingReviewStopError, runRef: string): Outcome {
   return {
     kind: "stopped",
     report: err.report as typeof StopReportSchema.Type,
-    next: stopSteps(err.report),
+    next: stopSteps(err.report, runRef),
   };
 }
 
@@ -453,26 +454,27 @@ interface ReviewWaits {
   readonly processPlan?: ProcessPlan | undefined;
 }
 
-/** The outcome of the run `shortName` that reached review, with its steps. */
+/** The outcome of the run that reached review, with its steps, which name it `runRef` as the call
+ *  did. */
 export const reviewOutcome = (
-  shortName: string,
+  runRef: string,
   fields: Omit<ReviewOutcome, "kind" | "next" | "processPlanPath">,
   waits: ReviewWaits,
 ): ReviewOutcome => ({
   kind: "review_open",
   ...fields,
   ...(waits.processPlan === undefined ? {} : { processPlanPath: waits.processPlan.path }),
-  next: inReview({ shortName, ...fields, ...waits }).steps,
+  next: inReview({ shortName: runRef, ...fields, ...waits }).steps,
 });
 
-/** The outcome of a resume of the run `shortName` when it is already in review, with its steps. */
+/** The outcome of a resume of the run `runRef` when it is already in review, with its steps. */
 export const alreadyInReviewOutcome = (
-  shortName: string,
+  runRef: string,
   fields: Omit<AlreadyInReviewOutcome, "kind" | "next">,
 ): AlreadyInReviewOutcome => ({
   kind: "already-in-review",
   ...fields,
-  next: inReview({ shortName, ...fields }).steps,
+  next: inReview({ shortName: runRef, ...fields }).steps,
 });
 
 // ── Render, notes, verdicts ─────────────────────────────────────────────────────
@@ -568,7 +570,7 @@ function outcomeSections(value: RunAnswer, headline: boolean): ReadonlyArray<str
         `See ${outcome.finalReport} for details.`,
       ];
     case "stopped":
-      return renderStop(outcome.report as StopReport);
+      return renderStop(outcome.report as StopReport, outcome.next);
     case "preview":
     case "already-in-review":
     case "paused":
@@ -631,7 +633,9 @@ export const runVerdicts = {
 
 interface PauseContext {
   readonly qualifiedName: string;
-  readonly shortName: string;
+  /** The run as the call names it, which its steps repeat: a qualified name finds a run of another
+   *  project, where the short name alone does not. */
+  readonly runRef: string;
   /** The run folder: resume-instructions.md is written there. */
   readonly runFolder: string;
   /** `paused again` on resume, `paused` on run. */
@@ -698,7 +702,7 @@ function pausedWithInstructions(
 /** The pause a run's failure is, with its steps and its stderr lines, or null for a failure that
  *  is not one. */
 export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
-  const { qualifiedName, shortName } = ctx;
+  const { qualifiedName, runRef } = ctx;
   if (err instanceof RateLimitError || err instanceof UsageLimitError) {
     return pausedWithInstructions(err, ctx, {
       reason: "limit",
@@ -706,7 +710,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       resetAt: err.resetAt,
       scenario: {
         kind: "limit",
-        shortName,
+        shortName: runRef,
         resetAt: err.resetAt,
         phaseId: err.phaseId,
         platform: toKeepAwakePlatform(process.platform),
@@ -723,7 +727,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       phase: offline.phaseId,
       resetAt: null,
       resumeInstructions: instructions,
-      ...networkPause(offline, shortName, instructions),
+      ...networkPause(offline, runRef, instructions),
     });
   }
   const handoffTurn = pausedHandoffFailure(err);
@@ -733,7 +737,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       phase: handoffTurn.phaseId,
       resetAt: null,
       resumeInstructions: null,
-      ...handoffTurnPause(handoffTurn, shortName),
+      ...handoffTurnPause(handoffTurn, runRef),
     });
   }
   const handoffRefusal = pausedHandoffRefusal(err);
@@ -743,7 +747,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       phase: handoffRefusal.phaseId,
       resetAt: null,
       resumeInstructions: null,
-      ...handoffRefusedPause(handoffRefusal, shortName),
+      ...handoffRefusedPause(handoffRefusal, runRef),
     });
   }
   if (err instanceof GateAttemptsExhaustedError) {
@@ -752,7 +756,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       phase: err.phaseId,
       scenario: {
         kind: "gates_exhausted",
-        shortName,
+        shortName: runRef,
         phaseId: err.phaseId,
         failedStep: err.failure.failedStep,
         protectedChanges: err.failure.protectedChanges,
@@ -767,7 +771,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       phase: err.phaseId,
       scenario: {
         kind: "gate_refused",
-        shortName,
+        shortName: runRef,
         phaseId: err.phaseId,
         failedStep: err.failedStep,
         protectedChanges: err.protectedChanges,
@@ -786,7 +790,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
     return pausedWithInstructions(err, ctx, {
       reason: "no-changes",
       phase: err.phaseId,
-      scenario: { kind: "phase_no_changes", shortName, phaseId: err.phaseId },
+      scenario: { kind: "phase_no_changes", shortName: runRef, phaseId: err.phaseId },
       lines: [
         `run \`${qualifiedName}\` paused, because phase \`${err.phaseId}\` produced no changes`,
       ],
@@ -806,7 +810,7 @@ const PLANNED_FILES_SHOWN = 2;
  */
 export function plannedNoChangeFailure(
   err: unknown,
-  ctx: Pick<PauseContext, "qualifiedName" | "shortName" | "runFolder">,
+  ctx: Pick<PauseContext, "qualifiedName" | "runRef" | "runFolder">,
   ridden: FollowUps,
 ): RunCommandError | null {
   if (!(err instanceof PhaseMadeNoPlannedChangesError)) return null;
@@ -819,7 +823,7 @@ export function plannedNoChangeFailure(
   const whatsNext = buildWhatsNext(
     {
       kind: "phase_planned_no_changes",
-      shortName: ctx.shortName,
+      shortName: ctx.runRef,
       phaseId: err.phaseId,
       plannedFiles: err.plannedFiles,
     },
@@ -842,7 +846,7 @@ type FollowUps = Pick<ReturnType<typeof splitFollowUps>, "followUps" | "problems
 /** What a refusal's steps are built from, besides its error: the run the call named, and the
  *  plan it gave. */
 export interface RunCaller {
-  readonly shortName?: string | undefined;
+  readonly runRef?: string | undefined;
   readonly planPath?: string | undefined;
   /** Set when the plan is linked: where it lives. */
   readonly processPlan?: ProcessPlan | undefined;
@@ -881,9 +885,18 @@ export function causeRefusal(
   label = "",
   code: number = exitCodeForError(cause),
 ): RunCommandError {
-  const message = cause instanceof Error ? cause.message : String(cause);
+  const { message, steps } = refusedFor(cause, caller);
   const problem = cause instanceof Error ? problemTextOf(cause) : message;
-  return runError(code, label + message, causeSteps(cause, caller), label + problem);
+  return runError(code, label + message, steps, label + problem);
+}
+
+/** The cause's sentence and the steps of its remedy, naming the run as the call did. */
+function refusedFor(cause: unknown, caller: RunCaller) {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  const steps = causeSteps(cause, caller);
+  return caller.runRef === undefined
+    ? { message, steps }
+    : namingRunAs(caller.runRef, { message, steps });
 }
 
 /** A refusal of a configuration phax does not read. */
@@ -899,18 +912,14 @@ export function routingRefusal(error: ConfigValidationError): RunCommandError {
 }
 
 /** A refused close of a stop, on resume: the stop stays awaiting review, and its steps close it
- *  again under the name the call gave the run. */
-export function closeRefusedPause(
-  err: StopCloseRefusedError,
-  ctx: PauseContext,
-  runRef: string,
-): PausedOutcome {
+ *  again. */
+export function closeRefusedPause(err: StopCloseRefusedError, ctx: PauseContext): PausedOutcome {
   const lastClose = err.lastClose;
   return pausedWithInstructions(err, ctx, {
     reason: "close-refused",
     phase: err.phase,
     resetAt: lastClose.result === "limit" ? lastClose.resetAt : null,
-    scenario: { kind: "close_refused", shortName: runRef, phaseId: err.phase },
+    scenario: { kind: "close_refused", shortName: ctx.runRef, phaseId: err.phase },
     lines: renderStopCloseRefusal(err),
   });
 }
@@ -1050,14 +1059,15 @@ export function runFailure(
     const lines = [`${prefix}: ${message}`, ...(logHint === undefined ? [] : [logHint])];
     return runError(code, lines, ridden.next);
   }
-  const message = `${prefix}: ${err instanceof Error ? err.message : String(err)}`;
+  const refused = refusedFor(err, call.caller ?? { runRef: call.shortName });
+  const message = `${prefix}: ${refused.message}`;
   if (code === 7 && err instanceof DomainLockConflictError) {
     return lockConflict(err, message, call.shortName);
   }
   return runError(
     code,
     message,
-    [...causeSteps(err, call.caller ?? { shortName: call.shortName }), ...ridden.next],
+    [...refused.steps, ...ridden.next],
     err instanceof Error ? `${prefix}: ${problemTextOf(err)}` : message,
   );
 }

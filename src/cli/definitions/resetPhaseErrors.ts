@@ -6,6 +6,7 @@ import {
   stepsOf,
   withProblemText,
 } from "../../domain/errors.js";
+import { namingRunAs } from "../../domain/nextSteps/runRef.js";
 import type { NextStep } from "../../schemas/nextStep.js";
 import {
   configErrorSteps,
@@ -35,16 +36,21 @@ export function resetConfigRefused(error: ConfigValidationError): ResetPhaseConf
   );
 }
 
-/** `phax reset-phase failed: …`, with the steps of the refusal's remedy. */
+/** `phax reset-phase failed: …`, with the steps of the refusal's remedy, which name the run
+ *  `runRef` as the call did. */
 export function resetFailed(
   error: unknown,
   target: { readonly qualifiedName: string; readonly crossProject: boolean },
+  runRef: string,
 ): ResetPhaseFailedError {
   const failed = "phax reset-phase failed: ";
-  const message = error instanceof Error ? error.message : String(error);
+  const { message, steps } = namingRunAs(runRef, {
+    message: error instanceof Error ? error.message : String(error),
+    steps: stepsOf(error),
+  });
   const problem = error instanceof Error ? problemTextOf(error) : message;
   return withProblemText(
-    new ResetPhaseFailedError({ ...target, message: failed + message, next: stepsOf(error) }),
+    new ResetPhaseFailedError({ ...target, message: failed + message, next: steps }),
     failed + problem,
   );
 }

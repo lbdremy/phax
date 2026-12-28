@@ -235,10 +235,7 @@ export function findNextResumablePhase(
 function refusalMessageForRunState(shortName: string, runState: RunStatus["state"]): string {
   switch (runState) {
     case "review_open":
-      return [
-        `run \`${shortName}\` is open for review`,
-        `help: use \`${commandLine(["phax", "enter", shortName])}\` to resume the Claude session interactively`,
-      ].join("\n");
+      return `run \`${shortName}\` is open for review`;
     case "archived":
       return `run \`${shortName}\` has been archived and cannot be resumed`;
     case "completed":
