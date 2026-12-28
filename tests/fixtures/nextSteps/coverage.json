@@ -2045,11 +2045,11 @@
                 "--verdicts",
                 "{verdicts}",
                 "--by",
-                "machine:{grant}"
+                "operator"
               ],
-              "missing": ["verdicts", "grant"],
-              "approval": "none",
-              "why": "Or answer them as a machine that was granted decisions."
+              "missing": ["verdicts"],
+              "approval": "operator",
+              "why": "Or, once the operator has answered, record their answers from a verdicts file."
             }
           ],
           "because": null
@@ -2130,11 +2130,11 @@
                 "--verdicts",
                 "{verdicts}",
                 "--by",
-                "machine:{grant}"
+                "operator"
               ],
-              "missing": ["verdicts", "grant"],
-              "approval": "none",
-              "why": "Or answer them as a machine that was granted decisions."
+              "missing": ["verdicts"],
+              "approval": "operator",
+              "why": "Or, once the operator has answered, record their answers from a verdicts file."
             }
           ],
           "because": null
@@ -2234,11 +2234,11 @@
                 "--verdicts",
                 "{verdicts}",
                 "--by",
-                "machine:{grant}"
+                "operator"
               ],
-              "missing": ["verdicts", "grant"],
-              "approval": "none",
-              "why": "Or answer them as a machine that was granted decisions."
+              "missing": ["verdicts"],
+              "approval": "operator",
+              "why": "Or, once the operator has answered, record their answers from a verdicts file."
             }
           ],
           "because": null
@@ -2313,11 +2313,11 @@
                 "--verdicts",
                 "{verdicts}",
                 "--by",
-                "machine:{grant}"
+                "operator"
               ],
-              "missing": ["verdicts", "grant"],
-              "approval": "none",
-              "why": "Or answer them as a machine that was granted decisions."
+              "missing": ["verdicts"],
+              "approval": "operator",
+              "why": "Or, once the operator has answered, record their answers from a verdicts file."
             }
           ],
           "because": null
