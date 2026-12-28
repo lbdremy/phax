@@ -1655,9 +1655,34 @@
           "sameAs": "artifact stale#stale"
         },
         {
-          "id": "edited",
-          "when": "edited since its approval",
+          "id": "edited/spec",
+          "when": "a spec edited since its approval",
           "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it again, once the operator has read the edit and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "edited/plan",
+          "when": "a plan edited since its approval",
+          "next": [
+            {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the plan before its approval."
+            },
             {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
@@ -1729,6 +1754,12 @@
           "when": "a plan was approved",
           "next": [
             {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the plan against the code and the configuration: approval checks only the plan itself."
+            },
+            {
               "argv": ["phax", "run", "--plan", "{path}"],
               "missing": [],
               "approval": "none",
@@ -1767,10 +1798,16 @@
               "why": "Or reopen it as a machine that was granted it."
             },
             {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or, when it still holds, check it before it is approved again."
+            },
+            {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
-              "why": "Or approve it again when it still holds."
+              "why": "Then approve it again, once the operator agrees."
             },
             {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
@@ -1815,8 +1852,8 @@
       "command": ["artifact", "reopen"],
       "answers": [
         {
-          "id": "headless",
-          "when": "the artifact was authored headless",
+          "id": "headless/spec",
+          "when": "a spec authored headless",
           "next": [
             {
               "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{amendment}"],
@@ -1840,9 +1877,65 @@
           "because": null
         },
         {
-          "id": "hand-authored",
-          "when": "the artifact was written by hand",
+          "id": "headless/plan",
+          "when": "a plan authored headless",
           "next": [
+            {
+              "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{amendment}"],
+              "missing": ["amendment"],
+              "approval": "none",
+              "why": "Revise it from an amendment."
+            },
+            {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the plan before its approval."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it again, once it is revised and the operator agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "hand-authored/spec",
+          "when": "a spec written by hand",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it again, once it is edited and the operator agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "hand-authored/plan",
+          "when": "a plan written by hand",
+          "next": [
+            {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the plan before its approval."
+            },
             {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
@@ -1894,9 +1987,34 @@
           "because": null
         },
         {
-          "id": "no-open-question",
-          "when": "no question is open",
+          "id": "no-open-question/spec",
+          "when": "a spec with no question left",
           "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-open-question/plan",
+          "when": "a plan with no question left",
+          "next": [
+            {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the plan before its approval."
+            },
             {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
@@ -2231,10 +2349,16 @@
               "why": "Adjust the plan to what a landed run changed."
             },
             {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or, when it still holds, check it before it is approved again."
+            },
+            {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
-              "why": "Or approve it again when it still holds."
+              "why": "Then approve it again, once the operator agrees."
             },
             {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
@@ -2329,7 +2453,10 @@
           "because": "The remedy is an edit of the plan, not a command."
         }
       ],
-      "suggestedByRefusals": ["run: the plan does not parse"],
+      "suggestedByRefusals": [
+        "run: the plan does not parse",
+        "artifact approve: the plan has lint errors"
+      ],
       "neverSuggested": null
     },
     {

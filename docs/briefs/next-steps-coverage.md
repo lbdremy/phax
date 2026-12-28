@@ -8,7 +8,7 @@ Asked by the operator on 2026-12-28, before approving the spec.
 
 It has one entry for each of the 65 commands that `phax --json-schema` lists on 0.52.0, under the command's own name.
 
-- `answers` lists every way a successful answer can end, 189 in all, each with an `id` and the condition in `when`. An
+- `answers` lists every way a successful answer can end, 193 in all, each with an `id` and the condition in `when`. An
   answer holds its steps in `next`. When `next` is empty, `because` says why nothing follows. When another command ends
   in the same state, `sameAs` names that command's answer instead of copying its steps.
 - `suggestedByRefusals` names refusals that already lead to this command. It is not a full inventory of the refusals.
