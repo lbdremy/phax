@@ -9,6 +9,7 @@ import {
 } from "../domain/errors.js";
 import type { PhaxEvent } from "../domain/events.js";
 import { dirtyPathKind, dirtyWorktreeLines } from "../domain/workingTree.js";
+import { phaxStep } from "../domain/nextSteps/step.js";
 import { Git, type GitError } from "../ports/git.js";
 import { Shell, type ShellError } from "../ports/shell.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -67,12 +68,22 @@ export function cleanupPhase(
         kind: dirtyPathKind(entry.status),
         path: entry.path,
       }));
+      const lines = [
+        "the worktree has changes after the phase commit, so cleanup cannot run",
+        ...dirtyWorktreeLines({ worktreePath, shortName, dirtyPaths }),
+      ];
       return yield* Effect.fail(
         new CleanupDirtyWorktreeError({
-          message: [
-            "the worktree has changes after the phase commit, so cleanup cannot run",
-            ...dirtyWorktreeLines({ worktreePath, shortName, dirtyPaths }),
-          ].join("\n"),
+          message: lines.join("\n"),
+          // The last line is the resume, which the step holds.
+          problemText: lines.slice(0, -1).join("\n"),
+          steps: [
+            phaxStep(
+              ["resume", shortName, "--yes"],
+              "Resume the run, once the worktree is back to the phase commit.",
+              "none",
+            ),
+          ],
           worktreePath,
           dirtyPaths,
         }),

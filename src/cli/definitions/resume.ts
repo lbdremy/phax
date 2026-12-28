@@ -67,36 +67,38 @@ import type { GitHub } from "../../ports/github.js";
 import type { Shell } from "../../ports/shell.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import { AliasAnnotationId, reject, strip } from "../commandLibrary/contract/index.js";
+import { AliasAnnotationId, noSteps, reject, strip } from "../commandLibrary/contract/index.js";
 import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
-import { configErrorText } from "../commands/reportConfigError.js";
 import {
   buildSystemTelemetryLayer,
   makeRepoRootedFileSystemLayer,
   provideRunLayers,
 } from "../commands/runLayers.js";
-import { retryCommandLine, splitFollowUps } from "../commands/sessionFailureOutput.js";
+import { retryStep, splitFollowUps } from "../commands/sessionFailureOutput.js";
 import { renderStopClosed } from "../commands/stopOutput.js";
 import { readPackageVersion } from "../commands/usage.js";
 import { clearRunInterruptContext, setRunInterruptContext } from "../interruptHandler.js";
 import { UNSAFE_BANNER } from "../unsafeBanner.js";
 import {
   alreadyInReviewOutcome,
+  causeRefusal,
   closeRefusedPause,
   completionsValue,
-  failureLines,
+  configRefusal,
   outcomeNotes,
   outputPortOf,
   pauseOf,
   plannedNoChangeFailure,
   renderOutcome,
   reviewOutcome,
+  routingRefusal,
   RunAnswer,
   type RunCommandError,
   runError,
-  runErrorOf,
   runErrors,
   runExits,
+  runFailure,
+  runNext,
   runTexts,
   runVerdicts,
   stoppedOutcome,
@@ -105,11 +107,13 @@ import {
   type ConfirmationRequiredError,
   confirmationErrors,
   confirmationExits,
+  confirmationNext,
   confirmationRequired,
   confirmationTexts,
   exposeMessage,
   legacyRunErrors,
   legacyRunExits,
+  legacyRunNext,
   legacyRunTexts,
   usableHomeOf,
   ShortNameArg,
@@ -266,14 +270,14 @@ function runResumeCommand(
       // A main checkout in the 0.47 shape exits 2, as every configuration-loading command does.
       const refusedConfig = mainResult.failure;
       const exit = refusedConfig instanceof OlderConfigLayersError ? 2 : 1;
-      return yield* refuse(exit, configErrorText(refusedConfig));
+      return yield* Effect.fail(configRefusal(exit, refusedConfig));
     }
     const main = mainResult.success;
     const { stateRoot } = main.config;
 
     const telemetryConfigResult = loadTelemetryConfig(home);
     if (Result.isFailure(telemetryConfigResult)) {
-      return yield* refuse(1, configErrorText(telemetryConfigResult.failure));
+      return yield* Effect.fail(configRefusal(1, telemetryConfigResult.failure));
     }
     const telemetryEnabled = telemetryConfigResult.success.enabled;
 
@@ -298,8 +302,10 @@ function runResumeCommand(
     );
     if (Result.isFailure(configurationResult)) {
       const err = configurationResult.failure;
-      if (err instanceof ConfigSnapshotUnreadableError) return yield* refuse(2, err.message);
-      if (err instanceof ConfigValidationError) return yield* refuse(1, configErrorText(err));
+      if (err instanceof ConfigSnapshotUnreadableError) {
+        return yield* Effect.fail(causeRefusal(err, {}, "", 2));
+      }
+      if (err instanceof ConfigValidationError) return yield* Effect.fail(configRefusal(1, err));
       return yield* refuse(1, err.message);
     }
     const configuration = configurationResult.success;
@@ -307,13 +313,16 @@ function runResumeCommand(
 
     // The invoked command, as a failure outside a pause names it for a retry. It never repeats
     // --provider-priority: the run remembers its priority, so the plain resume keeps it.
-    const retry = retryCommandLine([
-      "resume",
-      call.runRefArg,
-      "--yes",
-      ...(call.skipAcceptance ? ["--skip-acceptance"] : []),
-      ...(call.reloadConfig ? ["--reload-config"] : []),
-    ]);
+    const retry = retryStep(
+      [
+        "resume",
+        call.runRefArg,
+        "--yes",
+        ...(call.skipAcceptance ? ["--skip-acceptance"] : []),
+        ...(call.reloadConfig ? ["--reload-config"] : []),
+      ],
+      call.skipAcceptance ? "operator" : "none",
+    );
 
     // Every check the resume makes, before the confirmation is read and before any lock: the
     // configuration may have changed since the run started. A routing configuration that does
@@ -346,10 +355,10 @@ function runResumeCommand(
       // A run an earlier phax started keeps its own refusal, as reset-phase and archive answer
       // it: exit 2, its sentence, and under --json its run, stamp and release.
       if (err instanceof LegacyRunRefusedError) return yield* Effect.fail(exposeMessage(err));
-      if (isResumePreflightRefusal(err)) return yield* refuse(resumeRefusalExit(err), err.message);
-      if (err instanceof ConfigValidationError) {
-        return yield* refuse(2, `Failed to load routing config: ${err.message}`);
+      if (isResumePreflightRefusal(err)) {
+        return yield* Effect.fail(causeRefusal(err, {}, "", resumeRefusalExit(err)));
       }
+      if (err instanceof ConfigValidationError) return yield* Effect.fail(routingRefusal(err));
       if (
         err instanceof PlanMdUnreadableError ||
         err instanceof InvalidRunIdError ||
@@ -359,7 +368,11 @@ function runResumeCommand(
       }
       return yield* Effect.fail(
         // No lock is held yet, so no refusal here names a lock holder.
-        runErrorOf(err, failureLines(err, [], "phax resume failed", retry), call.runRefArg),
+        runFailure(
+          err,
+          { followUps: [], problems: [], next: [] },
+          { prefix: "phax resume failed", retry, shortName: call.runRefArg },
+        ),
       );
     }
     const checked = checkedResult.success;
@@ -532,7 +545,8 @@ function runResumeCommand(
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
 
     if (Result.isFailure(result)) {
-      const { cause: err, followUps } = splitFollowUps(result.failure);
+      const ridden = splitFollowUps(result.failure);
+      const err = ridden.cause;
       if (err instanceof AwaitingReviewStopError) {
         const answer: RunAnswer = { qualifiedName, crossProject, outcome: stoppedOutcome(err) };
         return answer;
@@ -556,12 +570,12 @@ function runResumeCommand(
         const answer: RunAnswer = { qualifiedName, crossProject, outcome: pause };
         return answer;
       }
-      const plannedNoChange = plannedNoChangeFailure(err, pauseContext, followUps);
+      const plannedNoChange = plannedNoChangeFailure(err, pauseContext, ridden);
       if (plannedNoChange !== null) return yield* Effect.fail(plannedNoChange);
       // A failure outside a pause (a stop's close, for one) keeps the
       // invoked command as its retry hint.
       return yield* Effect.fail(
-        runErrorOf(err, failureLines(err, followUps, "phax resume failed", retry), shortName),
+        runFailure(err, ridden, { prefix: "phax resume failed", retry, shortName }),
       );
     }
 
@@ -673,6 +687,8 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
       ),
     exits: { ...runExits, ...confirmationExits, ...legacyRunExits },
     errors: { ...runErrors, ...confirmationErrors, ...legacyRunErrors },
+    // resume checks no approval, so no refusal of its own lifts one.
+    next: { ...runNext, ArtifactRefusedError: noSteps, ...confirmationNext, ...legacyRunNext },
     texts: { ...runTexts, ...confirmationTexts, ...legacyRunTexts },
     verdicts: runVerdicts,
     render: renderOutcome(false),

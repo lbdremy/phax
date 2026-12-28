@@ -19,6 +19,8 @@ import { Effect, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeClaudeSessionId } from "../../src/domain/branded.js";
 import { AgentInvocationError } from "../../src/domain/errors.js";
+import { approveSteps } from "../../src/domain/nextSteps/artifactSteps.js";
+import { helpLines } from "../../src/domain/nextSteps/render.js";
 import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import type { AgentRunOptions, BackendOps } from "../../src/ports/backend.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
@@ -303,7 +305,7 @@ describe("phax run gates with the plan's declared gate profile", { timeout: 120_
     const refused = await phaxCall(["run", "--plan", PLAN]);
     expect(refused.code).not.toBe(0);
     expect(refused.err).toBe(
-      `\`${PLAN}\` is stale\n  self-changed: the plan itself changed since approval\nhelp: re-approve it with \`phax artifact approve ${PLAN}\`\n`,
+      `\`${PLAN}\` is stale\n  self-changed: the plan itself changed since approval\n${helpLines(approveSteps(PLAN, null))}\n`,
     );
     expect(snapshotRepo(r).runs).toEqual([]);
 

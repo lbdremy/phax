@@ -65,8 +65,15 @@ import {
   failWithFollowUps,
   isSessionFailureCause,
   WorktreeCreationError,
+  helpWith,
+  problemTextOf,
+  stepsOf,
 } from "../domain/errors.js";
 import type { PhaxEvent, PhaxEventBase } from "../domain/events.js";
+import { planLintStep } from "../domain/nextSteps/artifactSteps.js";
+import { commandLine } from "../domain/nextSteps/render.js";
+import { phaxStep } from "../domain/nextSteps/step.js";
+import type { NextStep } from "../schemas/nextStep.js";
 import { Backend, type AgentRunOptions } from "../ports/backend.js";
 import { FileSystem, FsError } from "../ports/fs.js";
 import { Git, GitError } from "../ports/git.js";
@@ -972,13 +979,16 @@ export function executePlan(
           ...acceptanceFindings({ headers, phases: plan.phases }),
           ...acceptanceProviderFindings({ headers, providerConfigured: false }),
         ];
+        const problem = [
+          `Acceptance preflight failed: the plan has ${findings.length} error(s)`,
+          ...findings.map((f) => `  ${f.phase ?? "-"}  ${f.message}`),
+        ];
+        const lint = planLintStep(planPath, "Check the plan, once it is fixed.");
         return yield* Effect.fail(
           new AcceptancePreflightError({
-            message: [
-              `Acceptance preflight failed: the plan has ${findings.length} error(s)`,
-              ...findings.map((f) => `  ${f.phase ?? "-"}  ${f.message}`),
-              `help: fix the plan, then check it with \`phax plans lint ${planPath}\``,
-            ].join("\n"),
+            message: [...problem, helpWith("fix the plan, then check it with ", lint)].join("\n"),
+            problemText: problem.join("\n"),
+            steps: [lint],
             findings,
             planPath,
           }),
@@ -1177,9 +1187,12 @@ export function executePlan(
             },
             dispatchCtx(phaseFolderPath, phase.id),
           );
+          const failed = `the cleanup step of phase \`${phase.id}\` failed: `;
           return yield* Effect.fail(
             new CleanupPausedError({
-              message: `the cleanup step of phase \`${phase.id}\` failed: ${reason}`,
+              message: `${failed}${reason}`,
+              problemText: `${failed}${e instanceof Error ? problemTextOf(e) : reason}`,
+              steps: stepsOf(e),
               phaseId: phase.id,
               cause: e,
             }),
@@ -2463,12 +2476,20 @@ export function executePlan(
         // all written on the original attempt. Re-enter at the appropriate step using the
         // captured session — never start a blind fix/handoff session if the session id is missing.
         if (resumeSessionId === undefined) {
+          const problem = `phase \`${phase.id}\` of run \`${shortName}\` cannot be resumed, because no Claude session id is recorded on disk`;
+          const reset = phaxStep(
+            ["reset-phase", shortName, "--yes"],
+            "Start a new session for this phase.",
+            "operator",
+          );
           return yield* Effect.fail(
             new AgentSessionIdMissingError({
               message: [
-                `phase \`${phase.id}\` of run \`${shortName}\` cannot be resumed, because no Claude session id is recorded on disk`,
-                `help: run \`phax reset-phase ${shortName} --yes\` to start a new session for this phase`,
+                problem,
+                helpWith("run ", reset, " to start a new session for this phase"),
               ].join("\n"),
+              problemText: problem,
+              steps: [reset],
               outputPath: resumePhaseFolderPath ?? "",
             }),
           );
@@ -2905,7 +2926,13 @@ export function executePlan(
         // hook rejection), dispatch CommitFailed to pause the run as `interrupted`
         // with the phase left `passed`, then re-raise as CommitPausedError so the
         // top-level guard skips RunFailed.
-        const pauseAsCommitFailed = (reason: string, cause: unknown) =>
+        /** `remedy` is set when the reason names a phax command: the reason without it, and the
+         *  steps of the commands. */
+        const pauseAsCommitFailed = (
+          reason: string,
+          cause: unknown,
+          remedy?: { readonly problem: string; readonly steps: ReadonlyArray<NextStep> },
+        ) =>
           Effect.gen(function* () {
             yield* dispatch(
               {
@@ -2928,9 +2955,13 @@ export function executePlan(
                 stderrExcerpt: reason.slice(0, 500),
               }),
             );
+            const failed = `the commit step of phase \`${phase.id}\` failed: `;
             return yield* Effect.fail(
               new CommitPausedError({
-                message: `the commit step of phase \`${phase.id}\` failed: ${reason}`,
+                message: `${failed}${reason}`,
+                ...(remedy === undefined
+                  ? {}
+                  : { problemText: `${failed}${remedy.problem}`, steps: remedy.steps }),
                 phaseId: phase.id,
                 cause,
               }),
@@ -2968,8 +2999,22 @@ export function executePlan(
             entries: passingBeforeGate,
           });
           if (unrecorded.length > 0) {
-            const reason = `the worktree changed since the passing gate attempt, outside its before-gate steps' recorded writes: ${unrecorded.join(", ")}; put them back as the gate checked them, or run phax reset-phase ${shortName} ${phase.id} --yes to run the phase again`;
-            return yield* pauseAsCommitFailed(reason, new Error(reason));
+            const problem = `the worktree changed since the passing gate attempt, outside its before-gate steps' recorded writes: ${unrecorded.join(", ")}; put them back as the gate checked them`;
+            const resume = phaxStep(
+              ["resume", shortName, "--yes"],
+              "Resume the run, once they are back.",
+              "none",
+            );
+            const reset = phaxStep(
+              ["reset-phase", shortName, phase.id, "--yes"],
+              "Or reset the phase and run it again.",
+              "operator",
+            );
+            const reason = `${problem}, or run ${commandLine(reset.argv)} to run the phase again`;
+            return yield* pauseAsCommitFailed(reason, new Error(reason), {
+              problem,
+              steps: [resume, reset],
+            });
           }
         }
 

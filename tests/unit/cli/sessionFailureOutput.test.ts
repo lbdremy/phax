@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { RateLimitError, UsageLimitError } from "../../../src/domain/errors.js";
 import { NOT_AUTHENTICATED_REMEDY_LINES } from "../../../src/domain/session/claudeAuthentication.js";
+import { commandLine } from "../../../src/domain/nextSteps/render.js";
 import { sessionFailureError } from "../../../src/domain/session/failureError.js";
 import { FAILURE_KINDS, type SessionFailure } from "../../../src/domain/session/outcome.js";
 import {
   renderSessionFailure,
-  retryCommandLine,
+  retryStep,
   type SessionFailureError,
 } from "../../../src/cli/commands/sessionFailureOutput.js";
 import { exitCodeForError } from "../../../src/cli/commands/runLayers.js";
@@ -108,7 +109,9 @@ describe("exitCodeForError for a failed session", () => {
   });
 });
 
-describe("retryCommandLine", () => {
+const retryCommandLine = (words: readonly string[]): string => commandLine(retryStep(words).argv);
+
+describe("retryStep", () => {
   it("prefixes phax and quotes only the words a shell needs quoted", () => {
     expect(
       retryCommandLine(["artifact", "decide", "docs/specs/a b.md", "--verdicts", "v.json"]),

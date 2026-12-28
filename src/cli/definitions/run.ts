@@ -46,6 +46,7 @@ import {
   UsageLimitError,
 } from "../../domain/errors.js";
 import { type HoldRequest, parseHoldValue } from "../../domain/hold.js";
+import type { RunnableStep } from "../../domain/nextSteps/step.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import {
   type NonEmptyArray,
@@ -67,7 +68,6 @@ import { readRegistryFile } from "../../schemas/persisted.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { OptionalValueAnnotationId, reject, strip } from "../commandLibrary/contract/index.js";
 import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
-import { configErrorText } from "../commands/reportConfigError.js";
 import {
   buildSystemTelemetryLayer,
   exitCodeForError,
@@ -77,28 +77,32 @@ import {
 import {
   isSessionFailureError,
   renderSessionFailure,
-  retryCommandLine,
+  retryStep,
   splitFollowUps,
 } from "../commands/sessionFailureOutput.js";
 import { readPackageVersion } from "../commands/usage.js";
 import { clearRunInterruptContext, setRunInterruptContext } from "../interruptHandler.js";
 import { UNSAFE_BANNER } from "../unsafeBanner.js";
 import {
+  causeRefusal,
   completionsValue,
+  configRefusal,
   dryRunReportValue,
-  failureLines,
   outcomeNotes,
   outputPortOf,
   pauseOf,
   plannedNoChangeFailure,
   renderOutcome,
   reviewOutcome,
+  routingRefusal,
   RunAnswer,
+  type RunCaller,
   type RunCommandError,
   runError,
-  runErrorOf,
   runErrors,
   runExits,
+  runFailure,
+  runNext,
   runTexts,
   runVerdicts,
   stoppedOutcome,
@@ -162,9 +166,9 @@ const RunFlags = reject(
 
 type RunFlagValues = typeof RunFlags.contract.Type;
 
-/** The `phax run` command line these flags were parsed from, for a retry hint. */
-function runRetryCommand(shortName: string | undefined, flags: RunFlagValues): string {
-  return retryCommandLine([
+/** The `phax run` call these flags were parsed from, as the step that runs it again. */
+function runRetryStep(shortName: string | undefined, flags: RunFlagValues): RunnableStep {
+  return retryStep([
     "run",
     ...(shortName === undefined ? [] : [shortName]),
     "--plan",
@@ -251,7 +255,7 @@ const isPlanCheckRefusal = (err: Error): err is PlanCheckRefusal =>
   err instanceof GateProfileUndefinedError;
 
 /** A plan check's refusal, as `phax run` and its dry run print it. */
-function planCheckRefusal(err: PlanCheckRefusal): RunCommandError {
+function planCheckRefusal(err: PlanCheckRefusal, caller: RunCaller): RunCommandError {
   if (err instanceof PlanStalenessReadError) {
     return runError(exitCodeForError(err), `phax run refused: ${err.message}`);
   }
@@ -263,12 +267,12 @@ function planCheckRefusal(err: PlanCheckRefusal): RunCommandError {
       "  the plan declares it under ## Gate profile; no worktree was created",
     ]);
   }
-  return runError(exitCodeForError(err), err.message);
+  return causeRefusal(err, caller);
 }
 
 /** A fresh run's clearance refused: its code and its lines. */
-function freshRunRefusal(err: Error): RunCommandError {
-  if (isPlanCheckRefusal(err)) return planCheckRefusal(err);
+function freshRunRefusal(err: Error, caller: RunCaller): RunCommandError {
+  if (isPlanCheckRefusal(err)) return planCheckRefusal(err, caller);
   if (
     err instanceof SkillEditConsentError ||
     err instanceof SkillEditProtectedError ||
@@ -276,10 +280,8 @@ function freshRunRefusal(err: Error): RunCommandError {
   ) {
     return runError(exitCodeForError(err), err.message);
   }
-  if (err instanceof ConfigValidationError) {
-    return runError(2, `Failed to load routing config: ${err.message}`);
-  }
-  return runError(exitCodeForError(err), `phax run failed: ${err.message}`);
+  if (err instanceof ConfigValidationError) return routingRefusal(err);
+  return causeRefusal(err, caller, "phax run failed: ");
 }
 
 function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, RunCommandError> {
@@ -303,14 +305,15 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
     // The main checkout's phax.json and phax.local.json, wherever the run is invoked: the run
     // folder keeps them as the run's configuration snapshot.
     const configResult = loadConfigFromMainCheckout(cwd, home);
-    if (Result.isFailure(configResult))
-      return yield* refuse(2, configErrorText(configResult.failure));
+    if (Result.isFailure(configResult)) {
+      return yield* Effect.fail(configRefusal(2, configResult.failure));
+    }
     const loaded = configResult.success;
     const { config } = loaded;
 
     const telemetryConfigResult = loadTelemetryConfig(home);
     if (Result.isFailure(telemetryConfigResult)) {
-      return yield* refuse(2, configErrorText(telemetryConfigResult.failure));
+      return yield* Effect.fail(configRefusal(2, telemetryConfigResult.failure));
     }
     const telemetryEnabled = telemetryConfigResult.success.enabled;
 
@@ -376,7 +379,12 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         planLink.kind === "linked" ? planLink.planPath : planRepoRel,
       );
       if (Result.isFailure(runnable)) {
-        return yield* refuse(exitCodeForError(runnable.failure), runnable.failure.message);
+        return yield* Effect.fail(
+          causeRefusal(runnable.failure, {
+            planPath: flags.plan,
+            ...(planLink.kind === "linked" ? { linkedPlanPath: planLink.planPath } : {}),
+          }),
+        );
       }
     }
 
@@ -422,14 +430,20 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         ]);
       }
       if (isSessionFailureError(err)) {
-        return yield* refuse(
-          exitCodeForError(err),
-          renderSessionFailure(err, runRetryCommand(call.shortNameArg, flags)),
+        return yield* Effect.fail(
+          runFailure(
+            err,
+            { followUps: [], problems: [], next: [] },
+            {
+              prefix: "Plan extraction failed",
+              retry: runRetryStep(call.shortNameArg, flags),
+              shortName: call.shortNameArg ?? "",
+            },
+          ),
         );
       }
-      return yield* refuse(
-        exitCodeForError(err),
-        `Plan extraction failed: ${err instanceof Error ? err.message : String(err)}`,
+      return yield* Effect.fail(
+        causeRefusal(err, { planPath: flags.plan }, "Plan extraction failed: "),
       );
     }
 
@@ -455,11 +469,17 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
           : makeRepoRootedFileSystemLayer(config),
     };
 
+    const caller: RunCaller = {
+      planPath: flags.plan,
+      ...(planLink.kind === "linked" ? { linkedPlanPath: planLink.planPath } : {}),
+    };
     if (flags.dryRun === true) {
       const checked = yield* Effect.result(
         runnablePlanChecks(planChecks).pipe(Effect.provide(makeNodeGitLayer())),
       );
-      if (Result.isFailure(checked)) return yield* Effect.fail(planCheckRefusal(checked.failure));
+      if (Result.isFailure(checked)) {
+        return yield* Effect.fail(planCheckRefusal(checked.failure, caller));
+      }
       const report = buildDryRunReport(
         plan,
         config,
@@ -501,7 +521,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       ),
     );
     if (Result.isFailure(preflightResult)) {
-      return yield* Effect.fail(freshRunRefusal(preflightResult.failure));
+      return yield* Effect.fail(freshRunRefusal(preflightResult.failure, caller));
     }
     const clearance: FreshRunClearance = preflightResult.success;
     const { cleared, hold } = clearance;
@@ -597,7 +617,8 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
 
     if (Result.isFailure(result)) {
-      const { cause: err, followUps } = splitFollowUps(result.failure);
+      const ridden = splitFollowUps(result.failure);
+      const err = ridden.cause;
       if (err instanceof AwaitingReviewStopError) {
         const answer: RunAnswer = {
           qualifiedName,
@@ -619,22 +640,18 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       const plannedNoChange = plannedNoChangeFailure(
         err,
         { qualifiedName, shortName, runFolder },
-        followUps,
+        ridden,
       );
       if (plannedNoChange !== null) return yield* Effect.fail(plannedNoChange);
       // A failure outside a pause (a stop's close, for one) keeps the
       // invoked command as its retry hint.
       return yield* Effect.fail(
-        runErrorOf(
-          err,
-          failureLines(
-            err,
-            followUps,
-            "phax run failed",
-            runRetryCommand(call.shortNameArg, flags),
-          ),
+        runFailure(err, ridden, {
+          prefix: "phax run failed",
+          retry: runRetryStep(call.shortNameArg, flags),
           shortName,
-        ),
+          caller: { ...caller, shortName },
+        }),
       );
     }
 
@@ -732,6 +749,7 @@ export function makeRunCommand(deps: RunDeps = {}) {
       ),
     exits: runExits,
     errors: runErrors,
+    next: runNext,
     texts: runTexts,
     verdicts: runVerdicts,
     render: renderOutcome(true),

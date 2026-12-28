@@ -124,7 +124,7 @@ describe("resetPhaseRefusal", () => {
       stop: { cause: "declared", status: "waiting" },
     });
     const statuses = [status(0, "committed"), stopped];
-    expect(resetPhaseRefusal(input(statuses, 0, { runState: "awaiting_review" }))).toEqual({
+    expect(resetPhaseRefusal(input(statuses, 0, { runState: "awaiting_review" }))).toMatchObject({
       reason: "phase_not_at_stop",
       message:
         "`phase-01` of run `refunds` cannot be reset while the run is awaiting review at `phase-02`\n" +
@@ -137,7 +137,7 @@ describe("resetPhaseRefusal", () => {
       stop: { cause: "declared", status: "waiting" },
     });
     const statuses = [stopped, status(1, "pending")];
-    expect(resetPhaseRefusal(input(statuses, 1, { runState: "awaiting_review" }))).toEqual({
+    expect(resetPhaseRefusal(input(statuses, 1, { runState: "awaiting_review" }))).toMatchObject({
       reason: "phase_not_at_stop",
       message:
         "`phase-02` of run `refunds` cannot be reset while the run is awaiting review at `phase-01`\n" +
@@ -147,7 +147,7 @@ describe("resetPhaseRefusal", () => {
 
   it("refuses an oracle phase whose discharge is stopped at its gate, with the recovery", () => {
     const statuses = [status(0, "committed"), status(1, "committed"), status(2, "failed")];
-    expect(resetPhaseRefusal(input(statuses, 1, { planPhases: PAIR_PLAN }))).toEqual({
+    expect(resetPhaseRefusal(input(statuses, 1, { planPhases: PAIR_PLAN }))).toMatchObject({
       reason: "phase_blocked_by_passing",
       message:
         "`phase-02` of run `refunds` cannot be reset\n" +
@@ -158,7 +158,7 @@ describe("resetPhaseRefusal", () => {
 
   it("refuses an oracle phase whose discharge is past its gate, without the recovery", () => {
     const statuses = [status(0, "committed"), status(1, "committed"), status(2, "review_open")];
-    expect(resetPhaseRefusal(input(statuses, 1, { planPhases: PAIR_PLAN }))).toEqual({
+    expect(resetPhaseRefusal(input(statuses, 1, { planPhases: PAIR_PLAN }))).toMatchObject({
       reason: "phase_blocked_by_passing",
       message:
         "`phase-02` of run `refunds` cannot be reset\n" +
@@ -181,7 +181,7 @@ describe("resetPhaseRefusal", () => {
     ];
 
     it("refuses once the pair's discharge has started, with single quotes and the recovery", () => {
-      expect(resetPhaseRefusal(input(reviewed("failed"), 2, { planPhases: plan }))).toEqual({
+      expect(resetPhaseRefusal(input(reviewed("failed"), 2, { planPhases: plan }))).toMatchObject({
         reason: "phase_blocked_by_passing",
         message:
           "`phase-03` of run `refunds` cannot be reset\n" +
@@ -191,7 +191,9 @@ describe("resetPhaseRefusal", () => {
     });
 
     it("names no recovery once the discharge is past its gate", () => {
-      expect(resetPhaseRefusal(input(reviewed("review_open"), 2, { planPhases: plan }))).toEqual({
+      expect(
+        resetPhaseRefusal(input(reviewed("review_open"), 2, { planPhases: plan })),
+      ).toMatchObject({
         reason: "phase_blocked_by_passing",
         message:
           "`phase-03` of run `refunds` cannot be reset\n" +
@@ -208,7 +210,7 @@ describe("resetPhaseRefusal", () => {
 
   it("refuses a phase with a later committed phase", () => {
     const statuses = [status(0, "gates_exhausted"), status(1, "committed")];
-    expect(resetPhaseRefusal(input(statuses, 0))).toEqual({
+    expect(resetPhaseRefusal(input(statuses, 0))).toMatchObject({
       reason: "phase_blocked_by_later_committed",
       message:
         "`phase-01` of run `refunds` cannot be reset\n" +
@@ -219,7 +221,7 @@ describe("resetPhaseRefusal", () => {
   // ac-reset-skipped-later-committed
   it("refuses a skipped phase under a committed later phase as already committed", () => {
     const statuses = [status(0, "committed"), status(1, "skipped"), status(2, "committed")];
-    expect(resetPhaseRefusal(input(statuses, 1, { runState: "interrupted" }))).toEqual({
+    expect(resetPhaseRefusal(input(statuses, 1, { runState: "interrupted" }))).toMatchObject({
       reason: "phase_blocked_by_later_committed",
       message:
         "`phase-02` of run `refunds` cannot be reset\n" +
@@ -229,7 +231,7 @@ describe("resetPhaseRefusal", () => {
 
   it("refuses a skipped phase under a later started phase, naming it and its reset", () => {
     const statuses = [status(0, "skipped"), status(1, "gates_exhausted"), status(2, "pending")];
-    expect(resetPhaseRefusal(input(statuses, 0, { runState: "interrupted" }))).toEqual({
+    expect(resetPhaseRefusal(input(statuses, 0, { runState: "interrupted" }))).toMatchObject({
       reason: "phase_blocked_by_later_started",
       message:
         "`phase-01` of run `refunds` cannot be reset\n" +

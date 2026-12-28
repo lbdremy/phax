@@ -273,6 +273,7 @@ export function makeDoRunWorld(): DoRunWorld {
     refusalHint: "Run `phax --help` for usage.",
     ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),
     ...(phaxProgram.preflight === undefined ? {} : { preflight: phaxProgram.preflight }),
+    ...(phaxProgram.renderNext === undefined ? {} : { renderNext: phaxProgram.renderNext }),
     commands: [
       makeDoCommand(deps),
       makeResumeCommand(deps),

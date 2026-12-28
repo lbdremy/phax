@@ -27,7 +27,11 @@ import {
   type PreparedTask,
   prepareDoTask,
 } from "../../app/prepareDoTask.js";
-import { AwaitingReviewStopError, ConfigValidationError } from "../../domain/errors.js";
+import {
+  AwaitingReviewStopError,
+  ConfigValidationError,
+  RecordsSyncRequiredError,
+} from "../../domain/errors.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
@@ -35,34 +39,36 @@ import { makeNodeTerminalLayer } from "../../infra/terminal.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { type DoTaskFile, DoTaskFileSchema } from "../../schemas/doTask.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import { reject, type StdinDocument, strip } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, type StdinDocument, strip } from "../commandLibrary/contract/index.js";
 import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
-import { configErrorText } from "../commands/reportConfigError.js";
 import {
   buildSystemTelemetryLayer,
   exitCodeForError,
   provideRunLayers,
 } from "../commands/runLayers.js";
-import { retryCommandLine, splitFollowUps } from "../commands/sessionFailureOutput.js";
+import { retryStep, splitFollowUps } from "../commands/sessionFailureOutput.js";
 import { readPackageVersion } from "../commands/usage.js";
 import { clearRunInterruptContext, setRunInterruptContext } from "../interruptHandler.js";
 import { UNSAFE_BANNER } from "../unsafeBanner.js";
 import type { RunDeps } from "./run.js";
 import {
+  causeRefusal,
   completionsValue,
-  failureLines,
+  configRefusal,
   outcomeNotes,
   outputPortOf,
   pauseOf,
   plannedNoChangeFailure,
   renderOutcome,
   reviewOutcome,
+  routingRefusal,
   RunAnswer,
   type RunCommandError,
   runError,
-  runErrorOf,
   runErrors,
   runExits,
+  runFailure,
+  runNext,
   runTexts,
   runVerdicts,
   stoppedOutcome,
@@ -178,14 +184,14 @@ function doError(err: DoPrepareError): DoCommandError {
   if (err instanceof DoTaskRefusedError) {
     return err.code === 64
       ? exposeMessage(new DoCallRefusedError({ message: err.lines.join("\n") }))
-      : runError(err.code, err.lines);
+      : runError(err.code, err.lines, err.steps, err.problem);
   }
-  if (err instanceof DoConfigRefusedError) return runError(2, configErrorText(err.cause));
+  if (err instanceof DoConfigRefusedError) return configRefusal(2, err.cause);
   if (err instanceof DoPreflightRefusedError) {
     const { cause } = err;
-    if (cause instanceof ConfigValidationError) {
-      return runError(2, `Failed to load routing config: ${cause.message}`);
-    }
+    if (cause instanceof ConfigValidationError) return routingRefusal(cause);
+    // A records clone that is missing is a task's remedy too; a lint of the plan is not.
+    if (cause instanceof RecordsSyncRequiredError) return causeRefusal(cause, {});
     return runError(exitCodeForError(cause), doPreflightHelp(cause.message));
   }
   return runError(exitCodeForError(err), `phax do failed: ${err.message}`);
@@ -237,7 +243,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
     const runConfig = prepared.loaded.config;
     const telemetryConfig = loadTelemetryConfig(call.home);
     if (Result.isFailure(telemetryConfig)) {
-      return yield* Effect.fail(runError(2, configErrorText(telemetryConfig.failure)));
+      return yield* Effect.fail(configRefusal(2, telemetryConfig.failure));
     }
     const telemetryEnabled = telemetryConfig.success.enabled;
     const out = outputPortOf(call);
@@ -279,7 +285,8 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
     const { qualifiedName, shortName, runFolder } = named;
 
     if (Result.isFailure(outcome)) {
-      const { cause: err, followUps } = splitFollowUps(outcome.failure);
+      const ridden = splitFollowUps(outcome.failure);
+      const err = ridden.cause;
       if (err instanceof AwaitingReviewStopError) {
         return { qualifiedName, crossProject: false, outcome: stoppedOutcome(err) };
       }
@@ -288,21 +295,16 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
       const plannedNoChange = plannedNoChangeFailure(
         err,
         { qualifiedName, shortName, runFolder },
-        followUps,
+        ridden,
       );
       if (plannedNoChange !== null) return yield* Effect.fail(plannedNoChange);
       // The run is named: a failure outside a pause is retried by resuming it.
       return yield* Effect.fail(
-        runErrorOf(
-          err,
-          failureLines(
-            err,
-            followUps,
-            "phax do failed",
-            retryCommandLine(["resume", shortName, "--yes"]),
-          ),
+        runFailure(err, ridden, {
+          prefix: "phax do failed",
+          retry: retryStep(["resume", shortName, "--yes"]),
           shortName,
-        ),
+        }),
       );
     }
 
@@ -375,6 +377,8 @@ export function makeDoCommand(deps: RunDeps = {}) {
       ),
     exits: { ...runExits, DoCallRefusedError: 64 },
     errors: { ...runErrors, DoCallRefusedError: Schema.Struct({ message: Schema.String }) },
+    // do has no plan and no artifact, so no refusal of its own lifts one.
+    next: { ...runNext, ArtifactRefusedError: noSteps, DoCallRefusedError: noSteps },
     texts: { ...runTexts, DoCallRefusedError: (error) => error.message },
     verdicts: runVerdicts,
     render: renderOutcome(true),

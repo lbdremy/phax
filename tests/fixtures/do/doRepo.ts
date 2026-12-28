@@ -245,6 +245,7 @@ export function makeDoRepo(): DoRepo {
       // phax's variables and preflight: the home is checked and handed to the command's run.
       ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),
       ...(phaxProgram.preflight === undefined ? {} : { preflight: phaxProgram.preflight }),
+      ...(phaxProgram.renderNext === undefined ? {} : { renderNext: phaxProgram.renderNext }),
       commands: [makeDoCommand(deps)],
     });
     const stdin = options.stdin ?? "";

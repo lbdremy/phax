@@ -2,12 +2,31 @@
 // with in that situation, a situation without steps included, the decoded input of its call, and the value of each slot of the file's steps.
 // tests/unit/nextSteps/refusalsFile.test.ts builds the steps of each case and compares them with
 // the file's.
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
+import {
+  ConfigSnapshotOlderLayersError,
+  olderSnapshotRefusal,
+} from "../../../src/app/configSnapshot.js";
+import { ResetPhaseError } from "../../../src/app/resetPhase.js";
+import { inspectResumeFromInfo } from "../../../src/app/resume.js";
 import {
   sessionRecordFollowUp,
   sessionRecordPushFollowUp,
 } from "../../../src/app/recordFollowUps.js";
-import { sessionCauseReport } from "../../../src/cli/commands/sessionFailureOutput.js";
+import {
+  retryStep,
+  sessionCauseReport,
+  splitFollowUps,
+} from "../../../src/cli/commands/sessionFailureOutput.js";
+import { resetConfigRefused, resetFailed } from "../../../src/cli/definitions/resetPhaseErrors.js";
+import {
+  causeRefusal,
+  configRefusal,
+  plannedNoChangeFailure,
+  routingRefusal,
+  runError,
+  runFailure,
+} from "../../../src/cli/definitions/runOutcome.js";
 import { makeArtifactDecideCommand } from "../../../src/cli/definitions/artifactDecide.js";
 import {
   makeArtifactNewPlanCommand,
@@ -22,12 +41,21 @@ import {
 } from "../../../src/cli/definitions/shared.js";
 import {
   AgentSessionFailedError,
+  AgentSessionIdMissingError,
   ApprovalLedgerMigrationRequiredError,
   ArtifactArbiterRefusedError,
   ArtifactDirtyWriteSetError,
   ArtifactOpenQuestionsError,
+  ConfigSnapshotUnreadableError,
   ConfigValidationError,
   DecideRefusedError,
+  PhaseMadeNoPlannedChangesError,
+  PlanNotApprovedError,
+  PlanSectionsPreflightError,
+  PlanStaleError,
+  PlanValidationError,
+  RecordsSyncRequiredError,
+  ResumeRefusedError,
   DocumentMigrationRefusedError,
   DocumentMigrationRequiredError,
   failWithFollowUps,
@@ -47,7 +75,18 @@ import type {
   SessionRemedy,
   SessionRerun,
 } from "../../../src/domain/nextSteps/artifactSteps.js";
-import type { TemplateWord } from "../../../src/domain/nextSteps/step.js";
+import { WRITE_PLAN_STEP } from "../../../src/domain/doTask/footprint.js";
+import { planLintStep } from "../../../src/domain/nextSteps/artifactSteps.js";
+import { RECORDS_SYNC_STEP } from "../../../src/domain/nextSteps/recordSteps.js";
+import { phaxStep, type TemplateWord } from "../../../src/domain/nextSteps/step.js";
+import {
+  resetPhaseRefusal,
+  type ResetRefusalInput,
+} from "../../../src/domain/resetPhaseRefusal.js";
+import { decodeBranchName, decodePhaseId, decodeRunId } from "../../../src/domain/branded.js";
+import type { PhaxPlanPhase } from "../../../src/schemas/phaxPlan.js";
+import type { PhaseStatus } from "../../../src/schemas/status.js";
+import { phaseStatus } from "../../helpers/phaseStatusFixture.js";
 import type { RecordsBranchState } from "../../../src/domain/records/branchState.js";
 import type { FailureKind } from "../../../src/domain/session/outcome.js";
 import { FsError } from "../../../src/ports/fs.js";
@@ -571,7 +610,399 @@ const networkCases: readonly RefusalCase[] = [
   },
 ].map((each) => ({ ...each, input: onPath }));
 
+// ── The run family: run, resume, do and reset-phase ─────────────────────────
+
+const RUN = "refunds";
+const PHASE = "phase-02";
+const PLAN = "plan.md";
+
+const noRiding = splitFollowUps(undefined);
+
+/** `cause` with the records follow-up that rides on it, split as run does. */
+const ridden = (cause: unknown) => splitFollowUps(failWithFollowUps(cause, [noClone]));
+
+/** The error run, do or resume fails with for a failure outside a pause. */
+function ran(cause: unknown, riding: typeof noRiding, retry: readonly string[]): object {
+  return runFailure(cause, riding, {
+    prefix: "phax run failed",
+    retry: retryStep(retry),
+    shortName: RUN,
+  });
+}
+
+const RESUME_RETRY = ["resume", RUN, "--yes"];
+const RUN_RETRY = ["run", "--plan", PLAN];
+
+const plannedNoChange = plannedNoChangeFailure(
+  new PhaseMadeNoPlannedChangesError({
+    message: "phase `phase-02` planned file changes and made none",
+    phaseId: PHASE,
+    plannedFiles: ["src/a.ts"],
+    worktreePath: "/state/worktrees/refunds",
+    runPath: "/state/runs/acme.refunds",
+  }),
+  { qualifiedName: "acme.refunds", shortName: RUN, runFolder: "/state/runs/acme.refunds" },
+  noRiding,
+)!;
+
+const lintStep = planLintStep(PLAN, "Check the plan, once it is fixed.");
+
+const recordsRefused = causeRefusal(
+  new RecordsSyncRequiredError({
+    message: "records destination has no local clone",
+    path: "/state/records/acme",
+    remote: "origin",
+    steps: [RECORDS_SYNC_STEP],
+  }),
+  {},
+);
+
+const planRefused = causeRefusal(
+  new PlanSectionsPreflightError({
+    message: "Plan preflight failed",
+    phases: [PHASE],
+    planPath: PLAN,
+    steps: [lintStep],
+  }),
+  { planPath: PLAN },
+);
+
+const draftPlan = causeRefusal(
+  new PlanNotApprovedError({
+    path: PATH,
+    status: "Draft",
+    message: "the plan is still in Draft status",
+    problemText: "the plan is still in Draft status",
+  }),
+  { planPath: PATH },
+);
+
+const stalePlan = causeRefusal(
+  new PlanStaleError({
+    path: PATH,
+    verdict: { kind: "missing-record", detail: "no approval record exists for this plan" },
+  }),
+  { planPath: PATH },
+);
+
+const sessionIdMissing = causeRefusal(
+  new AgentSessionIdMissingError({
+    message: "no session id is recorded",
+    outputPath: "/state/runs/acme.refunds/phase-01/output.jsonl",
+    steps: [
+      phaxStep(["reset-phase", RUN, "--yes"], "Start a new session for this phase.", "operator"),
+    ],
+  }),
+  {},
+);
+
+const runValues = { run: RUN, phase: PHASE };
+
+/** The cases of the entries run, do and resume share. */
+const runSharedCases: readonly RefusalCase[] = [
+  { entry: "shared#run-failed", situation: "planned-no-change", error: plannedNoChange },
+  {
+    entry: "shared#run-failed",
+    situation: "other",
+    error: runError(1, "phax run failed: a cause"),
+  },
+  { entry: "shared#run-agent-failed", situation: "no-session-id", error: sessionIdMissing },
+  {
+    entry: "shared#run-agent-failed",
+    situation: "session",
+    error: ran(failedSession("provider-error"), noRiding, RESUME_RETRY),
+  },
+  {
+    entry: "shared#run-agent-failed",
+    situation: "records-clone-missing",
+    error: ran(
+      failedSession("provider-error"),
+      ridden(failedSession("provider-error")),
+      RESUME_RETRY,
+    ),
+  },
+  { entry: "shared#run-limit", situation: "limit", error: ran(limit, noRiding, RESUME_RETRY) },
+  {
+    entry: "shared#run-limit",
+    situation: "records-clone-missing",
+    error: ran(limit, ridden(limit), RESUME_RETRY),
+  },
+].map((each) => ({ ...each, input: {}, values: runValues }));
+
+/** A run family command's refusals of its configuration. */
+const configCases = (command: "run" | "do" | "resume"): readonly RefusalCase[] =>
+  [
+    { situation: "older-config", error: configRefusal(2, olderConfig) },
+    {
+      situation: "obsolete-providers",
+      error: routingRefusal(
+        new ObsoleteProviderFileError({
+          problem: "providers.json holds a field phax no longer reads",
+          path: "/home/ada/.phax/providers.json",
+        }),
+      ),
+    },
+    { situation: "other", error: runError(2, "the call is refused") },
+  ].map((each) => ({ ...each, entry: `${command} RunInvalidError`, input: {}, values: {} }));
+
+const runCases: readonly RefusalCase[] = [
+  ...configCases("run"),
+  ...[
+    { situation: "invalid-config", error: configRefusal(2, invalidConfig) },
+    {
+      situation: "plan-lint",
+      error: causeRefusal(
+        new PlanValidationError({
+          message: "the plan declares no gate profile",
+          problemText: "the plan declares no gate profile",
+          steps: [lintStep],
+        }),
+        { planPath: PLAN },
+      ),
+    },
+  ].map((each) => ({
+    ...each,
+    entry: "run RunInvalidError",
+    input: {},
+    values: { path: PLAN },
+  })),
+  ...[
+    { situation: "records-clone-missing", error: recordsRefused },
+    { situation: "plan-refused", error: planRefused },
+    { situation: "other", error: runError(11, "Model preflight failed") },
+  ].map((each) => ({
+    ...each,
+    entry: "run PreflightRefusedError",
+    input: {},
+    values: { path: PLAN },
+  })),
+  ...[
+    { situation: "not-approved", error: draftPlan },
+    { situation: "stale", error: stalePlan },
+    { situation: "retired", error: runError(12, "a retired plan") },
+  ].map((each) => ({
+    ...each,
+    entry: "run ArtifactRefusedError",
+    input: {},
+    values: { path: PATH },
+  })),
+  ...[
+    { situation: "network", error: ran(offline, noRiding, RUN_RETRY) },
+    { situation: "network/records-clone-missing", error: ran(offline, ridden(offline), RUN_RETRY) },
+  ].map((each) => ({
+    ...each,
+    entry: "run ProviderUnreachableError",
+    input: {},
+    values: { path: PLAN },
+  })),
+];
+
+const doCases: readonly RefusalCase[] = [
+  ...configCases("do"),
+  {
+    entry: "do RunInvalidError",
+    situation: "invalid-config",
+    error: configRefusal(2, invalidConfig),
+    input: {},
+    values: {},
+  },
+  ...[
+    { situation: "records-clone-missing", error: recordsRefused },
+    { situation: "too-wide", error: runError(11, "the task is too wide", [WRITE_PLAN_STEP]) },
+    { situation: "other", error: runError(11, "a preflight refused the task") },
+  ].map((each) => ({ ...each, entry: "do PreflightRefusedError", input: {}, values: {} })),
+  {
+    entry: "do ProviderUnreachableError",
+    situation: "network",
+    error: ran(offline, noRiding, RESUME_RETRY),
+    input: {},
+    values: runValues,
+  },
+];
+
+const statusOf = (index: number, state: PhaseStatus["state"]) =>
+  phaseStatus({
+    phaseId: `phase-0${index + 1}`,
+    phaseIndex: index,
+    state,
+    model: "claude-sonnet-5-5",
+    effort: "low",
+    branchName: `ai/${RUN}--phase-0${index + 1}`,
+    base: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    createdAt: "2026-10-25T00:00:00.000Z",
+    updatedAt: "2026-10-25T00:00:00.000Z",
+  });
+
+const failedRun = inspectResumeFromInfo(
+  {
+    namespace: "acme",
+    shortName: RUN,
+    runId: "refunds-2026-10-25",
+    runState: "failed",
+    branch: `ai/${RUN}`,
+    runTitle: undefined,
+    finalPhaseBranch: Result.getOrThrow(decodeBranchName(`ai/${RUN}--${PHASE}`)),
+    stateRoot: "/state",
+    runPath: "/state/runs/acme.refunds",
+    finalPhaseId: PHASE,
+    finalPhaseTitle: "Refunds",
+    worktreePath: "/state/worktrees/refunds",
+    claudeSessionId: undefined,
+    gateProfileId: undefined,
+    phaseStatuses: [statusOf(1, "failed")],
+    planPhases: [],
+    updatedAt: "2026-10-25T00:00:00.000Z",
+    stoppedReason: undefined,
+    lastError: "the run failed",
+  },
+  { hold: { selection: "none" }, owedHandoffs: new Set(), presentWorktrees: new Set() },
+);
+
+const resumeCases: readonly RefusalCase[] = [
+  ...[
+    { situation: "planned-no-change", error: plannedNoChange },
+    {
+      situation: "run-failed",
+      error: causeRefusal(new ResumeRefusedError(Result.getOrThrow(Result.flip(failedRun))), {}),
+    },
+    { situation: "invalid-config", error: configRefusal(1, invalidConfig) },
+    { situation: "other", error: runError(1, "phax resume failed: a cause") },
+  ].map((each) => ({ ...each, entry: "resume RunFailedError", input: {}, values: runValues })),
+  ...configCases("resume"),
+  {
+    entry: "resume RunInvalidError",
+    situation: "older-snapshot",
+    error: causeRefusal(
+      new ConfigSnapshotUnreadableError({
+        path: "/state/runs/acme.refunds/config-snapshot.json",
+        ...olderSnapshotRefusal(
+          new ConfigSnapshotOlderLayersError({
+            layers: [
+              { kind: "project", source: "/repo/phax.json", reason: "an integer `version`" },
+            ],
+          }),
+          "/state/runs/acme.refunds/config-snapshot.json",
+          RUN,
+        ),
+      }),
+      {},
+      "",
+      2,
+    ),
+    input: {},
+    values: runValues,
+  },
+  ...[
+    { situation: "records-clone-missing", error: recordsRefused },
+    { situation: "plan-refused", error: planRefused },
+    { situation: "other", error: runError(11, "Model preflight failed") },
+  ].map((each) => ({
+    ...each,
+    entry: "resume PreflightRefusedError",
+    input: {},
+    values: { path: PLAN },
+  })),
+  {
+    entry: "resume ProviderUnreachableError",
+    situation: "network",
+    error: ran(offline, noRiding, RESUME_RETRY),
+    input: {},
+    values: runValues,
+  },
+];
+
+// ── reset-phase ─────────────────────────────────────────────────────────────
+
+const target = { qualifiedName: "acme.refunds", crossProject: false };
+
+const planPhase = (id: string, acceptance: PhaxPlanPhase["acceptance"]) => ({
+  id,
+  title: `Made-up ${id}`,
+  model: "claude-opus-5-5",
+  effort: "high" as const,
+  planMarkdownAnchor: `#${id}`,
+  plannedFilesToCreate: [],
+  plannedFilesToEdit: [],
+  optionalFilesToEdit: [],
+  mode: "headless" as const,
+  acceptance,
+  commit: { subject: `feat: ${id}`, body: "Made up." },
+});
+
+const ACCEPTANCE_PAIR = [
+  planPhase("phase-01", { passedBy: "phase-02", files: ["tests/refunds.test.ts"] }),
+  planPhase("phase-02", null),
+];
+
+/** reset-phase's failure for the refusal of resetting the first of `statuses`. */
+function resetRefused(
+  statuses: readonly PhaseStatus[],
+  rest: Partial<ResetRefusalInput> = {},
+): object {
+  const [first] = statuses;
+  if (first === undefined) throw new Error("expected a phase");
+  const refusal = resetPhaseRefusal({
+    shortName: RUN,
+    runState: "failed",
+    target: first,
+    phaseStatuses: statuses,
+    planPhases: undefined,
+    state: () => ({ run: "failed", cause: "unknown" }),
+    event: {
+      type: "PhaseResetRequested",
+      eventId: "00000000-0000-4000-8000-000000000000",
+      occurredAt: "2026-10-25T00:00:00.000Z",
+      run: Result.getOrThrow(decodeRunId("refunds-2026-10-25")),
+      phaseId: Result.getOrThrow(decodePhaseId(first.phaseId)),
+    },
+    ...rest,
+  });
+  if (refusal === null) throw new Error("expected a refusal");
+  return resetFailed(new ResetPhaseError(refusal), target);
+}
+
+const resetCases: readonly RefusalCase[] = [
+  ...[
+    { situation: "older-config", error: resetConfigRefused(olderConfig) },
+    { situation: "invalid-config", error: resetConfigRefused(invalidConfig) },
+  ].map((each) => ({ ...each, entry: "reset-phase ResetPhaseConfigError", values: {} })),
+  ...[
+    {
+      situation: "earlier-than-stop",
+      error: resetRefused([statusOf(0, "committed"), statusOf(1, "awaiting_review")], {
+        runState: "awaiting_review",
+      }),
+      values: { run: RUN, first: PHASE },
+    },
+    {
+      situation: "skip-acceptance",
+      error: resetRefused([statusOf(0, "committed"), statusOf(1, "failed")], {
+        planPhases: ACCEPTANCE_PAIR,
+      }),
+      values: { run: RUN, passing: PHASE },
+    },
+    {
+      situation: "later-started",
+      error: resetRefused([statusOf(0, "skipped"), statusOf(1, "failed")]),
+      values: { run: RUN, first: PHASE },
+    },
+    {
+      situation: "other",
+      error: resetFailed(
+        new ResetPhaseError({ reason: "run_not_found", message: "the run is not found" }),
+        target,
+      ),
+      values: {},
+    },
+  ].map((each) => ({ ...each, entry: "reset-phase ResetPhaseFailedError" })),
+].map((each) => ({ ...each, input: {} }));
+
 export const REFUSAL_CASES: readonly RefusalCase[] = [
+  ...runSharedCases,
+  ...runCases,
+  ...doCases,
+  ...resumeCases,
+  ...resetCases,
   ...sharedCases,
   ...transitionCases,
   ...migrationCases,

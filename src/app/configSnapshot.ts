@@ -8,7 +8,11 @@
  */
 import { join, relative, sep } from "node:path";
 import { Data, Effect, Result, type Schema } from "effect";
-import { ConfigSnapshotUnreadableError } from "../domain/errors.js";
+import { ConfigSnapshotUnreadableError, helpWith } from "../domain/errors.js";
+import { UPGRADE_CONFIG_STEP } from "../domain/nextSteps/configSteps.js";
+import { commandLine } from "../domain/nextSteps/render.js";
+import { phaxStep } from "../domain/nextSteps/step.js";
+import type { NextStep } from "../schemas/nextStep.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { type ConfigSnapshot, encodeConfigSnapshotFile } from "../schemas/configSnapshot.js";
 import { currentShapeOnly, readConfigSnapshotFile, withSchemaUrl } from "../schemas/persisted.js";
@@ -177,24 +181,39 @@ const LAYER_NAMES: Readonly<Record<ConfigLayerKind, string>> = {
 };
 
 /**
- * The snapshot refusal's text, for the snapshot at `snapshotPath` of the run `runRef` names: one
- * line per older layer, then the commands that upgrade the layers and reload them.
+ * The snapshot refusal, for the snapshot at `snapshotPath` of the run `runRef` names: one line per
+ * older layer, then the commands that upgrade the layers and reload them, which are its steps.
  */
-export function olderSnapshotMessage(
+export function olderSnapshotRefusal(
   error: ConfigSnapshotOlderLayersError,
   snapshotPath: string,
   runRef: string,
-): string {
-  const lines = error.layers.map(
-    ({ kind, source, reason }) =>
-      `  ${snapshotPath}: its ${LAYER_NAMES[kind]} layer, read from ${source}, is in the 0.47 shape (${reason})`,
-  );
-  // A printed resume carries --yes, as every confirming command phax prints does.
-  return [
+): {
+  readonly message: string;
+  readonly problemText: string;
+  readonly steps: ReadonlyArray<NextStep>;
+} {
+  const problem = [
     "the run's config snapshot holds configuration written for phax 0.47 or earlier",
-    ...lines,
-    `help: run \`phax schema upgrade\`, commit, then \`phax resume ${runRef} --yes --reload-config\``,
-  ].join("\n");
+    ...error.layers.map(
+      ({ kind, source, reason }) =>
+        `  ${snapshotPath}: its ${LAYER_NAMES[kind]} layer, read from ${source}, is in the 0.47 shape (${reason})`,
+    ),
+  ];
+  // A printed resume carries --yes, as every confirming command phax prints does.
+  const resume = phaxStep(
+    ["resume", runRef, "--yes", "--reload-config"],
+    "Then resume the run on the upgraded layers.",
+    "none",
+  );
+  return {
+    message: [
+      ...problem,
+      helpWith("run ", UPGRADE_CONFIG_STEP, `, commit, then \`${commandLine(resume.argv)}\``),
+    ].join("\n"),
+    problemText: problem.join("\n"),
+    steps: [UPGRADE_CONFIG_STEP, resume],
+  };
 }
 
 /**

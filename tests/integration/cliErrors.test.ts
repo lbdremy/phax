@@ -228,7 +228,10 @@ describe("CLI error messages", { timeout: 30_000 }, () => {
       const combined = (result.stderr ?? "") + (result.stdout ?? "");
       expect(combined).toContain(planRelPath);
       expect(combined).toMatch(/no approval record/i);
-      expect(combined).toContain(`phax artifact approve ${planRelPath}`);
+      // The step names the plan by the path the call gave.
+      expect(combined).toMatch(
+        /help: phax artifact approve \S*docs\/plans\/stale-gate-test\.md --by operator/,
+      );
       expect(combined).not.toMatch(/at\s+\S+:\d+:\d+/);
     });
   });

@@ -1013,7 +1013,7 @@ describe("runRun — plan lifecycle status gate", () => {
     const message = errors.join("\n");
     expect(message).toMatch(/Stale/);
     expect(message).toMatch(/re-plan/i);
-    expect(message).not.toContain("Approve it");
+    expect(message).not.toContain("Draft");
   });
 
   it("refuses an Abandoned plan as retired, distinct from Draft and Stale", async () => {

@@ -326,7 +326,7 @@ describe("phax reset-phase on a waiting run", () => {
       expect(call.code).toBe(1);
       expect(call.err).toContain(
         "`phase-02` of run `invoice-export` cannot be reset while the run is awaiting review at `phase-03`\n" +
-          "help: reset `phase-03` first with `phax reset-phase invoice-export phase-03 --yes`",
+          "help: phax reset-phase invoice-export phase-03 --yes\n",
       );
     }
     expect(existsSync(stopPath(run))).toBe(true);

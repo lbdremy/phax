@@ -19,7 +19,11 @@ import {
   type ConfigValidationError,
   type LegacyRunRefusedError,
   RunRefUnresolvedError,
+  helpWith,
+  type Remedy,
 } from "../domain/errors.js";
+import { commandLine } from "../domain/nextSteps/render.js";
+import { phaxStep, type RunnableStep } from "../domain/nextSteps/step.js";
 import { readRunStatusForWrite } from "./runStatusStore.js";
 import { runKey } from "../domain/runRef.js";
 import { profileOrigin } from "../domain/config/profileOrigin.js";
@@ -30,7 +34,7 @@ import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import {
   ConfigSnapshotOlderLayersError,
   configSnapshotPath,
-  olderSnapshotMessage,
+  olderSnapshotRefusal,
   readConfigSnapshot,
   reloadConfigSnapshot,
   resolveConfigSnapshot,
@@ -67,10 +71,18 @@ export interface ResumeDecision {
   readonly owedStep: OwedStep;
 }
 
-export interface ResumeRefusal {
+export interface ResumeRefusal extends Remedy {
   readonly reason: ResumeRefusalReason;
   readonly message: string;
 }
+
+/** `phax resume <run> --yes`, for the reason `why` gives. */
+const resumeAgainStep = (shortName: string, why: string): RunnableStep =>
+  phaxStep(["resume", shortName, "--yes"], why, "none");
+
+/** `phax reset-phase <run> [phase] --yes`: it discards a phase's work, so it is the operator's. */
+const resetStep = (words: readonly string[], why: string): RunnableStep =>
+  phaxStep(["reset-phase", ...words, "--yes"], why, "operator");
 
 interface NextResumablePhase {
   readonly phaseId: string;
@@ -225,7 +237,7 @@ function refusalMessageForRunState(shortName: string, runState: RunStatus["state
     case "review_open":
       return [
         `run \`${shortName}\` is open for review`,
-        `help: use \`phax enter ${shortName}\` to resume the Claude session interactively`,
+        `help: use \`${commandLine(["phax", "enter", shortName])}\` to resume the Claude session interactively`,
       ].join("\n");
     case "archived":
       return `run \`${shortName}\` has been archived and cannot be resumed`;
@@ -235,11 +247,6 @@ function refusalMessageForRunState(shortName: string, runState: RunStatus["state
       return [`run \`${shortName}\` was stopped`, "help: create a new run to restart"].join("\n");
     case "created":
       return `run \`${shortName}\` has not been started yet and cannot be resumed`;
-    case "failed":
-      return [
-        `run \`${shortName}\` failed and cannot be resumed`,
-        `help: use \`phax reset-phase ${shortName} --yes\` to recover a specific phase, or create a new run to try again`,
-      ].join("\n");
     // interrupted, rate_limited and awaiting_review (whose resume closes the
     // stop) are resumable, so they have no refusal message of their own.
     default:
@@ -247,12 +254,29 @@ function refusalMessageForRunState(shortName: string, runState: RunStatus["state
   }
 }
 
-/** The refusal of a failed run whose one failed phase is known: reset it, then resume. */
-function failedPhaseRefusal(shortName: string, phaseId: string): string {
-  return [
-    `run \`${shortName}\` failed and cannot be resumed`,
-    `help: run \`phax reset-phase ${shortName} ${phaseId} --yes\`, then \`phax resume ${shortName} --yes\``,
-  ].join("\n");
+/** The refusal of a failed run: reset its failed phase, then resume when that phase is known. */
+function failedRunRefusal(shortName: string, phaseId: string | undefined): ResumeRefusal {
+  const problemText = `run \`${shortName}\` failed and cannot be resumed`;
+  if (phaseId === undefined) {
+    const reset = resetStep(
+      [shortName],
+      "Recover a specific phase. A new run is the other way to try again.",
+    );
+    return {
+      reason: "failed",
+      message: `${problemText}\n${helpWith("use ", reset, " to recover a specific phase, or create a new run to try again")}`,
+      problemText,
+      steps: [reset],
+    };
+  }
+  const reset = resetStep([shortName, phaseId], "Reset the failed phase.");
+  const resume = resumeAgainStep(shortName, "Then resume the run.");
+  return {
+    reason: "failed",
+    message: `${problemText}\n${helpWith("run ", reset, `, then \`${commandLine(resume.argv)}\``)}`,
+    problemText,
+    steps: [reset, resume],
+  };
 }
 
 export function canResume(state: PhaxState): boolean {
@@ -285,25 +309,36 @@ function handoffUnrecoverable(
   // A deleted worktree directory stays registered in git, and `git worktree
   // add` refuses a missing but registered worktree until it is pruned.
   const restore = `\`git worktree prune\` then \`git worktree add ${worktree} ${status.branchName}\``;
-  const resumeAgain = `phax resume ${shortName} --yes`;
+  const resume = resumeAgainStep(
+    shortName,
+    sessionGone
+      ? "Resume the run, once that is done."
+      : "Resume the run, once the worktree is restored: phax then writes the handoff itself.",
+  );
+  const resumeAgain = commandLine(resume.argv);
   const gone = [
     ...(worktreeGone ? [`  its worktree \`${worktree}\` no longer exists`] : []),
     ...(sessionGone ? ["  no session id is recorded for it"] : []),
   ];
   const head = `phase \`${status.phaseId}\` of run \`${shortName}\` committed, but its handoff turn did not finish`;
-  const remedy = sessionGone
+  const edits = sessionGone
     ? [
         `help: write \`${join(info.runPath, status.phaseId, "phase-handoff.json")}\` by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")})`,
         // Completion runs in the final phase's worktree.
         ...(worktreeGone && isFinal
           ? [`  restore its worktree too, because completing the run needs it: ${restore}`]
           : []),
-        `  then run \`${resumeAgain}\``,
       ]
-    : [
-        `help: restore it with ${restore}, then run \`${resumeAgain}\`, and phax writes the handoff itself`,
-      ];
-  return { reason: "handoff_unrecoverable", message: [head, ...gone, ...remedy].join("\n") };
+    : [`help: restore it with ${restore}`];
+  const then = sessionGone
+    ? [...edits, `  then run \`${resumeAgain}\``]
+    : [`${edits[0]}, then run \`${resumeAgain}\`, and phax writes the handoff itself`];
+  return {
+    reason: "handoff_unrecoverable",
+    message: [head, ...gone, ...then].join("\n"),
+    problemText: [head, ...gone, ...edits].join("\n"),
+    steps: [resume],
+  };
 }
 
 /**
@@ -334,13 +369,14 @@ export function inspectResumeFromInfo(
   if (disposition.kind !== "Handled" && disposition.kind !== "Ignored") {
     const failedPhases = info.phaseStatuses.filter((status) => status.state === "failed");
     const failedPhase = failedPhases.length === 1 ? failedPhases[0] : undefined;
-    return Result.fail({
-      reason: state.run as ResumeRefusalReason,
-      message:
-        state.run === "failed" && failedPhase !== undefined
-          ? failedPhaseRefusal(shortName, failedPhase.phaseId)
-          : refusalMessageForRunState(shortName, state.run as RunStatus["state"]),
-    });
+    return Result.fail(
+      state.run === "failed"
+        ? failedRunRefusal(shortName, failedPhase?.phaseId)
+        : {
+            reason: state.run as ResumeRefusalReason,
+            message: refusalMessageForRunState(shortName, state.run as RunStatus["state"]),
+          },
+    );
   }
 
   const nextPhase = findNextResumablePhase(info.phaseStatuses, info.planPhases, hold, owedHandoffs);
@@ -614,7 +650,7 @@ export function resumeConfiguration(
         return yield* Effect.fail(
           new ConfigSnapshotUnreadableError({
             path,
-            message: olderSnapshotMessage(refused, path, input.runRef),
+            ...olderSnapshotRefusal(refused, path, input.runRef),
           }),
         );
       }

@@ -152,7 +152,7 @@ describe("freshRunPreflight — the plan checks, without the CLI", () => {
     expect(result.failure.message).toBe(
       [
         `\`${STALE_PLAN}\` is stale: no approval record exists for this plan`,
-        `help: re-approve it with \`phax artifact approve ${STALE_PLAN}\``,
+        `help: re-approve it with \`phax artifact approve ${STALE_PLAN} --by operator\``,
       ].join("\n"),
     );
     expect(exitCodeForError(result.failure)).toBe(12);

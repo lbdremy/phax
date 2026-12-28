@@ -26,8 +26,12 @@ import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { setRunStatus } from "../../src/app/registry.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
+import { approveSteps, planLintStep } from "../../src/domain/nextSteps/artifactSteps.js";
+import { RECORDS_SYNC_STEP } from "../../src/domain/nextSteps/recordSteps.js";
+import { helpLines } from "../../src/domain/nextSteps/render.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
+import type { NextStep } from "../../src/schemas/nextStep.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { messageLines } from "../helpers/messageLines.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
@@ -86,9 +90,23 @@ interface Golden {
   readonly exit: number;
   /** The refusal's error tag on its --json line. */
   readonly tag: string;
-  /** The refusal's sentence, line by line: stderr after the home note, and the --json message. */
+  /** The refusal's sentence, line by line: the --json message, and stderr after the home note
+   *  unless `text` says otherwise. */
   readonly message: ReadonlyArray<string>;
+  /** stderr after the home note, when steps replace the sentence's help line. */
+  readonly text?: ReadonlyArray<string>;
+  /** The --json line's steps; none when absent. */
+  readonly next?: ReadonlyArray<NextStep>;
 }
+
+/** A refusal whose last `replaced` lines are printed as `next`'s help lines. */
+const stepped = (base: Golden, replaced: number, next: ReadonlyArray<NextStep>): Golden => ({
+  ...base,
+  text: [...base.message.slice(0, -replaced), ...helpLines(next).split("\n")],
+  next,
+});
+
+const LINT_PLAN = planLintStep("plan.md", "Check the plan, once it is fixed.");
 
 interface RefusalCase {
   readonly fixture?: Fixture;
@@ -359,12 +377,16 @@ const SHARED_SET: Record<string, RefusalCase> = {
       },
     },
     argv: RUN_PLAN,
-    golden: golden(
-      11,
-      "PreflightRefusedError",
-      "phax run failed: records destination `git@records.example:acme/records.git` has no local clone",
-      "  at: <state>/records/acme",
-      "help: run `phax records sync` before starting this run",
+    golden: stepped(
+      golden(
+        11,
+        "PreflightRefusedError",
+        "phax run failed: records destination `git@records.example:acme/records.git` has no local clone",
+        "  at: <state>/records/acme",
+        "help: run `phax records sync` before starting this run",
+      ),
+      1,
+      [RECORDS_SYNC_STEP],
     ),
   },
   "phase models": {
@@ -395,12 +417,16 @@ const SHARED_SET: Record<string, RefusalCase> = {
         return { ...plan, phases: [first, second] };
       }),
     argv: RUN_PLAN,
-    golden: golden(
-      11,
-      "PreflightRefusedError",
-      "phax run failed: Plan preflight failed: phase-02 has no section in plan.md",
-      '  a "## phase-02 — …" heading is expected',
-      "help: fix the plan, then check it with `phax plans lint plan.md`",
+    golden: stepped(
+      golden(
+        11,
+        "PreflightRefusedError",
+        "phax run failed: Plan preflight failed: phase-02 has no section in plan.md",
+        '  a "## phase-02 — …" heading is expected',
+        "help: fix the plan, then check it with `phax plans lint plan.md`",
+      ),
+      1,
+      [LINT_PLAN],
     ),
   },
   "assignment bounds": {
@@ -417,26 +443,34 @@ const SHARED_SET: Record<string, RefusalCase> = {
       },
     },
     argv: RUN_PLAN,
-    golden: golden(
-      11,
-      "PreflightRefusedError",
-      "phax run failed: Assignment preflight failed: the assignment bounds report 1 error(s)",
-      "",
-      "  phase-01 (claude-opus-5-5/medium):",
-      "    - outside assignments[0] (globs src/step-01.ts: claude-sonnet-5-5, medium–high) with no **Assignment reason:** line",
-      "",
-      "help: check the plan with `phax plans lint plan.md`",
+    golden: stepped(
+      golden(
+        11,
+        "PreflightRefusedError",
+        "phax run failed: Assignment preflight failed: the assignment bounds report 1 error(s)",
+        "",
+        "  phase-01 (claude-opus-5-5/medium):",
+        "    - outside assignments[0] (globs src/step-01.ts: claude-sonnet-5-5, medium–high) with no **Assignment reason:** line",
+        "",
+        "help: check the plan with `phax plans lint plan.md`",
+      ),
+      2,
+      [LINT_PLAN],
     ),
   },
   "acceptance phases": {
     fixture: { plan: { phases: [{ headerLines: ORACLE_LINES }, {}] } },
     argv: RUN_PLAN,
-    golden: golden(
-      11,
-      "PreflightRefusedError",
-      "phax run failed: Acceptance preflight failed: the plan has 1 error(s)",
-      '  phase-01  acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)',
-      "help: fix the plan, then check it with `phax plans lint plan.md`",
+    golden: stepped(
+      golden(
+        11,
+        "PreflightRefusedError",
+        "phax run failed: Acceptance preflight failed: the plan has 1 error(s)",
+        '  phase-01  acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)',
+        "help: fix the plan, then check it with `phax plans lint plan.md`",
+      ),
+      1,
+      [LINT_PLAN],
     ),
   },
   "interactive phases": {
@@ -444,12 +478,16 @@ const SHARED_SET: Record<string, RefusalCase> = {
       plan: { phases: [{}, { headerLines: ["**Mode:** interactive"], plannedFilesToCreate: [] }] },
     },
     argv: RUN_PLAN,
-    golden: golden(
-      11,
-      "PreflightRefusedError",
-      "phax run failed: Interactive preflight failed: the plan has 1 error(s)",
-      "  phase-02  an interactive phase cannot be the last phase (the final phase is already kept open)",
-      "help: fix the plan, then check it with `phax plans lint plan.md`",
+    golden: stepped(
+      golden(
+        11,
+        "PreflightRefusedError",
+        "phax run failed: Interactive preflight failed: the plan has 1 error(s)",
+        "  phase-02  an interactive phase cannot be the last phase (the final phase is already kept open)",
+        "help: fix the plan, then check it with `phax plans lint plan.md`",
+      ),
+      1,
+      [LINT_PLAN],
     ),
   },
 };
@@ -462,11 +500,15 @@ const FRESH_RUN: Record<string, RefusalCase> = {
   "plan staleness": {
     fixture: { files: { [STALE_PLAN]: approvedDocsPlanMd() } },
     argv: ["run", "--plan", STALE_PLAN],
-    golden: golden(
-      12,
-      "ArtifactRefusedError",
-      "`docs/plans/2612011200-foo-plan.md` is stale: no approval record exists for this plan",
-      "help: re-approve it with `phax artifact approve docs/plans/2612011200-foo-plan.md`",
+    golden: stepped(
+      golden(
+        12,
+        "ArtifactRefusedError",
+        "`docs/plans/2612011200-foo-plan.md` is stale: no approval record exists for this plan",
+        "help: re-approve it with `phax artifact approve docs/plans/2612011200-foo-plan.md --by operator`",
+      ),
+      1,
+      approveSteps("docs/plans/2612011200-foo-plan.md", null),
     ),
   },
   "short-name mismatch": {
@@ -649,7 +691,8 @@ describe.each([
     const result = await phaxCall(c.argv, { env: { PHAX_HOME: w.home } });
 
     expect(result.code).toBe(c.golden.exit);
-    expect(normalise(result.err, w)).toBe([HOME_NOTE, ...c.golden.message, ""].join("\n"));
+    const text = c.golden.text ?? c.golden.message;
+    expect(normalise(result.err, w)).toBe([HOME_NOTE, ...text, ""].join("\n"));
   });
 
   it.each(Object.entries(cases))("%s: --json line kind, tag and exit", async (_name, c) => {
@@ -666,7 +709,7 @@ describe.each([
       error: c.golden.tag,
       exit: c.golden.exit,
       fields: { message: c.golden.message.join("\n") },
-      next: [],
+      next: c.golden.next ?? [],
       written: [],
     });
   });

@@ -291,9 +291,7 @@ export const resumePreflight = definePreflight<InReviewRun | ResumeFromRun, "Res
           };
           return inReview;
         }
-        return yield* Effect.fail(
-          new ResumeRefusedError({ reason: refusal.reason, message: refusal.message }),
-        );
+        return yield* Effect.fail(new ResumeRefusedError(refusal));
       }
       const next = decision.success;
 

@@ -20,9 +20,14 @@ function failure(plannedFiles: readonly string[]): PhaseMadeNoPlannedChangesErro
   });
 }
 
+/** Warnings that ride on a failure and hold no step. */
+function riding(followUps: readonly string[]) {
+  return { followUps, problems: followUps, next: [] };
+}
+
 /** The text run and resume print for the failure, its warnings after it. */
 function textOf(plannedFiles: readonly string[], followUps: readonly string[] = []): string {
-  const answered = plannedNoChangeFailure(failure(plannedFiles), ctx, followUps);
+  const answered = plannedNoChangeFailure(failure(plannedFiles), ctx, riding(followUps));
   if (answered === null) throw new Error("expected the failure to be rendered");
   return answered.message;
 }
@@ -67,7 +72,7 @@ describe("a run failed because a phase planned file changes and made none", () =
   it("exits 1, the generic failure, never the no-changes pause's 9, with its warnings last", () => {
     expect(exitCodeForError(failure(["src/a.ts"]))).toBe(1);
     expect(runExits.RunFailedError).toBe(1);
-    expect(plannedNoChangeFailure(failure(["src/a.ts"]), ctx, [])).toMatchObject({
+    expect(plannedNoChangeFailure(failure(["src/a.ts"]), ctx, riding([]))).toMatchObject({
       _tag: "RunFailedError",
     });
     expect(textOf(["src/a.ts"], ["warning: the record was refused"])).toBe(
@@ -82,8 +87,8 @@ describe("a run failed because a phase planned file changes and made none", () =
       worktreePath: "/wt",
       runPath: ctx.runFolder,
     });
-    expect(plannedNoChangeFailure(pause, ctx, [])).toBeNull();
-    expect(plannedNoChangeFailure(new Error("boom"), ctx, [])).toBeNull();
+    expect(plannedNoChangeFailure(pause, ctx, riding([]))).toBeNull();
+    expect(plannedNoChangeFailure(new Error("boom"), ctx, riding([]))).toBeNull();
     expect(exitCodeForError(pause)).toBe(9);
   });
 });
