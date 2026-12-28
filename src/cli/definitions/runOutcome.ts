@@ -11,6 +11,7 @@ import { Data, Effect, absurd } from "effect";
 import * as Schema from "effect/Schema";
 import { formatDryRunReport, type DryRunReport } from "../../app/dryRun.js";
 import type { RunCompletionReport } from "../../app/completeRunArtifacts.js";
+import type { PlanLink } from "../../app/planLink.js";
 import {
   AgentInvocationError,
   type AwaitingReviewStopError,
@@ -38,10 +39,10 @@ import { approveSteps, planLintStep } from "../../domain/nextSteps/artifactSteps
 import { SETUP_PROVIDERS_STEP } from "../../domain/nextSteps/configSteps.js";
 import type { ReviewFindings } from "../../domain/nextSteps/findingSteps.js";
 import { commandLine } from "../../domain/nextSteps/render.js";
-import type { RunnableStep } from "../../domain/nextSteps/step.js";
+import { type RunnableStep, stepRunFrom } from "../../domain/nextSteps/step.js";
 import {
   buildWhatsNext,
-  completeProcessPlanStep,
+  type ProcessPlan,
   renderWhatsNext,
   toKeepAwakePlatform,
   type WhatsNextScenario,
@@ -422,7 +423,7 @@ const inReview = (run: {
   readonly shortName: string;
   readonly phaseCount: number;
   readonly pullRequest: string | null;
-  readonly processPlanPath?: string | undefined;
+  readonly processPlan?: ProcessPlan | undefined;
   readonly findings?: ReviewFindings | undefined;
 }) =>
   buildWhatsNext(
@@ -432,7 +433,7 @@ const inReview = (run: {
       phaseCount: run.phaseCount,
       findings: run.findings,
       prUrl: run.pullRequest ?? undefined,
-      processPlanPath: run.processPlanPath,
+      processPlan: run.processPlan,
     },
     new Date(),
   );
@@ -440,16 +441,28 @@ const inReview = (run: {
 type ReviewOutcome = Extract<Outcome, { readonly kind: "review_open" }>;
 type AlreadyInReviewOutcome = Extract<Outcome, { readonly kind: "already-in-review" }>;
 
-/** The outcome of the run `shortName` that reached review, with its steps: those of the findings
- *  its end review reported come first. */
+/** The plan where it lives when it is linked, or undefined for a loose one. */
+export const processPlanOf = (link: PlanLink): ProcessPlan | undefined =>
+  link.kind === "linked" ? { root: link.processRoot, path: link.planPath } : undefined;
+
+/** What a run in review waits for, besides its pull request. */
+interface ReviewWaits {
+  /** The code-review findings that are open, whose steps come first. */
+  readonly findings?: ReviewFindings | undefined;
+  /** The plan of a linked run, still to complete in its own repository. */
+  readonly processPlan?: ProcessPlan | undefined;
+}
+
+/** The outcome of the run `shortName` that reached review, with its steps. */
 export const reviewOutcome = (
   shortName: string,
-  fields: Omit<ReviewOutcome, "kind" | "next">,
-  findings?: ReviewFindings,
+  fields: Omit<ReviewOutcome, "kind" | "next" | "processPlanPath">,
+  waits: ReviewWaits,
 ): ReviewOutcome => ({
   kind: "review_open",
   ...fields,
-  next: inReview({ shortName, ...fields, findings }).steps,
+  ...(waits.processPlan === undefined ? {} : { processPlanPath: waits.processPlan.path }),
+  next: inReview({ shortName, ...fields, ...waits }).steps,
 });
 
 /** The outcome of a resume of the run `shortName` when it is already in review, with its steps. */
@@ -474,7 +487,7 @@ const shortNameOf = (qualifiedName: string): string =>
 function processPlanLines(processPlanPath: string): ReadonlyArray<string> {
   return [
     "The plan lives in the process repository: once merged, run there",
-    `  ${commandLine(completeProcessPlanStep(processPlanPath).argv)}`,
+    `  ${commandLine(["phax", "artifact", "complete", processPlanPath])}`,
   ];
 }
 
@@ -831,15 +844,17 @@ type FollowUps = Pick<ReturnType<typeof splitFollowUps>, "followUps" | "problems
 export interface RunCaller {
   readonly shortName?: string | undefined;
   readonly planPath?: string | undefined;
-  /** Set when the plan is linked: its path in its process repository. */
-  readonly linkedPlanPath?: string | undefined;
+  /** Set when the plan is linked: where it lives. */
+  readonly processPlan?: ProcessPlan | undefined;
 }
 
-/** The two variants of approving the plan of the call. A linked plan is named by its path in its
- *  process repository, and its refusal reads as that of a plan living with its code. */
-function planApprovalSteps(caller: RunCaller): ReadonlyArray<NextStep> {
-  const path = caller.linkedPlanPath ?? caller.planPath;
-  return path === undefined ? [] : approveSteps(path, null);
+/** The two variants of approving the plan of the call. A linked plan is approved from its process
+ *  repository, the only one where `artifact approve` finds it. */
+function planApprovalSteps({ planPath, processPlan }: RunCaller): ReadonlyArray<NextStep> {
+  if (processPlan !== undefined) {
+    return approveSteps(processPlan.path, null).map((step) => stepRunFrom(step, processPlan.root));
+  }
+  return planPath === undefined ? [] : approveSteps(planPath, null);
 }
 
 /** The steps of a refusal's remedy: those its error was built with, except that a command on the

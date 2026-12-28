@@ -322,7 +322,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
           handoff: answer.handoff,
           handoffGaps: answer.handoffGaps,
         },
-        result.endReviewFindings,
+        { findings: result.endReviewFindings },
       ),
     };
     return done;

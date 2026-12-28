@@ -702,10 +702,10 @@
           "when": "in review, and the plan lives in a linked process repository",
           "next": [
             {
-              "argv": ["phax", "artifact", "complete", "{plan}"],
+              "argv": null,
               "missing": [],
               "approval": "none",
-              "why": "Complete the plan in its own repository, once the work is merged. Added after the steps of the run in review."
+              "why": "Complete the plan in its own repository, once the work is merged. Run it from {process}: `phax artifact complete {plan}`. Added after the steps of the run in review."
             }
           ],
           "because": null

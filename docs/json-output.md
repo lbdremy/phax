@@ -139,7 +139,7 @@ Run `argv` as it is, without a shell, from the directory where you made the call
 
 `approval` is `operator` when you should ask the person first. It is a request to the caller and it locks nothing, so phax does not check that anyone agreed. A command's `terminal` key in the [contracts](#contracts) is a separate matter, because it says whether the command can take the terminal.
 
-A call made inside a phase worktree can fail with a step whose command phax refuses there. Such a step has a `null` `argv`, and its `why` ends by saying to run the command from the main checkout.
+A call made inside a phase worktree can fail with a step whose command phax refuses there. Such a step has a `null` `argv`, and its `why` ends by saying to run the command from the main checkout. In the same way, a step about a plan that lives in a [process repository](code-repository.md) has a `null` `argv`, and its `why` gives the path of that repository and the command to run there.
 
 This call tries to approve a spec that still has an open question, and reads the recommended step from the failure:
 
