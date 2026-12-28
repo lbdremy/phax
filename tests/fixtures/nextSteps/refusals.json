@@ -587,6 +587,25 @@
           "because": null
         },
         {
+          "id": "phax-context",
+          "when": "`.phax-context` in a phase worktree is a link or a file",
+          "next": [
+            {
+              "argv": ["phax", "reset-phase", "{run}", "{phase}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Start the phase over, once `.phax-context` is gone from the branch it came from."
+            },
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Then resume the run."
+            }
+          ],
+          "because": null
+        },
+        {
           "id": "other",
           "when": "the run failed for a cause that names no command",
           "next": [],
@@ -1577,6 +1596,25 @@
                   "missing": [],
                   "approval": "none",
                   "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "phax-context",
+              "when": "`.phax-context` in a phase worktree is a link or a file",
+              "next": [
+                {
+                  "argv": ["phax", "reset-phase", "{run}", "{phase}", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Start the phase over, once `.phax-context` is gone from the branch it came from."
+                },
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Then resume the run."
                 }
               ],
               "because": null

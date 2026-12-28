@@ -8,6 +8,7 @@ import {
   olderSnapshotRefusal,
 } from "../../../src/app/configSnapshot.js";
 import { ResetPhaseError } from "../../../src/app/resetPhase.js";
+import { phaxContextRefusedAt } from "../../../src/app/phaxContext.js";
 import { inspectResumeFromInfo } from "../../../src/app/resume.js";
 import {
   sessionRecordFollowUp,
@@ -76,6 +77,7 @@ import {
   ConfigValidationError,
   DecideRefusedError,
   PhaseMadeNoPlannedChangesError,
+  PhaxContextRefusedError,
   PlanNotApprovedError,
   PlanSectionsPreflightError,
   PlanStaleError,
@@ -704,6 +706,21 @@ const plannedNoChange = plannedNoChangeFailure(
   noRiding,
 )!;
 
+const phaxContextRefused = ran(
+  phaxContextRefusedAt(
+    new PhaxContextRefusedError({
+      message: ".phax-context is a file, not a directory",
+      path: "/state/worktrees/refunds/.phax-context",
+      kind: "file",
+      linkTarget: null,
+    }),
+    RUN,
+    PHASE,
+  ),
+  noRiding,
+  RESUME_RETRY,
+);
+
 const lintStep = planLintStep(PLAN, "Check the plan, once it is fixed.");
 
 const recordsRefused = causeRefusal(
@@ -760,6 +777,7 @@ const runValues = { run: RUN, phase: PHASE };
 /** The cases of the entries run, do and resume share. */
 const runSharedCases: readonly RefusalCase[] = [
   { entry: "shared#run-failed", situation: "planned-no-change", error: plannedNoChange },
+  { entry: "shared#run-failed", situation: "phax-context", error: phaxContextRefused },
   {
     entry: "shared#run-failed",
     situation: "other",
@@ -920,6 +938,7 @@ const failedRun = inspectResumeFromInfo(
 const resumeCases: readonly RefusalCase[] = [
   ...[
     { situation: "planned-no-change", error: plannedNoChange },
+    { situation: "phax-context", error: phaxContextRefused },
     {
       situation: "run-failed",
       error: causeRefusal(new ResumeRefusedError(Result.getOrThrow(Result.flip(failedRun))), {}),

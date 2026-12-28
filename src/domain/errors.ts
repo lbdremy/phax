@@ -185,12 +185,14 @@ export class WorktreeCreationError extends Data.TaggedError("WorktreeCreationErr
  * remove or read anything through it. `kind` is what lstat found there and
  * `linkTarget` a symbolic link's target, else null.
  */
-export class PhaxContextRefusedError extends Data.TaggedError("PhaxContextRefusedError")<{
-  message: string;
-  path: string;
-  kind: "symlink" | "file" | "other";
-  linkTarget: string | null;
-}> {}
+export class PhaxContextRefusedError extends Data.TaggedError("PhaxContextRefusedError")<
+  {
+    message: string;
+    path: string;
+    kind: "symlink" | "file" | "other";
+    linkTarget: string | null;
+  } & Remedy
+> {}
 
 export class SetupCommandFailedError extends Data.TaggedError("SetupCommandFailedError")<{
   message: string;

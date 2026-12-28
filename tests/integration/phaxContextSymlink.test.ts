@@ -27,7 +27,7 @@ import {
   decodeWorktreePath,
 } from "../../src/domain/branded.js";
 import { outsideBriefRequest } from "../../src/domain/brief/request.js";
-import { PhaxContextRefusedError } from "../../src/domain/errors.js";
+import { PhaxContextRefusedError, stepsOf } from "../../src/domain/errors.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
@@ -114,7 +114,7 @@ afterEach(() => {
 const REFUSAL = () =>
   [
     `.phax-context is a symbolic link (→ ${outside}), not a directory`,
-    "phax writes and reads .phax-context only as a real directory; remove the link from the branch it came from, then run phax reset-phase and phax resume.",
+    "phax writes and reads .phax-context only as a real directory; remove the link from the branch it came from, then start the phase over.",
   ].join("\n");
 
 const realLayers = () => Layer.mergeAll(NodeFileSystemLayer, makeNodeGitLayer({ repoRoot }));
@@ -247,7 +247,13 @@ describe("a .phax-context committed on the phase base as a symbolic link", () =>
     );
 
     expect(Result.isFailure(result)).toBe(true);
-    if (Result.isFailure(result)) expect(result.failure).toBeInstanceOf(PhaxContextRefusedError);
+    if (Result.isFailure(result)) {
+      expect(result.failure).toBeInstanceOf(PhaxContextRefusedError);
+      expect(stepsOf(result.failure).map(({ argv, approval }) => [argv, approval])).toEqual([
+        [["phax", "reset-phase", shortName, "phase-01", "--yes"], "operator"],
+        [["phax", "resume", shortName, "--yes"], "none"],
+      ]);
+    }
     // No agent ran: the phase failed while it was being prepared.
     expect(backend.impl.runCalls).toEqual([]);
     expect(fieldOf(join(runPath, "run-status.json"), "state")).toBe("failed");

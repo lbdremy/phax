@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Result } from "effect";
+import { Array as Arr, Effect, Predicate, Result } from "effect";
 import type { ReviewInstructions } from "../domain/doctrine/instructions.js";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -209,6 +209,7 @@ import {
 } from "../schemas/persisted.js";
 import { newerRunFileMessage } from "./newerRunFile.js";
 import { createPhaseFolder } from "./phaseFolder.js";
+import { phaxContextRefusedAt } from "./phaxContext.js";
 import {
   readPhaseBase,
   readPhaseCommit,
@@ -3839,6 +3840,11 @@ export function executePlan(
     // warning to the CLI on the error, which prints the cause first.
     Effect.mapError((e) =>
       isSessionFailureCause(e) ? failWithFollowUps(e, failedRecordFollowUps) : e,
+    ),
+    Effect.mapError((e) =>
+      Predicate.isTagged(e, "PhaxContextRefusedError") && currentPhaseId !== undefined
+        ? phaxContextRefusedAt(e, shortName, currentPhaseId)
+        : e,
     ),
   );
 }
