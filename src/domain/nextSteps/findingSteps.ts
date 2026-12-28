@@ -17,7 +17,8 @@ interface ReviewSession {
 /** The open findings a code review reported, in its order, and its session. */
 export interface ReviewFindings {
   readonly ids: readonly string[];
-  readonly session: ReviewSession;
+  /** Null when no session is recorded any more. */
+  readonly session: ReviewSession | null;
 }
 
 const WHO = { missing: "who", named: "who fixes it" } as const;
@@ -46,15 +47,19 @@ function sessionStep(run: string, session: ReviewSession): NextStep {
     : phaxStep(["review-code", run], `${IN_THE_SESSION}.`, "none");
 }
 
-/** One step per finding in the review's order, then its session; none without a finding. */
+/** One step per finding in the review's order, then its session when one is recorded; none without
+ *  a finding. */
 export const reviewFindingSteps = (
   run: string,
   openIds: readonly string[],
-  session: ReviewSession,
+  session: ReviewSession | null,
 ): readonly NextStep[] =>
   openIds.length === 0
     ? []
-    : [...openIds.map((id) => findingStep(run, id)), sessionStep(run, session)];
+    : [
+        ...openIds.map((id) => findingStep(run, id)),
+        ...(session === null ? [] : [sessionStep(run, session)]),
+      ];
 
 // ── After a recorded fate ──────────────────────────────────────────────────
 

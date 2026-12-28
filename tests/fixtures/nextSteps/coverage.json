@@ -1391,9 +1391,24 @@
           "because": null
         },
         {
-          "id": "already-in-review",
-          "when": "the run was already in review",
+          "id": "already-in-review/findings",
+          "when": "the run is already in review, and its code review reported findings that are still open",
+          "sameAs": "run#review_open/findings"
+        },
+        {
+          "id": "already-in-review/no-pull-request",
+          "when": "the run is already in review, with no open finding and no pull request",
           "sameAs": "run#review_open/no-pull-request"
+        },
+        {
+          "id": "already-in-review/pull-request",
+          "when": "the run is already in review, with no open finding and an open pull request",
+          "sameAs": "run#review_open/pull-request"
+        },
+        {
+          "id": "already-in-review/process-plan",
+          "when": "the run is already in review, and the plan lives in a linked process repository",
+          "sameAs": "run#review_open/process-plan"
         },
         {
           "id": "paused:limit",

@@ -410,7 +410,7 @@ export type RunAnswer = typeof RunAnswer.Type;
 type Outcome = RunAnswer["outcome"];
 export type PausedOutcome = Extract<Outcome, { readonly kind: "paused" }>;
 
-/** The stop as the answer carries it, its steps naming the run `runRef` as the call did. */
+/** The stop as the answer carries it, its steps naming the run `runRef`. */
 export function stoppedOutcome(err: AwaitingReviewStopError, runRef: string): Outcome {
   return {
     kind: "stopped",
@@ -454,8 +454,7 @@ interface ReviewWaits {
   readonly processPlan?: ProcessPlan | undefined;
 }
 
-/** The outcome of the run that reached review, with its steps, which name it `runRef` as the call
- *  did. */
+/** The outcome of the run that reached review, with its steps, which name it `runRef`. */
 export const reviewOutcome = (
   runRef: string,
   fields: Omit<ReviewOutcome, "kind" | "next" | "processPlanPath">,
@@ -471,10 +470,11 @@ export const reviewOutcome = (
 export const alreadyInReviewOutcome = (
   runRef: string,
   fields: Omit<AlreadyInReviewOutcome, "kind" | "next">,
+  waits: ReviewWaits,
 ): AlreadyInReviewOutcome => ({
   kind: "already-in-review",
   ...fields,
-  next: inReview({ shortName: runRef, ...fields }).steps,
+  next: inReview({ shortName: runRef, ...fields, ...waits }).steps,
 });
 
 // ── Render, notes, verdicts ─────────────────────────────────────────────────────
@@ -633,8 +633,8 @@ export const runVerdicts = {
 
 interface PauseContext {
   readonly qualifiedName: string;
-  /** The run as the call names it, which its steps repeat: a qualified name finds a run of another
-   *  project, where the short name alone does not. */
+  /** The run as its steps name it: a qualified name finds a run of another project, where the short
+   *  name alone does not. */
   readonly runRef: string;
   /** The run folder: resume-instructions.md is written there. */
   readonly runFolder: string;
