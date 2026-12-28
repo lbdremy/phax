@@ -276,13 +276,6 @@
       "reason": "debt"
     },
     {
-      "file": "src/app/authorArtifact.ts",
-      "rule": "typescript/consistent-return",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
       "file": "src/app/beforeGate.ts",
       "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
@@ -832,7 +825,7 @@
       "file": "src/cli/definitions/artifactDecide.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
-      "count": 2,
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -845,20 +838,6 @@
     {
       "file": "src/cli/definitions/artifactNew.ts",
       "rule": "type-escapes/no-type-predicate",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "file": "src/cli/definitions/artifactNew.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "file": "src/cli/definitions/artifactRevise.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -1013,13 +992,6 @@
     {
       "file": "src/domain/decide/verdicts.ts",
       "rule": "typescript/consistent-return",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "file": "src/domain/errors.ts",
-      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
