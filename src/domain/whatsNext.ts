@@ -8,7 +8,7 @@ import {
   reviewFindingSteps,
 } from "./nextSteps/findingSteps.js";
 import { commandLine, shellWord, stepList } from "./nextSteps/render.js";
-import { phaxStep, type RunnableStep, unwrittenStep } from "./nextSteps/step.js";
+import { phaxStep, type RunnableStep, stepRunFrom, unwrittenStep } from "./nextSteps/step.js";
 import { describeProtectedChange, type ProtectedChange } from "./security/protectedPaths.js";
 
 export interface WhatsNext {
@@ -40,6 +40,14 @@ interface StopCommands {
   readonly close: { readonly argv: readonly string[] };
   readonly enterPhase: { readonly argv: readonly string[] };
   readonly reset: { readonly argv: readonly string[] };
+}
+
+/** A plan that lives in a process repository, not with the code. */
+export interface ProcessPlan {
+  /** Absolute: the process repository's top level. */
+  readonly root: string;
+  /** The plan's path relative to `root`. */
+  readonly path: string;
 }
 
 /** What a resume does again after a failure that is neither a session's nor a gate's. */
@@ -102,8 +110,8 @@ export type WhatsNextScenario =
       readonly phaseCount: number;
       /** What the code review at the run's end reported. */
       readonly findings?: ReviewFindings | undefined;
-      /** The plan's path in its process repository, for a linked run. */
-      readonly processPlanPath?: string | undefined;
+      /** The plan of a linked run, in its process repository. */
+      readonly processPlan?: ProcessPlan | undefined;
     };
 
 type ScenarioOf<Kind extends WhatsNextScenario["kind"]> = Extract<
@@ -392,17 +400,19 @@ function stopped({ commands }: ScenarioOf<"stopped">): WhatsNext {
   };
 }
 
-/** Completing the plan of a linked run, in the plan's own repository. */
-export function completeProcessPlanStep(planPath: string): RunnableStep {
-  return phaxStep(
-    ["artifact", "complete", planPath],
-    "Complete the plan in its own repository, once the work is merged.",
-    "none",
+/** Completing the plan of a linked run: `artifact complete` runs only in the plan's repository. */
+const completeProcessPlanStep = ({ root, path }: ProcessPlan): NextStep =>
+  stepRunFrom(
+    phaxStep(
+      ["artifact", "complete", path],
+      "Complete the plan in its own repository, once the work is merged.",
+      "none",
+    ),
+    root,
   );
-}
 
 function reviewOpen(scenario: ScenarioOf<"review_open">): WhatsNext {
-  const { shortName, prUrl, processPlanPath, findings } = scenario;
+  const { shortName, prUrl, processPlan, findings } = scenario;
   return {
     headline: `The run reached review — ${scenario.phaseCount} phase(s) complete.`,
     notes: prUrl === undefined ? [] : [`Pull request: ${prUrl}`],
@@ -416,7 +426,7 @@ function reviewOpen(scenario: ScenarioOf<"review_open">): WhatsNext {
       phaxStep(["shell", shortName], "Open a shell in the review worktree.", "none"),
       phaxStep(["enter", shortName], "Resume the agent's session on the last phase.", "none"),
       phaxStep(["archive", shortName], "Archive the run once its work is merged.", "none"),
-      ...(processPlanPath === undefined ? [] : [completeProcessPlanStep(processPlanPath)]),
+      ...(processPlan === undefined ? [] : [completeProcessPlanStep(processPlan)]),
     ],
   };
 }

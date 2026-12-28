@@ -59,6 +59,7 @@ import {
 import type { ResumeRecorded } from "../../domain/resumeRecorded.js";
 import type { ProviderId } from "../../domain/routing/types.js";
 import { runKey } from "../../domain/runRef.js";
+import type { ProcessPlan } from "../../domain/whatsNext.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import type { Backend } from "../../ports/backend.js";
@@ -89,6 +90,7 @@ import {
   outputPortOf,
   pauseOf,
   plannedNoChangeFailure,
+  processPlanOf,
   renderOutcome,
   reviewOutcome,
   routingRefusal,
@@ -582,7 +584,7 @@ function runResumeCommand(
     const { execResult, handoff } = result.success;
     // A run of a plan that lives in a linked process repository records a path that leaves this
     // repository: the link is derived again from it. A refusal never fails the resume.
-    let processPlanPath: string | undefined;
+    let processPlan: ProcessPlan | undefined;
     if (runStatus.planRepoRelPath !== undefined) {
       const planLinkResult = yield* Effect.result(
         resolvePlanLink({
@@ -597,8 +599,8 @@ function runResumeCommand(
         yield* call.progress(
           `Warning: the plan's process repository could not be read, so the artifact complete command is not printed: ${planLinkResult.failure.message}`,
         );
-      } else if (planLinkResult.success.kind === "linked") {
-        processPlanPath = planLinkResult.success.planPath;
+      } else {
+        processPlan = processPlanOf(planLinkResult.success);
       }
     }
     const answer: RunAnswer = {
@@ -611,12 +613,11 @@ function runResumeCommand(
           pullRequest: execResult.prUrl ?? null,
           completions: completionsValue(execResult.artifactCompletions),
           finalReport: join(runPath, "final-report.md"),
-          ...(processPlanPath === undefined ? {} : { processPlanPath }),
           ...(handoff === undefined
             ? {}
             : { handoff: handoff.handoff, handoffGaps: handoff.handoffGaps }),
         },
-        execResult.endReviewFindings,
+        { findings: execResult.endReviewFindings, processPlan },
       ),
     };
     return answer;

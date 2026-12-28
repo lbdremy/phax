@@ -92,6 +92,7 @@ import {
   outputPortOf,
   pauseOf,
   plannedNoChangeFailure,
+  processPlanOf,
   renderOutcome,
   reviewOutcome,
   routingRefusal,
@@ -382,7 +383,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         return yield* Effect.fail(
           causeRefusal(runnable.failure, {
             planPath: flags.plan,
-            ...(planLink.kind === "linked" ? { linkedPlanPath: planLink.planPath } : {}),
+            processPlan: processPlanOf(planLink),
           }),
         );
       }
@@ -471,7 +472,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
 
     const caller: RunCaller = {
       planPath: flags.plan,
-      ...(planLink.kind === "linked" ? { linkedPlanPath: planLink.planPath } : {}),
+      processPlan: processPlanOf(planLink),
     };
     if (flags.dryRun === true) {
       const checked = yield* Effect.result(
@@ -666,9 +667,8 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
           pullRequest: execResult.prUrl ?? null,
           completions: completionsValue(execResult.artifactCompletions),
           finalReport: join(runFolder, "final-report.md"),
-          ...(planLink.kind === "linked" ? { processPlanPath: planLink.planPath } : {}),
         },
-        execResult.endReviewFindings,
+        { findings: execResult.endReviewFindings, processPlan: processPlanOf(planLink) },
       ),
     };
     return answer;

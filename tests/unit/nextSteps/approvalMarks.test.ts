@@ -123,7 +123,7 @@ const built: readonly NextStep[] = [
     kind: "review_open",
     shortName: "reviewed",
     phaseCount: 2,
-    processPlanPath: PATH,
+    processPlan: { root: "/home/ada/billing", path: PATH },
   }),
   // The findings of the run `found`.
   ...reviewFindingSteps("found", ["F1"], {

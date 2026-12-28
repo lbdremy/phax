@@ -1,7 +1,7 @@
 // The constructors of a next step: one whose command can be run as is, and one whose command
 // needs a value phax does not know.
 import type { Approval, NextStep } from "../../schemas/nextStep.js";
-import { shellWord } from "./render.js";
+import { commandLine, shellWord } from "./render.js";
 
 /** A step whose command can be run as is. */
 export type RunnableStep = NextStep & { readonly argv: NonNullable<NextStep["argv"]> };
@@ -9,6 +9,17 @@ export type RunnableStep = NextStep & { readonly argv: NonNullable<NextStep["arg
 /** `phax` plus the words, each word exactly one argument, unquoted and unescaped. */
 export function phaxStep(words: readonly string[], why: string, approval: Approval): RunnableStep {
   return { argv: ["phax", ...words], why, approval };
+}
+
+/** The step for a caller that is not in `place`, the only directory its command runs from: `argv`
+ *  is null, and the why says where to run the command. */
+export function stepRunFrom(step: NextStep, place: string): NextStep {
+  const command = step.argv === null ? "" : `: \`${commandLine(step.argv)}\``;
+  return {
+    argv: null,
+    why: `${step.why} Run it from ${place}${command}.`,
+    approval: step.approval,
+  };
 }
 
 /** A value phax does not know, under the name its reader knows it by. */

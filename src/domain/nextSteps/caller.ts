@@ -2,7 +2,7 @@
 // inside a phase worktree a command the phase guard refuses there is no longer a command to run.
 import type { NextStep } from "../../schemas/nextStep.js";
 import { phaseGuardAllows } from "../security/phaseGuard.js";
-import { commandLine } from "./render.js";
+import { stepRunFrom } from "./step.js";
 
 /** The steps for a call made inside a phase worktree or outside one. Outside, they are unchanged.
  *  Inside, a step whose command the phase guard refuses there has a null argv, and its why names
@@ -15,10 +15,6 @@ export function forCaller(
   return steps.map((step) =>
     step.argv === null || phaseGuardAllows(step.argv.slice(1))
       ? step
-      : {
-          argv: null,
-          why: `${step.why} Run it from the main checkout: \`${commandLine(step.argv)}\`.`,
-          approval: step.approval,
-        },
+      : stepRunFrom(step, "the main checkout"),
   );
 }

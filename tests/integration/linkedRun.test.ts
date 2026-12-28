@@ -83,6 +83,12 @@ describe(
     }
 
     const text = (r: { stdout: string; stderr: string }): string => `${r.stderr}${r.stdout}`;
+    /** A refusal without its steps, which name the repository that a linked plan lives in. */
+    const problemOf = (r: { stdout: string; stderr: string }): string =>
+      text(r).split("\nhelp: ")[0] ?? "";
+    /** The step that approves the linked plan, which phax cannot give as a command to run here. */
+    const approveIn = (w: LinkedProject): string =>
+      `help: Approve it, once the operator has read it and agrees. Run it from ${w.processRepo}: \`phax artifact approve ${PLAN_REL} --by operator\`. A person must agree first.`;
 
     // ac-run-refuses-stale
     it("refuses a plan whose footprint changed in the code, and names nothing", async () => {
@@ -113,7 +119,8 @@ describe(
       expect(controlAnswer.code).not.toBe(0);
       expect(text(controlAnswer)).toContain(PLAN_REL);
       expect(linkedAnswer.code).toBe(controlAnswer.code);
-      expect(text(linkedAnswer)).toBe(text(controlAnswer));
+      expect(problemOf(linkedAnswer)).toBe(problemOf(controlAnswer));
+      expect(text(linkedAnswer)).toContain(approveIn(w));
     });
 
     // ac-run-refuses-unrecorded, an Approved plan with no approval record
@@ -130,7 +137,8 @@ describe(
       expect(controlAnswer.code).not.toBe(0);
       expect(text(controlAnswer)).toContain(PLAN_REL);
       expect(linkedAnswer.code).toBe(controlAnswer.code);
-      expect(text(linkedAnswer)).toBe(text(controlAnswer));
+      expect(problemOf(linkedAnswer)).toBe(problemOf(controlAnswer));
+      expect(text(linkedAnswer)).toContain(approveIn(w));
     });
 
     // ac-run-review-no-complete
@@ -156,6 +164,9 @@ describe(
       expect(planAfter).toContain("status: Approved");
       expect(specAfter).toContain("status: Approved");
       expect(answer.stdout).toContain(`phax artifact complete ${PLAN_REL}`);
+      expect(answer.stderr).toContain(
+        `once the work is merged. Run it from ${w.processRepo}: \`phax artifact complete ${PLAN_REL}\`.`,
+      );
     });
   },
 );

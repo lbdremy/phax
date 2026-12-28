@@ -150,6 +150,7 @@ const runAnswers =
   coverage.commands.find(({ command }) => command.join(" ") === "run")?.answers ?? [];
 
 const SLOTS: Readonly<Record<string, string>> = { "{run}": RUN, "{phase}": PHASE, "{plan}": PLAN };
+const PROCESS = "/home/ada/billing";
 
 /** The coverage file's steps of a state of `phax run`, their values filled in. */
 function fileSteps(id: string) {
@@ -198,11 +199,12 @@ describe("each state's steps are the coverage file's", () => {
   it("run#review_open/process-plan, after the steps of the run in review", () => {
     const [complete, ...none] = fileSteps("review_open/process-plan");
     expect(none).toEqual([]);
-    const { steps } = build({ ...review, processPlanPath: PLAN });
+    const { steps } = build({ ...review, processPlan: { root: PROCESS, path: PLAN } });
     expect(steps.slice(0, -1)).toEqual(build(review).steps);
     expect(steps.at(-1)).toMatchObject({ argv: complete?.argv, approval: complete?.approval });
     // The file's why goes on to say where the step stands in the list.
-    expect(complete?.why.startsWith(steps.at(-1)?.why ?? "-")).toBe(true);
+    const why = complete?.why.replace("{process}", PROCESS).replace("{plan}", PLAN);
+    expect(why?.startsWith(steps.at(-1)?.why ?? "-")).toBe(true);
   });
 
   it("covers every pause, stop and review of the file but the findings of the end review", () => {

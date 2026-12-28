@@ -133,11 +133,13 @@ phax run --plan ../docs/plans/2611201030-billing-export-plan.md
 
 phax finds the process repository from the plan's path, as the plan's own git top level. The plan must sit where plans live, in `docs/plans/`. phax reads the nearest `phax.json` as it walks up from the plan's directory to that top level, and of that file it reads only the `code` key. None of the process repository's commands, gates or providers applies, because the run uses the code repository's configuration.
 
-When that `code.root` is exactly the repository you ran in, the run is gated as the process repository's artifact. It refuses a plan that is not approved, that has no approval record, or that is stale against the code. It refuses with exit 12 and with the same refusal that a plan living with its code gets. A stale plan's refusal carries the evidence that `phax plans status` gives:
+When that `code.root` is exactly the repository you ran in, the run is gated as the process repository's artifact. It refuses a plan that is not approved, that has no approval record, or that is stale against the code. It refuses with exit 12 and gives the same reasons that a plan living with its code gets. `phax artifact approve` finds the plan only from the process repository, so the `help:` lines give that repository's path beside the command, and under `--json` the step's `argv` is `null`. A stale plan's refusal carries the evidence that `phax plans status` gives:
 
 ```text
 $ phax run --plan ../docs/plans/2611201030-billing-export-plan.md
-docs/plans/2611201030-billing-export-plan.md is stale (ground-changed: src/export/csv.ts changed in code/ since baseline 9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d) — re-approve with "phax artifact approve docs/plans/2611201030-billing-export-plan.md"
+docs/plans/2611201030-billing-export-plan.md is stale (ground-changed: src/export/csv.ts changed in code/ since baseline 9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d)
+help: Approve it, once the operator has read it and agrees. Run it from /home/ada/billing: `phax artifact approve docs/plans/2611201030-billing-export-plan.md --by operator`. A person must agree first.
+help: Or approve it as a machine that was granted approvals, with `phax artifact approve docs/plans/2611201030-billing-export-plan.md --by machine:<grant>`: the grant. Run it from /home/ada/billing.
 ```
 
 In the following cases the run is loose, exactly as it is without this feature, and with no warning:
