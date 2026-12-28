@@ -168,6 +168,44 @@
           "sameAs": "run#review_open/process-plan"
         },
         {
+          "id": "interrupted",
+          "when": "interrupted, or stopped with no recorded cause",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Resume the run where it was cut."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "failed",
+          "when": "failed at a phase",
+          "next": [
+            {
+              "argv": ["phax", "reset-phase", "{run}", "{phase}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Start the failed phase over."
+            },
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Then resume the run."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or look at the phase first."
+            }
+          ],
+          "because": null
+        },
+        {
           "id": "finished",
           "when": "completed or archived",
           "next": [],

@@ -376,8 +376,11 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       test replays the audit's proof. Chosen on 2026-12-22 for the holidays; SEC-01 waits for
       January. Parked on 2026-12-27 (operator): the spec was revised with four corrections and
       waits for approval as a Draft; the draft plan predates them and must be revised before it runs.
-- [ ] **`next-steps-as-data`** and **`inbox`** — from wave C below; their §9 questions are
-      settled with the operator before the holidays.
+- [ ] **`next-steps-as-data`**, then **`inbox`** — from wave C below. Both specs were revised on
+      2026-12-28 with the operator, after a review whose fix commands nothing had suggested. A step
+      gains `approval`, which says when a person must agree first, and what each command suggests is
+      data, in `tests/fixtures/nextSteps/coverage.json`, the oracle of the acceptance test.
+      `next-steps-as-data` was approved again the same day. It probably takes two plans.
 
 ### Wave B — the proof that sells
 
@@ -435,10 +438,10 @@ An orchestrator calls phax and reads documents, not text.
 - [ ] **`run-detach`** — `docs/briefs/run-detach.md`, spec to author. Start a run and get its
       id back at once, follow it as versioned events read from a log in the run folder, read
       its end as one outcome document.
-- [ ] **`next-steps-as-data`** — `docs/briefs/next-steps-as-data.md`, spec to author. Every
-      refusal, pause, stop and outcome that suggests a command carries it as `{ argv, why }`,
-      the text rendered from the same data. Cross-cutting: runs alone.
-- [ ] **`inbox`** — `docs/briefs/inbox.md`, spec to author. One versioned document for the
+- [ ] **`next-steps-as-data`** — spec `2612221348-next-steps-as-data` (Approved), plans to write.
+      Every refusal and every answer that leaves something to do carries it as `{ argv, why,
+      approval }`, the text rendered from the same data. Cross-cutting: runs alone.
+- [ ] **`inbox`** — spec `2612221352-inbox`, after `next-steps-as-data`. One versioned document for the
       current project: everything that waits, on whom, with its next steps.
 - [ ] **`phase-graph`** — `docs/briefs/phase-graph.md`, spec to author. A plan's phases
       declare what they depend on; disjoint independent phases run at the same time, each
