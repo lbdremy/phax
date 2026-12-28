@@ -18,7 +18,7 @@ The remedy sits inside `fields.message`. Follow-ups handed over by `failWithFoll
 
 Code review findings follow the same pattern. `phax review-code <run> --headless` answers `findings` (a count and a summary), `findingsPath` and `fixHint`, a sentence that holds a shell string ("Fix them in the session: phax review-code <run>"). The code review that phax runs at the end of a run prints the same hint, and the `review_open` outcome says nothing of the findings. Neither names `phax finding fix`, the command that commits a fix with its trailers, records the finding as fixed and comments on the pull request. Separately, `phax finding fix <run> <id>… --commit <sha>` records a commit that already exists. phax finds a recorded commit again after a rebase by its `Finding-Run` and `Finding` trailers, else by its patch id. A commit made with git has no such trailers, so a rebase that changes its diff, for example by resolving a conflict, loses it, and nothing says so when the commit is recorded.
 
-Of the 65 commands that `phax --json-schema` lists on 0.52.0, the coverage walk-through (docs/briefs/next-steps-coverage.md) finds that 34 more answers leave something to do, such as `plans lint` on an Approved plan, a `prune` dry run, or `handoff add` inside a phase. The other 25 suggest nothing, each for a stated reason. Some suggested steps need a person's agreement and others do not, for example `publish-pr`, `reset-phase` and `resume --skip-acceptance` against a plain `resume`.
+The 65 commands that `phax --json-schema` lists on 0.52.0 are walked through in tests/fixtures/nextSteps/coverage.json, one entry per command. Each entry lists the states the command can answer in and the steps of each state, or the reason the state has none. 42 commands have a state that leaves something to do, such as `plans lint` on an Approved plan, a `prune` dry run, `handoff add` inside a phase, or a records command while records are not configured. The other 23 suggest nothing, each for a stated reason. Some suggested steps need a person's agreement and others do not, for example `publish-pr`, `reset-phase` and `resume --skip-acceptance` against a plain `resume`.
 
 Ground read:
 
@@ -36,17 +36,18 @@ Ground read:
 - `src/cli/definitions/finding.ts` — The `phax finding fix` command family: `phax finding fix <run> <id>… -- <paths>` commits a fix with its trailers, and `--commit <sha>` records an existing commit; `--by` is required without a terminal.
 - `src/app/findingFix.ts` — A recorded fix is followed on the base branch by the findings' fate keys (the `Finding-Run` and `Finding` trailers), else by its patch id.
 - `docs/findings.md` — How a finding is fixed and recorded, and how a recorded commit is found again after a rebase.
-- `docs/briefs/next-steps-coverage.md` — Walks through all 65 commands that `phax --json-schema` lists on 0.52.0: 6 already in this spec, 34 to add, 25 that suggest nothing with their reason; the steps marked `operator`; the two approve variants; no `--force`; one owner per state; the coverage check; and the `phax run --plan <plan>` correction.
+- `docs/briefs/next-steps-coverage.md` — Walks through all 65 commands that `phax --json-schema` lists on 0.52.0, the steps marked `operator`, the machine and operator variants, no `--force`, one owner per state and the coverage check; it now points at the coverage file as the source.
+- `tests/fixtures/nextSteps/coverage.json` — The coverage file for `cli` 0.52.0: one entry per command, with its answers (`id`, `when`, and `next` with `because`, or `sameAs`), `suggestedByRefusals` and `neverSuggested`; each step is { argv with `{value}` slots, missing, approval, why }. 42 commands carry `next` and 23 do not.
 
 ## 2. Problem
 
 An agent that drives phax has to parse English to find the command it should run next. The command is a backtick span inside a `help:` sentence, a line among the paused outcome's `lines`, or a shell string it must split itself, with quoting rules it has to guess. A reworded sentence breaks the agent without notice, and an agent cannot reliably tell a runnable command from one that holds a placeholder such as `<phase-id>`. There are two further gaps. Text and data are built separately in places (the paused outcome's `resumeCommand` beside its `lines`, resume-instructions.md's hand-written bash blocks), so they can drift. And nothing that waits can carry its next command as data, which `docs/briefs/inbox.md` needs.
 
-Sometimes phax prints no command at all. In a review whose findings were fixed by hand on 2026-12-28, the right command existed but nothing phax printed named it, so the agent had to remember it. A code review with findings never names `phax finding fix`, and recording a commit without trailers never says that a rebase can lose it. Giving steps to a handful of answers leaves the other answers that have something to do silent, and nothing would stop the next command from being forgotten. And a bare argument vector does not tell an agent whether it may run a step itself. A step written `phax artifact approve <path> --by operator` and run as is approves in the operator's name, and `phax reset-phase --yes` discards a phase's work.
+Sometimes phax prints no command at all. In a review whose findings were fixed by hand on 2026-12-28, the right command existed but nothing phax printed named it, so the agent had to remember it. A code review with findings never names `phax finding fix`, and recording a commit without trailers never says that a rebase can lose it. Giving steps to a handful of answers leaves the other answers that have something to do silent, and nothing would stop the next command from being forgotten. A coverage written out once in the spec and again in the code would drift apart. And a bare argument vector does not tell an agent whether it may run a step itself. A step written `phax artifact approve <path> --by operator` and run as is approves in the operator's name, and `phax reset-phase --yes` discards a phase's work.
 
 ## 3. Product goal
 
-Wherever phax tells its caller what to do next (a refusal with a remedy, a pause, a stop, the end of a run, a code review with findings, any answer that leaves something to do), it also says it as data. It gives an ordered list of next steps. Each step is an exact argument vector with one sentence of why and a mark that says whether a person must agree before it runs, so an agent can take the next step without reading English and knows when to ask first. The text a person reads is rendered from the same steps, and a check over the whole command catalogue keeps every command either covered or named as suggesting nothing.
+Wherever phax tells its caller what to do next (a refusal with a remedy, a pause, a stop, the end of a run, a code review with findings, any answer that leaves something to do), it also says it as data. It gives an ordered list of next steps. Each step is an exact argument vector with one sentence of why and a mark that says whether a person must agree before it runs, so an agent can take the next step without reading English and knows when to ask first. The text a person reads is rendered from the same steps. One data file states, for every command and every state it answers in, the steps it suggests or the reason it suggests none, and acceptance tests hold phax to that file.
 
 > A command phax suggests exists once, as data; the sentence a person reads is rendered from it, and nothing an agent might run holds a guess.
 
@@ -56,13 +57,14 @@ Wherever phax tells its caller what to do next (a refusal with a remedy, a pause
 - **approval** — A next step's mark. `operator` means that the caller asks the person before it runs the step. `none` means that the caller may run it. The mark instructs the caller but locks nothing: phax cannot check that the person agreed.
 - **next** — The ordered list of next steps that an error line or an answer carries. It is `[]` when phax suggests nothing.
 - **remedy** — The way out of a refusal or failure. It is a next step when it is a phax command, and text alone when it is not (edit a file, fix the network).
-- **hole** — A value a next step needs that phax does not know at the moment it speaks: a phase id it could not read, the paths of a fix that is not written yet, who fixes it, or a machine grant.
+- **hole** — A value a next step needs that phax does not know at the moment it speaks: a phase id it could not read, the paths of a fix that is not written yet, who fixes it, a verdicts file or a machine grant.
 - **rendered text** — The `help:` line, the what's-next list, the paused outcome's `lines`, the code review's fix lines and the resume-instructions.md commands that a person reads, produced from the next steps with their marks.
 - **finding step** — The next step for one code review finding: `argv` null, `approval` none, and a `why` that names the finding by its id and gives `phax finding fix <run> <id> --by <who> -- <paths>` with who fixes it and the paths named as the missing values.
 - **fix trailers** — The `Finding-Run` trailer of the run and the `Finding` trailer of each finding, which phax writes on a fix commit and uses to find a recorded commit again after a rebase.
-- **the two approve steps** — The pair phax gives whenever it suggests `phax artifact approve <path>`. The first is `--by operator`, marked `operator`. The second is `--by machine:<grant>`, marked `none`, with `argv` null and the grant named as the missing value. When the call was itself given `--by machine:<grant>`, the machine variant holds that grant, can be run, and comes first.
-- **coverage table** — The normative table in §6 that gives, for each command whose answer leaves something to do, the conditions and the steps its `next` holds.
-- **commands that suggest nothing** — The commands whose answer carries no `next`, each with its reason, listed once in the contracts catalogue.
+- **the two variants** — The pair of steps phax gives whenever it suggests `phax artifact approve`, `phax artifact decide` or `phax artifact reopen`. The operator's variant comes first and is marked `operator`: `--by operator` for approve and reopen, and the plain `artifact decide <path>` for decide. The machine's variant follows and is marked `none`: `--by machine:<grant>`, plus `--verdicts <verdicts>` for decide. It has `argv` null, and its `why` names the missing values. When the call was itself given `--by machine:<grant>`, that grant fills the machine's variant, which then comes first.
+- **coverage file** — tests/fixtures/nextSteps/coverage.json: one entry per command of the catalogue of the release named by its `cli` key. Each entry lists the command's answers by state, with each state's steps or the `because` of having none (or a `sameAs` that points at another command's state), the refusals that suggest the command (`suggestedByRefusals`), and the reason no answer and no refusal suggests it (`neverSuggested`), or null. It is the reference for all 65 commands, and the spec does not copy it.
+- **refusals file** — tests/fixtures/nextSteps/refusals.json, which the plan writes: one entry per command and declared error of the catalogue, with its steps or an explicit reason for having none. It replaces the coverage file's `suggestedByRefusals`.
+- **commands that suggest nothing** — The commands of which no answer in the coverage file has a step. Their answer carries no `next`, and the contracts catalogue lists them once, each with its reason.
 
 ## 5. Functional requirements
 
@@ -84,7 +86,7 @@ WHEN a command fails with a declared failure whose remedy is a phax command THE 
 
 ### 5.5 next is always present
 
-The system shall include `next` on every error line and on every answer of a command that the coverage table or this spec names, as `[]` when phax suggests nothing.
+The system shall include `next` on every error line, and on every answer of a command that has a state with a step in the coverage file or that this spec names, as `[]` when phax suggests nothing.
 
 ### 5.6 Follow-ups that name a command
 
@@ -104,7 +106,7 @@ WHEN a run answers a `review_open` outcome THE system SHALL carry in its `next` 
 
 ### 5.10 decide points at approve
 
-WHEN `phax artifact decide` leaves the artifact with no open question THE system SHALL carry the two approve steps in its answer's `next`.
+WHEN `phax artifact decide` leaves the artifact with no open question THE system SHALL carry the two variants of `phax artifact approve` in its answer's `next`.
 
 ### 5.11 The text says the same
 
@@ -116,7 +118,7 @@ WHILE more than one next step applies THE system SHALL list them in `next` in th
 
 ### 5.13 The shape is in the contract
 
-The system shall publish the next-step shape, the `next` key of the error line and the `next` key of each answer that carries one in `phax --json-schema` and in each affected command's `--json-schema` entry. Those answers include the `review-code --headless` answer, the `finding fix` answer and every answer of the coverage table.
+The system shall publish the next-step shape, the `next` key of the error line and the `next` key of each answer that carries one in `phax --json-schema` and in each affected command's `--json-schema` entry. Those answers include the `review-code --headless` answer, the `finding fix` answer and the answer of every command that has a state with a step in the coverage file.
 
 ### 5.14 A code review with findings names how to fix each one
 
@@ -160,15 +162,15 @@ IF the recorded commit is already on the base branch, or carries the `Finding-Ru
 
 ### 5.24 A step says when a person must agree first
 
-The system shall mark `operator` exactly these steps: `artifact approve <path> --by operator`, `finding dismiss`, `finding defer`, `publish-pr <run>`, a `resume <run> --yes` that closes a review stop, `resume <run> --yes --skip-acceptance`, `reset-phase <run> <phase> --yes`, `prune <runs> --yes` and `agent setup providers --yes`. It shall mark every other step `none`, including a `run --plan <path>` of an approved plan and a plain `resume`.
+The system shall mark `operator` exactly these steps: `artifact approve <path> --by operator`, `artifact decide <path>`, `artifact reopen <path> --by operator`, `finding dismiss`, `finding defer`, `publish-pr <run>`, a `resume <run> --yes` that closes a review stop, `resume <run> --yes --skip-acceptance`, `reset-phase <run> <phase> --yes`, `prune <runs> --yes` and `agent setup providers --yes`. It shall mark every other step `none`, including a `run --plan <path>` of an approved plan and a plain `resume`.
 
 ### 5.25 The text shows the mark
 
 The system shall say, in the rendered text of every step marked `operator`, that a person must agree before it runs, and shall give the text and `--json` the same steps in the same order with the same marks.
 
-### 5.26 Both approvals are offered
+### 5.26 Both the operator's and a machine's variant are offered
 
-WHEN the system suggests `phax artifact approve <path>` THE system SHALL give the two approve steps: the operator's variant first, unless the call was itself given `--by machine:<grant>`, in which case the machine's variant holds that grant, carries a runnable `argv`, and comes first.
+WHEN the system suggests `phax artifact approve`, `phax artifact decide` or `phax artifact reopen` THE system SHALL give the two variants, the operator's first, unless the call was itself given `--by machine:<grant>`. In that case the grant fills the machine's variant, which comes first and carries a runnable `argv` when no other value is missing.
 
 ### 5.27 No step loses work
 
@@ -176,41 +178,37 @@ IF a step's command takes `--force` THEN the system SHALL NOT include `--force` 
 
 ### 5.28 One state, one set of steps
 
-The system shall suggest the same steps, in the same order and with the same marks, wherever several commands report the same state, such as a run in review reported by `run`, `resume` and `session-info`.
+The system shall suggest the same steps, in the same order and with the same marks, wherever several commands report the same state, as the coverage file's `sameAs` records, such as a run in review reported by `run`, `resume` and `session-info`.
 
-### 5.29 Specs and plans answers carry their steps
+### 5.29 Each answer carries the steps the coverage file gives its state
 
-WHEN a command of the coverage table's specs-and-plans family answers THE system SHALL carry in its `next` the steps of the table rows whose condition holds, in the table's order and with its marks, and `[]` when no row's condition holds.
+WHEN a command answers in a state that the coverage file lists THE system SHALL carry in its `next` the steps of that state, resolved through `sameAs`, in the file's order, with the file's `argv` with its values filled in and the file's `approval`. A step whose `missing` is not empty has `argv` null and a `why` that names the missing values. The file's `why` gives the meaning of the system's `why`, not its exact wording, and a state with a `because` has `[]`.
 
-### 5.30 Runs answers carry their steps
+### 5.30 Commands that suggest nothing say so
 
-WHEN a command of the coverage table's runs family answers THE system SHALL carry in its `next` the steps of the table rows whose condition holds, in the table's order and with its marks, and `[]` when no row's condition holds.
+The system shall answer each command of which no answer in the coverage file has a step without a `next` key, and shall name every such command, with its reason, in one list that `phax --json-schema` publishes.
 
-### 5.31 Review answers carry their steps
+### 5.31 The coverage file is exhaustive in both directions
 
-WHEN a command of the coverage table's review family answers THE system SHALL carry in its `next` the steps of the table rows whose condition holds, in the table's order and with its marks, and `[]` when no row's condition holds.
+The coverage file shall hold exactly one entry per command of the catalogue of its `cli` release. Every answer shall have either steps, a `because` or a `sameAs` that resolves, and never two of them. Every command shall have a `neverSuggested` reason exactly when no answer of the file and no refusal suggests it.
 
-### 5.32 Inside-a-phase answers carry their steps
+### 5.32 No command is forgotten
 
-WHEN a command of the coverage table's inside-a-phase family answers THE system SHALL carry in its `next` the steps of the table rows whose condition holds, in the table's order and with its marks, and `[]` when no row's condition holds.
+IF a command carries `next` in its published answer while none of its entry's answers has a step, or carries none while one does, or is in neither or both of the published answers with `next` and the list of commands that suggest nothing, THEN the coverage acceptance test SHALL fail and name the command.
 
-### 5.33 Setup and records answers carry their steps
+### 5.33 The built steps equal the file's
 
-WHEN a command of the coverage table's setup-and-records family answers THE system SHALL carry in its `next` the steps of the table rows whose condition holds, in the table's order and with its marks, and `[]` when no row's condition holds.
+IF the steps that phax builds for a state of the coverage file differ from the file's, resolved through `sameAs`, in order, in `argv` once the values are filled in, in missing values or in `approval`, THEN the coverage acceptance test SHALL fail and name the command and the state.
 
-### 5.34 Commands that suggest nothing say so
+### 5.34 No dead suggestion
 
-The system shall answer each command that suggests nothing without a `next` key, and shall name every such command, with its reason, in one list that `phax --json-schema` publishes.
+IF a suggested `argv` names a command or an option that the CLI does not have THEN the coverage acceptance test SHALL fail and name the step.
 
-### 5.35 No command is forgotten
+### 5.35 The refusals get their own file
 
-IF a command of the contracts catalogue neither carries `next` in its answer nor is named among the commands that suggest nothing, or does both, THEN the catalogue coverage check SHALL fail and name the command.
+The refusals file shall hold one entry per command and declared error of the catalogue, with its steps or an explicit reason for having none, and shall replace the coverage file's `suggestedByRefusals`. Until it exists, the `neverSuggested` check reads `suggestedByRefusals`.
 
-### 5.36 No dead suggestion
-
-IF a suggested `argv` names a command or an option that the CLI does not have THEN the catalogue coverage check SHALL fail and name the step.
-
-### 5.37 Published answers gain next in their format
+### 5.36 Published answers gain next in their format
 
 The system shall carry `next` in the published `artifact-status`, `finding-list` and `plan-lint` documents as a change of their published format, under a `$schema` that names the release that ships it.
 
@@ -227,100 +225,34 @@ Summary: An agent reads each suggested command as an exact argument vector with 
     # a step phax cannot write in full
     { "argv": null, "why": "Reset the phase with `phax reset-phase garden-sync <phase> --yes`: the run's status did not name its phase.", "approval": "operator" }
 
-### api: next-step coverage by command — normative
+### file: tests/fixtures/nextSteps/coverage.json — normative
 
-Summary: Every command whose answer leaves something to do names its next steps, with who must agree, under the conditions this table states.
+Summary: A reader finds, for each of the 65 commands and each state it answers in, the steps phax suggests or the reason it suggests none, in one file that the acceptance tests hold phax to.
 
-    <…> is a value phax does not know: that step's argv is null and its why names the value.
-    "the two approve steps" = artifact approve <path> --by operator (operator), then
-      null: artifact approve <path> --by machine:<grant>, the grant (none);
-      a call given --by machine:<grant> gets that variant filled in and first.
-
-    # Specs and plans
-    artifact new spec       open questions                   artifact decide <path> (none)
-                            no open question                 the two approve steps, once written and read
-    artifact new plan       open questions                   artifact decide <path> (none)
-                            no open question                 plans lint <path> (none), then the two approve steps
-    artifact revise         as artifact new, by kind          the same steps
-    artifact decide         questions left open              artifact decide <path> (none)
-                            none left                        the two approve steps
-    artifact approve        a spec                           null: artifact new plan, the plan's brief and whether it is the spec's last (none)
-                            a plan                           run --plan <path> (none); plans estimate <path> (none)
-    artifact reopen         headless artifact                null: artifact revise <path>, the amendment (none)
-                            always                           the two approve steps, once revised
-    artifact stale          always                           artifact reopen <path> (none); the two approve steps, if it still holds
-    artifact status         by status                        the steps of the command that reached that status
-    artifact migrate-documents an approval no longer matches the two approve steps, one pair per artifact
-    plans lint              no error, Draft                  the two approve steps
-                            no error, Approved               run --plan <path> (none)
-                            errors, headless plan            null: artifact revise <path>, the amendment (none)
-    plans status            a stale plan                     null: adjust-plan <path>, the landed run (none); the two approve steps, if it still holds
-    plans estimate          fits or risky, Approved          run --plan <path> (none)
-                            wait                             []
-
-    # Runs
-    run, do, resume         paused, stopped, in review       the outcome's steps (this spec)
-    run, do, resume --dry-run  the preview is good           the same call without --dry-run (none)
-    reset-phase             a preview                        reset-phase <run> <phase> --yes (operator)
-                            reset                            resume <run> --yes (none)
-    session-info            by run state                     the steps of the command that reached that state
-    unlock                  a lock was removed               session-info <run> (none)
-    enter-phase             the session ends at a stop       resume <run> --yes (operator)
-                            the session ends on a paused run resume <run> --yes (none)
-    archive                 archived                         prune <run> --dry-run (none)
-    prune                   a dry run that would delete      prune <runs> --yes (operator), never --force
-
-    # Review
-    review-code --headless  findings                         one finding step per finding (none); review-code <run> (none)
-    review-compliance       findings                         finding list <run> (none)
-    finding list            open code review findings        the finding steps of review-code
-                            open compliance findings         null: fix, dismiss or defer them (operator)
-                            a fix not found or ambiguous     null: finding fix <run> <id> --commit, the commit (none)
-    finding fix             a commit a rebase could lose     null: finding fix <run> <ids> --commit, the new commit (none)
-                            code review findings still open  finding list <run> (none)
-                            none open, no pull request       publish-pr <run> (operator)
-    finding dismiss, defer  as the last two rows of finding fix  the same steps
-    publish-pr              code review findings still open  finding list <run> (none)
-                            always                           archive <run>, once the pull request is merged (none)
-    adjust-plan             the session ends                 plans lint <plan> (none), then the two approve steps
-
-    # Inside a phase
-    handoff deviations      deviations without justification null: handoff justify <paths>, the reason (none)
-    handoff justify         some remain                      null: handoff justify <paths>, the reason (none)
-                            none remain                      handoff check (none)
-    handoff add             always                           handoff check (none)
-    handoff check           uncovered deviations             null: handoff justify <paths>, the reason (none)
-
-    # Setup and records
-    init                    created                          validate (none)
-    schema upgrade          upgraded                         validate (none)
-    agent probe             enabled providers differ from installed  agent setup providers --dry-run (none)
-    agent setup providers   a preview with changes           agent setup providers --yes (operator)
-    records init            the sync was refused             records sync, once its cause is fixed (none)
-    records sync            records not pushed               null: no phax command pushes them (none)
-    records status          no local copy of the records branch  records sync (none)
-                            split from the remote            records sync --replay (none)
-                            records not pushed               null: no phax command pushes them (none)
-
-    # Commands that suggest nothing (no next key)
-    artifact abandon, artifact complete   the artifact is finished
-    artifact schema                       prints a schema
-    artifact migrate-approvals            done once, nothing follows
-    plans overlap                         informs a choice of order that is the caller's
-    plans overview                        a view of the plan, whose state artifact status owns
-    ls                                    what waits across runs is the inbox's job
-    enter, shell                          phax does not know what was done in the session
-    open                                  opens an editor
-    path                                  prints a path for a script
-    cost backfill                         upkeep, nothing follows
-    finding post                          the comments are posted
-    review-handoff                        rewrites a file
-    brief, architecture                   the report says what to follow
-    validate                              the configuration is valid
-    skills install                        the skills are there
-    security status, agent models, agent resolve, records list, records explain   informs
-    report                                the issue is open
-    completions                           prints a script
+    {
+      "cli": "0.52.0",
+      "commands": [
+        { "command": ["plans", "lint"],
+          "answers": [
+            { "id": "clean/approved", "when": "no error, on an Approved plan",
+              "next": [ { "argv": ["phax", "run", "--plan", "{path}"], "missing": [], "approval": "none", "why": "Run the approved plan." } ],
+              "because": null },
+            { "id": "clean/draft", "when": "no error, on a Draft",
+              "next": [
+                { "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"], "missing": [], "approval": "operator", "why": "Approve it, once the operator has read it and agrees." },
+                { "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"], "missing": ["grant"], "approval": "none", "why": "Or approve it as a machine that was granted approvals." } ],
+              "because": null },
+            … ],
+          "suggestedByRefusals": [], "neverSuggested": null },
+        { "command": ["validate"],
+          "answers": [ { "id": "done", "when": "always", "next": [], "because": "The configuration is valid." } ],
+          "suggestedByRefusals": ["every command: the configuration is invalid"], "neverSuggested": null },
+        { "command": ["session-info"],
+          "answers": [ { "id": "stopped", "when": "the run waits for a person at a phase", "sameAs": "run#stopped" }, … ],
+          … },
+        … one entry per command, 65 in all
+      ]
+    }
 
 ### cli: the error line under --json — indicative
 
@@ -332,7 +264,10 @@ before:
 
 after:
 
-    {"kind":"error","error":"ArtifactOpenQuestionsError","exit":12,"fields":{"message":"…"},"next":[{"argv":["phax","artifact","decide","docs/specs/2611011200-garden-sync.md"],"why":"Answer the open questions, then approve again.","approval":"none"}],"written":[]}
+    {"kind":"error","error":"ArtifactOpenQuestionsError","exit":12,"fields":{"message":"…"},"next":[
+      {"argv":["phax","artifact","decide","docs/specs/2611011200-garden-sync.md"],"why":"Answer the open questions with the operator, then approve again.","approval":"operator"},
+      {"argv":null,"why":"Or answer them as a machine with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by machine:<grant>`: the verdicts and the grant.","approval":"none"}
+    ],"written":[]}
 
     {"kind":"error","error":"RunFailedError","exit":1,"fields":{"message":"Run \"phax.nonexistent-run\" not found."},"next":[],"written":[]}
 
@@ -444,7 +379,7 @@ after:
           Run the handoff turn again.
 
     help: phax artifact decide 'docs/specs/my spec.md'
-          Answer the open questions, then approve again.
+          Answer the open questions with the operator, then approve again. A person must agree first.
 
     help: phax publish-pr garden-sync
           Publish a pull request for review. A person must agree first.
@@ -463,8 +398,8 @@ after:
     "$defs": { "NextStep": { "required": ["argv", "why", "approval"], "properties": { "approval": { "enum": ["operator", "none"] }, … } } },
     "withoutNext": [
       { "command": ["validate"], "reason": "the configuration is valid" },
-      { "command": ["ls"], "reason": "what waits across runs is the inbox's job" },
-      …
+      { "command": ["completions"], "reason": "prints a script" },
+      … 23 in all
     ]
 
 ## 7. Non-goals
@@ -472,6 +407,8 @@ after:
 - A command that gathers everything waiting across runs and artifacts (`docs/briefs/inbox.md`).
 - Running a next step for the caller: phax suggests, the caller runs.
 - Enforcing `approval`: phax cannot check that a person agreed. The mark tells an honest caller when to ask, and locks nothing.
+- Reading the coverage file at run time: it is a test fixture that the code is held to, not a source the code loads.
+- Copying the coverage file's entries into this spec: two copies would drift.
 - Shell remedies that are not phax commands, such as the `git checkout`/`rm` lines that put protected paths back or the `caffeinate`/`systemd-inhibit` wait wrapper. They stay text in resume-instructions.md. The wrapper's inner `phax resume` is rendered from the step.
 - A phax command that pushes the records: the step for records not pushed stays `argv` null.
 - Changing the review-stop document: its `commands` already are argument vectors, and the stopped outcome reuses them.
@@ -484,9 +421,9 @@ after:
 
 ## 8. Acceptance criteria
 
-### A refusal carries its remedy as a step
+### A refusal carries its remedy as the two decide steps
 
-Given a spec with the open question `q-cadence`, when `phax artifact approve <spec> --by operator --json` runs, then it exits 12, stdout is empty, and the `error` line's `next` is exactly one step whose `argv` is ["phax","artifact","decide","<spec>"], whose `why` is a non-empty sentence and whose `approval` is `none`. (refs §5.4, §5.1)
+Given a spec with the open question `q-cadence`, when `phax artifact approve <spec> --by operator --json` runs, then it exits 12, stdout is empty, and the `error` line's `next` is exactly two steps: first `argv` ["phax","artifact","decide","<spec>"] with `approval` `operator`, then `argv` null with `approval` `none` and a `why` that gives `--verdicts <verdicts> --by machine:<grant>` and names the verdicts and the grant as the missing values. (refs §5.4, §5.1, §5.26)
 
 ### A failure without a command remedy says so
 
@@ -590,39 +527,59 @@ Given an Approved plan that lints without error, when `phax plans lint <plan> --
 
 ### A published answer carries next in a new format
 
-Given a Draft spec with an open question, when `phax artifact status <spec> --json` answers, then the `artifact-status` document carries `next` with the step ["phax","artifact","decide","<spec>"], and its `$schema` names the release that ships `next`. (refs §5.37, §5.29)
+Given a Draft spec with an open question, when `phax artifact status <spec> --json` answers, then the `artifact-status` document carries `next` whose first step is ["phax","artifact","decide","<spec>"] marked `operator`, and its `$schema` names the release that ships `next`. (refs §5.36, §5.29)
 
 ### A prune preview points at the prune, without --force
 
-Given an archived run that `phax prune` would delete, when `phax prune <run> --dry-run --json` answers, then its `next` is exactly one step whose `argv` is ["phax","prune","<run>","--yes"], with no `--force`, and whose `approval` is `operator`. (refs §5.30, §5.27)
+Given an archived run that `phax prune` would delete, when `phax prune <run> --dry-run --json` answers, then its `next` is exactly one step whose `argv` is ["phax","prune","<run>","--yes"], with no `--force`, and whose `approval` is `operator`. (refs §5.29, §5.27)
 
 ### The same state gets the same steps
 
-Given a run paused on a lost network, when `phax resume <run> --yes --json` answers and `phax session-info <run> --json` then runs, then the `session-info` answer's `next` equals the paused outcome's `next`, step for step, with the same marks. (refs §5.28, §5.30)
+Given a run paused on a lost network, when `phax resume <run> --yes --json` answers and `phax session-info <run> --json` then runs, then the `session-info` answer's `next` equals the paused outcome's `next`, step for step, with the same marks. (refs §5.28, §5.29)
 
 ### A compliance review with findings points at finding list
 
-Given a run whose compliance review reports a finding, when `phax review-compliance <run> --json` answers, then its `next` is exactly one step whose `argv` is ["phax","finding","list","<run>"]. (refs §5.31)
+Given a run whose compliance review reports a finding, when `phax review-compliance <run> --json` answers, then its `next` is exactly one step whose `argv` is ["phax","finding","list","<run>"]. (refs §5.29)
 
 ### handoff add points at handoff check
 
-Given a phase worktree with a handoff draft, when `phax handoff add … --json` answers inside it, then its `next` is exactly one step whose `argv` is ["phax","handoff","check"] and whose `approval` is `none`. (refs §5.32)
+Given a phase worktree with a handoff draft, when `phax handoff add … --json` answers inside it, then its `next` is exactly one step whose `argv` is ["phax","handoff","check"] and whose `approval` is `none`. (refs §5.29)
 
 ### Setup and records answers point at what follows
 
-Given a repository without phax.json, then one whose records branch has no local copy, when `phax init --yes --json` answers, then `phax records status --json` answers, then the `init` answer's `next` is the step ["phax","validate"], and the `records status` answer's `next` is the step ["phax","records","sync"]. (refs §5.33)
+Given a repository without phax.json, then one whose records branch has no local copy, then one whose records are not configured, when `phax init --yes --json` answers, then `phax records status --json` answers, then `phax records list --json` answers, then the `init` answer's `next` is the step ["phax","validate"], the `records status` answer's `next` is the step ["phax","records","sync"], and the `records list` answer's `next` is the step ["phax","records","init"]. (refs §5.29)
 
 ### A command that suggests nothing says so in the catalogue
 
-Given a phax build with this change, when `phax validate --json` answers and `phax --json-schema` runs, then the `validate` answer has no `next` key, and the catalogue's list of commands that suggest nothing names `validate` with its reason. (refs §5.34)
+Given a phax build with this change, when `phax validate --json` answers and `phax --json-schema` runs, then the `validate` answer has no `next` key, and the catalogue's list of commands that suggest nothing names `validate` with its reason. (refs §5.30)
 
-### A forgotten command fails the check
+### The file has one entry per command
 
-Given a command added to the catalogue that neither carries `next` nor is named among the commands that suggest nothing, and separately one that is in both places, when the catalogue coverage check runs, then it fails in each case and names the command. (refs §5.35)
+Given the coverage file and the catalogue that `phax --json-schema` prints, when the coverage acceptance test runs, then every command of the catalogue has exactly one entry in the file, and every entry names a command of the catalogue. (refs §5.31)
 
-### A dead suggestion fails the check
+### next is published exactly when the file has a step
 
-Given a suggested step whose `argv` names an option the CLI does not have, when the catalogue coverage check runs, then it fails and names the step. (refs §5.36)
+Given the coverage file and the catalogue, when the coverage acceptance test runs, then each command carries `next` in its published answer exactly when one of its entry's answers has a step, and is otherwise in the catalogue's list of commands that suggest nothing. (refs §5.32, §5.30)
+
+### The built steps equal the file's
+
+Given every answer of the coverage file, when the coverage acceptance test builds phax's steps for that state, then they equal the file's, resolved through `sameAs`: the same order, the same `argv` once the values are filled in, the same missing values and the same `approval`. (refs §5.33, §5.29)
+
+### Each answer has exactly one of steps, because or sameAs
+
+Given the coverage file, when the coverage acceptance test runs, then every answer has either steps, a `because` or a `sameAs` that resolves to an answer of the file, and never two of them. (refs §5.31)
+
+### neverSuggested is set exactly when nothing suggests the command
+
+Given the coverage file, and the refusals file once it exists (else the coverage file's `suggestedByRefusals`), when the coverage acceptance test runs, then a command has a `neverSuggested` reason exactly when no answer of the coverage file and no refusal suggests it. (refs §5.31, §5.35)
+
+### Every suggested command and option exists
+
+Given every step of the coverage file and of the refusals file, when the coverage acceptance test runs, then each step's command and each of its options exists in the CLI, and the test names any step that does not. (refs §5.34)
+
+### Every declared error has an entry
+
+Given the refusals file and the catalogue, when the coverage acceptance test runs, then every command and declared error of the catalogue has exactly one entry with its steps or a reason for having none, and the coverage file no longer holds `suggestedByRefusals`. (refs §5.35)
 
 ## 9. Open questions
 
@@ -700,10 +657,10 @@ Settled:
 
 - A next step is `{ argv, why, approval }`. `argv` is a string array starting with `phax`, or null. `approval` is `operator` or `none`. No shell string appears anywhere in the data.
 - The operator added the third key, `approval`, on 2026-12-28. The need for agreement belongs to the step, not to the command: the same command with `--by operator` and with `--by machine:<grant>`, or with and without `--skip-acceptance`, does not need the same agreement. The q-terminal decision stands for the terminal: whether a command takes the terminal stays in its contract.
-- `operator` marks exactly the steps listed in the approval-mark requirement; every other step is `none`, following the inbox spec's q-whom. The mark is an instruction to the caller, not a lock.
-- Every suggestion of `phax artifact approve` gives the two approve steps. The single-step rule that reused the decide call's own `--by` is replaced.
-- `next` is always present (`[]` when empty) on every error line and on every answer that the coverage table or this spec names. The commands that suggest nothing carry no `next`, and the catalogue lists them once with their reasons. The paused outcome's `resumeCommand` and the `review-code --headless` answer's `fixHint` are removed, not kept beside `next`.
-- The coverage table of §6, from docs/briefs/next-steps-coverage.md, is the requirement for each command's answer; a catalogue-wide check keeps it complete and catches suggestions that name a command or option the CLI does not have.
+- `operator` marks exactly the steps listed in the approval-mark requirement, `artifact decide <path>` and `artifact reopen <path> --by operator` included; every other step is `none`, following the inbox spec's q-whom. The mark is an instruction to the caller, not a lock.
+- Every suggestion of `phax artifact approve`, `phax artifact decide` or `phax artifact reopen` gives the two variants, the operator's first unless the call was given `--by machine:<grant>`. The single-step rule that reused the decide call's own `--by` is replaced.
+- On 2026-12-28 the operator made tests/fixtures/nextSteps/coverage.json the oracle of the coverage, in place of the table and the list of commands that suggest nothing that §6 held. Where an earlier revision and the file differ, the file is right: 42 commands carry `next` and 23 do not.
+- `next` is always present (`[]` when empty) on every error line and on every answer of a command that has a state with a step in the coverage file or that this spec names. The commands that suggest nothing carry no `next`, and the catalogue lists them once with their reasons. The paused outcome's `resumeCommand` and the `review-code --headless` answer's `fixHint` are removed, not kept beside `next`.
 - The published `artifact-status`, `finding-list` and `plan-lint` documents gain `next` as a format change under a new `$schema` release.
 - No step carries `--force`.
 - The stopped outcome's steps reuse the review-stop document's argv; the review-stop document itself does not change.
@@ -711,7 +668,7 @@ Settled:
 - A code review with findings gets one finding step per finding, each with `argv` null because who fixes it and the paths of an unwritten fix are unknown, so each fix gets its own commit; the session step follows them. On `review_open`, these steps come before `phax publish-pr`, `phax open` and `phax archive`.
 - `phax finding fix` suggests, in order, the missing-trailer step when it applies, then `phax finding list <run>` while code review findings are open, or `phax publish-pr <run>` when none is open and the run has no pull request. `finding dismiss` and `finding defer` suggest the last two in the same way.
 - The missing-trailer warning of `phax finding fix --commit` refuses nothing: the fate is recorded, the pull request is commented and the call exits 0. It is not written for a commit on the base branch or for a commit that carries the trailers.
-- The operator asked for the code-review findings and the `finding fix --commit` situations on 2026-12-28, after a review whose findings were fixed by hand, and on the same day for the wider coverage and the `approval` mark; every decision of §9b stands.
+- The operator asked for the code-review findings and the `finding fix --commit` situations on 2026-12-28, after a review whose findings were fixed by hand, and on the same day for the wider coverage, the `approval` mark and the coverage file as the oracle; every decision of §9b stands.
 
 Left open:
 
@@ -723,7 +680,12 @@ Left open:
 
 Constraints:
 
-- The work may take two plans: first the step shape, the refusals and the answers this spec names one by one; then the wider coverage of the table and the catalogue coverage check.
+- The work may take two plans: first the step shape, the refusals and the answers this spec names one by one; then the wider coverage that the coverage file states, and its acceptance test.
+- The acceptance criteria that read the coverage file are written first and marked as expected failures by an acceptance phase. The criteria that drive a real command stay, because the file's criteria do not prove that a command reaches the state.
+- No phase edits tests/fixtures/nextSteps/coverage.json, except to remove `suggestedByRefusals` once the refusals file holds the refusals. A phase that disagrees with the file stops and says so in its handoff, and the operator decides.
+- The plan writes tests/fixtures/nextSteps/refusals.json, one entry per command and declared error of the catalogue, with its steps or an explicit reason for having none.
+- The code builds the steps in one place per state. It does not read the fixture at run time.
+- The file's `cli` key names the release whose catalogue it covers. When the catalogue has changed by the time the plan is written, the operator updates the file on main before the run starts.
 - The steps are built where the pause, stop and refusal are decided, not parsed back out of messages: a sentence must never be the source of a step.
 - One owner per state: the steps of a state (a run in review, a paused run, a stale plan) are built in one place and reused by every command that reports it, and by the inbox.
 - Schema policy: `next` and `approval` are required keys, with no optional field and no back-compat shim. Document the removal of `resumeCommand` and `fixHint`, the new key and the published documents' new format in the upgrading page.
@@ -738,7 +700,7 @@ Page: docs/json-output.md
 Reader: An agent author or script writer who drives phax and wants to act on its refusals, pauses, stops, review findings and other answers without parsing text, and to know which steps need a person's agreement.
 
 Example: phax artifact approve docs/specs/2611011200-garden-sync.md --by operator --json 2> >(jq -c 'select(.kind == "error") | .next[0] | {argv, approval}')
-{"argv":["phax","artifact","decide","docs/specs/2611011200-garden-sync.md"],"approval":"none"}
+{"argv":["phax","artifact","decide","docs/specs/2611011200-garden-sync.md"],"approval":"operator"}
 
 ## 12. Decision log
 
