@@ -13,6 +13,7 @@ import {
   LegacyRunRefusedError,
   type LockConflictError,
   type RegistryCorruptionError,
+  type Remedy,
   type SetupCommandFailedError,
 } from "../domain/errors.js";
 import { PERSON_HANDOFF_PATH, type ChangedPath } from "../domain/interactive/worktreeChange.js";
@@ -40,10 +41,12 @@ import { composePhaxState } from "./phaxState.js";
 import { resolveRun } from "./resolveRunInfo.js";
 import { refuseLegacyRun, runStatusForWrite, writeRunStatus } from "./runStatusStore.js";
 
-export class ResetPhaseError extends Data.TaggedError("ResetPhaseError")<{
-  readonly reason: "run_not_found" | "phase_not_found" | ResetRefusalReason;
-  readonly message: string;
-}> {}
+export class ResetPhaseError extends Data.TaggedError("ResetPhaseError")<
+  {
+    readonly reason: "run_not_found" | "phase_not_found" | ResetRefusalReason;
+    readonly message: string;
+  } & Remedy
+> {}
 
 export interface ResetPhaseOptions {
   readonly namespace: string;

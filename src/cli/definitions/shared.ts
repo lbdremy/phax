@@ -93,6 +93,9 @@ export const confirmationExits = {
 
 export const confirmationErrors = { ConfirmationRequiredError: MessageFields } as const;
 
+/** The refusal names two flags and no command: the caller chooses which to give. */
+export const confirmationNext = { ConfirmationRequiredError: noSteps } as const;
+
 export const confirmationTexts = {
   ConfirmationRequiredError: (error: ConfirmationRequiredError): string => `✗ ${error.message}`,
 } as const;
@@ -166,6 +169,9 @@ const LegacyRunFields = Schema.Struct({
 export const legacyRunExits = { LegacyRunRefusedError: 2 } as const;
 
 export const legacyRunErrors = { LegacyRunRefusedError: LegacyRunFields } as const;
+
+/** The remedy is a release of phax that is not this one, so no command of this one. */
+export const legacyRunNext = { LegacyRunRefusedError: noSteps } as const;
 
 export const legacyRunTexts = {
   LegacyRunRefusedError: (error: LegacyRunRefusedError): string => error.message,

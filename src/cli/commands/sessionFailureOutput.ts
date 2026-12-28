@@ -20,8 +20,7 @@ import {
   sessionRemedySteps,
   type SessionRerun,
 } from "../../domain/nextSteps/artifactSteps.js";
-import { commandLine } from "../../domain/nextSteps/render.js";
-import { phaxStep } from "../../domain/nextSteps/step.js";
+import { phaxStep, type RunnableStep } from "../../domain/nextSteps/step.js";
 import { NOT_AUTHENTICATED_REMEDY_LINES } from "../../domain/session/claudeAuthentication.js";
 import { sessionFailureLine } from "../../domain/session/failureError.js";
 import type { SessionFailure } from "../../domain/session/outcome.js";
@@ -63,9 +62,12 @@ export function splitFollowUps(err: unknown): {
   };
 }
 
-/** `phax` plus the words, each quoted only where a shell needs it. */
-export function retryCommandLine(words: readonly string[]): string {
-  return commandLine(phaxStep(words, "Run the command again.", "none").argv);
+/** The step that runs a command again after a lost network: `phax` plus the words. */
+export function retryStep(
+  words: readonly string[],
+  approval: NextStep["approval"] = "none",
+): RunnableStep {
+  return phaxStep(words, "Once the network is back, run the command again.", approval);
 }
 
 function pointerLine(agentErrorLog: string | null, transcript: string | null): string | null {

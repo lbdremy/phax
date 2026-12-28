@@ -2,7 +2,8 @@ import { Effect, Result, Option } from "effect";
 import { Backend } from "../ports/backend.js";
 import { FileSystem } from "../ports/fs.js";
 import type { PhaxPlan } from "../schemas/phaxPlan.js";
-import { PlanValidationError } from "../domain/errors.js";
+import { helpWith, PlanValidationError } from "../domain/errors.js";
+import { planLintStep } from "../domain/nextSteps/artifactSteps.js";
 import { planCacheKey, EXTRACTOR_VERSION } from "../domain/planCache/key.js";
 import { finalizeExtractedPlan } from "../domain/plan/finalize.js";
 import {
@@ -33,6 +34,18 @@ export interface LoadOrExtractResult {
   readonly fromCache: boolean;
 }
 
+/** The refusal of a plan.md that its lint reports too: the problem, then the lint. */
+function lintRefusal(planMdPath: string, problem: string): PlanValidationError {
+  const problemText = `${planMdPath}: ${problem}`;
+  const lint = planLintStep(planMdPath, "Check the plan, once it is fixed.");
+  return new PlanValidationError({
+    message: `${problemText}\n${helpWith("run ", lint)}`,
+    problemText,
+    steps: [lint],
+    path: planMdPath,
+  });
+}
+
 export function loadOrExtractPlan(
   opts: LoadOrExtractOptions,
 ): Effect.Effect<LoadOrExtractResult, ExtractPlanError, Backend | FileSystem> {
@@ -45,12 +58,7 @@ export function loadOrExtractPlan(
     // cache and any model call.
     const nesting = planNestingRefusal(planMd);
     if (nesting !== null) {
-      return yield* Effect.fail(
-        new PlanValidationError({
-          message: `${opts.planMdPath}: ${nesting.message}\nhelp: run \`phax plans lint ${opts.planMdPath}\``,
-          path: opts.planMdPath,
-        }),
-      );
+      return yield* Effect.fail(lintRefusal(opts.planMdPath, nesting.message));
     }
 
     // A departing test line is refused before the cache and before any model
@@ -58,10 +66,10 @@ export function loadOrExtractPlan(
     const departure = readPlanTestStrategies(planMd).find((s) => s.departures.length > 0);
     if (departure !== undefined) {
       return yield* Effect.fail(
-        new PlanValidationError({
-          message: `${opts.planMdPath}: ${departure.phase} ${departureMessage(departure.departures[0]!)}\nhelp: run \`phax plans lint ${opts.planMdPath}\``,
-          path: opts.planMdPath,
-        }),
+        lintRefusal(
+          opts.planMdPath,
+          `${departure.phase} ${departureMessage(departure.departures[0]!)}`,
+        ),
       );
     }
 
@@ -70,23 +78,13 @@ export function loadOrExtractPlan(
     // model never guesses a profile.
     const gateProfile = readPlanGateProfile(planMd);
     if (Result.isFailure(gateProfile)) {
-      return yield* Effect.fail(
-        new PlanValidationError({
-          message: `${opts.planMdPath}: ${gateProfile.failure.message}\nhelp: run \`phax plans lint ${opts.planMdPath}\``,
-          path: opts.planMdPath,
-        }),
-      );
+      return yield* Effect.fail(lintRefusal(opts.planMdPath, gateProfile.failure.message));
     }
 
     // A path with no canonical form is refused before the cache and any model call.
     const unplannable = readPlanUnplannablePaths(planMd)[0];
     if (unplannable !== undefined) {
-      return yield* Effect.fail(
-        new PlanValidationError({
-          message: `${opts.planMdPath}: ${unplannable.message}\nhelp: run \`phax plans lint ${opts.planMdPath}\``,
-          path: opts.planMdPath,
-        }),
-      );
+      return yield* Effect.fail(lintRefusal(opts.planMdPath, unplannable.message));
     }
 
     // Attempt deterministic extraction first: pure, instant, no cache access.

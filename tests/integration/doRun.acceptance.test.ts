@@ -652,8 +652,8 @@ describe("a phax do run", { timeout: 120_000 }, () => {
     expect(lines).toContain(
       `run \`${run}\` failed, because phase \`phase-01\` planned file changes and made none`,
     );
-    expect(lines).toContain(`    phax reset-phase ${shortName} phase-01 --yes`);
-    expect(lines).toContain(`    phax resume ${shortName} --yes`);
+    expect(lines).toContain(`help: phax reset-phase ${shortName} phase-01 --yes`);
+    expect(lines).toContain(`help: phax resume ${shortName} --yes`);
     expect(lines).toContain(
       `See ${join(world.runPath(run), "resume-instructions.md")} for details.`,
     );

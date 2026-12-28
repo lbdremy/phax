@@ -1911,7 +1911,9 @@ describe("checkPlanRunnable", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.status).toBe("Draft");
-      expect(result.failure.message).toContain("help: approve it (`phax artifact approve`)");
+      expect(result.failure.message).toMatch(
+        /help: approve it with `phax artifact approve \S+ --by operator` before running/,
+      );
     }
   });
 

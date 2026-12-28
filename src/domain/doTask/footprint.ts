@@ -2,6 +2,7 @@
 // absent) and to the protected list a run under its gate profile holds. Pure.
 import type { DoTaskFile } from "../../schemas/doTask.js";
 import type { PhaxConfig } from "../../schemas/phaxConfig.js";
+import { unwrittenStep } from "../nextSteps/step.js";
 import { matchProtected, type ProtectedList } from "../security/protectedPaths.js";
 
 /** The bound when phax.json sets no `do.maxFiles`. */
@@ -55,9 +56,16 @@ export function boundRefusal(
   if (count <= bound.max) return undefined;
   return [
     `phax do refused: the task lists ${count} files, more than the ${bound.max} allowed (${boundSource(bound)})`,
-    "help: a change this wide is a plan: write one with `phax artifact new plan`, or split the task",
+    "help: a change this wide is a plan: write one with `phax artifact new plan <slug>`, or split the task",
   ];
 }
+
+/** The step of the command `boundRefusal`'s help line names: its slug is the caller's to choose. */
+export const WRITE_PLAN_STEP = unwrittenStep(
+  "Split the task, or write the change as a plan",
+  ["artifact", "new", "plan", [{ missing: "slug" }]],
+  "none",
+);
 
 /**
  * The refusal of a task that lists a protected file, planned or optional, naming each with the

@@ -17,6 +17,7 @@ import { confirmationOf } from "../../domain/confirmation.js";
 import {
   LegacyRunRefusedError,
   LockConflictError as DomainLockConflictError,
+  problemTextOf,
 } from "../../domain/errors.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { runKey } from "../../domain/runRef.js";
@@ -28,24 +29,28 @@ import type { Git } from "../../ports/git.js";
 import type { Lock } from "../../ports/lock.js";
 import type { Shell } from "../../ports/shell.js";
 import type { SystemTelemetry } from "../../ports/systemTelemetry.js";
+import type { NextStep } from "../../schemas/nextStep.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
-import { AliasAnnotationId, reject } from "../commandLibrary/contract/index.js";
-import { configErrorText } from "../commands/reportConfigError.js";
+import { AliasAnnotationId, noSteps, reject } from "../commandLibrary/contract/index.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
+import { resetConfigRefused, resetFailed, ResetPhaseFailedError } from "./resetPhaseErrors.js";
 import {
   confirmationErrors,
   confirmationExits,
+  confirmationNext,
   confirmationRequired,
   confirmationTexts,
   configured,
   exposeMessage,
   legacyRunErrors,
   legacyRunExits,
+  legacyRunNext,
   legacyRunTexts,
   MessageFields,
+  problemText,
   usableHomeOf,
   ShortNameArg,
   defineHomeCommand,
@@ -74,22 +79,14 @@ function realLayer(
   );
 }
 
-/** The configuration did not load: its lines. */
-class ResetPhaseConfigError extends Data.TaggedError("ResetPhaseConfigError")<{
-  readonly message: string;
-}> {}
-
 /** The run reference was refused: the resolver's sentence. */
 class ResetPhaseRunRefError extends Data.TaggedError("ResetPhaseRunRefError")<{
   readonly message: string;
 }> {}
 
-/** The preview or the reset failed: `phax reset-phase failed: …`. */
-class ResetPhaseFailedError extends Data.TaggedError("ResetPhaseFailedError")<{
-  readonly message: string;
-  readonly qualifiedName: string;
-  readonly crossProject: boolean;
-}> {}
+/** The steps the refusal was built with. */
+const ownNext = (error: { readonly next: ReadonlyArray<NextStep> }): ReadonlyArray<NextStep> =>
+  error.next;
 
 /** Another process holds the run's lock: its short name and the holder's pid. */
 class LockConflictError extends Data.TaggedError("LockConflictError")<{
@@ -153,9 +150,8 @@ function targeted(error: {
   readonly crossProject: boolean;
   readonly message: string;
 }) {
-  return error.crossProject
-    ? { out: `Target: ${error.qualifiedName}`, err: error.message }
-    : error.message;
+  const text = problemTextOf(error);
+  return error.crossProject ? { out: `Target: ${error.qualifiedName}`, err: text } : text;
 }
 
 /** Today's lines: the `Target:` line of another project's run, then the preview's or the reset's. */
@@ -276,11 +272,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       Effect.gen(function* () {
         const [shortNameArg, phaseIdArg] = input.args;
         const home = yield* usableHomeOf(preflight, "reset-phase");
-        const config = yield* configured(home).pipe(
-          Effect.mapError(
-            (error) => new ResetPhaseConfigError({ message: configErrorText(error) }),
-          ),
-        );
+        const config = yield* configured(home).pipe(Effect.mapError(resetConfigRefused));
         const resolved = resolveRunRef(shortNameArg, config, config.stateRoot);
         if (Result.isFailure(resolved)) {
           return yield* Effect.fail(
@@ -297,6 +289,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
               message: `internal error: the resolved short name \`${shortNameStr}\` does not decode`,
               qualifiedName,
               crossProject,
+              next: [],
             }),
           );
         }
@@ -320,11 +313,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
                   qualifiedName,
                   crossProject,
                 })
-              : new ResetPhaseFailedError({
-                  message: `phax reset-phase failed: ${error instanceof Error ? error.message : String(error)}`,
-                  qualifiedName,
-                  crossProject,
-                });
+              : resetFailed(error, { qualifiedName, crossProject });
 
         const confirmation = confirmationOf({
           dryRun: input.flags.dryRun === true,
@@ -338,11 +327,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
             Effect.mapError((error) =>
               error instanceof LegacyRunRefusedError
                 ? error
-                : new ResetPhaseFailedError({
-                    message: `phax reset-phase failed: ${error.message}`,
-                    qualifiedName,
-                    crossProject,
-                  }),
+                : resetFailed(error, { qualifiedName, crossProject }),
             ),
           );
           if (confirmation === "required") {
@@ -423,8 +408,16 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
         crossProject: Schema.Boolean,
       }),
     },
+    next: {
+      ResetPhaseConfigError: ownNext,
+      ResetPhaseRunRefError: noSteps,
+      ResetPhaseFailedError: ownNext,
+      LockConflictError: noSteps,
+      ...confirmationNext,
+      ...legacyRunNext,
+    },
     texts: {
-      ResetPhaseConfigError: (error) => error.message,
+      ResetPhaseConfigError: problemText,
       ResetPhaseRunRefError: (error) => error.message,
       ResetPhaseFailedError: (error) => targeted(error),
       LockConflictError: (error) => targeted(error),

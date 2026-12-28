@@ -543,9 +543,865 @@
           "because": null
         }
       ]
+    },
+    {
+      "id": "run-failed",
+      "error": "RunFailedError",
+      "situations": [
+        {
+          "id": "planned-no-change",
+          "when": "a phase planned file changes and made none",
+          "next": [
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Inspect the phase."
+            },
+            {
+              "argv": ["phax", "reset-phase", "{run}", "{phase}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Restart the phase."
+            },
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Then resume."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "other",
+          "when": "the run failed for a cause that names no command",
+          "next": [],
+          "because": "The message says what failed, and no phax command repairs it."
+        }
+      ]
+    },
+    {
+      "id": "run-unsafe-git",
+      "error": "UnsafeGitStateError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the working tree or the branch is not safe to start from",
+          "next": [],
+          "because": "The remedy is a git command, or a flag the caller chooses."
+        }
+      ]
+    },
+    {
+      "id": "run-gate",
+      "error": "GateFailedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a gate failed outside a pause",
+          "next": [],
+          "because": "The gate's output says what to fix in the code."
+        }
+      ]
+    },
+    {
+      "id": "run-archive-blocked",
+      "error": "ArchiveBlockedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "an earlier run's worktree holds uncommitted changes",
+          "next": [],
+          "because": "The changes are committed or discarded with git."
+        }
+      ]
+    },
+    {
+      "id": "run-lock",
+      "error": "LockConflictError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "another process holds the run's lock",
+          "next": [],
+          "because": "The remedy is to wait for that process to end."
+        }
+      ]
+    },
+    {
+      "id": "run-no-changes",
+      "error": "PhaseNoChangesError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a phase made no changes outside a pause",
+          "next": [],
+          "because": "A pause holds its own steps, and outside one no command is named."
+        }
+      ]
+    },
+    {
+      "id": "run-registry",
+      "error": "RegistryCorruptionError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the registry does not read",
+          "next": [],
+          "because": "The registry file is restored by hand."
+        }
+      ]
+    },
+    {
+      "id": "run-agent-failed",
+      "error": "AgentFailedError",
+      "situations": [
+        {
+          "id": "no-session-id",
+          "when": "no session id was recorded for the phase",
+          "next": [
+            {
+              "argv": ["phax", "reset-phase", "{run}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Start a new session for this phase."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "session",
+          "when": "the provider session failed",
+          "next": [],
+          "because": "The session's own log says what failed."
+        },
+        {
+          "id": "records-clone-missing",
+          "when": "the provider session failed, and its record was not written for want of the records clone",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync"],
+              "missing": [],
+              "approval": "none",
+              "why": "Set up the records clone, so that the next records are written."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "run-limit",
+      "error": "ProviderLimitError",
+      "situations": [
+        {
+          "id": "limit",
+          "when": "the provider's rate or usage limit was reached",
+          "next": [],
+          "because": "The remedy is to wait for the limit to reset."
+        },
+        {
+          "id": "records-clone-missing",
+          "when": "the limit was reached, and the record was not written for want of the records clone",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync"],
+              "missing": [],
+              "approval": "none",
+              "why": "Set up the records clone, so that the next records are written."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "run-no-approval-check",
+      "error": "ArtifactRefusedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "never, since the command checks no approval",
+          "next": [],
+          "because": "The command checks the approval of no artifact."
+        }
+      ]
     }
   ],
   "commands": [
+    {
+      "command": ["run"],
+      "errors": [
+        { "error": "RunFailedError", "sameAs": "shared#run-failed" },
+        {
+          "error": "RunInvalidError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer is written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "a configuration layer is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "obsolete-providers",
+              "when": "providers.json holds what phax no longer reads",
+              "next": [
+                {
+                  "argv": ["phax", "agent", "setup", "providers", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Drop them from the file, or delete them by hand."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "plan-lint",
+              "when": "the plan does not extract, or does not lint",
+              "next": [
+                {
+                  "argv": ["phax", "plans", "lint", "{path}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the plan, once it is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the call or the plan is refused for a cause that names no command",
+              "next": [],
+              "because": "The message says what to change in the call or in the file."
+            }
+          ]
+        },
+        { "error": "UnsafeGitStateError", "sameAs": "shared#run-unsafe-git" },
+        { "error": "GateFailedError", "sameAs": "shared#run-gate" },
+        { "error": "AgentFailedError", "sameAs": "shared#run-agent-failed" },
+        { "error": "ArchiveBlockedError", "sameAs": "shared#run-archive-blocked" },
+        { "error": "LockConflictError", "sameAs": "shared#run-lock" },
+        { "error": "ProviderLimitError", "sameAs": "shared#run-limit" },
+        { "error": "PhaseNoChangesError", "sameAs": "shared#run-no-changes" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        {
+          "error": "PreflightRefusedError",
+          "situations": [
+            {
+              "id": "records-clone-missing",
+              "when": "the records destination has no local clone",
+              "next": [
+                {
+                  "argv": ["phax", "records", "sync"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Set up the records clone, so that the next records are written."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "plan-refused",
+              "when": "a check of the plan refused it",
+              "next": [
+                {
+                  "argv": ["phax", "plans", "lint", "{path}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the plan, once it is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "another preflight refused the run",
+              "next": [],
+              "because": "The message names what to change in the configuration or in the call."
+            }
+          ]
+        },
+        {
+          "error": "ArtifactRefusedError",
+          "situations": [
+            {
+              "id": "not-approved",
+              "when": "the plan is a Draft",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Approve it, once the operator has read it and agrees."
+                },
+                {
+                  "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+                  "missing": ["grant"],
+                  "approval": "none",
+                  "why": "Or approve it as a machine that was granted approvals."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "stale",
+              "when": "the plan was approved and is stale",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Approve it, once the operator has read it and agrees."
+                },
+                {
+                  "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+                  "missing": ["grant"],
+                  "approval": "none",
+                  "why": "Or approve it as a machine that was granted approvals."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "retired",
+              "when": "the plan is Abandoned or Completed",
+              "next": [],
+              "because": "A retired plan is not run again."
+            }
+          ]
+        },
+        {
+          "error": "ProviderUnreachableError",
+          "situations": [
+            {
+              "id": "network",
+              "when": "the network was lost",
+              "next": [
+                {
+                  "argv": ["phax", "run", "--plan", "{path}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "network/records-clone-missing",
+              "when": "the network was lost, and the record was not written for want of the records clone",
+              "next": [
+                {
+                  "argv": ["phax", "run", "--plan", "{path}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                },
+                {
+                  "argv": ["phax", "records", "sync"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Set up the records clone, so that the next records are written."
+                }
+              ],
+              "because": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["do"],
+      "errors": [
+        { "error": "RunFailedError", "sameAs": "shared#run-failed" },
+        {
+          "error": "RunInvalidError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer is written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "a configuration layer is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "obsolete-providers",
+              "when": "providers.json holds what phax no longer reads",
+              "next": [
+                {
+                  "argv": ["phax", "agent", "setup", "providers", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Drop them from the file, or delete them by hand."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the task is refused for a cause that names no command",
+              "next": [],
+              "because": "The message says what to change in the task or in the call."
+            }
+          ]
+        },
+        { "error": "UnsafeGitStateError", "sameAs": "shared#run-unsafe-git" },
+        { "error": "GateFailedError", "sameAs": "shared#run-gate" },
+        { "error": "AgentFailedError", "sameAs": "shared#run-agent-failed" },
+        { "error": "ArchiveBlockedError", "sameAs": "shared#run-archive-blocked" },
+        { "error": "LockConflictError", "sameAs": "shared#run-lock" },
+        { "error": "ProviderLimitError", "sameAs": "shared#run-limit" },
+        { "error": "PhaseNoChangesError", "sameAs": "shared#run-no-changes" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        {
+          "error": "PreflightRefusedError",
+          "situations": [
+            {
+              "id": "records-clone-missing",
+              "when": "the records destination has no local clone",
+              "next": [
+                {
+                  "argv": ["phax", "records", "sync"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Set up the records clone, so that the next records are written."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "too-wide",
+              "when": "the task lists more files than the bound allows",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "new", "plan", "{slug}"],
+                  "missing": ["slug"],
+                  "approval": "none",
+                  "why": "Split the task, or write the change as a plan."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "another preflight refused the task",
+              "next": [],
+              "because": "The message names what to change in the configuration or in the task."
+            }
+          ]
+        },
+        { "error": "ArtifactRefusedError", "sameAs": "shared#run-no-approval-check" },
+        {
+          "error": "ProviderUnreachableError",
+          "situations": [
+            {
+              "id": "network",
+              "when": "the network was lost",
+              "next": [
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "DoCallRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the call or the task is not one do reads",
+              "next": [],
+              "because": "The message says what to change in the call or in the task."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["resume"],
+      "errors": [
+        {
+          "error": "RunFailedError",
+          "situations": [
+            {
+              "id": "planned-no-change",
+              "when": "a phase planned file changes and made none",
+              "next": [
+                {
+                  "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Inspect the phase."
+                },
+                {
+                  "argv": ["phax", "reset-phase", "{run}", "{phase}", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Restart the phase."
+                },
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Then resume."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "run-failed",
+              "when": "the run failed and cannot be resumed",
+              "next": [
+                {
+                  "argv": ["phax", "reset-phase", "{run}", "{phase}", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Reset the failed phase."
+                },
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Then resume the run."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "a configuration layer is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the resume is refused for a cause that names no command",
+              "next": [],
+              "because": "The message says what failed, and no phax command repairs it."
+            }
+          ]
+        },
+        {
+          "error": "RunInvalidError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer is written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "older-snapshot",
+              "when": "the run's config snapshot is written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                },
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes", "--reload-config"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Then resume the run on the upgraded layers."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "obsolete-providers",
+              "when": "providers.json holds what phax no longer reads",
+              "next": [
+                {
+                  "argv": ["phax", "agent", "setup", "providers", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Drop them from the file, or delete them by hand."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the run is refused for a cause that names no command",
+              "next": [],
+              "because": "The message says what to change."
+            }
+          ]
+        },
+        { "error": "UnsafeGitStateError", "sameAs": "shared#run-unsafe-git" },
+        { "error": "GateFailedError", "sameAs": "shared#run-gate" },
+        { "error": "AgentFailedError", "sameAs": "shared#run-agent-failed" },
+        { "error": "ArchiveBlockedError", "sameAs": "shared#run-archive-blocked" },
+        { "error": "LockConflictError", "sameAs": "shared#run-lock" },
+        { "error": "ProviderLimitError", "sameAs": "shared#run-limit" },
+        { "error": "PhaseNoChangesError", "sameAs": "shared#run-no-changes" },
+        { "error": "RegistryCorruptionError", "sameAs": "shared#run-registry" },
+        {
+          "error": "PreflightRefusedError",
+          "situations": [
+            {
+              "id": "records-clone-missing",
+              "when": "the records destination has no local clone",
+              "next": [
+                {
+                  "argv": ["phax", "records", "sync"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Set up the records clone, so that the next records are written."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "plan-refused",
+              "when": "a check of the run folder's plan refused it",
+              "next": [
+                {
+                  "argv": ["phax", "plans", "lint", "{path}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the plan, once it is fixed."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "another preflight refused the resume",
+              "next": [],
+              "because": "The message names what to change in the configuration or in the call."
+            }
+          ]
+        },
+        { "error": "ArtifactRefusedError", "sameAs": "shared#run-no-approval-check" },
+        {
+          "error": "ProviderUnreachableError",
+          "situations": [
+            {
+              "id": "network",
+              "when": "the network was lost",
+              "next": [
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "ConfirmationRequiredError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "neither --yes nor --dry-run was given",
+              "next": [],
+              "because": "The message names both flags, and the caller chooses."
+            }
+          ]
+        },
+        {
+          "error": "LegacyRunRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "an earlier phax started the run",
+              "next": [],
+              "because": "The remedy is the release of phax that started it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["reset-phase"],
+      "errors": [
+        {
+          "error": "ResetPhaseConfigError",
+          "situations": [
+            {
+              "id": "older-config",
+              "when": "a configuration layer is written for phax 0.47 or earlier",
+              "next": [
+                {
+                  "argv": ["phax", "schema", "upgrade"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Upgrade the configuration, then review the change and commit `phax.json`."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "invalid-config",
+              "when": "a configuration layer is invalid",
+              "next": [
+                {
+                  "argv": ["phax", "validate"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Check the configuration again, once it is fixed."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        {
+          "error": "ResetPhaseRunRefError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the run reference names no run of this project",
+              "next": [],
+              "because": "The message says what the reference lacks."
+            }
+          ]
+        },
+        {
+          "error": "ResetPhaseFailedError",
+          "situations": [
+            {
+              "id": "earlier-than-stop",
+              "when": "a phase before the stopped phase is named",
+              "next": [
+                {
+                  "argv": ["phax", "reset-phase", "{run}", "{first}", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Reset that phase first."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "skip-acceptance",
+              "when": "a committed acceptance phase is named while its passing phase stopped at its gate",
+              "next": [
+                {
+                  "argv": ["phax", "enter-phase", "{run}", "{passing}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Correct the acceptance test in the passing phase's worktree."
+                },
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes", "--skip-acceptance"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Then resume, which skips the acceptance step and still runs the configured gate."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "later-started",
+              "when": "a skipped phase is named while a later phase has started",
+              "next": [
+                {
+                  "argv": ["phax", "reset-phase", "{run}", "{first}", "--yes"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Reset that phase first."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "the reset is refused for a cause that names no command",
+              "next": [],
+              "because": "The message says why the phase is not reset."
+            }
+          ]
+        },
+        { "error": "LockConflictError", "sameAs": "shared#run-lock" },
+        {
+          "error": "ConfirmationRequiredError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "neither --yes nor --dry-run was given",
+              "next": [],
+              "because": "The message names both flags, and the caller chooses."
+            }
+          ]
+        },
+        {
+          "error": "LegacyRunRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "an earlier phax started the run",
+              "next": [],
+              "because": "The remedy is the release of phax that started it."
+            }
+          ]
+        }
+      ]
+    },
     {
       "command": ["artifact", "status"],
       "errors": [

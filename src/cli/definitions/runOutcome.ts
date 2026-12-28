@@ -23,9 +23,20 @@ import {
   type StopCloseRefusedError,
   type StopReport,
   UsageLimitError,
+  type ConfigValidationError,
+  AgentSessionFailedError,
+  ObsoleteProviderFileError,
+  PlanNotApprovedError,
+  PlanStaleError,
+  PlanValidationError,
+  problemTextOf,
+  stepsOf,
 } from "../../domain/errors.js";
 import { boundSource } from "../../domain/doTask/footprint.js";
+import { approveSteps, planLintStep } from "../../domain/nextSteps/artifactSteps.js";
+import { SETUP_PROVIDERS_STEP } from "../../domain/nextSteps/configSteps.js";
 import { commandLine } from "../../domain/nextSteps/render.js";
+import type { RunnableStep } from "../../domain/nextSteps/step.js";
 import {
   buildWhatsNext,
   completeProcessPlanStep,
@@ -54,10 +65,16 @@ import {
   pausedHandoffRefusal,
   pausedNetworkFailure,
   renderSessionFailure,
+  type splitFollowUps,
 } from "../commands/sessionFailureOutput.js";
+import {
+  configErrorSteps,
+  configErrorText,
+  configProblemText,
+} from "../commands/reportConfigError.js";
 import { renderStop, renderStopCloseRefusal, stopSteps } from "../commands/stopOutput.js";
-import type { RunContext } from "../commandLibrary/contract/index.js";
-import { exposeMessage } from "./shared.js";
+import { noSteps, type RunContext } from "../commandLibrary/contract/index.js";
+import { exposeMessage, problemText } from "./shared.js";
 
 // ── Progress ────────────────────────────────────────────────────────────────────
 
@@ -763,46 +780,101 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
 const PLANNED_FILES_SHOWN = 2;
 
 /**
- * The lines of a run failed because a phase planned file changes and made
- * none: the failure, the first planned files with a count of the rest, then
- * the reset-then-resume recovery, and where the resume instructions are.
- */
-function plannedNoChangeLines(
-  err: PhaseMadeNoPlannedChangesError,
-  ctx: Pick<PauseContext, "qualifiedName" | "shortName" | "runFolder">,
-): ReadonlyArray<string> {
-  const shown = err.plannedFiles.slice(0, PLANNED_FILES_SHOWN);
-  const more = err.plannedFiles.length - shown.length;
-  return [
-    `run \`${ctx.qualifiedName}\` failed, because phase \`${err.phaseId}\` planned file changes and made none`,
-    `  planned: ${shown.join(", ")}${more > 0 ? ` (${more} more)` : ""}`,
-    renderWhatsNext(
-      buildWhatsNext(
-        {
-          kind: "phase_planned_no_changes",
-          shortName: ctx.shortName,
-          phaseId: err.phaseId,
-          plannedFiles: err.plannedFiles,
-        },
-        new Date(),
-      ),
-    ),
-    `See ${instructionsPath(ctx)} for details.`,
-  ];
-}
-
-/**
  * The error of a run failed because a phase planned file changes and made
- * none, with its lines and the warnings that ride on it (exit 1), or null for
- * any other failure.
+ * none (exit 1), or null for any other failure: the failure, the first planned
+ * files with a count of the rest, the reset-then-resume recovery and where the
+ * resume instructions are, then the warnings that ride on it.
  */
 export function plannedNoChangeFailure(
   err: unknown,
   ctx: Pick<PauseContext, "qualifiedName" | "shortName" | "runFolder">,
-  followUps: ReadonlyArray<string>,
+  ridden: FollowUps,
 ): RunCommandError | null {
   if (!(err instanceof PhaseMadeNoPlannedChangesError)) return null;
-  return runError(exitCodeForError(err), [...plannedNoChangeLines(err, ctx), ...followUps]);
+  const shown = err.plannedFiles.slice(0, PLANNED_FILES_SHOWN);
+  const more = err.plannedFiles.length - shown.length;
+  const head = [
+    `run \`${ctx.qualifiedName}\` failed, because phase \`${err.phaseId}\` planned file changes and made none`,
+    `  planned: ${shown.join(", ")}${more > 0 ? ` (${more} more)` : ""}`,
+  ];
+  const whatsNext = buildWhatsNext(
+    {
+      kind: "phase_planned_no_changes",
+      shortName: ctx.shortName,
+      phaseId: err.phaseId,
+      plannedFiles: err.plannedFiles,
+    },
+    new Date(),
+  );
+  const see = `See ${instructionsPath(ctx)} for details.`;
+  return runError(
+    exitCodeForError(err),
+    [...head, renderWhatsNext(whatsNext), see, ...ridden.followUps],
+    [...whatsNext.steps, ...ridden.next],
+    [...head, "", whatsNext.headline, see, ...ridden.problems],
+  );
+}
+
+// ── A refusal's steps ───────────────────────────────────────────────────────────
+
+/** The follow-up warnings of a failure, as splitFollowUps splits them. */
+type FollowUps = Pick<ReturnType<typeof splitFollowUps>, "followUps" | "problems" | "next">;
+
+/** What a refusal's steps are built from, besides its error: the run the call named, and the
+ *  plan it gave. */
+export interface RunCaller {
+  readonly shortName?: string | undefined;
+  readonly planPath?: string | undefined;
+  /** Set when the plan is linked: its path in its process repository. */
+  readonly linkedPlanPath?: string | undefined;
+}
+
+/** The two variants of approving the plan of the call. A linked plan is named by its path in its
+ *  process repository, and its refusal reads as that of a plan living with its code. */
+function planApprovalSteps(caller: RunCaller): ReadonlyArray<NextStep> {
+  const path = caller.linkedPlanPath ?? caller.planPath;
+  return path === undefined ? [] : approveSteps(path, null);
+}
+
+/** The steps of a refusal's remedy: those its error was built with, except that a command on the
+ *  plan names it by the path the call gave. */
+function causeSteps(cause: unknown, caller: RunCaller): ReadonlyArray<NextStep> {
+  if (cause instanceof PlanStaleError) {
+    return cause.verdict.kind === "fresh" ? [] : planApprovalSteps(caller);
+  }
+  if (cause instanceof PlanNotApprovedError) {
+    return cause.problemText === undefined ? [] : planApprovalSteps(caller);
+  }
+  if (cause instanceof PlanValidationError && cause.steps !== undefined) {
+    return caller.planPath === undefined
+      ? []
+      : [planLintStep(caller.planPath, "Check the plan, once it is fixed.")];
+  }
+  return stepsOf(cause);
+}
+
+/** A refusal by the cause's sentence after `label`, with the steps of its remedy. */
+export function causeRefusal(
+  cause: unknown,
+  caller: RunCaller,
+  label = "",
+  code: number = exitCodeForError(cause),
+): RunCommandError {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  const problem = cause instanceof Error ? problemTextOf(cause) : message;
+  return runError(code, label + message, causeSteps(cause, caller), label + problem);
+}
+
+/** A refusal of a configuration phax does not read. */
+export function configRefusal(code: number, error: ConfigValidationError): RunCommandError {
+  return runError(code, configErrorText(error), configErrorSteps(error), configProblemText(error));
+}
+
+/** A refusal of a routing file that does not load. */
+export function routingRefusal(error: ConfigValidationError): RunCommandError {
+  const failed = "Failed to load routing config: ";
+  const next = error instanceof ObsoleteProviderFileError ? [SETUP_PROVIDERS_STEP] : [];
+  return runError(2, failed + error.message, next, failed + problemTextOf(error));
 }
 
 /** A refused close of a stop, on resume: the stop stays awaiting review, and its steps close it
@@ -824,9 +896,11 @@ export function closeRefusedPause(
 
 // ── Errors ──────────────────────────────────────────────────────────────────────
 
-/** The fields of a run error: its text, the lines a person reads on stderr. */
+/** The fields of a run error: its text, the lines a person reads on stderr, and the steps of its
+ *  remedy. The runner owns `next`, which it writes beside the fields. */
 interface RunErrorFields {
   readonly message: string;
+  readonly next: ReadonlyArray<NextStep>;
 }
 
 /** Exit 1: a refusal, or a failure no other code names. */
@@ -845,6 +919,7 @@ class ArchiveBlockedError extends Data.TaggedError("ArchiveBlockedError")<RunErr
  *  holder's pid; its text is the message. */
 class LockConflictError extends Data.TaggedError("LockConflictError")<{
   readonly message: string;
+  readonly next: ReadonlyArray<NextStep>;
   readonly run: string;
   readonly pid: number;
 }> {}
@@ -878,11 +953,28 @@ export type RunCommandError =
   | ArtifactRefusedError
   | ProviderUnreachableError;
 
+const joined = (lines: string | ReadonlyArray<string>): string =>
+  typeof lines === "string" ? lines : lines.join("\n");
+
+/** The text a run error prints before its steps, on an error that keeps its full sentence among
+ *  its fields. */
+function withProblemText<E extends object>(error: E, problem: string | ReadonlyArray<string>): E {
+  return Object.defineProperty(error, "problemText", { value: joined(problem) });
+}
+
 /** The error for an exit code, its text `lines` joined: one tag per code, the message among its
- *  fields. A code no tag names (none today) is the generic failure. */
-export function runError(code: number, lines: string | ReadonlyArray<string>): RunCommandError {
-  const message = typeof lines === "string" ? lines : lines.join("\n");
-  const fields = { message };
+ *  fields. A code no tag names (none today) is the generic failure. `problem` is the text without
+ *  the commands the steps `next` hold. */
+export function runError(
+  code: number,
+  lines: string | ReadonlyArray<string>,
+  next: ReadonlyArray<NextStep> = [],
+  problem: string | ReadonlyArray<string> = lines,
+): RunCommandError {
+  return withProblemText(errorForCode(code, { message: joined(lines), next }), problem);
+}
+
+function errorForCode(code: number, fields: RunErrorFields): RunCommandError {
   switch (code) {
     case 2:
       return exposeMessage(new RunInvalidError(fields));
@@ -911,18 +1003,48 @@ export function runError(code: number, lines: string | ReadonlyArray<string>): R
   }
 }
 
-/** The error of a failure whose code `exitCodeForError` gives: a held lock is the lock's error,
- *  with the run's short name and the holder's pid, any other the error for its code. */
-export function runErrorOf(
+/** A failure outside a pause, after run's or resume's `prefix` (`phax run failed`), with the code
+ *  `exitCodeForError` gives it: a failed session with its retry and the warnings that ride on it,
+ *  an agent invocation with its log hint, else the cause's sentence. A held lock is the lock's
+ *  error, with the run's short name and the holder's pid. The cause's steps come before the
+ *  follow-ups'. */
+export function runFailure(
   err: unknown,
-  lines: string | ReadonlyArray<string>,
-  shortName: string,
+  ridden: FollowUps,
+  call: {
+    readonly prefix: string;
+    /** The step that runs the command again after a lost network. */
+    readonly retry: RunnableStep;
+    readonly shortName: string;
+    readonly caller?: RunCaller;
+  },
 ): RunCommandError {
   const code = exitCodeForError(err);
-  if (code === 7 && err instanceof DomainLockConflictError) {
-    return lockConflict(err, typeof lines === "string" ? lines : lines.join("\n"), shortName);
+  const { prefix } = call;
+  if (isSessionFailureError(err)) {
+    const offline = err instanceof AgentSessionFailedError && err.failure.kind === "network";
+    return runError(
+      code,
+      [...renderSessionFailure(err, commandLine(call.retry.argv)), ...ridden.followUps],
+      [...(offline ? [call.retry] : []), ...ridden.next],
+      [...renderSessionFailure(err, null), ...ridden.problems],
+    );
   }
-  return runError(code, lines);
+  if (err instanceof AgentInvocationError) {
+    const { message, logHint } = renderAgentInvocationError(err);
+    const lines = [`${prefix}: ${message}`, ...(logHint === undefined ? [] : [logHint])];
+    return runError(code, lines, ridden.next);
+  }
+  const message = `${prefix}: ${err instanceof Error ? err.message : String(err)}`;
+  if (code === 7 && err instanceof DomainLockConflictError) {
+    return lockConflict(err, message, call.shortName);
+  }
+  return runError(
+    code,
+    message,
+    [...causeSteps(err, call.caller ?? { shortName: call.shortName }), ...ridden.next],
+    err instanceof Error ? `${prefix}: ${problemTextOf(err)}` : message,
+  );
 }
 
 /** A held run lock, its text `message`: the run's short name and the holder's pid. */
@@ -931,24 +1053,7 @@ function lockConflict(
   message: string,
   shortName: string,
 ): LockConflictError {
-  return new LockConflictError({ message, run: shortName, pid: err.lockingPid });
-}
-
-/** The lines of a failure outside a pause, after run's or resume's `prefix` (`phax run failed`):
- *  a failed session with its retry and the warnings that ride on it, an agent invocation with its
- *  log hint, else the cause's sentence. */
-export function failureLines(
-  err: unknown,
-  followUps: ReadonlyArray<string>,
-  prefix: string,
-  retry: string,
-): ReadonlyArray<string> {
-  if (isSessionFailureError(err)) return [...renderSessionFailure(err, retry), ...followUps];
-  if (err instanceof AgentInvocationError) {
-    const { message, logHint } = renderAgentInvocationError(err);
-    return logHint === undefined ? [`${prefix}: ${message}`] : [`${prefix}: ${message}`, logHint];
-  }
-  return [`${prefix}: ${err instanceof Error ? err.message : String(err)}`];
+  return new LockConflictError({ message, next: [], run: shortName, pid: err.lockingPid });
 }
 
 const MessageFields = Schema.Struct({ message: Schema.String });
@@ -985,20 +1090,39 @@ export const runErrors = {
   ProviderUnreachableError: MessageFields,
 } as const;
 
-const messageText = (error: { readonly message: string }): string => error.message;
+/** The steps a run error was built with: its cause's, then its follow-ups'. */
+const ownNext = (error: RunErrorFields): ReadonlyArray<NextStep> => error.next;
+
+/** What run, resume and do declare of their errors' steps. A pause holds its own steps, so what
+ *  reaches the other codes is refused or failed by a sentence that names no phax command. */
+export const runNext = {
+  RunFailedError: ownNext,
+  RunInvalidError: ownNext,
+  UnsafeGitStateError: noSteps,
+  GateFailedError: noSteps,
+  AgentFailedError: ownNext,
+  ArchiveBlockedError: noSteps,
+  LockConflictError: noSteps,
+  ProviderLimitError: ownNext,
+  PhaseNoChangesError: noSteps,
+  RegistryCorruptionError: noSteps,
+  PreflightRefusedError: ownNext,
+  ArtifactRefusedError: ownNext,
+  ProviderUnreachableError: ownNext,
+} as const;
 
 export const runTexts = {
-  RunFailedError: messageText,
-  RunInvalidError: messageText,
-  UnsafeGitStateError: messageText,
-  GateFailedError: messageText,
-  AgentFailedError: messageText,
-  ArchiveBlockedError: messageText,
-  LockConflictError: messageText,
-  ProviderLimitError: messageText,
-  PhaseNoChangesError: messageText,
-  RegistryCorruptionError: messageText,
-  PreflightRefusedError: messageText,
-  ArtifactRefusedError: messageText,
-  ProviderUnreachableError: messageText,
+  RunFailedError: problemText,
+  RunInvalidError: problemText,
+  UnsafeGitStateError: problemText,
+  GateFailedError: problemText,
+  AgentFailedError: problemText,
+  ArchiveBlockedError: problemText,
+  LockConflictError: problemText,
+  ProviderLimitError: problemText,
+  PhaseNoChangesError: problemText,
+  RegistryCorruptionError: problemText,
+  PreflightRefusedError: problemText,
+  ArtifactRefusedError: problemText,
+  ProviderUnreachableError: problemText,
 } as const;

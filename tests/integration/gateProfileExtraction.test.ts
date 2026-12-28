@@ -218,7 +218,7 @@ describe("phax run on a plan's gate-profile declaration", () => {
       const result = runCli(["run", "--plan", "plan.md"]);
 
       expect(result.status).not.toBe(0);
-      expect(result.stderr).toContain(`${message}\nhelp: run \`phax plans lint `);
+      expect(result.stderr).toContain(`${message}\nhelp: phax plans lint plan.md\n`);
       expect(fake.invocations()).toEqual([]);
       expect(filesUnder(stateRoot)).toEqual([]);
       // The telemetry consent file is written at startup, before the plan is read.

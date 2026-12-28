@@ -261,7 +261,7 @@ describe("phax run on a plan nested over the limit", () => {
 
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(`line 40: ${LIMIT_MESSAGE}`);
-    expect(result.stderr).toContain("run `phax plans lint");
+    expect(result.stderr).toContain("help: phax plans lint plan.md\n");
     expect(fake.invocations()).toEqual([]);
     expect(filesUnder(stateRoot)).toEqual([]);
     // The telemetry consent file is written at startup, before the plan is read.

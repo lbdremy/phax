@@ -33,6 +33,7 @@ import { lintPlan } from "../../src/app/lintPlan.js";
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
+import { printedRefusal } from "../helpers/printedRefusal.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import {
@@ -256,7 +257,7 @@ const PLAN_CHECK_SCENARIOS = {
     errorLine: () =>
       [
         `\`${STALE_PLAN}\` is stale: no approval record exists for this plan`,
-        `help: re-approve it with \`phax artifact approve ${STALE_PLAN}\``,
+        `help: re-approve it with \`phax artifact approve ${STALE_PLAN} --by operator\``,
       ].join("\n"),
   },
   "short-name": {
@@ -587,7 +588,7 @@ describe("phax run — a preflight refusal precedes naming", () => {
       );
 
       expect(code).toBe(scenario.exitCode);
-      expect(out.errors).toEqual([scenario.errorLine(r)]);
+      expect(out.errors.join("\n")).toBe(printedRefusal(scenario.errorLine(r)));
       expect(out.logs.filter((l) => l.startsWith("Run: "))).toEqual([]);
       expect(out.warnings.filter((w) => w.includes("already exists"))).toEqual([]);
 
@@ -617,7 +618,7 @@ describe("phax run — a preflight refusal precedes naming", () => {
       );
 
       expect(code).toBe(scenario.exitCode);
-      expect(out.errors).toEqual([scenario.errorLine(r)]);
+      expect(out.errors.join("\n")).toBe(printedRefusal(scenario.errorLine(r)));
       expect(out.logs.filter((l) => l.includes("Dry run:"))).toEqual([]);
       const after = snapshotRepo(r);
       expect(after.runs).toEqual([]);
@@ -836,9 +837,11 @@ describe("phax run — a preflight refusal precedes naming", () => {
       const code = await runRun({ plan: "plan.md" }, out.port);
 
       expect(code).toBe(11);
-      expect(out.errors).toEqual([
-        `phax run failed: ${[`Acceptance preflight failed: the plan has ${lintRows.length} error(s)`, ...lintRows, LINT_HINT].join("\n")}`,
-      ]);
+      expect(out.errors.join("\n")).toBe(
+        printedRefusal(
+          `phax run failed: ${[`Acceptance preflight failed: the plan has ${lintRows.length} error(s)`, ...lintRows, LINT_HINT].join("\n")}`,
+        ),
+      );
       expect(snapshotRepo(r).runs).toEqual([]);
     },
   );
@@ -866,7 +869,7 @@ describe("phax run — a preflight refusal precedes naming", () => {
     const out = recordingOutput();
 
     expect(await runRun({ plan: "plan.md" }, out.port)).toBe(11);
-    expect(out.errors).toEqual([`phax run failed: ${INTERACTIVE_MESSAGE}`]);
+    expect(out.errors.join("\n")).toBe(printedRefusal(`phax run failed: ${INTERACTIVE_MESSAGE}`));
     const after = snapshotRepo(r);
     expect(after.runs).toEqual([]);
   });

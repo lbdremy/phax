@@ -12,6 +12,7 @@ import { parseArbiterDeclaration, resolveArbiter } from "../domain/artifact/arbi
 import { decodeShortName, type ShortName } from "../domain/branded.js";
 import {
   boundRefusal,
+  WRITE_PLAN_STEP,
   protectedRefusal,
   type TaskBound,
   taskBound,
@@ -44,6 +45,7 @@ import type { Shell } from "../ports/shell.js";
 import { Terminal, type StdinReadError } from "../ports/terminal.js";
 import type { DoRequestFile } from "../schemas/doRequest.js";
 import type { DoTaskFile } from "../schemas/doTask.js";
+import type { NextStep } from "../schemas/nextStep.js";
 import { readRegistryFile } from "../schemas/persisted.js";
 import type { PhaxPlan } from "../schemas/phaxPlan.js";
 import type { LoadConfigError, LoadedConfig } from "./loadConfig.js";
@@ -150,6 +152,9 @@ export interface PreparedTask {
 export class DoTaskRefusedError extends Data.TaggedError("DoTaskRefusedError")<{
   readonly code: 2 | 11 | 64;
   readonly lines: ReadonlyArray<string>;
+  /** Set when a line names a phax command: the lines without it, and its step. */
+  readonly problem?: ReadonlyArray<string> | undefined;
+  readonly steps?: ReadonlyArray<NextStep> | undefined;
 }> {}
 
 /** The configuration did not load (exit 2). */
@@ -433,7 +438,16 @@ export function prepareDoTask(
 
     const bound = taskBound(config.raw);
     const tooWide = boundRefusal(document, bound);
-    if (tooWide !== undefined) return yield* refuse(11, tooWide);
+    if (tooWide !== undefined) {
+      return yield* Effect.fail(
+        new DoTaskRefusedError({
+          code: 11,
+          lines: tooWide,
+          problem: tooWide.slice(0, 1),
+          steps: [WRITE_PLAN_STEP],
+        }),
+      );
+    }
 
     const protectedList =
       config.protection === undefined

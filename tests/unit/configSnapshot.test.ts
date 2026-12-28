@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   ConfigSnapshotOlderLayersError,
   configSnapshotPath,
-  olderSnapshotMessage,
+  olderSnapshotRefusal,
   readConfigSnapshot,
   reloadConfigSnapshot,
   resolveConfigSnapshot,
@@ -297,7 +297,7 @@ describe("resolveConfigSnapshot on a layer in the 0.47 shape", () => {
         reason: '"version": 1, and $schema "./phax.schema.json" names no published format',
       },
     ]);
-    const message = olderSnapshotMessage(refused, snapshotFile, "garden-sync");
+    const { message } = olderSnapshotRefusal(refused, snapshotFile, "garden-sync");
     expect(message).toContain(`${snapshotFile}: its project layer, read from phax.json,`);
     expect(message).toContain("phax schema upgrade");
     expect(message).toContain("phax resume garden-sync --yes --reload-config");
@@ -317,7 +317,7 @@ describe("resolveConfigSnapshot on a layer in the 0.47 shape", () => {
         reason: "no $schema",
       },
     ]);
-    const message = olderSnapshotMessage(refused, snapshotFile, "garden-sync");
+    const { message } = olderSnapshotRefusal(refused, snapshotFile, "garden-sync");
     expect(message).toContain("its local overlay layer, read from phax.local.json,");
     expect(message).toContain(
       "its global overlay layer, read from /home/gardener/.phax/config.json,",

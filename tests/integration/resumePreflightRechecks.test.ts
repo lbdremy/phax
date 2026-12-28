@@ -15,6 +15,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { printedRefusal } from "../helpers/printedRefusal.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { loadConfig } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
@@ -464,7 +465,7 @@ describe("phax resume — re-checks the inputs that can change before any worktr
     const code = await runResume(shortName, { yes: true }, out.port);
 
     expect(code).toBe(11);
-    expect(out.errors).toEqual([`phax resume failed: ${recheck.message(r)}`]);
+    expect(out.errors.join("\n")).toBe(printedRefusal(`phax resume failed: ${recheck.message(r)}`));
     if (recheck.keepsRunState === true) {
       const statusAfter = JSON.parse(readFileSync(runStatusPath, "utf8")) as Record<
         string,
@@ -518,13 +519,15 @@ describe("phax resume — re-checks the inputs that can change before any worktr
     const code = await runResume(shortName, { yes: true }, out.port);
 
     expect(code).toBe(11);
-    expect(out.errors).toEqual([
-      `phax resume failed: ${[
-        `Acceptance preflight failed: the plan has 1 error(s)`,
-        `  phase-01  acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)`,
-        `help: fix the plan, then check it with \`phax plans lint ${runPlanMdPath(r)}\``,
-      ].join("\n")}`,
-    ]);
+    expect(out.errors.join("\n")).toBe(
+      printedRefusal(
+        `phax resume failed: ${[
+          `Acceptance preflight failed: the plan has 1 error(s)`,
+          `  phase-01  acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)`,
+          `help: fix the plan, then check it with \`phax plans lint ${runPlanMdPath(r)}\``,
+        ].join("\n")}`,
+      ),
+    );
     expect(
       existsSync(join(r.stateRoot, "worktrees", `${r.namespace}.${shortName}`, "phase-02")),
     ).toBe(false);
@@ -565,14 +568,16 @@ describe("phax resume — re-checks the inputs that can change before any worktr
     const code = await runResume(shortName, { yes: true }, out.port);
 
     expect(code).toBe(11);
-    expect(out.errors).toEqual([
-      `phax resume failed: ${[
-        `Acceptance preflight failed: the plan has 2 error(s)`,
-        `  phase-01  **Oracle phase:** is no longer read: write **Acceptance phase:**`,
-        `  phase-01  **Oracle files:** is no longer read: write **Acceptance test files:**`,
-        `help: fix the plan, then check it with \`phax plans lint ${planMdPath}\``,
-      ].join("\n")}`,
-    ]);
+    expect(out.errors.join("\n")).toBe(
+      printedRefusal(
+        `phax resume failed: ${[
+          `Acceptance preflight failed: the plan has 2 error(s)`,
+          `  phase-01  **Oracle phase:** is no longer read: write **Acceptance phase:**`,
+          `  phase-01  **Oracle files:** is no longer read: write **Acceptance test files:**`,
+          `help: fix the plan, then check it with \`phax plans lint ${planMdPath}\``,
+        ].join("\n")}`,
+      ),
+    );
     expect(
       existsSync(join(r.stateRoot, "worktrees", `${r.namespace}.${shortName}`, "phase-02")),
     ).toBe(false);

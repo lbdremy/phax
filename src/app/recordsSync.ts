@@ -1,6 +1,9 @@
 import { Effect, Result } from "effect";
 import { dirname, join } from "node:path";
 import { decodeBranchName, type BranchName } from "../domain/branded.js";
+import { helpWith } from "../domain/errors.js";
+import { RECORDS_SYNC_STEP } from "../domain/nextSteps/recordSteps.js";
+import type { NextStep } from "../schemas/nextStep.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
@@ -102,6 +105,9 @@ export type RecordsRunPreflightResult =
   | {
       readonly kind: "refused";
       readonly message: string;
+      /** The message without its help line, and the step of the command it names. */
+      readonly problemText: string;
+      readonly steps: ReadonlyArray<NextStep>;
       readonly path: string;
       readonly remote: string;
     };
@@ -125,15 +131,16 @@ export function checkRecordsRunPreflight(
     const fs = yield* FileSystem;
     const exists = yield* fs.exists(path);
     if (exists) return { kind: "ok" } as const;
+    const problem = [`records destination \`${remote}\` has no local clone`, `  at: ${path}`];
     return {
       kind: "refused",
       path,
       remote,
-      message: [
-        `records destination \`${remote}\` has no local clone`,
-        `  at: ${path}`,
-        "help: run `phax records sync` before starting this run",
-      ].join("\n"),
+      message: [...problem, helpWith("run ", RECORDS_SYNC_STEP, " before starting this run")].join(
+        "\n",
+      ),
+      problemText: problem.join("\n"),
+      steps: [RECORDS_SYNC_STEP],
     } as const;
   });
 }

@@ -741,7 +741,7 @@ describe("inspectResume", () => {
       const result = await inspectResumeOnDisk("test-project", shortName, stateRoot);
 
       if (Result.isSuccess(result)) throw new Error("expected refusal");
-      expect(result.failure).toEqual({
+      expect(result.failure).toMatchObject({
         reason: "handoff_unrecoverable",
         message: [
           "phase `phase-01` of run `test-run` committed, but its handoff turn did not finish",
@@ -758,7 +758,7 @@ describe("inspectResume", () => {
       const result = await inspectResumeOnDisk("test-project", shortName, stateRoot);
 
       if (Result.isSuccess(result)) throw new Error("expected refusal");
-      expect(result.failure).toEqual({
+      expect(result.failure).toMatchObject({
         reason: "handoff_unrecoverable",
         message: [
           "phase `phase-01` of run `test-run` committed, but its handoff turn did not finish",
@@ -776,7 +776,7 @@ describe("inspectResume", () => {
       const result = await inspectResumeOnDisk("test-project", shortName, stateRoot);
 
       if (Result.isSuccess(result)) throw new Error("expected refusal");
-      expect(result.failure).toEqual({
+      expect(result.failure).toMatchObject({
         reason: "handoff_unrecoverable",
         message: [
           "phase `phase-01` of run `test-run` committed, but its handoff turn did not finish",

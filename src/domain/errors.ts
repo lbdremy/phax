@@ -6,6 +6,7 @@ import type { DeclaredReviewStop, HeldReviewStop, LastClose } from "../schemas/r
 import type { PipeSide } from "./gate/pipeOutcome.js";
 import type { NextStep } from "../schemas/nextStep.js";
 import {
+  approveSteps,
   decideStep,
   MIGRATE_APPROVALS_STEP,
   MIGRATE_DOCUMENTS_STEP,
@@ -23,10 +24,12 @@ import type { NonEmptyProtectedChanges, ProtectedChange } from "./security/prote
 import type { SessionFailure } from "./session/outcome.js";
 import type { DirtyPath } from "./workingTree.js";
 
-export class PlanValidationError extends Data.TaggedError("PlanValidationError")<{
-  message: string;
-  path?: string | undefined;
-}> {}
+export class PlanValidationError extends Data.TaggedError("PlanValidationError")<
+  {
+    message: string;
+    path?: string | undefined;
+  } & Remedy
+> {}
 
 /**
  * A plan the deterministic parser cannot read, so `phax plans estimate` has
@@ -49,8 +52,22 @@ export interface OlderConfigLayer {
   readonly reason: string;
 }
 
+/** What an error whose help line names phax commands carries beside its message: the sentence
+ *  without that line, and the steps of those commands. */
+export interface Remedy {
+  readonly problemText?: string | undefined;
+  readonly steps?: ReadonlyArray<NextStep> | undefined;
+}
+
+/** The steps an error was built with, or none. */
+export function stepsOf(error: unknown): ReadonlyArray<NextStep> {
+  if (typeof error !== "object" || error === null) return [];
+  const steps: unknown = Reflect.get(error, "steps");
+  return Array.isArray(steps) ? (steps as ReadonlyArray<NextStep>) : [];
+}
+
 /** A `help:` line whose sentence holds a step's command. */
-const helpWith = (before: string, step: RunnableStep, after = ""): string =>
+export const helpWith = (before: string, step: RunnableStep, after = ""): string =>
   `help: ${before}\`${commandLine(step.argv)}\`${after}`;
 
 /** What a refusal's text prints before its steps: its `problemText`, which leaves out the help
@@ -173,10 +190,12 @@ export class AgentInvocationError extends Data.TaggedError("AgentInvocationError
   phaseFolderPath?: string | undefined;
 }> {}
 
-export class AgentSessionIdMissingError extends Data.TaggedError("AgentSessionIdMissingError")<{
-  message: string;
-  outputPath: string;
-}> {}
+export class AgentSessionIdMissingError extends Data.TaggedError("AgentSessionIdMissingError")<
+  {
+    message: string;
+    outputPath: string;
+  } & Remedy
+> {}
 
 /**
  * A provider session that ended without an answer, for every failure kind but
@@ -341,11 +360,13 @@ export class ArchiveBlockedByDirtyWorktreeError extends Data.TaggedError(
 
 /** Cleanup found the phase worktree dirty after the phase commit. `dirtyPaths` names each path
  *  with its kind; the message carries them, with the restore-then-resume help. */
-export class CleanupDirtyWorktreeError extends Data.TaggedError("CleanupDirtyWorktreeError")<{
-  message: string;
-  worktreePath: string;
-  dirtyPaths: ReadonlyArray<DirtyPath>;
-}> {}
+export class CleanupDirtyWorktreeError extends Data.TaggedError("CleanupDirtyWorktreeError")<
+  {
+    message: string;
+    worktreePath: string;
+    dirtyPaths: ReadonlyArray<DirtyPath>;
+  } & Remedy
+> {}
 
 export class ArchiveRefusedError extends Data.TaggedError("ArchiveRefusedError")<{
   message: string;
@@ -524,23 +545,29 @@ export class RecordsDestinationRefusedError extends Data.TaggedError(
   remedy: string;
 }> {}
 
-export class RecordsSyncRequiredError extends Data.TaggedError("RecordsSyncRequiredError")<{
-  message: string;
-  path: string;
-  remote: string;
-}> {}
+export class RecordsSyncRequiredError extends Data.TaggedError("RecordsSyncRequiredError")<
+  {
+    message: string;
+    path: string;
+    remote: string;
+  } & Remedy
+> {}
 
-export class CommitPausedError extends Data.TaggedError("CommitPausedError")<{
-  message: string;
-  phaseId: string;
-  cause: unknown;
-}> {}
+export class CommitPausedError extends Data.TaggedError("CommitPausedError")<
+  {
+    message: string;
+    phaseId: string;
+    cause: unknown;
+  } & Remedy
+> {}
 
-export class CleanupPausedError extends Data.TaggedError("CleanupPausedError")<{
-  message: string;
-  phaseId: string;
-  cause: unknown;
-}> {}
+export class CleanupPausedError extends Data.TaggedError("CleanupPausedError")<
+  {
+    message: string;
+    phaseId: string;
+    cause: unknown;
+  } & Remedy
+> {}
 
 export class ArtifactCompletionPausedError extends Data.TaggedError(
   "ArtifactCompletionPausedError",
@@ -797,18 +824,22 @@ export class GateProfileUndefinedError extends Data.TaggedError("GateProfileUnde
 }> {}
 
 // A plan phase has no section in plan.md that `locatePlanSections` can find.
-export class PlanSectionsPreflightError extends Data.TaggedError("PlanSectionsPreflightError")<{
-  message: string;
-  phases: readonly string[];
-  planPath: string;
-}> {}
+export class PlanSectionsPreflightError extends Data.TaggedError("PlanSectionsPreflightError")<
+  {
+    message: string;
+    phases: readonly string[];
+    planPath: string;
+  } & Remedy
+> {}
 
 // A phase declares a Mode or acceptance line this phax cannot run (yet), or a malformed one.
-export class InteractivePreflightError extends Data.TaggedError("InteractivePreflightError")<{
-  message: string;
-  findings: readonly LintFinding[];
-  planPath: string;
-}> {}
+export class InteractivePreflightError extends Data.TaggedError("InteractivePreflightError")<
+  {
+    message: string;
+    findings: readonly LintFinding[];
+    planPath: string;
+  } & Remedy
+> {}
 
 // A --hold selection the plan cannot honour; one finding per defect.
 export class HoldPreflightError extends Data.TaggedError("HoldPreflightError")<{
@@ -816,11 +847,13 @@ export class HoldPreflightError extends Data.TaggedError("HoldPreflightError")<{
   findings: readonly { readonly phase: string | null; readonly message: string }[];
 }> {}
 
-export class AcceptancePreflightError extends Data.TaggedError("AcceptancePreflightError")<{
-  message: string;
-  findings: readonly LintFinding[];
-  planPath: string;
-}> {}
+export class AcceptancePreflightError extends Data.TaggedError("AcceptancePreflightError")<
+  {
+    message: string;
+    findings: readonly LintFinding[];
+    planPath: string;
+  } & Remedy
+> {}
 
 /** A passing phase's acceptance phase noted no commit (it was skipped for
  *  producing no changes): there are no acceptance tests to pass, and no resume
@@ -834,11 +867,13 @@ export class AcceptanceCommitMissingError extends Data.TaggedError("AcceptanceCo
 
 // The errors of the bounds check (the `models` errors lint reports from the
 // assignment bounds): an unstated departure, an unresolved or invalid bound.
-export class AssignmentPreflightError extends Data.TaggedError("AssignmentPreflightError")<{
-  message: string;
-  findings: readonly LintFinding[];
-  planPath: string;
-}> {}
+export class AssignmentPreflightError extends Data.TaggedError("AssignmentPreflightError")<
+  {
+    message: string;
+    findings: readonly LintFinding[];
+    planPath: string;
+  } & Remedy
+> {}
 
 export class ReviewHandoffArtifactMissingError extends Data.TaggedError(
   "ReviewHandoffArtifactMissingError",
@@ -1134,11 +1169,13 @@ export class PlanLintRefusedError extends Data.TaggedError("PlanLintRefusedError
   }
 }
 
-export class PlanNotApprovedError extends Data.TaggedError("PlanNotApprovedError")<{
-  path: string;
-  status: string;
-  message: string;
-}> {}
+export class PlanNotApprovedError extends Data.TaggedError("PlanNotApprovedError")<
+  {
+    path: string;
+    status: string;
+    message: string;
+  } & Remedy
+> {}
 
 const APPROVE_SPEC_HELP = "help: approve the spec first";
 const REAPPROVE_SPEC_HELP = "help: re-approve the spec first";
@@ -1277,9 +1314,14 @@ export class PlanStaleError extends Data.TaggedError("PlanStaleError")<{
   verdict: PlanStalenessVerdict;
 }> {
   override get message(): string {
-    const remedy = `help: re-approve it with \`phax artifact approve ${this.path}\``;
+    if (this.verdict.kind === "fresh") return this.problemText;
+    const [approve] = approveSteps(this.path, null);
+    return `${this.problemText}\n${helpWith("re-approve it with ", approve)}`;
+  }
+
+  get problemText(): string {
     if (this.verdict.kind === "missing-record") {
-      return [`\`${this.path}\` is stale: ${this.verdict.detail}`, remedy].join("\n");
+      return `\`${this.path}\` is stale: ${this.verdict.detail}`;
     }
     if (this.verdict.kind === "fresh") {
       return `\`${this.path}\` is fresh`;
@@ -1291,7 +1333,7 @@ export class PlanStaleError extends Data.TaggedError("PlanStaleError")<{
       }
       return "self-changed: the plan itself changed since approval";
     });
-    return [`\`${this.path}\` is stale`, ...lines.map((line) => `  ${line}`), remedy].join("\n");
+    return [`\`${this.path}\` is stale`, ...lines.map((line) => `  ${line}`)].join("\n");
   }
 }
 
@@ -1391,10 +1433,12 @@ export class LegacyRunRefusedError extends Data.TaggedError("LegacyRunRefusedErr
 /** The run's config-snapshot.json exists but does not read, parse or decode. Exit 2. */
 export class ConfigSnapshotUnreadableError extends Data.TaggedError(
   "ConfigSnapshotUnreadableError",
-)<{
-  path: string;
-  message: string;
-}> {}
+)<
+  {
+    path: string;
+    message: string;
+  } & Remedy
+> {}
 
 /** The run's phases (their handoffs, their worktrees) could not be checked. Exit 2. */
 export class RunPhasesUnreadableError extends Data.TaggedError("RunPhasesUnreadableError")<{
@@ -1407,10 +1451,12 @@ export class RunPhasesUnreadableError extends Data.TaggedError("RunPhasesUnreada
 
 /** The run's state or phases leave nothing to resume (failed, archived, a worktree gone…). The
  *  message names why and the remedy. Exit 1. */
-export class ResumeRefusedError extends Data.TaggedError("ResumeRefusedError")<{
-  reason: string;
-  message: string;
-}> {}
+export class ResumeRefusedError extends Data.TaggedError("ResumeRefusedError")<
+  {
+    reason: string;
+    message: string;
+  } & Remedy
+> {}
 
 /** The run's phax-plan.json does not load (unreadable, or written in an older shape). Exit 2. */
 export class RunPlanUnloadableError extends Data.TaggedError("RunPlanUnloadableError")<{

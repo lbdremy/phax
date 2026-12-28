@@ -21,7 +21,9 @@ import {
   SpecEditedSinceApprovalError,
   SpecNotApprovedError,
   SpecRetirementBlockedError,
+  helpWith,
 } from "../domain/errors.js";
+import { approveSteps } from "../domain/nextSteps/artifactSteps.js";
 import {
   type ArtifactKind,
   type ArtifactStatus,
@@ -984,22 +986,44 @@ export function checkPlanRunnable(
   return Result.succeed(undefined);
 }
 
+/** A refusal that approving the plan lifts: `problem` is what is wrong, the help line names the
+ *  approval after `before`, and `edit` is the line a person still has to act on before it, which
+ *  the text keeps when the approval becomes steps. */
+function approvable(
+  planPath: string,
+  status: PlanStatus,
+  problem: string,
+  before: string,
+  edit?: string,
+): PlanNotApprovedError {
+  const [approve] = approveSteps(planPath, null);
+  return new PlanNotApprovedError({
+    path: planPath,
+    status,
+    message: `${problem}\n${helpWith(before, approve, " before running")}`,
+    problemText: edit === undefined ? problem : `${problem}\n${edit}`,
+  });
+}
+
 function refusalFor(planPath: string, status: PlanStatus): PlanNotApprovedError | null {
   switch (status) {
     case "Approved":
       return null;
     case "Draft":
-      return new PlanNotApprovedError({
-        path: planPath,
+      return approvable(
+        planPath,
         status,
-        message: `\`${planPath}\` is still in Draft status\nhelp: approve it (\`phax artifact approve\`) before running`,
-      });
+        `\`${planPath}\` is still in Draft status`,
+        "approve it with ",
+      );
     case "Stale":
-      return new PlanNotApprovedError({
-        path: planPath,
+      return approvable(
+        planPath,
         status,
-        message: `\`${planPath}\` is Stale\nhelp: re-plan and re-approve it before running`,
-      });
+        `\`${planPath}\` is Stale`,
+        "re-plan, then re-approve it with ",
+        "help: re-plan before you approve it again",
+      );
     case "Abandoned":
     case "Completed":
       return new PlanNotApprovedError({

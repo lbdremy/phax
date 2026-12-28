@@ -18,6 +18,7 @@ import {
   AssignmentPreflightError,
   type ConfigValidationError,
   GateProfileUndefinedError,
+  helpWith,
   HoldPreflightError,
   InteractivePreflightError,
   InvalidShortNameError,
@@ -34,6 +35,7 @@ import {
   type SkillEditProtectedError,
   type UnsafeGitStateError,
 } from "../domain/errors.js";
+import { planLintStep } from "../domain/nextSteps/artifactSteps.js";
 import { buildFootprint } from "../domain/planOverlap/compute.js";
 import { planInputFromPhaxPlan } from "../domain/planOverlap/fromPhaxPlan.js";
 import { resolveHold, type HoldRequest } from "../domain/hold.js";
@@ -357,36 +359,45 @@ function planSectionsRefusal(
           '  a "## phase-NN — …" heading is expected for each',
         ];
   return new PlanSectionsPreflightError({
-    message: [
-      `Plan preflight failed: ${missing}`,
-      expected,
-      `help: fix the plan, then check it with \`phax plans lint ${planPath}\``,
-    ].join("\n"),
+    ...lintRemedy([`Plan preflight failed: ${missing}`, expected], planPath),
     phases,
     planPath,
   });
 }
 
-function declarationRefusalMessage(
+/** A refusal of the plan that its lint reports too: its lines, then the lint to check it with. */
+function lintRemedy(
+  lines: readonly string[],
+  planPath: string,
+  before = "fix the plan, then check it with ",
+  spacing: readonly string[] = [],
+) {
+  const step = planLintStep(planPath, "Check the plan, once it is fixed.");
+  return {
+    message: [...lines, ...spacing, helpWith(before, step)].join("\n"),
+    problemText: lines.join("\n"),
+    steps: [step],
+  };
+}
+
+function declarationRefusal(
   kind: "Interactive" | "Acceptance",
   findings: readonly LintFinding[],
   planPath: string,
-): string {
-  return [
-    `${kind} preflight failed: the plan has ${findings.length} error(s)`,
-    ...findings.map((f) => `  ${f.phase ?? "-"}  ${f.message}`),
-    `help: fix the plan, then check it with \`phax plans lint ${planPath}\``,
-  ].join("\n");
+) {
+  return lintRemedy(
+    [
+      `${kind} preflight failed: the plan has ${findings.length} error(s)`,
+      ...findings.map((f) => `  ${f.phase ?? "-"}  ${f.message}`),
+    ],
+    planPath,
+  );
 }
 
 // The phase errors grouped under `phase-NN (model/effort):`, each without the
 // `<model> / <effort>: ` its lint message opens with, then the bound errors
 // one per line.
-function assignmentRefusalMessage(
-  errors: readonly LintFinding[],
-  plan: PhaxPlan,
-  planPath: string,
-): string {
+function assignmentRefusalLines(errors: readonly LintFinding[], plan: PhaxPlan): readonly string[] {
   const lines = [
     `Assignment preflight failed: the assignment bounds report ${errors.length} error(s)`,
   ];
@@ -403,8 +414,7 @@ function assignmentRefusalMessage(
   }
   const boundErrors = errors.filter((f) => f.phase === null);
   if (boundErrors.length > 0) lines.push("", ...boundErrors.map((f) => `  ${f.message}`));
-  lines.push("", `help: check the plan with \`phax plans lint ${planPath}\``);
-  return lines.join("\n");
+  return lines;
 }
 
 type ModelFailure = ReturnType<typeof preflightPhaseModels>["failures"][number];
@@ -511,6 +521,8 @@ const checks = {
         return yield* Effect.fail(
           new RecordsSyncRequiredError({
             message: recordsPreflight.message,
+            problemText: recordsPreflight.problemText,
+            steps: recordsPreflight.steps,
             path: recordsPreflight.path,
             remote: recordsPreflight.remote,
           }),
@@ -586,7 +598,12 @@ const checks = {
       if (errors.length === 0) return;
       return yield* Effect.fail(
         new AssignmentPreflightError({
-          message: assignmentRefusalMessage(errors, input.plan, input.planPath),
+          ...lintRemedy(
+            assignmentRefusalLines(errors, input.plan),
+            input.planPath,
+            "check the plan with ",
+            [""],
+          ),
           findings: errors,
           planPath: input.planPath,
         }),
@@ -600,7 +617,7 @@ const checks = {
     if (findings.length === 0) return Effect.void;
     return Effect.fail(
       new InteractivePreflightError({
-        message: declarationRefusalMessage("Interactive", findings, input.planPath),
+        ...declarationRefusal("Interactive", findings, input.planPath),
         findings,
         planPath: input.planPath,
       }),
@@ -621,7 +638,7 @@ const checks = {
     if (findings.length === 0) return Effect.void;
     return Effect.fail(
       new AcceptancePreflightError({
-        message: declarationRefusalMessage("Acceptance", findings, input.planPath),
+        ...declarationRefusal("Acceptance", findings, input.planPath),
         findings,
         planPath: input.planPath,
       }),

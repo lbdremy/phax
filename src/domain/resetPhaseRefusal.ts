@@ -3,9 +3,13 @@
  * Pure: the caller passes the run's statuses, the plan's phases, the composed
  * state of the target and the `PhaseResetRequested` event to interpret.
  */
+import type { NextStep } from "../schemas/nextStep.js";
 import type { PhaxPlanPhase } from "../schemas/phaxPlan.js";
 import type { PhaseStatus } from "../schemas/status.js";
+import { helpWith, type Remedy } from "./errors.js";
 import type { PhaseResetRequested } from "./events.js";
+import { commandLine } from "./nextSteps/render.js";
+import { phaxStep } from "./nextSteps/step.js";
 import { acceptanceRoleOf, stopAcceptancePairs } from "./plan/acceptancePairs.js";
 import { interpret } from "./reducer.js";
 import type { PhaxState } from "./state.js";
@@ -17,7 +21,7 @@ export type ResetRefusalReason =
   | "phase_blocked_by_later_started"
   | "not_resettable";
 
-export interface ResetRefusal {
+export interface ResetRefusal extends Remedy {
   readonly reason: ResetRefusalReason;
   readonly message: string;
 }
@@ -31,14 +35,54 @@ const STOPPED_AT_GATE_STATES = new Set<PhaseStatus["state"]>([
   "failed",
 ]);
 
+/** A refusal whose last line, its help line, is replaced by `steps`. */
+function refusedWithHelp(
+  reason: ResetRefusalReason,
+  lines: readonly string[],
+  help: string,
+  steps: ReadonlyArray<NextStep>,
+): ResetRefusal {
+  const problemText = lines.join("\n");
+  return { reason, message: `${problemText}\n${help}`, problemText, steps };
+}
+
 /** How to correct the acceptance test while `passingPhase` is the stopped phase: a resume skips
  *  the acceptance step of the phase it restarts at, and the configured gate still runs. */
-function skipAcceptanceHelp(shortName: string, passingPhase: string): string {
-  return (
-    `help: to correct the acceptance test, edit it in \`${passingPhase}\` with ` +
-    `\`phax enter-phase ${shortName} ${passingPhase}\`, then run ` +
-    `\`phax resume ${shortName} --yes --skip-acceptance\`, which still runs the configured gate`
+function skipAcceptanceRefusal(
+  lines: readonly string[],
+  shortName: string,
+  passingPhase: string,
+): ResetRefusal {
+  const enter = phaxStep(
+    ["enter-phase", shortName, passingPhase],
+    "Correct the acceptance test in the passing phase's worktree.",
+    "none",
   );
+  const resume = phaxStep(
+    ["resume", shortName, "--yes", "--skip-acceptance"],
+    "Then resume, which skips the acceptance step and still runs the configured gate.",
+    "operator",
+  );
+  const help =
+    `help: to correct the acceptance test, edit it in \`${passingPhase}\` with ` +
+    `\`${commandLine(enter.argv)}\`, then run ` +
+    `\`${commandLine(resume.argv)}\`, which still runs the configured gate`;
+  return refusedWithHelp("phase_blocked_by_passing", lines, help, [enter, resume]);
+}
+
+/** A refusal whose remedy is to reset another phase first. */
+function resetFirstRefusal(
+  reason: ResetRefusalReason,
+  lines: readonly string[],
+  shortName: string,
+  first: string,
+): ResetRefusal {
+  const reset = phaxStep(
+    ["reset-phase", shortName, first, "--yes"],
+    "Reset that phase first.",
+    "operator",
+  );
+  return refusedWithHelp(reason, lines, helpWith(`reset \`${first}\` first with `, reset), [reset]);
 }
 
 /** The phase a run in `awaiting_review` waits at; undefined for any other run. */
@@ -60,16 +104,13 @@ function checkTargetAtStop(
   stopped: PhaseStatus | undefined,
 ): ResetRefusal | null {
   if (stopped === undefined || target.phaseId === stopped.phaseId) return null;
-  const why =
-    target.phaseIndex < stopped.phaseIndex
-      ? `help: reset \`${stopped.phaseId}\` first with \`phax reset-phase ${shortName} ${stopped.phaseId} --yes\``
-      : `  \`${target.phaseId}\` has not started`;
+  const problem = `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset while the run is awaiting review at \`${stopped.phaseId}\``;
+  if (target.phaseIndex < stopped.phaseIndex) {
+    return resetFirstRefusal("phase_not_at_stop", [problem], shortName, stopped.phaseId);
+  }
   return {
     reason: "phase_not_at_stop",
-    message: [
-      `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset while the run is awaiting review at \`${stopped.phaseId}\``,
-      why,
-    ].join("\n"),
+    message: [problem, `  \`${target.phaseId}\` has not started`].join("\n"),
   };
 }
 
@@ -111,18 +152,15 @@ export function resetPhaseRefusal(input: ResetRefusalInput): ResetRefusal | null
   const passing = role?.role === "acceptance" ? role.pair.passingPhase : undefined;
   const passingStatus = phaseStatuses.find((p) => p.phaseId === passing);
   if (passingStatus !== undefined && passingStatus.state !== "pending") {
-    return {
-      reason: "phase_blocked_by_passing",
-      // The skip recovery applies only while the passing phase is the stopped
-      // phase: a resume skips the acceptance step of the phase it restarts at.
-      message: [
-        `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
-        `  its passing phase \`${passingStatus.phaseId}\` is ${passingStatus.state}, and a committed acceptance phase is not reset`,
-        ...(STOPPED_AT_GATE_STATES.has(passingStatus.state)
-          ? [skipAcceptanceHelp(shortName, passingStatus.phaseId)]
-          : []),
-      ].join("\n"),
-    };
+    const lines = [
+      `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
+      `  its passing phase \`${passingStatus.phaseId}\` is ${passingStatus.state}, and a committed acceptance phase is not reset`,
+    ];
+    // The skip recovery applies only while the passing phase is the stopped
+    // phase: a resume skips the acceptance step of the phase it restarts at.
+    return STOPPED_AT_GATE_STATES.has(passingStatus.state)
+      ? skipAcceptanceRefusal(lines, shortName, passingStatus.phaseId)
+      : { reason: "phase_blocked_by_passing", message: lines.join("\n") };
   }
 
   // Nor is a phase whose closed stop ran the `authored` step once its
@@ -137,18 +175,15 @@ export function resetPhaseRefusal(input: ResetRefusalInput): ResetRefusal | null
     for (const pair of stopAcceptancePairs(planPhases, target.phaseId)) {
       const status = phaseStatuses.find((p) => p.phaseId === pair.passingPhase);
       if (status === undefined || status.state === "pending") continue;
-      return {
-        reason: "phase_blocked_by_passing",
-        // The same recovery as for the acceptance phase (§5.36), while the
-        // passing phase is the stopped phase.
-        message: [
-          `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
-          `  its passing phase \`${status.phaseId}\` is ${status.state}, and the passing phase judges this phase's commit`,
-          ...(STOPPED_AT_GATE_STATES.has(status.state)
-            ? [skipAcceptanceHelp(shortName, status.phaseId)]
-            : []),
-        ].join("\n"),
-      };
+      const lines = [
+        `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
+        `  its passing phase \`${status.phaseId}\` is ${status.state}, and the passing phase judges this phase's commit`,
+      ];
+      // The same recovery as for the acceptance phase (§5.36), while the
+      // passing phase is the stopped phase.
+      return STOPPED_AT_GATE_STATES.has(status.state)
+        ? skipAcceptanceRefusal(lines, shortName, status.phaseId)
+        : { reason: "phase_blocked_by_passing", message: lines.join("\n") };
     }
   }
 
@@ -175,14 +210,16 @@ export function resetPhaseRefusal(input: ResetRefusalInput): ResetRefusal | null
       )
       .toSorted((a, b) => a.phaseIndex - b.phaseIndex)[0];
     if (laterStarted !== undefined) {
-      return {
-        reason: "phase_blocked_by_later_started",
-        message: [
-          `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
-          `  the later phase \`${laterStarted.phaseId}\` is ${laterStarted.state}`,
-          `help: reset \`${laterStarted.phaseId}\` first with \`phax reset-phase ${shortName} ${laterStarted.phaseId} --yes\``,
-        ].join("\n"),
-      };
+      const lines = [
+        `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
+        `  the later phase \`${laterStarted.phaseId}\` is ${laterStarted.state}`,
+      ];
+      return resetFirstRefusal(
+        "phase_blocked_by_later_started",
+        lines,
+        shortName,
+        laterStarted.phaseId,
+      );
     }
   }
 
