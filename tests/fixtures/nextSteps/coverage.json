@@ -1,0 +1,2582 @@
+{
+  "cli": "0.52.0",
+  "commands": [
+    {
+      "command": ["validate"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "The configuration is valid."
+        }
+      ],
+      "suggestedByRefusals": ["every command: the configuration is invalid"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["unlock"],
+      "answers": [
+        {
+          "id": "removed",
+          "when": "a lock was removed",
+          "next": [
+            {
+              "argv": ["phax", "session-info", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "See where the run stands."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-lock",
+          "when": "there was no lock",
+          "next": [],
+          "because": "Nothing changed."
+        }
+      ],
+      "suggestedByRefusals": ["archive, prune: the run is locked"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["enter"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "phax does not know what was done in the session."
+        }
+      ],
+      "suggestedByRefusals": ["resume: the run is already in review"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["enter-phase"],
+      "answers": [
+        {
+          "id": "stopped",
+          "when": "the session at a review stop ended",
+          "sameAs": "run#stopped"
+        },
+        {
+          "id": "paused",
+          "when": "the session on a paused run ended",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Resume the run, once the phase is ready."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["session-info"],
+      "answers": [
+        {
+          "id": "running",
+          "when": "created or running",
+          "next": [],
+          "because": "phax is working on it."
+        },
+        {
+          "id": "paused:limit",
+          "when": "a provider limit was reached",
+          "sameAs": "run#paused:limit"
+        },
+        {
+          "id": "paused:network",
+          "when": "the provider session lost the network",
+          "sameAs": "run#paused:network"
+        },
+        {
+          "id": "paused:handoff-turn",
+          "when": "the phase committed but its handoff turn did not finish",
+          "sameAs": "run#paused:handoff-turn"
+        },
+        {
+          "id": "paused:handoff-refused",
+          "when": "the phase committed but its handoff was refused",
+          "sameAs": "run#paused:handoff-refused"
+        },
+        {
+          "id": "paused:gates-exhausted/configured",
+          "when": "a gate step still fails after every fix attempt",
+          "sameAs": "run#paused:gates-exhausted/configured"
+        },
+        {
+          "id": "paused:gates-exhausted/acceptance",
+          "when": "the acceptance step still fails after every fix attempt",
+          "sameAs": "run#paused:gates-exhausted/acceptance"
+        },
+        {
+          "id": "paused:gates-exhausted/protected-paths",
+          "when": "the phase changed protected paths",
+          "sameAs": "run#paused:gates-exhausted/protected-paths"
+        },
+        {
+          "id": "paused:gate-refused/configured",
+          "when": "a gate step refused to run",
+          "sameAs": "run#paused:gate-refused/configured"
+        },
+        {
+          "id": "paused:gate-refused/before-gate",
+          "when": "phax refused a before-gate step",
+          "sameAs": "run#paused:gate-refused/before-gate"
+        },
+        {
+          "id": "paused:no-changes",
+          "when": "the phase produced no change",
+          "sameAs": "run#paused:no-changes"
+        },
+        {
+          "id": "paused:close-refused",
+          "when": "the close of a review stop was refused",
+          "sameAs": "run#paused:close-refused"
+        },
+        {
+          "id": "stopped",
+          "when": "the run waits for a person at a phase",
+          "sameAs": "run#stopped"
+        },
+        {
+          "id": "review_open/findings",
+          "when": "in review, and the code review of the run's end reported findings",
+          "sameAs": "run#review_open/findings"
+        },
+        {
+          "id": "review_open/no-pull-request",
+          "when": "in review, with no finding and no pull request",
+          "sameAs": "run#review_open/no-pull-request"
+        },
+        {
+          "id": "review_open/pull-request",
+          "when": "in review, with no finding and an open pull request",
+          "sameAs": "run#review_open/pull-request"
+        },
+        {
+          "id": "review_open/process-plan",
+          "when": "in review, and the plan lives in a linked process repository",
+          "sameAs": "run#review_open/process-plan"
+        },
+        {
+          "id": "finished",
+          "when": "completed or archived",
+          "next": [],
+          "because": "The run is finished."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["shell"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "phax does not know what was done in the shell."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["path"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It prints a path for a script."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "A script calls it for its output."
+    },
+    {
+      "command": ["open"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It opens an editor."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["ls"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "What waits across several runs is the inbox's job."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is how a session starts, and the inbox takes that place."
+    },
+    {
+      "command": ["archive"],
+      "answers": [
+        {
+          "id": "archived",
+          "when": "the run was archived",
+          "next": [
+            {
+              "argv": ["phax", "prune", "{run}", "--dry-run"],
+              "missing": [],
+              "approval": "none",
+              "why": "See what deleting the run would free."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": ["resume: the run cannot be resumed"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["prune"],
+      "answers": [
+        {
+          "id": "dry-run/deletable",
+          "when": "a preview with runs to delete",
+          "next": [
+            {
+              "argv": ["phax", "prune", "{runs}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Delete these runs for good."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "dry-run/kept",
+          "when": "every run is kept",
+          "next": [],
+          "because": "Deleting them would lose commits, and phax never suggests that."
+        },
+        {
+          "id": "pruned",
+          "when": "the runs were deleted",
+          "next": [],
+          "because": "The runs are gone."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["cost", "backfill"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It is upkeep."
+        }
+      ],
+      "suggestedByRefusals": ["plans estimate: some runs have no cost ledger"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["run"],
+      "answers": [
+        {
+          "id": "dry-run",
+          "when": "a preview that shows no problem",
+          "next": [
+            {
+              "argv": ["phax", "run", "--plan", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Start the run."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:limit",
+          "when": "a provider limit was reached",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Resume once the limit has cleared."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or look at the phase in the meantime."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:network",
+          "when": "the provider session lost the network",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Resume once the network is back."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:handoff-turn",
+          "when": "the phase committed but its handoff turn did not finish",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the handoff turn again."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:handoff-refused",
+          "when": "the phase committed but its handoff was refused",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Validate the handoff again, once it is corrected."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Correct the handoff in the phase worktree."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:gates-exhausted/configured",
+          "when": "a gate step still fails after every fix attempt",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the gate again, once it is fixed."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Fix the gate in the phase worktree."
+            },
+            {
+              "argv": ["phax", "reset-phase", "{run}", "{phase}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Or start the phase over when its session is lost."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:gates-exhausted/acceptance",
+          "when": "the acceptance step still fails after every fix attempt",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Let the fix loop try again."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or correct the acceptance test when the test itself is wrong."
+            },
+            {
+              "argv": ["phax", "resume", "{run}", "--yes", "--skip-acceptance"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Then resume without the acceptance step."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:gates-exhausted/protected-paths",
+          "when": "the phase changed protected paths",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the gate again, once each protected file is back."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Put each protected file back in the phase worktree."
+            },
+            {
+              "argv": null,
+              "missing": [],
+              "approval": "none",
+              "why": "Or, when the protected change is wanted, make it on the base branch and start a new run."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:gate-refused/configured",
+          "when": "a gate step refused to run",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the gate again, once its cause is fixed."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Apply the remedy in the phase worktree."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:gate-refused/before-gate",
+          "when": "phax refused a before-gate step",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes", "--reload-config"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the step again with the corrected phax.json."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:no-changes",
+          "when": "the phase produced no change",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Continue with the next phase."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or look at why the phase changed nothing."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:close-refused",
+          "when": "the close of a review stop was refused",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Close the stop again, once its cause is fixed."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Correct the phase in its worktree."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "stopped",
+          "when": "the run waits for a person at a phase",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Close the stop: the gate runs, then the run goes on."
+            },
+            {
+              "argv": ["phax", "enter-phase", "{run}", "{phase}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Open the stopped phase."
+            },
+            {
+              "argv": ["phax", "reset-phase", "{run}", "{phase}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Or start the phase over."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "review_open/findings",
+          "when": "in review, and the code review of the run's end reported findings",
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "finding",
+                "fix",
+                "{run}",
+                "{finding}",
+                "--by",
+                "{who}",
+                "--",
+                "{paths}"
+              ],
+              "missing": ["who", "paths"],
+              "approval": "none",
+              "why": "Fix this finding, then commit and record it. One step per open finding."
+            },
+            {
+              "argv": ["phax", "review-code", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or fix the findings in the review session."
+            },
+            {
+              "argv": ["phax", "publish-pr", "{run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Publish a pull request for review."
+            },
+            {
+              "argv": ["phax", "open", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Open the review worktree in your editor."
+            },
+            {
+              "argv": ["phax", "shell", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Open a shell in the review worktree."
+            },
+            {
+              "argv": ["phax", "enter", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Resume the agent's session on the last phase."
+            },
+            {
+              "argv": ["phax", "archive", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Archive the run once its work is merged."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "review_open/no-pull-request",
+          "when": "in review, with no finding and no pull request",
+          "next": [
+            {
+              "argv": ["phax", "publish-pr", "{run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Publish a pull request for review."
+            },
+            {
+              "argv": ["phax", "open", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Open the review worktree in your editor."
+            },
+            {
+              "argv": ["phax", "shell", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Open a shell in the review worktree."
+            },
+            {
+              "argv": ["phax", "enter", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Resume the agent's session on the last phase."
+            },
+            {
+              "argv": ["phax", "archive", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Archive the run once its work is merged."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "review_open/pull-request",
+          "when": "in review, with no finding and an open pull request",
+          "next": [
+            {
+              "argv": ["phax", "open", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Open the review worktree in your editor."
+            },
+            {
+              "argv": ["phax", "shell", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Open a shell in the review worktree."
+            },
+            {
+              "argv": ["phax", "enter", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Resume the agent's session on the last phase."
+            },
+            {
+              "argv": ["phax", "archive", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Archive the run once its work is merged."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "review_open/process-plan",
+          "when": "in review, and the plan lives in a linked process repository",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "complete", "{plan}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Complete the plan in its own repository, once the work is merged. Added after the steps of the run in review."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": ["resume: the run cannot be resumed, so its plan is run again"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["do"],
+      "answers": [
+        {
+          "id": "dry-run",
+          "when": "a preview that shows no problem",
+          "next": [
+            {
+              "argv": ["phax", "do", "{task}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Start the task."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "paused:limit",
+          "when": "a provider limit was reached",
+          "sameAs": "run#paused:limit"
+        },
+        {
+          "id": "paused:network",
+          "when": "the provider session lost the network",
+          "sameAs": "run#paused:network"
+        },
+        {
+          "id": "paused:handoff-turn",
+          "when": "the phase committed but its handoff turn did not finish",
+          "sameAs": "run#paused:handoff-turn"
+        },
+        {
+          "id": "paused:handoff-refused",
+          "when": "the phase committed but its handoff was refused",
+          "sameAs": "run#paused:handoff-refused"
+        },
+        {
+          "id": "paused:gates-exhausted/configured",
+          "when": "a gate step still fails after every fix attempt",
+          "sameAs": "run#paused:gates-exhausted/configured"
+        },
+        {
+          "id": "paused:gates-exhausted/acceptance",
+          "when": "the acceptance step still fails after every fix attempt",
+          "sameAs": "run#paused:gates-exhausted/acceptance"
+        },
+        {
+          "id": "paused:gates-exhausted/protected-paths",
+          "when": "the phase changed protected paths",
+          "sameAs": "run#paused:gates-exhausted/protected-paths"
+        },
+        {
+          "id": "paused:gate-refused/configured",
+          "when": "a gate step refused to run",
+          "sameAs": "run#paused:gate-refused/configured"
+        },
+        {
+          "id": "paused:gate-refused/before-gate",
+          "when": "phax refused a before-gate step",
+          "sameAs": "run#paused:gate-refused/before-gate"
+        },
+        {
+          "id": "paused:no-changes",
+          "when": "the phase produced no change",
+          "sameAs": "run#paused:no-changes"
+        },
+        {
+          "id": "review_open/findings",
+          "when": "in review, and the code review of the run's end reported findings",
+          "sameAs": "run#review_open/findings"
+        },
+        {
+          "id": "review_open/no-pull-request",
+          "when": "in review, with no finding and no pull request",
+          "sameAs": "run#review_open/no-pull-request"
+        },
+        {
+          "id": "review_open/pull-request",
+          "when": "in review, with no finding and an open pull request",
+          "sameAs": "run#review_open/pull-request"
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["review-handoff"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It rewrites a file."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "phax writes the handoff itself at the end of a run."
+    },
+    {
+      "command": ["publish-pr"],
+      "answers": [
+        {
+          "id": "findings-open",
+          "when": "code review findings are still open",
+          "next": [
+            {
+              "argv": ["phax", "finding", "list", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "See the findings that are still open."
+            },
+            {
+              "argv": ["phax", "archive", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Archive the run once its work is merged."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-open-finding",
+          "when": "no code review finding is open",
+          "next": [
+            {
+              "argv": ["phax", "archive", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Archive the run once its work is merged."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["review-compliance"],
+      "answers": [
+        {
+          "id": "findings",
+          "when": "the review reported findings",
+          "next": [
+            {
+              "argv": ["phax", "finding", "list", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "See the findings that are still open."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-finding",
+          "when": "the review reported no finding",
+          "next": [],
+          "because": "The run's own steps already cover a run in review."
+        }
+      ],
+      "suggestedByRefusals": ["run: the compliance review failed"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["review-code"],
+      "answers": [
+        {
+          "id": "findings",
+          "when": "the review reported findings",
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "finding",
+                "fix",
+                "{run}",
+                "{finding}",
+                "--by",
+                "{who}",
+                "--",
+                "{paths}"
+              ],
+              "missing": ["who", "paths"],
+              "approval": "none",
+              "why": "Fix this finding, then commit and record it. One step per open finding."
+            },
+            {
+              "argv": ["phax", "review-code", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or fix the findings in the review session."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-finding",
+          "when": "the review reported no finding",
+          "next": [],
+          "because": "The run's own steps already cover a run in review."
+        }
+      ],
+      "suggestedByRefusals": ["run: the code review of the run's end failed"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["finding", "list"],
+      "answers": [
+        {
+          "id": "open/code-review",
+          "when": "a code review finding is open",
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "finding",
+                "fix",
+                "{run}",
+                "{finding}",
+                "--by",
+                "{who}",
+                "--",
+                "{paths}"
+              ],
+              "missing": ["who", "paths"],
+              "approval": "none",
+              "why": "Fix this finding, then commit and record it. One step per open finding."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "open/compliance",
+          "when": "compliance findings are open",
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "finding",
+                "dismiss",
+                "{run}",
+                "{findings}",
+                "--by",
+                "operator",
+                "--why",
+                "{reason}"
+              ],
+              "missing": ["findings", "reason"],
+              "approval": "operator",
+              "why": "Dismiss the ones that need nothing. One step for all of them."
+            },
+            {
+              "argv": [
+                "phax",
+                "finding",
+                "defer",
+                "{run}",
+                "{findings}",
+                "--by",
+                "operator",
+                "--to",
+                "{file}",
+                "--why",
+                "{reason}"
+              ],
+              "missing": ["findings", "file", "reason"],
+              "approval": "operator",
+              "why": "Or defer the ones to take up later."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "fix-lost",
+          "when": "a fix is not found, or is found twice",
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "finding",
+                "fix",
+                "{run}",
+                "{finding}",
+                "--commit",
+                "{commit}",
+                "--by",
+                "{who}"
+              ],
+              "missing": ["commit", "who"],
+              "approval": "none",
+              "why": "Name the commit that carries the fix."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "all-settled",
+          "when": "every finding has its fate",
+          "next": [],
+          "because": "No finding waits."
+        }
+      ],
+      "suggestedByRefusals": ["finding fix, finding post: the run has no such finding"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["finding", "fix"],
+      "answers": [
+        {
+          "id": "trailers-missing",
+          "when": "the recorded commit could be lost by a rebase",
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "finding",
+                "fix",
+                "{run}",
+                "{findings}",
+                "--commit",
+                "{commit}",
+                "--by",
+                "{who}"
+              ],
+              "missing": ["commit", "who"],
+              "approval": "none",
+              "why": "Record the new commit after such a rebase. Comes before the steps of the findings that are still open."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "findings-open",
+          "when": "code review findings are still open",
+          "next": [
+            {
+              "argv": ["phax", "finding", "list", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "See the findings that are still open."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "all-settled/no-pull-request",
+          "when": "no code review finding is open, and the run has no pull request",
+          "next": [
+            {
+              "argv": ["phax", "publish-pr", "{run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Publish a pull request for review."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "all-settled/pull-request",
+          "when": "no code review finding is open, and the run has a pull request",
+          "next": [],
+          "because": "The pull request already shows the fates, and merging it happens on GitHub."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["finding", "dismiss"],
+      "answers": [
+        {
+          "id": "findings-open",
+          "when": "code review findings are still open",
+          "sameAs": "finding fix#findings-open"
+        },
+        {
+          "id": "all-settled/no-pull-request",
+          "when": "no code review finding is open, and the run has no pull request",
+          "sameAs": "finding fix#all-settled/no-pull-request"
+        },
+        {
+          "id": "all-settled/pull-request",
+          "when": "no code review finding is open, and the run has a pull request",
+          "sameAs": "finding fix#all-settled/pull-request"
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["finding", "defer"],
+      "answers": [
+        {
+          "id": "findings-open",
+          "when": "code review findings are still open",
+          "sameAs": "finding fix#findings-open"
+        },
+        {
+          "id": "all-settled/no-pull-request",
+          "when": "no code review finding is open, and the run has no pull request",
+          "sameAs": "finding fix#all-settled/no-pull-request"
+        },
+        {
+          "id": "all-settled/pull-request",
+          "when": "no code review finding is open, and the run has a pull request",
+          "sameAs": "finding fix#all-settled/pull-request"
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["finding", "post"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "The comments are posted."
+        }
+      ],
+      "suggestedByRefusals": ["finding fix, dismiss, defer: the pull request could not be updated"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["adjust-plan"],
+      "answers": [
+        {
+          "id": "session-ended",
+          "when": "the session ended",
+          "next": [
+            {
+              "argv": ["phax", "plans", "lint", "{plan}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the adjusted plan."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it again, once the operator agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["brief"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "The report itself says what to follow."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "The phase prompt names it."
+    },
+    {
+      "command": ["architecture"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "The report itself says what to follow."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "The phase prompt and the planning skill name it."
+    },
+    {
+      "command": ["handoff", "justify"],
+      "answers": [
+        {
+          "id": "remaining",
+          "when": "deviations still have no justification",
+          "next": [
+            {
+              "argv": ["phax", "handoff", "justify", "{paths}", "--why", "{reason}"],
+              "missing": ["reason"],
+              "approval": "none",
+              "why": "Say why these files differ from the plan."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "covered",
+          "when": "every deviation is covered",
+          "next": [
+            {
+              "argv": ["phax", "handoff", "check"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the handoff."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["handoff", "add"],
+      "answers": [
+        {
+          "id": "added",
+          "when": "the entry was added",
+          "next": [
+            {
+              "argv": ["phax", "handoff", "check"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the handoff."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["handoff", "check"],
+      "answers": [
+        {
+          "id": "uncovered",
+          "when": "a deviation has no justification",
+          "next": [
+            {
+              "argv": ["phax", "handoff", "justify", "{paths}", "--why", "{reason}"],
+              "missing": ["reason"],
+              "approval": "none",
+              "why": "Say why these files differ from the plan."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "field",
+          "when": "a required field is missing",
+          "next": [
+            {
+              "argv": ["phax", "handoff", "add", "{field}", "{value}"],
+              "missing": ["value"],
+              "approval": "none",
+              "why": "Fill the field."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "accepted",
+          "when": "the handoff is accepted",
+          "next": [],
+          "because": "The agent's turn can end."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["handoff", "deviations"],
+      "answers": [
+        {
+          "id": "uncovered",
+          "when": "a deviation has no justification",
+          "next": [
+            {
+              "argv": ["phax", "handoff", "justify", "{paths}", "--why", "{reason}"],
+              "missing": ["reason"],
+              "approval": "none",
+              "why": "Say why these files differ from the plan."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "none",
+          "when": "there is no deviation",
+          "next": [
+            {
+              "argv": ["phax", "handoff", "check"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the handoff."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": ["handoff justify: a path is not a deviation"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["init"],
+      "answers": [
+        {
+          "id": "created",
+          "when": "phax.json was written",
+          "next": [
+            {
+              "argv": ["phax", "validate"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the configuration."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "aborted",
+          "when": "nothing was written",
+          "next": [],
+          "because": "The person gave up."
+        }
+      ],
+      "suggestedByRefusals": ["records init: phax.json is missing"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["report"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "The issue is open."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "Reporting a problem to phax's authors is a person's own judgment, and it publishes a log."
+    },
+    {
+      "command": ["completions"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It prints a script."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is part of setting a shell up, which the documentation describes."
+    },
+    {
+      "command": ["resume"],
+      "answers": [
+        {
+          "id": "dry-run",
+          "when": "a preview",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Resume the run."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "already-in-review",
+          "when": "the run was already in review",
+          "sameAs": "run#review_open/no-pull-request"
+        },
+        {
+          "id": "paused:limit",
+          "when": "a provider limit was reached",
+          "sameAs": "run#paused:limit"
+        },
+        {
+          "id": "paused:network",
+          "when": "the provider session lost the network",
+          "sameAs": "run#paused:network"
+        },
+        {
+          "id": "paused:handoff-turn",
+          "when": "the phase committed but its handoff turn did not finish",
+          "sameAs": "run#paused:handoff-turn"
+        },
+        {
+          "id": "paused:handoff-refused",
+          "when": "the phase committed but its handoff was refused",
+          "sameAs": "run#paused:handoff-refused"
+        },
+        {
+          "id": "paused:gates-exhausted/configured",
+          "when": "a gate step still fails after every fix attempt",
+          "sameAs": "run#paused:gates-exhausted/configured"
+        },
+        {
+          "id": "paused:gates-exhausted/acceptance",
+          "when": "the acceptance step still fails after every fix attempt",
+          "sameAs": "run#paused:gates-exhausted/acceptance"
+        },
+        {
+          "id": "paused:gates-exhausted/protected-paths",
+          "when": "the phase changed protected paths",
+          "sameAs": "run#paused:gates-exhausted/protected-paths"
+        },
+        {
+          "id": "paused:gate-refused/configured",
+          "when": "a gate step refused to run",
+          "sameAs": "run#paused:gate-refused/configured"
+        },
+        {
+          "id": "paused:gate-refused/before-gate",
+          "when": "phax refused a before-gate step",
+          "sameAs": "run#paused:gate-refused/before-gate"
+        },
+        {
+          "id": "paused:no-changes",
+          "when": "the phase produced no change",
+          "sameAs": "run#paused:no-changes"
+        },
+        {
+          "id": "paused:close-refused",
+          "when": "the close of a review stop was refused",
+          "sameAs": "run#paused:close-refused"
+        },
+        {
+          "id": "stopped",
+          "when": "the run waits for a person at a phase",
+          "sameAs": "run#stopped"
+        },
+        {
+          "id": "review_open/findings",
+          "when": "in review, and the code review of the run's end reported findings",
+          "sameAs": "run#review_open/findings"
+        },
+        {
+          "id": "review_open/no-pull-request",
+          "when": "in review, with no finding and no pull request",
+          "sameAs": "run#review_open/no-pull-request"
+        },
+        {
+          "id": "review_open/pull-request",
+          "when": "in review, with no finding and an open pull request",
+          "sameAs": "run#review_open/pull-request"
+        },
+        {
+          "id": "review_open/process-plan",
+          "when": "in review, and the plan lives in a linked process repository",
+          "sameAs": "run#review_open/process-plan"
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["reset-phase"],
+      "answers": [
+        {
+          "id": "preview",
+          "when": "a preview of what the reset discards",
+          "next": [
+            {
+              "argv": ["phax", "reset-phase", "{run}", "{phase}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Reset the phase."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "reset",
+          "when": "the phase was reset",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the phase again."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": ["resume: the run is stuck at a phase"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["agent", "models"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It informs."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is read by somebody who chooses a model."
+    },
+    {
+      "command": ["agent", "resolve"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It informs."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is read by somebody who checks the routing."
+    },
+    {
+      "command": ["agent", "probe"],
+      "answers": [
+        {
+          "id": "differs",
+          "when": "the enabled providers are not the installed ones",
+          "next": [
+            {
+              "argv": ["phax", "agent", "setup", "providers", "--dry-run"],
+              "missing": [],
+              "approval": "none",
+              "why": "See what reconciling them would change."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "matches",
+          "when": "the enabled providers are installed",
+          "next": [],
+          "because": "Nothing needs a change."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is a diagnosis that somebody asks for."
+    },
+    {
+      "command": ["agent", "setup", "providers"],
+      "answers": [
+        {
+          "id": "preview/changes",
+          "when": "a preview with changes",
+          "next": [
+            {
+              "argv": ["phax", "agent", "setup", "providers", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Write the configuration."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "preview/unchanged",
+          "when": "a preview with no change",
+          "next": [],
+          "because": "Nothing needs a change."
+        },
+        {
+          "id": "written",
+          "when": "the configuration was written",
+          "next": [],
+          "because": "The providers are configured."
+        }
+      ],
+      "suggestedByRefusals": ["every command: the routing files name retired models or fields"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["security", "status"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It informs."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is read by somebody who sets the security mode up."
+    },
+    {
+      "command": ["skills", "install"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "The skills are there."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is part of setting an agent up, which the documentation describes."
+    },
+    {
+      "command": ["schema", "upgrade"],
+      "answers": [
+        {
+          "id": "upgraded",
+          "when": "files were stamped",
+          "next": [
+            {
+              "argv": ["phax", "validate"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the upgraded configuration."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "current",
+          "when": "every file is up to date",
+          "next": [],
+          "because": "There was nothing to do."
+        }
+      ],
+      "suggestedByRefusals": ["every command: phax.json has an older shape"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["artifact", "status"],
+      "answers": [
+        {
+          "id": "draft/open-questions",
+          "when": "a Draft with open questions",
+          "sameAs": "artifact revise#open-questions"
+        },
+        {
+          "id": "draft/spec",
+          "when": "a Draft spec with no open question",
+          "sameAs": "artifact revise#no-open-question/spec"
+        },
+        {
+          "id": "draft/plan",
+          "when": "a Draft plan with no open question",
+          "sameAs": "artifact revise#no-open-question/plan"
+        },
+        {
+          "id": "approved/spec",
+          "when": "an Approved spec that no plan implements",
+          "sameAs": "artifact approve#spec"
+        },
+        {
+          "id": "approved/plan",
+          "when": "an Approved plan",
+          "sameAs": "artifact approve#plan"
+        },
+        {
+          "id": "stale",
+          "when": "a Stale plan",
+          "sameAs": "artifact stale#stale"
+        },
+        {
+          "id": "edited",
+          "when": "edited since its approval",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it again, once the operator has read the edit and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "older-shape",
+          "when": "its sidecar has an older shape",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "migrate-documents"],
+              "missing": [],
+              "approval": "none",
+              "why": "Rewrite the older documents first."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "finished",
+          "when": "Completed or Abandoned",
+          "next": [],
+          "because": "The artifact is finished."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "Every command that changes an artifact already answers with its state, and the inbox covers a new session."
+    },
+    {
+      "command": ["artifact", "approve"],
+      "answers": [
+        {
+          "id": "spec",
+          "when": "a spec was approved",
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "new",
+                "plan",
+                "{slug}",
+                "--spec",
+                "{path}",
+                "--headless",
+                "--brief",
+                "{brief}",
+                "{last-or-not}"
+              ],
+              "missing": ["brief", "last-or-not"],
+              "approval": "none",
+              "why": "Write the spec's plan. Say whether it is the last one."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "plan",
+          "when": "a plan was approved",
+          "next": [
+            {
+              "argv": ["phax", "run", "--plan", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the approved plan."
+            },
+            {
+              "argv": ["phax", "plans", "estimate", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or see first what the run would cost."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": ["run: the plan is not approved"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["artifact", "stale"],
+      "answers": [
+        {
+          "id": "stale",
+          "when": "the plan is marked stale",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "reopen", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Reopen it to revise it."
+            },
+            {
+              "argv": ["phax", "artifact", "reopen", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or reopen it as a machine that was granted it."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Or approve it again when it still holds."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "phax marks a plan stale through plans status --apply. Doing it by hand is a person's own judgment."
+    },
+    {
+      "command": ["artifact", "abandon"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "The artifact is finished."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "Giving up a piece of work is a person's own judgment."
+    },
+    {
+      "command": ["artifact", "complete"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "The artifact is finished."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["artifact", "reopen"],
+      "answers": [
+        {
+          "id": "headless",
+          "when": "the artifact was authored headless",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{amendment}"],
+              "missing": ["amendment"],
+              "approval": "none",
+              "why": "Revise it from an amendment."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it again, once it is revised and the operator agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "hand-authored",
+          "when": "the artifact was written by hand",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it again, once it is edited and the operator agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": ["artifact revise: the artifact is not a Draft"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["artifact", "decide"],
+      "answers": [
+        {
+          "id": "open-questions",
+          "when": "questions are still open",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "decide", "{path}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Answer the open questions with the operator."
+            },
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "decide",
+                "{path}",
+                "--verdicts",
+                "{verdicts}",
+                "--by",
+                "machine:{grant}"
+              ],
+              "missing": ["verdicts", "grant"],
+              "approval": "none",
+              "why": "Or answer them as a machine that was granted decisions."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-open-question",
+          "when": "no question is open",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": ["artifact approve: the artifact has open questions"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["artifact", "revise"],
+      "answers": [
+        {
+          "id": "open-questions",
+          "when": "questions are open",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "decide", "{path}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Answer the open questions with the operator."
+            },
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "decide",
+                "{path}",
+                "--verdicts",
+                "{verdicts}",
+                "--by",
+                "machine:{grant}"
+              ],
+              "missing": ["verdicts", "grant"],
+              "approval": "none",
+              "why": "Or answer them as a machine that was granted decisions."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-open-question/spec",
+          "when": "a spec with no open question",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-open-question/plan",
+          "when": "a plan with no open question",
+          "next": [
+            {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the plan before its approval."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["artifact", "new", "spec"],
+      "answers": [
+        {
+          "id": "skeleton",
+          "when": "a blank spec was written",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once it is written and the operator agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "open-questions",
+          "when": "questions are open",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "decide", "{path}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Answer the open questions with the operator."
+            },
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "decide",
+                "{path}",
+                "--verdicts",
+                "{verdicts}",
+                "--by",
+                "machine:{grant}"
+              ],
+              "missing": ["verdicts", "grant"],
+              "approval": "none",
+              "why": "Or answer them as a machine that was granted decisions."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-open-question",
+          "when": "no question is open",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "Starting a piece of work is the operator's idea, never the continuation of a command."
+    },
+    {
+      "command": ["artifact", "new", "plan"],
+      "answers": [
+        {
+          "id": "skeleton",
+          "when": "a blank plan was written",
+          "next": [
+            {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the plan before its approval."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once it is written and the operator agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "open-questions",
+          "when": "questions are open",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "decide", "{path}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Answer the open questions with the operator."
+            },
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "decide",
+                "{path}",
+                "--verdicts",
+                "{verdicts}",
+                "--by",
+                "machine:{grant}"
+              ],
+              "missing": ["verdicts", "grant"],
+              "approval": "none",
+              "why": "Or answer them as a machine that was granted decisions."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "no-open-question",
+          "when": "no question is open",
+          "next": [
+            {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the plan before its approval."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        }
+      ],
+      "suggestedByRefusals": ["do: the task lists too many files for one phase"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["artifact", "schema"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It prints a schema."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is read once by whoever writes a document or an integration."
+    },
+    {
+      "command": ["artifact", "migrate-approvals"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "The migration is done once, and nothing depends on a second step."
+        }
+      ],
+      "suggestedByRefusals": ["artifact approve: an approval ledger from an older phax"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["artifact", "migrate-documents"],
+      "answers": [
+        {
+          "id": "approvals-outdated",
+          "when": "the new rendering changed an approved artifact",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it again. One pair of steps per artifact."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "migrated",
+          "when": "no approval was touched",
+          "next": [],
+          "because": "The documents are up to date."
+        },
+        {
+          "id": "nothing-to-migrate",
+          "when": "every document is up to date",
+          "next": [],
+          "because": "There was nothing to do."
+        }
+      ],
+      "suggestedByRefusals": ["artifact approve: a document with an older shape"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["plans", "status"],
+      "answers": [
+        {
+          "id": "stale",
+          "when": "a plan is stale",
+          "next": [
+            {
+              "argv": ["phax", "adjust-plan", "{path}", "--landed", "{landed}"],
+              "missing": ["landed"],
+              "approval": "none",
+              "why": "Adjust the plan to what a landed run changed."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Or approve it again when it still holds."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            },
+            {
+              "argv": ["phax", "plans", "status", "--apply"],
+              "missing": [],
+              "approval": "none",
+              "why": "Mark the stale plans as Stale."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "fresh",
+          "when": "every plan is fresh",
+          "next": [],
+          "because": "No plan needs a decision."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["plans", "overlap"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It informs a choice of order that belongs to the caller."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is needed only by somebody who thinks of running two plans at once."
+    },
+    {
+      "command": ["plans", "lint"],
+      "answers": [
+        {
+          "id": "clean/draft",
+          "when": "no error, on a Draft",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "clean/approved",
+          "when": "no error, on an Approved plan",
+          "next": [
+            {
+              "argv": ["phax", "run", "--plan", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the approved plan."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "errors/headless",
+          "when": "errors in a plan authored headless",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{amendment}"],
+              "missing": ["amendment"],
+              "approval": "none",
+              "why": "Revise it from an amendment."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "errors/hand-authored",
+          "when": "errors in a plan written by hand",
+          "next": [],
+          "because": "The remedy is an edit of the plan, not a command."
+        }
+      ],
+      "suggestedByRefusals": ["run: the plan does not parse"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["plans", "overview"],
+      "answers": [
+        {
+          "id": "done",
+          "when": "always",
+          "next": [],
+          "because": "It is a view of the plan. Its state is reported by artifact status."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is another way to read a plan, not a step."
+    },
+    {
+      "command": ["plans", "estimate"],
+      "answers": [
+        {
+          "id": "go/approved",
+          "when": "fits, risky or not measured, on an Approved plan",
+          "next": [
+            {
+              "argv": ["phax", "run", "--plan", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the approved plan."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "go/draft",
+          "when": "fits, risky or not measured, on a Draft",
+          "next": [
+            {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the plan before its approval."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "wait",
+          "when": "a pause is expected",
+          "next": [],
+          "because": "The verdict is to wait for the subscription window, which is not a command."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["records", "init"],
+      "answers": [
+        {
+          "id": "sync-refused",
+          "when": "configured, but the first sync was refused",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync"],
+              "missing": [],
+              "approval": "none",
+              "why": "Sync again, once its cause is fixed."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "configured",
+          "when": "configured and synced",
+          "next": [],
+          "because": "The next run writes its records."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": null
+    },
+    {
+      "command": ["records", "sync"],
+      "answers": [
+        {
+          "id": "disabled",
+          "when": "records are not configured",
+          "next": [
+            {
+              "argv": ["phax", "records", "init"],
+              "missing": [],
+              "approval": "none",
+              "why": "Configure the records of this project."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "ahead",
+          "when": "records are not pushed",
+          "next": [
+            {
+              "argv": null,
+              "missing": [],
+              "approval": "none",
+              "why": "Push the records branch with git: no phax command pushes it."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "level",
+          "when": "level with the remote",
+          "next": [],
+          "because": "Nothing waits."
+        }
+      ],
+      "suggestedByRefusals": ["any record: the records clone is missing"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["records", "status"],
+      "answers": [
+        {
+          "id": "disabled",
+          "when": "records are not configured",
+          "next": [
+            {
+              "argv": ["phax", "records", "init"],
+              "missing": [],
+              "approval": "none",
+              "why": "Configure the records of this project."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "not-fetched",
+          "when": "there is no local records branch",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync"],
+              "missing": [],
+              "approval": "none",
+              "why": "Fetch the records branch."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "diverged",
+          "when": "the branch has split from the remote",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync", "--replay"],
+              "missing": [],
+              "approval": "none",
+              "why": "Replay the local records onto the remote."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "ahead",
+          "when": "records are not pushed",
+          "next": [
+            {
+              "argv": null,
+              "missing": [],
+              "approval": "none",
+              "why": "Push the records branch with git: no phax command pushes it."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "level",
+          "when": "everything is pushed",
+          "next": [],
+          "because": "Nothing waits."
+        }
+      ],
+      "suggestedByRefusals": ["any record: the push failed"],
+      "neverSuggested": null
+    },
+    {
+      "command": ["records", "list"],
+      "answers": [
+        {
+          "id": "disabled",
+          "when": "records are not configured",
+          "next": [
+            {
+              "argv": ["phax", "records", "init"],
+              "missing": [],
+              "approval": "none",
+              "why": "Configure the records of this project."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "listed",
+          "when": "the records are listed",
+          "next": [],
+          "because": "It informs."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is a search that somebody starts."
+    },
+    {
+      "command": ["records", "explain"],
+      "answers": [
+        {
+          "id": "records-disabled",
+          "when": "records are not configured",
+          "next": [
+            {
+              "argv": ["phax", "records", "init"],
+              "missing": [],
+              "approval": "none",
+              "why": "Configure the records of this project."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "explained",
+          "when": "the record is explained",
+          "next": [],
+          "because": "It informs."
+        }
+      ],
+      "suggestedByRefusals": [],
+      "neverSuggested": "It is read by somebody who asks about a commit."
+    }
+  ]
+}
