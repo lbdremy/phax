@@ -73,7 +73,7 @@
               "argv": ["phax", "artifact", "migrate-approvals"],
               "missing": [],
               "approval": "none",
-              "why": "Split the old approval ledgers first."
+              "why": "Split the old approval ledgers into one record file per artifact, then run the command again."
             }
           ],
           "because": null
@@ -92,7 +92,7 @@
               "argv": ["phax", "artifact", "migrate-documents"],
               "missing": [],
               "approval": "none",
-              "why": "Rewrite the older documents first."
+              "why": "Rewrite the live sidecars at their current shape, then run the command again."
             }
           ],
           "because": null
@@ -147,7 +147,7 @@
               "argv": ["phax", "artifact", "approve", "{spec}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
-              "why": "Approve the spec, once the operator has read it and agrees."
+              "why": "Approve it, once the operator has read it and agrees."
             },
             {
               "argv": ["phax", "artifact", "approve", "{spec}", "--by", "machine:{grant}"],
@@ -178,7 +178,7 @@
               "argv": ["phax", "artifact", "approve", "{spec}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
-              "why": "Approve the spec again, once the operator has read it and agrees."
+              "why": "Approve it, once the operator has read it and agrees."
             },
             {
               "argv": ["phax", "artifact", "approve", "{spec}", "--by", "machine:{grant}"],
@@ -203,7 +203,7 @@
               "argv": ["phax", "artifact", "approve", "{spec}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
-              "why": "Approve the spec again, once the operator has read it and agrees."
+              "why": "Approve it, once the operator has read it and agrees."
             },
             {
               "argv": ["phax", "artifact", "approve", "{spec}", "--by", "machine:{grant}"],
@@ -279,7 +279,7 @@
               ],
               "missing": ["verdicts"],
               "approval": "operator",
-              "why": "Or record the operator's answers from a verdicts file."
+              "why": "Or, once the operator has answered, record their answers."
             }
           ],
           "because": null
@@ -341,7 +341,7 @@
               "argv": ["phax", "schema", "upgrade"],
               "missing": [],
               "approval": "none",
-              "why": "Upgrade the configuration, then review and commit the change."
+              "why": "Upgrade the configuration, then review the change and commit `phax.json`."
             }
           ],
           "because": null
@@ -379,7 +379,7 @@
               "argv": ["phax", "schema", "upgrade"],
               "missing": [],
               "approval": "none",
-              "why": "Upgrade the configuration, then review and commit the change."
+              "why": "Upgrade the configuration, then review the change and commit `phax.json`."
             }
           ],
           "because": null
@@ -405,7 +405,7 @@
               "argv": ["phax", "agent", "setup", "providers", "--yes"],
               "missing": [],
               "approval": "operator",
-              "why": "Drop them from the file."
+              "why": "Drop them from the file, or delete them by hand."
             }
           ],
           "because": null
@@ -766,7 +766,7 @@
                   ],
                   "missing": ["verdicts"],
                   "approval": "operator",
-                  "why": "Record the operator's answers from a verdicts file."
+                  "why": "Record the operator's answers."
                 }
               ],
               "because": null
@@ -788,7 +788,7 @@
                   ],
                   "missing": ["verdicts"],
                   "approval": "operator",
-                  "why": "Record the operator's answers from a verdicts file."
+                  "why": "Record the operator's answers."
                 }
               ],
               "because": null
@@ -842,7 +842,7 @@
                   "argv": ["phax", "artifact", "migrate-documents"],
                   "missing": [],
                   "approval": "none",
-                  "why": "Rewrite the older documents first."
+                  "why": "Rewrite the live sidecars at their current shape, then run the command again."
                 }
               ],
               "because": null
@@ -1044,7 +1044,7 @@
                   "argv": ["phax", "artifact", "migrate-documents"],
                   "missing": [],
                   "approval": "none",
-                  "why": "Rewrite the older documents first."
+                  "why": "Rewrite the live sidecars at their current shape, then run the command again."
                 }
               ],
               "because": null
@@ -1384,7 +1384,7 @@
                   "argv": ["phax", "artifact", "migrate-documents", "--gate-profile", "{profile}"],
                   "missing": ["profile"],
                   "approval": "none",
-                  "why": "Run the migration again with the gate profile of the older plans."
+                  "why": "Fix each artifact as its line says, then run the migration again."
                 }
               ],
               "because": null

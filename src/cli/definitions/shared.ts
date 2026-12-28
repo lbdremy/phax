@@ -355,10 +355,6 @@ interface SessionCommandFields {
   readonly next: ReadonlyArray<NextStep>;
 }
 
-/** What a session command's error prints before its steps: its lines, then its follow-ups, both
- *  without the commands the steps hold. Kept beside the error, never among its fields. */
-const problemLines = new WeakMap<object, ReadonlyArray<string>>();
-
 /** The fields of a session command's error, as the catalogue lists them. */
 const SessionCommandFailureFields = Schema.Struct({
   message: Schema.String,
@@ -399,8 +395,22 @@ export type SessionCommandError =
   | ArtifactRefusedError
   | ProviderUnreachableError;
 
-/** The session command error for an exit code (exitCodeForAuthoringError's): one tag per code. */
-function sessionCommandError(code: number, fields: SessionCommandFields): SessionCommandError {
+/** The session command error for an exit code (exitCodeForAuthoringError's), with the text it
+ *  prints before its steps: its lines, then its follow-ups, both without the commands the steps
+ *  hold. That text is the error's `problemText`, as on every error whose steps replace a help
+ *  line, and is not enumerable, so it is not one of the error's fields. */
+function sessionCommandError(
+  code: number,
+  fields: SessionCommandFields,
+  problem: ReadonlyArray<string>,
+): SessionCommandError {
+  return Object.defineProperty(errorForCode(code, fields), "problemText", {
+    value: problem.join("\n"),
+  });
+}
+
+/** One tag per exit code. */
+function errorForCode(code: number, fields: SessionCommandFields): SessionCommandError {
   switch (code) {
     case 2:
       return new ConfigInvalidError(fields);
@@ -429,9 +439,7 @@ export function sessionCommandRefusal(
   problem: string = line,
 ): SessionCommandError {
   const fields = { message: line, lines: [line], followUps: [], written: [], next };
-  const error = sessionCommandError(code, fields);
-  problemLines.set(error, [problem]);
-  return error;
+  return sessionCommandError(code, fields, [problem]);
 }
 
 /** A session command's refusal of a configuration it could not load. */
@@ -489,20 +497,17 @@ export function sessionFailure(
       cause instanceof ArtifactCommitFailedError
         ? yield* writtenRecords(cause.paths, repoRoot)
         : [];
-    const error = sessionCommandError(exitCodeForAuthoringError(failure), {
+    const fields = {
       message: report.lines[0] ?? "",
       lines: report.lines,
       followUps,
       written: leftWritten,
       next: [...report.next, ...next],
-    });
-    problemLines.set(error, [...report.problem, ...problems]);
-    return error;
+    };
+    const problem = [...report.problem, ...problems];
+    return sessionCommandError(exitCodeForAuthoringError(failure), fields, problem);
   });
 }
-
-const sessionCommandText = (error: SessionCommandFields): string =>
-  (problemLines.get(error) ?? [...error.lines, ...error.followUps]).join("\n");
 
 /** The steps a session command's error was built with: its cause's, then its follow-ups'. */
 const ownNext = (error: SessionCommandFields): ReadonlyArray<NextStep> => error.next;
@@ -520,11 +525,11 @@ export const sessionCommandNext = {
 } as const;
 
 export const sessionCommandTexts = {
-  CommandFailedError: sessionCommandText,
-  ConfigInvalidError: sessionCommandText,
-  SessionFailedError: sessionCommandText,
-  ProviderLimitError: sessionCommandText,
-  SecurityRefusedError: sessionCommandText,
-  ArtifactRefusedError: sessionCommandText,
-  ProviderUnreachableError: sessionCommandText,
+  CommandFailedError: problemText,
+  ConfigInvalidError: problemText,
+  SessionFailedError: problemText,
+  ProviderLimitError: problemText,
+  SecurityRefusedError: problemText,
+  ArtifactRefusedError: problemText,
+  ProviderUnreachableError: problemText,
 } as const;
