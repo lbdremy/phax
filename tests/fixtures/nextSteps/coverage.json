@@ -1120,10 +1120,16 @@
           "when": "the session ended",
           "next": [
             {
-              "argv": ["phax", "plans", "lint", "{plan}"],
+              "argv": ["phax", "plans", "lint", "{path}"],
               "missing": [],
               "approval": "none",
               "why": "Check the adjusted plan."
+            },
+            {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Read it phase by phase, with its tests and the criteria they cover, before it is approved."
             },
             {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
@@ -1684,6 +1690,12 @@
               "why": "Check the plan before its approval."
             },
             {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Read it phase by phase, with its tests and the criteria they cover, before it is approved."
+            },
+            {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
@@ -1766,10 +1778,16 @@
               "why": "Run the approved plan."
             },
             {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or read first what the run will do, phase by phase."
+            },
+            {
               "argv": ["phax", "plans", "estimate", "{path}"],
               "missing": [],
               "approval": "none",
-              "why": "Or see first what the run would cost."
+              "why": "Or see first what it would cost."
             }
           ],
           "because": null
@@ -1893,6 +1911,12 @@
               "why": "Check the plan before its approval."
             },
             {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Read it phase by phase, with its tests and the criteria they cover, before it is approved."
+            },
+            {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
@@ -1935,6 +1959,12 @@
               "missing": [],
               "approval": "none",
               "why": "Check the plan before its approval."
+            },
+            {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Read it phase by phase, with its tests and the criteria they cover, before it is approved."
             },
             {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
@@ -2016,6 +2046,12 @@
               "why": "Check the plan before its approval."
             },
             {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Read it phase by phase, with its tests and the criteria they cover, before it is approved."
+            },
+            {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
@@ -2093,6 +2129,12 @@
               "missing": [],
               "approval": "none",
               "why": "Check the plan before its approval."
+            },
+            {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Read it phase by phase, with its tests and the criteria they cover, before it is approved."
             },
             {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
@@ -2253,6 +2295,12 @@
               "why": "Check the plan before its approval."
             },
             {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Read it phase by phase, with its tests and the criteria they cover, before it is approved."
+            },
+            {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
@@ -2406,6 +2454,12 @@
           "when": "no error, on a Draft",
           "next": [
             {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Read it phase by phase, with its tests and the criteria they cover, before it is approved."
+            },
+            {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
               "missing": [],
               "approval": "operator",
@@ -2463,14 +2517,57 @@
       "command": ["plans", "overview"],
       "answers": [
         {
-          "id": "done",
-          "when": "always",
+          "id": "draft",
+          "when": "a Draft",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve it, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "approved",
+          "when": "an Approved plan",
+          "next": [
+            {
+              "argv": ["phax", "run", "--plan", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the approved plan."
+            },
+            {
+              "argv": ["phax", "plans", "estimate", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Or see first what the run would cost."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "stale",
+          "when": "a Stale plan",
+          "sameAs": "artifact stale#stale"
+        },
+        {
+          "id": "other",
+          "when": "a finished plan, or one with no readable status",
           "next": [],
-          "because": "It is a view of the plan. Its state is reported by artifact status."
+          "because": "Its status calls for no step."
         }
       ],
       "suggestedByRefusals": [],
-      "neverSuggested": "It is another way to read a plan, not a step."
+      "neverSuggested": null
     },
     {
       "command": ["plans", "estimate"],
@@ -2497,6 +2594,12 @@
               "missing": [],
               "approval": "none",
               "why": "Check the plan before its approval."
+            },
+            {
+              "argv": ["phax", "plans", "overview", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Read it phase by phase, with its tests and the criteria they cover, before it is approved."
             },
             {
               "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
