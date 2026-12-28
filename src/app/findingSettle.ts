@@ -222,6 +222,7 @@ function settle(
             why: input.why,
             by: input.by,
           }),
+          followUps: [],
         }),
       );
     }

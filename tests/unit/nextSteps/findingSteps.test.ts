@@ -152,6 +152,7 @@ describe("what follows a recorded fate", () => {
     untrailered: [],
     openCodeReviewFindings: false,
     pullRequest: false,
+    inReview: true,
   };
   const TRAILERS = "finding fix#trailers-missing";
 
@@ -161,6 +162,11 @@ describe("what follows a recorded fate", () => {
       "nothing left, a pull request",
       { ...settled, pullRequest: true },
       ["#all-settled/pull-request"],
+    ],
+    [
+      "nothing left, no pull request, a run no longer in review",
+      { ...settled, inReview: false },
+      ["#all-settled/no-longer-in-review"],
     ],
     ["a finding open", { ...settled, openCodeReviewFindings: true }, ["#findings-open"]],
     [

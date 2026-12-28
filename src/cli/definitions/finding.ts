@@ -463,7 +463,7 @@ const fixCommand = defineHomeCommand({
     },
     {
       name: "json",
-      text: "With --json it prints { run, commit, recorded, findings, pullRequest, next }. findings holds the named findings as phax finding list reads them after the write. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not.\n\ncommit.followed is null unless --commit was followed to another commit. Then it is { named, notOn, matches, branch }, where notOn is null when the repository does not hold the named commit, and matches says for each named finding whether it was found by key or by patch id.\n\nnext holds the steps that follow, which the text prints too. The first one says how to record the new commit after a rebase, when phax warned that it could lose this one. Then comes phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.\n\nThe command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.",
+      text: "With --json it prints { run, commit, recorded, findings, pullRequest, next }. findings holds the named findings as phax finding list reads them after the write. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not.\n\ncommit.followed is null unless --commit was followed to another commit. Then it is { named, notOn, matches, branch }, where notOn is null when the repository does not hold the named commit, and matches says for each named finding whether it was found by key or by patch id.\n\nnext holds the steps that follow, which the text prints too. The first one says how to record the new commit after a rebase, when phax warned that it could lose this one. Then comes phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run is in review with no pull request.\n\nThe command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.",
     },
   ],
   examples: [
@@ -492,6 +492,7 @@ const fixCommand = defineHomeCommand({
         nowIso: new Date().toISOString(),
         config,
         home,
+        onUntrailered: (sha, ids) => progress(untraileredWarning(sha, ids)),
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -503,10 +504,6 @@ const fixCommand = defineHomeCommand({
           ),
         ),
       );
-      const { untrailered } = answer.followUps;
-      if (untrailered.length > 0) {
-        yield* progress(untraileredWarning(answer.commit.sha, untrailered));
-      }
       return withFollowUps(ref, answer);
     }).pipe(Effect.mapError(exposeMessage)),
   exits: {
@@ -689,7 +686,7 @@ const SETTLE_TOPICS = [
   },
   {
     name: "json",
-    text: "With --json it prints { run, commit, recorded, findings, pullRequest, next }, where commit is always null because the command makes none. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not. next holds the step that follows, which the text prints too. It is phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.\n\nThe command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.",
+    text: "With --json it prints { run, commit, recorded, findings, pullRequest, next }, where commit is always null because the command makes none. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not. next holds the step that follows, which the text prints too. It is phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run is in review with no pull request.\n\nThe command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.",
   },
 ];
 

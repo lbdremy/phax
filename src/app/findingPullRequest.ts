@@ -7,7 +7,7 @@
 import { join } from "node:path";
 import { Data, Effect, Result } from "effect";
 import { decodeBranchName, decodeWorktreePath } from "../domain/branded.js";
-import { withProblemText } from "../domain/errors.js";
+import { problemTextOf, withProblemText } from "../domain/errors.js";
 import { renderFateComment } from "../domain/findings/fateComment.js";
 import { findingPostStep } from "../domain/nextSteps/findingSteps.js";
 import { commandLine } from "../domain/nextSteps/render.js";
@@ -44,6 +44,26 @@ export class FindingPullRequestNotUpdatedError extends Data.TaggedError(
   readonly unposted: readonly string[];
   readonly retry: string;
 }> {}
+
+/** The same failure, with `steps` after its own. */
+export const withFollowingSteps = (
+  error: FindingPullRequestNotUpdatedError,
+  steps: readonly NextStep[],
+): FindingPullRequestNotUpdatedError =>
+  withProblemText(
+    new FindingPullRequestNotUpdatedError({
+      message: error.message,
+      next: [...error.next, ...steps],
+      pullRequest: error.pullRequest,
+      commit: error.commit,
+      recorded: error.recorded,
+      pushed: error.pushed,
+      posted: error.posted,
+      unposted: error.unposted,
+      retry: error.retry,
+    }),
+    problemTextOf(error),
+  );
 
 /** What reached the pull request: the push, when one was made, and each comment. */
 export interface PullRequestPosted {
