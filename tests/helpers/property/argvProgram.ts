@@ -25,6 +25,7 @@ import {
   defineProgram,
   flagShapes,
   fullName,
+  noSteps,
   reject,
   strip,
   type Command,
@@ -66,6 +67,7 @@ const plain = (name: string, input: Inputs): Command<never> =>
     input,
     output: strip(Str),
     exits: {},
+    next: {},
     run: () => Effect.succeed(name),
     render: (text) => text,
   });
@@ -99,6 +101,7 @@ const legacy = defineCommand({
   input: { flags: reject(Schema.Struct({ keep: Switch })) },
   output: strip(Str),
   exits: {},
+  next: {},
   retiredOptions: { "skip-check": "--skip-check is no longer read: write --keep" },
   run: () => Effect.succeed("legacy"),
   render: (text) => text,
@@ -120,6 +123,7 @@ const verdict = defineCommand({
   input: { args: reject(Schema.Tuple([Schema.optionalKey(Str)])) },
   output: strip(Str),
   exits: {},
+  next: {},
   verdicts: {
     1: (value) => value === TRIGGER_WORDS.bad,
     2: (value) => value === TRIGGER_WORDS.warn,
@@ -137,6 +141,7 @@ const fail = defineCommand({
   input: {},
   output: strip(Str),
   exits: { Gone: GONE_EXIT },
+  next: { Gone: noSteps },
   run: () => Effect.fail(new Gone({ id: "x" })),
   render: (text) => text,
 });
@@ -148,6 +153,7 @@ const refuse = defineCommand({
   input: { args: reject(Schema.Tuple([Schema.optionalKey(Str)])) },
   output: strip(Str),
   exits: {},
+  next: {},
   check: ({ input }) =>
     input.args[0] === TRIGGER_WORDS.bad
       ? Effect.fail(

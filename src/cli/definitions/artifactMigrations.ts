@@ -36,7 +36,7 @@ import {
   olderConfigErrors,
   olderConfigExits,
   olderConfigNext,
-  olderConfigProblemTexts,
+  olderConfigTexts,
   problemText,
   usableHomeOf,
   writtenRecords,
@@ -284,7 +284,7 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
     ArtifactCommitFailedError: CommitFailedFields,
   },
   texts: {
-    ...olderConfigProblemTexts,
+    ...olderConfigTexts,
     ConfigValidationError: configProblemText,
     GateProfileUndefinedError: problemText,
     FsError: problemText,

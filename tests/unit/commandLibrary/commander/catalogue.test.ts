@@ -5,6 +5,7 @@ import {
   catalogue,
   commandContract,
   defineCommand,
+  noSteps,
   reject,
   strip,
   Written,
@@ -37,6 +38,7 @@ const full = defineCommand({
   },
   output: strip(Item),
   exits: { Missing: 3 },
+  next: { Missing: noSteps },
   errors: { Missing: Schema.Struct({ id: Schema.String }) },
   run: () => Effect.succeed({ id: "x", count: 1 }),
 });
@@ -207,6 +209,7 @@ describe("a command's contracts", () => {
       input: { stdin: strip(Schema.Struct({ a: Schema.String })) },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: () => Effect.succeed("x"),
     });
     const bare = defineCommand({
@@ -214,6 +217,7 @@ describe("a command's contracts", () => {
       summary: "bare",
       input: {},
       exits: {},
+      next: {},
       run: () => Effect.void,
     });
     const program = programOf([unbound, bare]);
@@ -241,6 +245,7 @@ describe("a command's contracts", () => {
       input: {},
       output: strip(Schema.String),
       exits: { Missing: 4 },
+      next: { Missing: noSteps },
       run: () => Effect.succeed("x"),
     });
     const program = programOf([full, undeclared]);
@@ -262,6 +267,7 @@ describe("a command's contracts", () => {
       input: {},
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: () => Effect.succeed("x"),
     };
     const program = programOf([
@@ -288,6 +294,7 @@ describe("a command's contracts", () => {
       input: {},
       output: strip(Schema.String),
       exits: { Stopped: 2 },
+      next: { Stopped: noSteps },
       errors: {
         Stopped: Schema.Struct({
           diagnostics: Schema.Array(Schema.String),
@@ -311,6 +318,7 @@ describe("a command's contracts", () => {
       input: { flags: strip(Schema.Struct({ to: Schema.String })) },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: () => Effect.succeed("x"),
     });
     expect(commandContract(programOf([stripping]), "stripping")?.input).toMatchObject({

@@ -35,6 +35,7 @@ function makeProgram(options: {
     input: { flags: reject(Schema.Struct({ dryRun: Schema.optionalKey(Schema.Boolean) })) },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     run: () =>
       Effect.sync(() => {
         order.push("run");

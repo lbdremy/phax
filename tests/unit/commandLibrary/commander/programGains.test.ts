@@ -32,6 +32,7 @@ function makeProgram(guard?: (call: GuardedCall) => GuardRefusal | undefined) {
     },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     run: ({ input }) =>
       Effect.sync(() => {
         ran.push(input);
@@ -45,6 +46,7 @@ function makeProgram(guard?: (call: GuardedCall) => GuardRefusal | undefined) {
     input: {},
     output: strip(Schema.String),
     exits: {},
+    next: {},
     run: () => Effect.succeed("created"),
     render: (text) => text,
   });

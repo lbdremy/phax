@@ -15,8 +15,8 @@ import {
   PruneRefusedError,
   RegistryCorruptionError,
 } from "../../domain/errors.js";
+import { pruneSelectionSteps } from "../../domain/nextSteps/lifecycleSteps.js";
 import {
-  describePruneRefusal,
   formatBytes,
   parsePruneSelection,
   type PruneKept,
@@ -28,20 +28,28 @@ import type { FileSystem } from "../../ports/fs.js";
 import type { Git } from "../../ports/git.js";
 import type { Lock } from "../../ports/lock.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
-import { configErrorText } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { AliasAnnotationId, reject } from "../commandLibrary/contract/index.js";
+import { AliasAnnotationId, noSteps, reject } from "../commandLibrary/contract/index.js";
 import {
   confirmationErrors,
   confirmationExits,
+  confirmationNext,
   confirmationRequired,
   confirmationTexts,
   configured,
   exposeMessage,
   MessageFields,
+  ownNext,
+  problemText,
   usableHomeOf,
   defineHomeCommand,
 } from "./shared.js";
+import {
+  pruneConfigRefused,
+  pruneLocked,
+  pruneRefused,
+  pruneSelectionRefused,
+} from "./lifecycleErrors.js";
 
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface PruneLayers {
@@ -64,28 +72,6 @@ function firstLine(message: string): string {
 }
 
 // ── Errors ───────────────────────────────────────────────────────────────────────
-
-/** The configuration did not load: the report's lines. */
-class PruneConfigError extends Data.TaggedError("PruneConfigError")<{
-  readonly message: string;
-}> {}
-
-/** The selection (names or `--all`) was refused. */
-class PruneSelectionError extends Data.TaggedError("PruneSelectionError")<{
-  readonly message: string;
-}> {}
-
-/** A selected run cannot be pruned: one refusal line each. */
-class PruneRefused extends Data.TaggedError("PruneRefused")<{
-  readonly message: string;
-  readonly lines: ReadonlyArray<string>;
-}> {}
-
-/** A selected run is locked (exit 7). */
-class PruneLocked extends Data.TaggedError("PruneLocked")<{
-  readonly message: string;
-  readonly lines: ReadonlyArray<string>;
-}> {}
 
 /** The registry is corrupt (exit 10). */
 class PruneRegistryError extends Data.TaggedError("PruneRegistryError")<{
@@ -306,13 +292,11 @@ function makePruneCommand(layers: PruneLayers) {
     run: ({ input, say, preflight }) =>
       Effect.gen(function* () {
         const config = yield* configured(yield* usableHomeOf(preflight, "prune")).pipe(
-          Effect.mapError((error) => new PruneConfigError({ message: configErrorText(error) })),
+          Effect.mapError(pruneConfigRefused),
         );
         const selection = parsePruneSelection(input.args, input.flags.all === true);
         if (Result.isFailure(selection)) {
-          return yield* Effect.fail(
-            new PruneSelectionError({ message: `✗ prune refused: ${selection.failure}` }),
-          );
+          return yield* Effect.fail(pruneSelectionRefused(selection.failure, input.args));
         }
         const confirmation = confirmationOf({
           dryRun: input.flags.dryRun === true,
@@ -330,16 +314,8 @@ function makePruneCommand(layers: PruneLayers) {
         }).pipe(
           Effect.provide(layers.build(config)),
           Effect.mapError((error) => {
-            if (error instanceof PruneRefusedError) {
-              const lines = error.refusals.map(
-                (refusal) => `✗ prune refused: ${describePruneRefusal(refusal)}`,
-              );
-              return new PruneRefused({ message: lines.join("\n"), lines });
-            }
-            if (error instanceof LockConflictError) {
-              const lines = error.message.split("\n").map((line) => `✗ prune refused: ${line}`);
-              return new PruneLocked({ message: lines.join("\n"), lines });
-            }
+            if (error instanceof PruneRefusedError) return pruneRefused(error.refusals);
+            if (error instanceof LockConflictError) return pruneLocked(error);
             const failed = `✗ prune failed: ${firstLine(error instanceof Error ? error.message : String(error))}`;
             return error instanceof RegistryCorruptionError
               ? new PruneRegistryError({ message: failed })
@@ -402,11 +378,24 @@ function makePruneCommand(layers: PruneLayers) {
       PruneFailed: MessageFields,
       ...confirmationErrors,
     },
+    next: {
+      PruneConfigError: ownNext,
+      PruneSelectionError: (_error, input) =>
+        pruneSelectionSteps({
+          names: input.args,
+          delete: input.flags.yes === true && input.flags.dryRun !== true,
+        }),
+      PruneRefused: ownNext,
+      PruneLocked: ownNext,
+      PruneRegistryError: noSteps,
+      PruneFailed: noSteps,
+      ...confirmationNext,
+    },
     texts: {
-      PruneConfigError: (error) => error.message,
-      PruneSelectionError: (error) => error.message,
-      PruneRefused: (error) => error.message,
-      PruneLocked: (error) => error.message,
+      PruneConfigError: problemText,
+      PruneSelectionError: problemText,
+      PruneRefused: problemText,
+      PruneLocked: problemText,
       PruneRegistryError: (error) => error.message,
       PruneFailed: (error) => error.message,
       ...confirmationTexts,

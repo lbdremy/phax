@@ -25,7 +25,7 @@ import {
   olderConfigErrors,
   olderConfigExits,
   olderConfigNext,
-  olderConfigProblemTexts,
+  olderConfigTexts,
   callerPath,
   MessageFields,
   problemText,
@@ -195,7 +195,7 @@ export const plansStatusCommand = defineHomeCommand({
     ArtifactDirtyWriteSetError: noSteps,
   },
   texts: {
-    ...olderConfigProblemTexts,
+    ...olderConfigTexts,
     ConfigValidationError: configProblemText,
     FsError: message,
     GitError: message,

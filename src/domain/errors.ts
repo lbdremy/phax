@@ -735,6 +735,12 @@ export function unverifiedLockHeldMessage(key: string, pid: number, lockPath: st
 }
 
 export class LockConflictError extends Data.TaggedError("LockConflictError")<{
+  /** Every locked run, where the refusal names several. */
+  readonly lockedRuns?: ReadonlyArray<{
+    readonly key: string;
+    readonly shortName: string;
+    readonly pid: number;
+  }>;
   message: string;
   shortName: string;
   lockPath: string;

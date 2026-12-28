@@ -137,12 +137,12 @@ function refusedPathLine(refused: RefusedPath): string {
     : `✗ \`${refused.path}\` is not a deviation of this phase, because it is the old path of the rename to \`${refused.renamedTo}\``;
 }
 
+const LIST_DEVIATIONS_HELP = "help: `phax handoff deviations` lists the deviations of this phase";
+
 /** The remedy of a refused path. */
 function refusedPathHelp(refused: RefusedPath): string {
   if (refused.kind === "covered") return "help: `--replace` moves a path that is already covered";
-  return refused.renamedTo === null
-    ? "help: `phax handoff deviations` lists the deviations of this phase"
-    : `help: name \`${refused.renamedTo}\``;
+  return refused.renamedTo === null ? LIST_DEVIATIONS_HELP : `help: name \`${refused.renamedTo}\``;
 }
 
 /**
@@ -150,11 +150,26 @@ function refusedPathHelp(refused: RefusedPath): string {
  * the draft is unchanged, then each remedy once.
  */
 export function renderJustifyRefusal(refusal: JustifyRefusal): string {
-  const [problems, remedies] =
-    refusal.kind === "call"
-      ? [[`✗ \`${refusal.path}\` is named twice in this call`], ["help: name each path once"]]
-      : [refusal.refused.map(refusedPathLine), refusal.refused.map(refusedPathHelp)];
+  const [problems, remedies] = justifyRefusalParts(refusal);
   return [...problems, "  the draft is unchanged", ...new Set(remedies)].join("\n");
+}
+
+/** The same without the remedy that names `phax handoff deviations`, which a step holds; or
+ *  undefined when the refusal has no such remedy. */
+export function justifyRefusalProblem(refusal: JustifyRefusal): string | undefined {
+  const [problems, remedies] = justifyRefusalParts(refusal);
+  if (!remedies.includes(LIST_DEVIATIONS_HELP)) return undefined;
+  const kept = [...new Set(remedies)].filter((line) => line !== LIST_DEVIATIONS_HELP);
+  return [...problems, "  the draft is unchanged", ...kept].join("\n");
+}
+
+/** A refused call's problem lines and their remedy lines. */
+function justifyRefusalParts(
+  refusal: JustifyRefusal,
+): readonly [readonly string[], readonly string[]] {
+  return refusal.kind === "call"
+    ? [[`✗ \`${refusal.path}\` is named twice in this call`], ["help: name each path once"]]
+    : [refusal.refused.map(refusedPathLine), refusal.refused.map(refusedPathHelp)];
 }
 
 /** The sections `phax handoff add` appends to. */

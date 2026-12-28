@@ -46,6 +46,7 @@ export const artifactSchemaCommand = defineCommand({
       return { kind, schema: { ...DOCUMENT_JSON_SCHEMAS[kind]() } };
     }),
   exits: {},
+  next: {},
   document: (value) => document(`${JSON.stringify(value.schema, null, 2)}\n`, { format: null }),
   render: (value) => JSON.stringify(value.schema, null, 2),
 });

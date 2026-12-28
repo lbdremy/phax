@@ -12,6 +12,11 @@ export type PruneSelection =
   | { readonly kind: "names"; readonly refs: readonly string[] }
   | { readonly kind: "all" };
 
+/** What is wrong with a refused selection: names beside `--all`, or neither. */
+export function pruneSelectionProblem(names: readonly string[]): string {
+  return names.length > 0 ? "give run names or --all, not both" : "no run selected";
+}
+
 /**
  * Exactly one selection form: run names, or `--all`. Neither or both is a
  * Left naming the two accepted forms. Names are deduplicated.
@@ -21,11 +26,8 @@ export function parsePruneSelection(
   all: boolean,
 ): Result.Result<PruneSelection, string> {
   const forms = "use `phax prune <short-name>...` or `phax prune --all`";
-  if (names.length > 0 && all) {
-    return Result.fail(`give run names or --all, not both — ${forms}`);
-  }
-  if (names.length === 0 && !all) {
-    return Result.fail(`no run selected — ${forms}`);
+  if (all ? names.length > 0 : names.length === 0) {
+    return Result.fail(`${pruneSelectionProblem(names)} — ${forms}`);
   }
   if (all) return Result.succeed({ kind: "all" });
   return Result.succeed({ kind: "names", refs: Array.from(new Set(names)) });
@@ -59,8 +61,15 @@ export function describePruneRefusal(refusal: PruneRefusal): string {
     case "not-found":
       return `run "${refusal.qualifiedName}" not found`;
     case "not-archived":
-      return `run "${refusal.qualifiedName}" is ${refusal.state}, not archived — archive it first: phax archive ${refusal.shortName}`;
+      return `${pruneRefusalProblem(refusal)}: phax archive ${refusal.shortName}`;
   }
+}
+
+/** The same line without the command that archives the run. */
+export function pruneRefusalProblem(refusal: PruneRefusal): string {
+  return refusal.kind === "not-archived"
+    ? `run "${refusal.qualifiedName}" is ${refusal.state}, not archived — archive it first`
+    : describePruneRefusal(refusal);
 }
 
 /**

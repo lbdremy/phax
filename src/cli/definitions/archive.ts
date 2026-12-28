@@ -4,7 +4,6 @@
 // or a failure of the use case is a declared error with exit 1, its text preceded on stdout by the
 // `Target:` line when the run is another project's, as it was printed before the archive began.
 // A run an earlier phax started is refused with exit 2 and its sentence, before anything moves.
-import { configErrorText } from "../commands/reportConfigError.js";
 import { Data, Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { archive } from "../../app/archive.js";
@@ -15,7 +14,7 @@ import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { NodeShellLayer } from "../../infra/shell.js";
-import { reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeRepoRootedFileSystemLayer,
@@ -25,17 +24,16 @@ import {
   exposeMessage,
   legacyRunErrors,
   legacyRunExits,
+  legacyRunNext,
   legacyRunTexts,
   MessageFields,
+  ownNext,
+  problemText,
   usableHomeOf,
   ShortNameArg,
   defineHomeCommand,
 } from "./shared.js";
-
-/** The configuration did not load. */
-class ArchiveConfigError extends Data.TaggedError("ArchiveConfigError")<{
-  readonly message: string;
-}> {}
+import { archiveConfigRefused, ArchiveFailed, archiveFailed } from "./lifecycleErrors.js";
 
 /** The run reference was refused: the resolver's sentence. */
 class ArchiveRunRefError extends Data.TaggedError("ArchiveRunRefError")<{
@@ -44,13 +42,6 @@ class ArchiveRunRefError extends Data.TaggedError("ArchiveRunRefError")<{
 
 /** The run may not be archived now: the use case's refusal. */
 class ArchiveRefused extends Data.TaggedError("ArchiveRefused")<{
-  readonly message: string;
-  readonly qualifiedName: string;
-  readonly crossProject: boolean;
-}> {}
-
-/** The archive failed: the use case's error. */
-class ArchiveFailed extends Data.TaggedError("ArchiveFailed")<{
   readonly message: string;
   readonly qualifiedName: string;
   readonly crossProject: boolean;
@@ -98,9 +89,7 @@ export const archiveCommand = defineHomeCommand({
   run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "archive");
-      const config = yield* configured(home).pipe(
-        Effect.mapError((error) => new ArchiveConfigError({ message: configErrorText(error) })),
-      );
+      const config = yield* configured(home).pipe(Effect.mapError(archiveConfigRefused));
       const resolved = resolveRunRef(input.args[0], config, config.stateRoot);
       if (Result.isFailure(resolved)) {
         return yield* Effect.fail(new ArchiveRunRefError({ message: resolved.failure.message }));
@@ -132,11 +121,7 @@ export const archiveCommand = defineHomeCommand({
                   qualifiedName,
                   crossProject,
                 })
-              : new ArchiveFailed({
-                  message: `archive failed: ${error.message}`,
-                  qualifiedName,
-                  crossProject,
-                }),
+              : archiveFailed({ qualifiedName, crossProject }, input.args[0], error),
         ),
       );
       return { qualifiedName, crossProject };
@@ -155,11 +140,18 @@ export const archiveCommand = defineHomeCommand({
     ArchiveFailed: TargetedFields,
     ...legacyRunErrors,
   },
+  next: {
+    ArchiveConfigError: ownNext,
+    ArchiveRunRefError: noSteps,
+    ArchiveRefused: noSteps,
+    ArchiveFailed: ownNext,
+    ...legacyRunNext,
+  },
   texts: {
-    ArchiveConfigError: (error) => error.message,
+    ArchiveConfigError: problemText,
     ArchiveRunRefError: (error) => error.message,
     ArchiveRefused: (error) => targeted(error, error.message),
-    ArchiveFailed: (error) => targeted(error, error.message),
+    ArchiveFailed: (error) => targeted(error, problemText(error)),
     ...legacyRunTexts,
   },
   render: (value) =>

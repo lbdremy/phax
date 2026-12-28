@@ -3,27 +3,24 @@
 // run and what was removed (`stale`: the holder's process is gone or its pid was reused, `forced`,
 // or `none`: there was no lock); the text is a view of that answer. A lock held by a live process is a declared error, as is a
 // configuration that does not load.
-import { configErrorText } from "../commands/reportConfigError.js";
 import { Data, Effect, Result, absurd } from "effect";
 import * as Schema from "effect/Schema";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { Lock } from "../../ports/lock.js";
-import { reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
 import {
   configured,
   exposeMessage,
   MessageFields,
+  ownNext,
+  problemText,
   usableHomeOf,
   ShortNameArg,
   defineHomeCommand,
 } from "./shared.js";
-
-/** The configuration did not load. */
-class UnlockConfigError extends Data.TaggedError("UnlockConfigError")<{
-  readonly message: string;
-}> {}
+import { unlockConfigRefused } from "./lifecycleErrors.js";
 
 /** The run reference was refused: the resolver's sentence. */
 class UnlockRunRefError extends Data.TaggedError("UnlockRunRefError")<{
@@ -81,7 +78,7 @@ export const unlockCommand = defineHomeCommand({
   run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "unlock")).pipe(
-        Effect.mapError((error) => new UnlockConfigError({ message: configErrorText(error) })),
+        Effect.mapError(unlockConfigRefused),
       );
       const resolved = resolveRunRef(input.args[0], config, config.stateRoot);
       if (Result.isFailure(resolved)) {
@@ -132,8 +129,14 @@ export const unlockCommand = defineHomeCommand({
       pid: Schema.Number,
     }),
   },
+  next: {
+    UnlockConfigError: ownNext,
+    UnlockRunRefError: noSteps,
+    UnlockFailedError: noSteps,
+    LockHeldError: noSteps,
+  },
   texts: {
-    UnlockConfigError: (error) => error.message,
+    UnlockConfigError: problemText,
     UnlockRunRefError: (error) => error.message,
     UnlockFailedError: (error) => error.message,
     LockHeldError: (error) => error.message,

@@ -1,7 +1,7 @@
 // `phax ls` as the runner reads it: the run-list document, and today's table as its text,
 // rendered from the document alone. `--complete` answers `short-name:state` lines through the
 // `document` hook, a text document with no format, so completion never reaches the render.
-import { configErrorText } from "../commands/reportConfigError.js";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { Effect, Result, Layer, Schema as EffectSchema } from "effect";
 import * as Schema from "effect/Schema";
 import { LsLinkRefusedError, resolveLsScope } from "../../app/lsScope.js";
@@ -27,7 +27,7 @@ import { withSchemaUrl } from "../../schemas/persisted.js";
 import type { RegistryEntry } from "../../schemas/registry.js";
 import { type RunListFile, RunListFileSchema, type RunListRow } from "../../schemas/runList.js";
 import { RunStateSchema } from "../../schemas/status.js";
-import { document, reject } from "../commandLibrary/contract/index.js";
+import { document, noSteps, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import {
@@ -35,6 +35,7 @@ import {
   MessageFields,
   olderConfigErrors,
   olderConfigExits,
+  olderConfigNext,
   olderConfigTexts,
   usableHomeOf,
   publishedFormat,
@@ -402,9 +403,16 @@ export const lsCommand = defineHomeCommand({
     RegistryCorruptionError: MessageFields,
     ...olderConfigErrors,
   },
+  next: {
+    ConfigValidationError: configErrorSteps,
+    FsError: noSteps,
+    LsLinkRefusedError: noSteps,
+    RegistryCorruptionError: noSteps,
+    ...olderConfigNext,
+  },
   texts: {
     ...olderConfigTexts,
-    ConfigValidationError: configErrorText,
+    ConfigValidationError: configProblemText,
     LsLinkRefusedError: (error: LsLinkRefusedError) => `✗ ${error.message}`,
     FsError: (error) => `Registry error: ${error.message}`,
     RegistryCorruptionError: (error) => `Registry error: ${error.message}`,

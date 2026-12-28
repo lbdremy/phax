@@ -19,7 +19,7 @@ import {
   olderConfigErrors,
   olderConfigExits,
   olderConfigNext,
-  olderConfigProblemTexts,
+  olderConfigTexts,
   MessageFields,
   usableHomeOf,
   defineHomeCommand,
@@ -166,7 +166,7 @@ export const plansOverlapCommand = defineHomeCommand({
     AnalyzePlanOverlapError: noSteps,
   },
   texts: {
-    ...olderConfigProblemTexts,
+    ...olderConfigTexts,
     ConfigValidationError: configProblemText,
     AnalyzePlanOverlapError: (error) => error.message,
   },

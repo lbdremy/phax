@@ -45,6 +45,7 @@ function run() {
     },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     run: ({ input }) =>
       Effect.sync(() => {
         seen.push(input.flags.hold);
@@ -109,6 +110,7 @@ function resume() {
     },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     retiredOptions: { "skip-oracle": SKIP_ORACLE },
     run: ({ input }) =>
       Effect.sync(() => {
@@ -168,6 +170,7 @@ describe("a retired option", () => {
         flags: reject(Schema.Struct({ skipOracle: Schema.optionalKey(Schema.Boolean) })),
       },
       exits: {},
+      next: {},
       retiredOptions: { "skip-oracle": SKIP_ORACLE },
       run: () => Effect.void,
     });
@@ -184,6 +187,7 @@ describe("an empty render", () => {
     input: {},
     output: strip(Schema.Struct({ phaseCount: Schema.Number })),
     exits: {},
+    next: {},
     run: () => Effect.succeed({ phaseCount: 3 }),
     render: () => "",
     notes: (value) => `run is already in review (${value.phaseCount} phases)`,
@@ -211,6 +215,7 @@ function enter(code: number) {
     input: { args: reject(Schema.Tuple([Schema.String])) },
     output: strip(Schema.Struct({ exit: Schema.Number })),
     exits: {},
+    next: {},
     prompts: () => true,
     unprompted: "run `phax session-info <run> --json` for the session",
     run: ({ input }) =>

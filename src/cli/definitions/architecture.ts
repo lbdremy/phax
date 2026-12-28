@@ -16,8 +16,8 @@ import { NodeShellLayer } from "../../infra/shell.js";
 import { ArchitectureReportFileSchema } from "../../schemas/architecture.js";
 import { AssignmentsSchema } from "../../schemas/assignments.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
-import { reject } from "../commandLibrary/contract/index.js";
-import { configErrorText } from "../commands/reportConfigError.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { exposeMessage, MessageFields, usableHomeOf, defineHomeCommand } from "./shared.js";
 
 /** The invocation directory is not inside a git working tree. */
@@ -138,9 +138,15 @@ function makeArchitectureCommand(cwdOf: () => string) {
       ArchitectureRefusedError: MessageFields,
       ArchitectureFailedError: MessageFields,
     },
+    next: {
+      NotInWorkingTreeError: noSteps,
+      ConfigValidationError: configErrorSteps,
+      ArchitectureRefusedError: noSteps,
+      ArchitectureFailedError: noSteps,
+    },
     texts: {
       NotInWorkingTreeError: (error) => error.message,
-      ConfigValidationError: configErrorText,
+      ConfigValidationError: configProblemText,
       ArchitectureRefusedError: (error) => error.message,
       ArchitectureFailedError: (error) => error.message,
     },

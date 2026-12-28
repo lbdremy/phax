@@ -126,23 +126,19 @@ class OlderConfigRefusedError extends Data.TaggedError("OlderConfigRefusedError"
   }
 }
 
-/** What such a command spreads into its contract's `exits`, `errors` and `texts`: exit 2, the
- *  message as its field, and the message under an `error: ` label on stderr. */
+/** What such a command spreads into its contract's `exits` and `errors`: exit 2, and the message as
+ *  its field. */
 export const olderConfigExits = { OlderConfigRefusedError: 2 } as const;
 
 export const olderConfigErrors = { OlderConfigRefusedError: MessageFields } as const;
 
-export const olderConfigTexts = {
-  OlderConfigRefusedError: (error: OlderConfigRefusedError): string => `error: ${error.message}`,
-} as const;
-
-/** What such a command spreads into its `next` and, in place of `olderConfigTexts`, its `texts`:
- *  the upgrade as a step, and the message without the help line that names it. */
+/** What such a command spreads into its `next` and its `texts`: the upgrade as a step, and the
+ *  message without the help line that names it. */
 export const olderConfigNext = {
   OlderConfigRefusedError: (): ReadonlyArray<NextStep> => [UPGRADE_CONFIG_STEP],
 } as const;
 
-export const olderConfigProblemTexts = {
+export const olderConfigTexts = {
   OlderConfigRefusedError: (error: OlderConfigRefusedError): string =>
     `error: ${error.problemText}`,
 } as const;

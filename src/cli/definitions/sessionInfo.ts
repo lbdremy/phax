@@ -25,7 +25,7 @@ import {
 } from "../../schemas/phaseAgentBinding.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
 import type { RunStatus } from "../../schemas/status.js";
-import { reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject } from "../commandLibrary/contract/index.js";
 import {
   makeRepoRootedFileSystemLayer,
   makeStateRootedFileSystemLayer,
@@ -331,6 +331,7 @@ export const sessionInfoCommand = defineHomeCommand({
     }).pipe(Effect.mapError(exposeMessage)),
   exits: { RunRefError: 1, NewerRunFileError: 1 },
   errors: { RunRefError: MessageFields, NewerRunFileError: MessageFields },
+  next: { RunRefError: noSteps, NewerRunFileError: noSteps },
   texts: { RunRefError: (error) => error.message, NewerRunFileError: (error) => error.message },
   render: renderSessionInfo,
 });

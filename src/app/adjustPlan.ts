@@ -60,10 +60,17 @@ function slugify(path: string): string {
  * what it changed is not final. Checked before any session starts.
  */
 export function landedRunRefusal(runKey: string, runState: string): string | null {
+  const problem = notLandedProblem(runKey, runState);
+  if (problem === null) return null;
+  return `${problem} Close the stop with \`phax resume ${runKey} --yes\` and let the run finish first.`;
+}
+
+/** The same refusal without the command that closes the stop. */
+export function notLandedProblem(runKey: string, runState: string): string | null {
   if (runState !== "awaiting_review") return null;
   return (
     `Cannot adjust a plan against run "${runKey}": it is awaiting_review, stopped at an interactive phase, ` +
-    `so it has not landed. Close the stop with \`phax resume ${runKey} --yes\` and let the run finish first.`
+    "so it has not landed."
   );
 }
 

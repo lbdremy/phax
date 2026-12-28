@@ -199,8 +199,8 @@ describe("phax prune", { timeout: 30_000 }, () => {
 
     for (const result of [neither, both]) {
       expect(result.code).toBe(1);
-      expect(result.text).toContain("phax prune <short-name>...");
-      expect(result.text).toContain("phax prune --all");
+      expect(result.text).toContain("help: phax prune --all --yes");
+      expect(result.text).toMatch(/phax prune (old-idea|<run>) --yes/);
     }
     expect(readFileSync(registryPath(roots), "utf8")).toBe(before);
     expectRunWhole(run);
@@ -233,8 +233,9 @@ describe("phax prune", { timeout: 30_000 }, () => {
 
     expect(result.code).toBe(1);
     expect(result.errors).toContain(
-      '✗ prune refused: run "acme.feature-x" is review_open, not archived — archive it first: phax archive feature-x',
+      '✗ prune refused: run "acme.feature-x" is review_open, not archived — archive it first',
     );
+    expect(result.errors).toContain("help: phax archive feature-x");
     expectRunWhole(run);
   });
 

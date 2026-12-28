@@ -27,7 +27,7 @@ import {
   olderConfigErrors,
   olderConfigExits,
   olderConfigNext,
-  olderConfigProblemTexts,
+  olderConfigTexts,
   usableHomeOf,
   defineHomeCommand,
 } from "./shared.js";
@@ -112,7 +112,7 @@ const costBackfillCommand = defineHomeCommand({
     RegistryCorruptionError: noSteps,
   },
   texts: {
-    ...olderConfigProblemTexts,
+    ...olderConfigTexts,
     ConfigValidationError: configProblemText,
     FsError: (error) => `phax cost backfill failed: ${error.message}`,
     RegistryCorruptionError: (error) => `phax cost backfill failed: ${error.message}`,

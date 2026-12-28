@@ -211,6 +211,7 @@ const leaf = (name: string, flags?: Schema.Struct.Fields) =>
     },
     output: strip(Schema.String),
     exits: {},
+    next: {},
     run: () => Effect.succeed(name),
   });
 

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { runner } from "../../../../src/cli/commandLibrary/commander/index.js";
 import {
   defineCommand,
+  noSteps,
   document,
   DocumentOutput,
   reject,
@@ -204,6 +205,7 @@ describe("--json", () => {
       input: { stdin: reject(Doc) },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: () => Effect.succeed("ok"),
     });
     const result = await call(programOf([command]), {
@@ -228,6 +230,7 @@ describe("--json", () => {
       },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: () => Effect.succeed("ok"),
     });
     const absent = await call(programOf([command]), {
@@ -254,6 +257,7 @@ describe("--json", () => {
       summary: "dies",
       input: {},
       exits: {},
+      next: {},
       run: () => Effect.die(new Error("boom")),
     });
     const text = await call(programOf([dies]), { argv: ["dies"] });
@@ -300,6 +304,7 @@ const failing = (error: Broken | Writes, tag: "Broken" | "Writes") =>
     summary: "fails",
     input: {},
     exits: { [tag]: 5 } as { readonly Broken: 5 } & { readonly Writes: 5 },
+    next: { Broken: noSteps, Writes: noSteps },
     run: () => Effect.fail(error as never),
   });
 
@@ -344,6 +349,7 @@ function emitting(options: { readonly writes: boolean }) {
     input: {},
     output,
     exits: {},
+    next: {},
     run: () => Effect.succeed({ $schema: FORMAT, k: 1 }),
     document: () => document(BYTES, { format: FORMAT }),
     notes: () => "done",
@@ -443,6 +449,7 @@ describe("the names the runner owns", () => {
       input: { flags: reject(Schema.Struct({ json: Schema.Boolean })) },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: () => Effect.succeed("x"),
     });
     const text = await call(programOf([clash]), { argv: ["loud"] });
@@ -468,6 +475,7 @@ describe("the names the runner owns", () => {
       },
       output: strip(Schema.String),
       exits: {},
+      next: {},
       run: () => Effect.succeed("x"),
     });
     const result = await call(programOf([clash]), { argv: ["loud"] });
@@ -488,6 +496,7 @@ describe("--json and the gains", () => {
       input: {},
       output: strip(Schema.Struct({ done: Schema.Number })),
       exits: { Stalled: 6 },
+      next: { Stalled: noSteps },
       run: ({ progress }) =>
         Effect.gen(function* () {
           yield* progress("step one");

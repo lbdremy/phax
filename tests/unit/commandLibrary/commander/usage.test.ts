@@ -42,6 +42,7 @@ const show = defineCommand({
   },
   output: strip(Schema.Struct({ id: Str })),
   exits: {},
+  next: {},
   run: () => Effect.succeed({ id: "t1" }),
   render: (value) => value.id,
 });
@@ -52,6 +53,7 @@ const accept = defineCommand({
   input: { args: reject(Schema.Tuple([Str])) },
   output: strip(Str),
   exits: {},
+  next: {},
   run: () => Effect.succeed("accepted"),
   render: (text) => text,
 });
@@ -62,6 +64,7 @@ const list = defineCommand({
   input: {},
   output: strip(Str),
   exits: {},
+  next: {},
   run: () => Effect.succeed("listed"),
   render: (text) => text,
 });
@@ -254,6 +257,7 @@ describe("the usage spec of a program that names its usage flag", () => {
     input: { args: reject(Schema.Tuple([ShortName])) },
     output: strip(Str),
     exits: {},
+    next: {},
     run: () => Effect.succeed("resumed"),
     render: (text) => text,
   });
@@ -341,6 +345,7 @@ describe("the usage spec of a documented group and of variadic arguments", () =>
     input: { args: reject(Schema.NonEmptyArray(Plan)) },
     output: strip(Schema.Array(Str)),
     exits: {},
+    next: {},
     run: ({ input }) => Effect.succeed(input.args),
   });
   const brief = defineCommand({
@@ -349,6 +354,7 @@ describe("the usage spec of a documented group and of variadic arguments", () =>
     input: { args: reject(Schema.Array(FilePath)) },
     output: strip(Schema.Array(Str)),
     exits: {},
+    next: {},
     run: ({ input }) => Effect.succeed(input.args),
   });
   const documented = defineProgram({

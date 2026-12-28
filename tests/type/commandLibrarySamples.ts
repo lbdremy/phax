@@ -8,6 +8,7 @@ import {
   defineCommand,
   defineGroup,
   defineProgram,
+  noSteps,
   reject,
   strip,
   type Io,
@@ -58,6 +59,7 @@ export const renameTodo = defineCommand({
   },
   output: strip(TodoView),
   exits: { TodoNotFound: 3, TodoArchived: 4 },
+  next: { TodoNotFound: noSteps, TodoArchived: noSteps },
   run: ({ input }) => rename(input.args[0], input.flags.to, input.env.TODOS_DB),
   render: (todo) => `${todo.id} ${todo.name}`,
 });
@@ -68,6 +70,7 @@ export const listTodos = defineCommand({
   input: {},
   output: strip(Schema.Array(Schema.String)),
   exits: {},
+  next: {},
   run: () => Effect.succeed(["a", "b"]),
   render: (names) => names.join("\n"),
 });
@@ -144,6 +147,7 @@ export const briefTodo = defineCommand({
   input: { stdin: strip(Schema.String, { flag: "brief", text: true }) },
   output: strip(Schema.String),
   exits: {},
+  next: {},
   run: ({ input }) => Effect.succeed(input.stdin ?? "no brief"),
 });
 
@@ -191,6 +195,7 @@ export const countTodos = defineDbCommand({
   input: {},
   output: strip(Schema.String),
   exits: {},
+  next: {},
   run: ({ preflight }) => Effect.succeed(preflight === undefined ? "none" : preflight.path),
 });
 
@@ -238,6 +243,7 @@ export const misread = defineDbCommand({
   input: {},
   output: strip(Schema.String),
   exits: {},
+  next: {},
   // @ts-expect-error `preflight` is an `OpenedDb`, not an `Elsewhere`
   run: ({ preflight }: { readonly preflight?: Elsewhere }) => Effect.succeed(preflight?.url ?? ""),
 });
