@@ -5,7 +5,6 @@
 // printed before the work began. review-handoff and the two review commands list the files they
 // wrote on this call. review-code opens an interactive session unless `--headless`: it prompts, so
 // `--json` refuses it before anything is read, and the session's exit is the command's exit.
-import { configErrorText } from "../commands/reportConfigError.js";
 import { Data, Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
@@ -37,9 +36,14 @@ import {
   complianceFailureReason,
 } from "../../domain/review/complianceRetry.js";
 import {
-  codeReviewFixHint,
-  describeFindingCounts,
-} from "../../domain/review/codeReviewFindings.js";
+  reviewAgainStep,
+  reviewFindingSteps,
+  reviewWords,
+} from "../../domain/nextSteps/findingSteps.js";
+import { commandLine, helpLines } from "../../domain/nextSteps/render.js";
+import type { RunnableStep } from "../../domain/nextSteps/step.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import { describeFindingCounts } from "../../domain/review/codeReviewFindings.js";
 import { securityFilterFor } from "../../domain/security/capabilities.js";
 import { resolveReviewSecurityPolicy } from "../../domain/security/resolveReviewPolicy.js";
 import { resolveModel } from "../../domain/routing/resolve.js";
@@ -57,30 +61,37 @@ import { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { ResolvedCodeReviewConfig, ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import { reject, strip, Written } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, strip, Written } from "../commandLibrary/contract/index.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeProviderBackendLayer,
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
-import { isSessionFailureError, renderSessionFailure } from "../commands/sessionFailureOutput.js";
+import { isSessionFailureError } from "../commands/sessionFailureOutput.js";
 import { readReviewInstructions } from "../commands/bundledInstructions.js";
 import {
   configured,
   exposeMessage,
   MessageFields,
+  ownNext,
+  problemText,
   usableHomeOf,
   ShortNameArg,
   writtenRecords,
   defineHomeCommand,
 } from "./shared.js";
+import {
+  type ReviewConfigError,
+  reviewConfigRefused,
+  reviewFailed,
+  type ReviewFailedError,
+  type ReviewProviderUnreachableError,
+  reviewSessionFailed,
+  type ReviewSessionFailedError,
+  routingUnread,
+} from "./reviewErrors.js";
 
 // ── What the review and publication commands share ──────────────────────────────
-
-/** The configuration did not load. */
-export class ReviewConfigError extends Data.TaggedError("ReviewConfigError")<{
-  readonly message: string;
-}> {}
 
 /** The run reference was refused: the resolver's sentence. */
 export class ReviewRunRefError extends Data.TaggedError("ReviewRunRefError")<{
@@ -89,13 +100,6 @@ export class ReviewRunRefError extends Data.TaggedError("ReviewRunRefError")<{
 
 /** The run is not in review_open. */
 export class ReviewNotOpenError extends Data.TaggedError("ReviewNotOpenError")<{
-  readonly message: string;
-  readonly qualifiedName: string;
-  readonly crossProject: boolean;
-}> {}
-
-/** The command failed after the run was resolved: its sentence. */
-export class ReviewFailedError extends Data.TaggedError("ReviewFailedError")<{
   readonly message: string;
   readonly qualifiedName: string;
   readonly crossProject: boolean;
@@ -118,10 +122,10 @@ function targeted(
 
 /** The configuration of the invocation directory, its overlay read from `home`, or
  *  `ReviewConfigError`. */
-export function reviewConfigured(home: UsableHome) {
-  return configured(home).pipe(
-    Effect.mapError((error) => new ReviewConfigError({ message: configErrorText(error) })),
-  );
+export function reviewConfigured(
+  home: UsableHome,
+): Effect.Effect<ResolvedConfig, ReviewConfigError> {
+  return configured(home).pipe(Effect.mapError(reviewConfigRefused));
 }
 
 /** A run reference resolved, or `ReviewRunRefError` with the resolver's sentence. */
@@ -167,10 +171,17 @@ export const reviewBaseErrors = {
 } as const;
 
 export const reviewBaseTexts = {
-  ReviewConfigError: (error: ReviewConfigError) => error.message,
+  ReviewConfigError: problemText,
   ReviewRunRefError: (error: ReviewRunRefError) => error.message,
   ReviewNotOpenError: (error: ReviewNotOpenError) => targeted(error, error.message),
-  ReviewFailedError: (error: ReviewFailedError) => targeted(error, error.message),
+  ReviewFailedError: (error: ReviewFailedError) => targeted(error, problemText(error)),
+} as const;
+
+export const reviewBaseNext = {
+  ReviewConfigError: ownNext,
+  ReviewRunRefError: noSteps,
+  ReviewNotOpenError: noSteps,
+  ReviewFailedError: ownNext,
 } as const;
 
 /** A review session that failed: the lines a person reads on stderr (the failure, the session, the
@@ -182,40 +193,6 @@ const SessionFailureFields = Schema.Struct({
   crossProject: Schema.Boolean,
 });
 
-/** Exit 1: the review's agent session failed. */
-class ReviewSessionFailedError extends Data.TaggedError("ReviewSessionFailedError")<{
-  readonly message: string;
-  readonly lines: ReadonlyArray<string>;
-  readonly qualifiedName: string;
-  readonly crossProject: boolean;
-}> {}
-
-/** Exit 14: the provider was unreachable (a network failure). */
-class ReviewProviderUnreachableError extends Data.TaggedError("ReviewProviderUnreachableError")<{
-  readonly message: string;
-  readonly lines: ReadonlyArray<string>;
-  readonly qualifiedName: string;
-  readonly crossProject: boolean;
-}> {}
-
-const sessionLinesText = (error: { readonly lines: ReadonlyArray<string> }): string =>
-  error.lines.join("\n");
-
-/** The error of a review whose session failed: 14 for a network failure, else 1. */
-function sessionFailed(
-  network: boolean,
-  call: {
-    readonly lines: ReadonlyArray<string>;
-    readonly qualifiedName: string;
-    readonly crossProject: boolean;
-  },
-): ReviewSessionFailedError | ReviewProviderUnreachableError {
-  const fields = { ...call, message: call.lines[0] ?? "" };
-  return network
-    ? new ReviewProviderUnreachableError(fields)
-    : new ReviewSessionFailedError(fields);
-}
-
 const sessionExits = { ReviewSessionFailedError: 1, ReviewProviderUnreachableError: 14 } as const;
 
 const sessionErrors = {
@@ -225,9 +202,14 @@ const sessionErrors = {
 
 const sessionTexts = {
   ReviewSessionFailedError: (error: ReviewSessionFailedError) =>
-    targeted(error, sessionLinesText(error)),
+    targeted(error, error.lines.join("\n")),
   ReviewProviderUnreachableError: (error: ReviewProviderUnreachableError) =>
-    targeted(error, sessionLinesText(error)),
+    targeted(error, problemText(error)),
+} as const;
+
+const sessionNext = {
+  ReviewSessionFailedError: noSteps,
+  ReviewProviderUnreachableError: ownNext,
 } as const;
 
 /** The lines of text a render writes: the `Target:` line of another project's run, then these. */
@@ -291,19 +273,16 @@ export function makeReviewHandoffCommand() {
           allowPartial: input.flags.allowPartial ?? false,
         }).pipe(
           Effect.provide(layer),
-          Effect.mapError(
-            (error) =>
-              new ReviewFailedError({
-                message:
-                  error instanceof RunFileNewerError
-                    ? error.message
-                    : error instanceof ReviewHandoffArtifactMissingError
-                      ? `artifacts are missing for phases ${error.missingPhases.join(", ")}\n` +
-                        "help: pass `--allow-partial` to generate a partial document"
-                      : `the review handoff could not be generated: ${error.message}`,
-                qualifiedName,
-                crossProject,
-              }),
+          Effect.mapError((error) =>
+            reviewFailed(
+              { qualifiedName, crossProject },
+              error instanceof RunFileNewerError
+                ? error.message
+                : error instanceof ReviewHandoffArtifactMissingError
+                  ? `artifacts are missing for phases ${error.missingPhases.join(", ")}\n` +
+                    "help: pass `--allow-partial` to generate a partial document"
+                  : `the review handoff could not be generated: ${error.message}`,
+            ),
           ),
         );
         return {
@@ -316,6 +295,8 @@ export function makeReviewHandoffCommand() {
     exits: reviewBaseExits,
     errors: reviewBaseErrors,
     texts: reviewBaseTexts,
+    // The one remedy of its failures is an option of the same command, `--allow-partial`.
+    next: { ...reviewBaseNext, ReviewFailedError: noSteps },
     render: (value) =>
       withTarget(value, [
         `Review handoff regenerated for run "${value.qualifiedName}". See ${value.reviewHandoff}`,
@@ -418,8 +399,9 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
           effectiveStateRoot(config, home),
         );
         const qualifiedName = runKey(namespace, shortName);
-        const fail = (message: string) =>
-          Effect.fail(new ReviewFailedError({ message, qualifiedName, crossProject }));
+        const target = { qualifiedName, crossProject };
+        const fail = (problem: string, again?: RunnableStep) =>
+          Effect.fail(reviewFailed(target, problem, again));
         if (info.runState !== "review_open") {
           return yield* Effect.fail(
             new ReviewNotOpenError({
@@ -437,7 +419,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
           }).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config))),
         );
         if (Result.isFailure(routingResult)) {
-          return yield* fail(`Failed to load routing config: ${routingResult.failure.message}`);
+          return yield* Effect.fail(routingUnread(target, routingResult.failure));
         }
         const { routing, providerConfig } = routingResult.success;
         const routed = resolveModel(
@@ -486,9 +468,10 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
 
         const outcome = result.success;
         const review = outcome.review;
-        // The command as the operator typed the run: the run key when it belongs to another
-        // project. The failure line and the records warnings both name it.
-        const retryCommand = `phax review-compliance ${crossProject ? qualifiedName : shortName}`;
+        // The run as the operator typed it: the run key when it belongs to another project. The
+        // failure's step and the records warnings both name it.
+        const retryRef = crossProject ? qualifiedName : shortName;
+        const again = reviewAgainStep("compliance-review", retryRef);
 
         if (review.kind === "disabled") {
           return yield* Effect.fail(new ReviewDisabledError({ message: COMPLIANCE_DISABLED }));
@@ -501,20 +484,18 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
             );
             if (isSessionFailureError(err)) {
               return yield* Effect.fail(
-                sessionFailed(review.sessionFailure.kind === "network", {
-                  lines: [
-                    ...renderSessionFailure(err, retryCommand),
-                    ...(review.earlierReviewKept ? [`  ${COMPLIANCE_EARLIER_REVIEW_KEPT}`] : []),
-                  ],
-                  qualifiedName,
-                  crossProject,
-                }),
+                reviewSessionFailed(
+                  target,
+                  err,
+                  reviewWords("compliance-review", retryRef),
+                  review.earlierReviewKept ? [`  ${COMPLIANCE_EARLIER_REVIEW_KEPT}`] : [],
+                ),
               );
             }
           }
           return yield* fail(
-            `the compliance review failed: ${complianceFailureReason(review.failureReason, review.earlierReviewKept)}\n` +
-              `help: to retry, run \`${retryCommand}\``,
+            `the compliance review failed: ${complianceFailureReason(review.failureReason, review.earlierReviewKept)}`,
+            again,
           );
         }
 
@@ -524,7 +505,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
           verdict: String(review.review.verdict),
           review: review.mdArtifactPath,
           notice: reviewEntryNotice(outcome) ?? null,
-          warnings: [...reviewEntryWarnings(outcome, "compliance-review", retryCommand)],
+          warnings: [...reviewEntryWarnings(outcome, "compliance-review", commandLine(again.argv))],
           written: yield* writtenRecords(
             [review.mdArtifactPath, review.jsonArtifactPath],
             config.repoRoot,
@@ -538,6 +519,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
       ReviewDisabledError: (error: ReviewDisabledError) => error.message,
       ...sessionTexts,
     },
+    next: { ...reviewBaseNext, ReviewDisabledError: noSteps, ...sessionNext },
     render: (value) =>
       withTarget(value, [
         `Verdict: ${value.verdict}`,
@@ -582,10 +564,10 @@ const HeadlessOutput = Schema.Struct({
   crossProject: Schema.Boolean,
   findings: Schema.Struct({ count: Schema.Number, summary: Schema.String }),
   findingsPath: Schema.String,
-  fixHint: nullable(Schema.String),
   notice: nullable(Schema.String),
   warnings: Schema.Array(Schema.String),
   written: Schema.Array(Written),
+  next: Schema.Array(NextStep),
 });
 
 /** The process a handed-over session ran: what was started, where, and how it ended. */
@@ -652,9 +634,10 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
   return Effect.gen(function* () {
     const { config, home, effectiveConfig, namespace, info, qualifiedName, retryRef } = call;
     const { crossProject } = call;
-    const retryCommand = `phax review-code ${retryRef} --headless`;
-    const fail = (message: string) =>
-      Effect.fail(new ReviewFailedError({ message, qualifiedName, crossProject }));
+    const target = { qualifiedName, crossProject };
+    const again = reviewAgainStep("code-review", retryRef);
+    const fail = (problem: string, step?: RunnableStep) =>
+      Effect.fail(reviewFailed(target, problem, step));
 
     const routingResult = yield* Effect.result(
       Effect.all({
@@ -663,7 +646,7 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
       }).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config))),
     );
     if (Result.isFailure(routingResult)) {
-      return yield* fail(`Failed to load routing config: ${routingResult.failure.message}`);
+      return yield* Effect.fail(routingUnread(target, routingResult.failure));
     }
     const { routing, providerConfig } = routingResult.success;
     const routed = resolveModel(
@@ -719,9 +702,7 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
       );
     }
     if (Result.isFailure(reviewed.success)) {
-      return yield* fail(
-        `the code review failed: ${reviewed.success.failure}\nhelp: to retry, run \`${retryCommand}\``,
-      );
+      return yield* fail(`the code review failed: ${reviewed.success.failure}`, again);
     }
     const outcome = reviewed.success.success;
     const review = outcome.review;
@@ -741,16 +722,10 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
           review.sessionFailureFiles ?? { agentErrorLog: null, transcript: null },
         );
         return yield* Effect.fail(
-          sessionFailed(review.sessionFailure.kind === "network", {
-            lines: renderSessionFailure(err, retryCommand),
-            qualifiedName,
-            crossProject,
-          }),
+          reviewSessionFailed(target, err, reviewWords("code-review", retryRef)),
         );
       }
-      return yield* fail(
-        `the code review failed: ${review.reason}\nhelp: to retry, run \`${retryCommand}\``,
-      );
+      return yield* fail(`the code review failed: ${review.reason}`, again);
     }
 
     yield* call.say(reviewDoctrineLine(review.doctrineFact));
@@ -761,13 +736,17 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
       crossProject,
       findings: { count: findings.length, summary: describeFindingCounts(findings) },
       findingsPath: review.reviewPath,
-      fixHint: codeReviewFixHint(findings.length, review.session, retryRef) ?? null,
       notice: reviewEntryNotice(outcome) ?? null,
       warnings: [
         ...reviewDoctrineWarnings(review.doctrineFact),
-        ...reviewEntryWarnings(outcome, "code-review", retryCommand),
+        ...reviewEntryWarnings(outcome, "code-review", commandLine(again.argv)),
       ],
       written: yield* writtenRecords([review.reviewPath, review.sessionPath], config.repoRoot),
+      next: reviewFindingSteps(
+        retryRef,
+        findings.map(({ id }) => id),
+        review.session,
+      ),
     };
     return answer;
   });
@@ -780,8 +759,8 @@ function runInteractive(
 ) {
   return Effect.gen(function* () {
     const { config, effectiveConfig, info, qualifiedName, crossProject } = call;
-    const fail = (message: string) =>
-      Effect.fail(new ReviewFailedError({ message, qualifiedName, crossProject }));
+    const fail = (problem: string) =>
+      Effect.fail(reviewFailed({ qualifiedName, crossProject }, problem));
 
     const prepared = yield* Effect.result(
       Effect.gen(function* () {
@@ -957,14 +936,21 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
       ReviewLaunchError: (error: ReviewLaunchError) => targeted(error, error.message),
       ...sessionTexts,
     },
+    next: {
+      ...reviewBaseNext,
+      ReviewEffortError: noSteps,
+      ReviewDoctrineRefusedError: noSteps,
+      ReviewLaunchError: noSteps,
+      ...sessionNext,
+    },
     render: (value) => {
       // The interactive review writes its lines as the session begins.
       if (!("kind" in value)) return "";
       return withTarget(value, [
         `Code review: ${value.findings.summary}`,
         `Findings: ${value.findingsPath}`,
-        ...(value.fixHint === null ? [] : [value.fixHint]),
         ...(value.notice === null ? [] : [value.notice]),
+        ...(value.next.length === 0 ? [] : [helpLines(value.next)]),
       ]);
     },
     notes: (value) => ("kind" in value ? value.warnings.join("\n") : ""),
@@ -989,7 +975,7 @@ const REVIEW_CODE_HELP =
 const REVIEW_CODE_TOPICS = [
   {
     name: "headless",
-    text: "--headless runs the review without a person, whether or not review.code.enabled is set, in a read-only session: its reading tools and read-only git (log, diff, show, status, ls-files, blame). The session answers with its final message; a session that changed the worktree has its changes put back and its answer refused. A refused answer, an empty one included, is asked once more in the same session (its transcript is code-review-retry.session.jsonl) before the review fails naming both refusals; a session that changed the worktree is never resumed. An accepted answer writes code-review.json and code-review-session.json in the run folder; when records are on, it commits the code-review entry, and pushes it when records.autoPush is on. It prints the finding count and how to resume the session to fix them (phax review-code <run> on Claude Code, the provider's own resume otherwise), and exits 1 naming the reason and the retry command when the review fails (14 when the provider was unreachable: a network failure), leaving code-review.json and code-review-session.json as they were.",
+    text: "--headless runs the review without a person, whether or not review.code.enabled is set, in a read-only session: its reading tools and read-only git (log, diff, show, status, ls-files, blame). The session answers with its final message; a session that changed the worktree has its changes put back and its answer refused. A refused answer, an empty one included, is asked once more in the same session (its transcript is code-review-retry.session.jsonl) before the review fails naming both refusals; a session that changed the worktree is never resumed. An accepted answer writes code-review.json and code-review-session.json in the run folder; when records are on, it commits the code-review entry, and pushes it when records.autoPush is on.\n\nIt prints the finding count, then the steps that fix the findings, which --json gives in next. There is one step per finding, and its phax finding fix command commits the fix and records it. The last step is phax review-code <run>, which reopens the review session. When phax cannot reopen a session of that provider, the step says how to resume it by hand instead. A review without findings has no step.\n\nWhen the review fails, the command exits 1 with the reason, and its next step runs the review again. It exits 14 when the failure is a network failure, because the provider could not be reached. In both cases code-review.json and code-review-session.json stay as they were.",
   },
   {
     name: "doctrine",

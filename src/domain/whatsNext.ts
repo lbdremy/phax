@@ -2,6 +2,11 @@
 // review. Every surface renders these steps (the answers, the text a person reads,
 // resume-instructions.md), and none adds a command of its own.
 import type { NextStep } from "../schemas/nextStep.js";
+import {
+  publishPrStep,
+  type ReviewFindings,
+  reviewFindingSteps,
+} from "./nextSteps/findingSteps.js";
 import { commandLine, shellWord, stepList } from "./nextSteps/render.js";
 import { phaxStep, type RunnableStep, unwrittenStep } from "./nextSteps/step.js";
 import { describeProtectedChange, type ProtectedChange } from "./security/protectedPaths.js";
@@ -95,6 +100,8 @@ export type WhatsNextScenario =
       readonly shortName: string;
       readonly prUrl?: string | undefined;
       readonly phaseCount: number;
+      /** What the code review at the run's end reported. */
+      readonly findings?: ReviewFindings | undefined;
       /** The plan's path in its process repository, for a linked run. */
       readonly processPlanPath?: string | undefined;
     };
@@ -395,15 +402,16 @@ export function completeProcessPlanStep(planPath: string): RunnableStep {
 }
 
 function reviewOpen(scenario: ScenarioOf<"review_open">): WhatsNext {
-  const { shortName, prUrl, processPlanPath } = scenario;
+  const { shortName, prUrl, processPlanPath, findings } = scenario;
   return {
     headline: `The run reached review — ${scenario.phaseCount} phase(s) complete.`,
     notes: prUrl === undefined ? [] : [`Pull request: ${prUrl}`],
     wait: null,
     steps: [
-      ...(prUrl === undefined
-        ? [phaxStep(["publish-pr", shortName], "Publish a pull request for review.", "operator")]
-        : []),
+      ...(findings === undefined
+        ? []
+        : reviewFindingSteps(shortName, findings.ids, findings.session)),
+      ...(prUrl === undefined ? [publishPrStep(shortName)] : []),
       phaxStep(["open", shortName], "Open the review worktree in your editor.", "none"),
       phaxStep(["shell", shortName], "Open a shell in the review worktree.", "none"),
       phaxStep(["enter", shortName], "Resume the agent's session on the last phase.", "none"),

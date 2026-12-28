@@ -175,7 +175,7 @@ function expectStep(
     /^(.*?),? with `([^`]+)`: ([^`]+)\.$/.exec(built?.why ?? "") ?? [];
   expect(`${lead}.`).toBe(step.why);
   expect(rendered).toBe(command.join(" "));
-  for (const value of step.missing) expect(named).toContain(`the ${value}`);
+  for (const value of step.missing) expect(named).toMatch(new RegExp(`\\b${value}\\b`));
 }
 
 // ── The tests ──────────────────────────────────────────────────────────────

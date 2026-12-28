@@ -39,7 +39,7 @@ interface FateKey {
  * Whether `message` carries the fate key: one of its paragraphs (CRLF read as LF, split on blank
  * lines) holds a line that is exactly `Finding-Run: <runId>` and another exactly
  * `Finding: <findingId>`, each with its trailing whitespace trimmed. Case-sensitive, as phax
- * writes them; any paragraph counts, not only the last. `resolveOnBranch` is its only reader.
+ * writes them; any paragraph counts, not only the last.
  */
 function carriesFateKey(message: string, key: FateKey): boolean {
   const run = `Finding-Run: ${key.runId}`;
@@ -56,6 +56,16 @@ function carriesFateKey(message: string, key: FateKey): boolean {
     paragraph.push(line);
   }
   return holds();
+}
+
+/** The findings, in the order given, whose fate key `message` does not carry: a rewrite of its
+ *  commit is found again only by its patch id. */
+export function withoutFateKey(
+  message: string,
+  runId: string,
+  ids: readonly string[],
+): readonly string[] {
+  return ids.filter((findingId) => !carriesFateKey(message, { runId, findingId }));
 }
 
 /** One commit of a branch's search range, as the Git port lists it. */
@@ -201,7 +211,12 @@ export type FollowDecision =
       readonly commit: string;
       readonly matches: readonly FollowedFinding[];
     }
-  | { readonly kind: "refused"; readonly message: string };
+  | {
+      readonly kind: "refused";
+      readonly message: string;
+      /** The message without the `help:` line that asks for another commit. */
+      readonly problem: string;
+    };
 
 const short = (sha: string) => sha.slice(0, 7);
 
@@ -238,14 +253,8 @@ export function decideFollow(input: {
 }): FollowDecision {
   const { subject, base, runId, matches } = input;
   if (input.unsearched !== null) {
-    return {
-      kind: "refused",
-      message: [
-        subject,
-        `  ${base} cannot be searched: ${input.unsearched}`,
-        `help: ${NAME_A_COMMIT}`,
-      ].join("\n"),
-    };
+    const problem = `${subject}\n  ${base} cannot be searched: ${input.unsearched}`;
+    return { kind: "refused", message: `${problem}\nhelp: ${NAME_A_COMMIT}`, problem };
   }
   const found = matches.flatMap((m) =>
     m.match !== null && m.match.commits.length === 1
@@ -289,17 +298,16 @@ export function decideFollow(input: {
       `no commit of ${base} since the run started carries ${runId} ${none.join(", ")}${input.held ? " or has its patch id" : ""}`,
     );
   }
-  const unique = [...new Set(clauses)];
+  const lines = [subject, ...[...new Set(clauses)].map((clause) => `  ${clause}`)];
+  const noCandidate = found.length === 0 && several.length === 0;
+  const name = `help: ${noCandidate ? NAME_A_COMMIT : "name one with `--commit`"}`;
   // A pull request merged on GitHub is not on a local base branch until it is pulled.
-  const help =
-    found.length === 0 && several.length === 0
-      ? [
-          `help: ${NAME_A_COMMIT}`,
-          `help: after a merge on the forge, update ${base} first, for example with \`git pull\``,
-        ]
-      : ["help: name one with `--commit`"];
+  const pull = noCandidate
+    ? [`help: after a merge on the forge, update ${base} first, for example with \`git pull\``]
+    : [];
   return {
     kind: "refused",
-    message: [subject, ...unique.map((clause) => `  ${clause}`), ...help].join("\n"),
+    message: [...lines, name, ...pull].join("\n"),
+    problem: [...lines, ...pull].join("\n"),
   };
 }

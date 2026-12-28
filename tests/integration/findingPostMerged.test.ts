@@ -121,7 +121,7 @@ describe("phax finding post on a merged pull request", () => {
     const result = await post("F5");
     expect(result.code).not.toBe(0);
     expect(result.err).toContain(
-      `✗ post refused: F5 of ${repo.shortName} is fixed by ${fix.slice(0, 7)}, found on neither main nor ${repo.runBranch}: nothing was commented. Record the commit that carries the fix with: phax finding fix ${repo.shortName} F5 --commit <sha>`,
+      `✗ post refused: F5 of ${repo.shortName} is fixed by ${fix.slice(0, 7)}, found on neither main nor ${repo.runBranch}: nothing was commented. If the pull request was merged on the forge, update main first (for example with git pull), then post again\nhelp: Name the commit that carries the fix with \`phax finding fix ${repo.shortName} F5 --commit <sha> --by <who>\`: the sha and who fixes it.`,
     );
     expect(ghComments(repo)).toEqual([]);
     expect(ghCalls(repo)).toEqual([["pr", "view", prUrl, "--json", "state"]]);

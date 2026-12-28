@@ -406,7 +406,8 @@ describe("runReviewCompliance", () => {
     expect(errors).toEqual([
       "the compliance review failed: the review could not be kept: disk full; " +
         "the earlier review is kept (the run folder and the PR body still show it)",
-      `help: to retry, run \`phax review-compliance ${FAKE_SHORT_NAME}\``,
+      `help: phax review-compliance ${FAKE_SHORT_NAME}`,
+      "      Run the review again, once the cause is fixed.",
     ]);
   });
 
@@ -416,7 +417,8 @@ describe("runReviewCompliance", () => {
     expect(code).toBe(1);
     expect(errors).toEqual([
       "the compliance review failed: compliance-review answer rejected twice — first answer: a; retry: b",
-      `help: to retry, run \`phax review-compliance ${FAKE_SHORT_NAME}\``,
+      `help: phax review-compliance ${FAKE_SHORT_NAME}`,
+      "      Run the review again, once the cause is fixed.",
     ]);
     expect(lines.join("\n")).not.toContain("Verdict");
     expect(errors.join("\n")).not.toContain("unknown");
@@ -426,9 +428,7 @@ describe("runReviewCompliance", () => {
   it("names the run key in the retry command of a run of another project", async () => {
     const { errors } = await runWith(refusedTwice, { crossProject: true });
 
-    expect(errors[1]).toContain(
-      `help: to retry, run \`phax review-compliance other-ns.${FAKE_SHORT_NAME}\``,
-    );
+    expect(errors[1]).toBe(`help: phax review-compliance other-ns.${FAKE_SHORT_NAME}`);
   });
 
   it("names the same run key in the records warnings of a run of another project", async () => {

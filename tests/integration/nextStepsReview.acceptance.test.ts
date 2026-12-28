@@ -477,7 +477,7 @@ const propertiesOf = (
 
 describe("the next steps of code review findings and finding fix", { timeout: 180_000 }, () => {
   // ac-review-findings
-  it.fails("a headless review names a finding step per finding, then the session step", () => {
+  it("a headless review names a finding step per finding, then the session step", () => {
     const project = runAwaitingReview(TWO_FINDINGS);
 
     const review = reviewHeadless(project, "--json");
@@ -494,7 +494,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-review-session-closed
-  it.fails("a session phax cannot reopen is a step with no argv that says why", () => {
+  it("a session phax cannot reopen is a step with no argv that says why", () => {
     const project = runAwaitingReview(ONE_FINDING);
     enableCodex();
 
@@ -513,7 +513,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-review-empty
-  it.fails("a review without findings answers next as the empty list", () => {
+  it("a review without findings answers next as the empty list", () => {
     const project = runAwaitingReview([]);
 
     const review = reviewHeadless(project, "--json");
@@ -525,7 +525,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-review-open-findings
-  it.fails("a run in review lists its end review's finding before publish-pr", () => {
+  it("a run in review lists its end review's finding before publish-pr", () => {
     playFromNow(PHASE_TURN, HANDOFF_TURN, reviewTurn(ONE_FINDING));
 
     const run = reviewOpenRun(newProject({ endReview: true }), "--json");
@@ -549,7 +549,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-fix-commit-untrailered
-  it.fails("recording a commit a rebase could lose warns, records and answers the step", () => {
+  it("recording a commit a rebase could lose warns, records and answers the step", () => {
     const project = reviewedRun(ONE_FINDING, { pullRequest: true });
     const sha = commitByHand(worktreeOf(project), PHASE_FILE, "export const step = 2;\n");
 
@@ -576,7 +576,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-fix-commit-phax-made
-  it.fails("a commit phax made with its trailers suggests nothing once a pull request is open", () => {
+  it("a commit phax made with its trailers suggests nothing once a pull request is open", () => {
     const project = reviewedRun(ONE_FINDING, { pullRequest: true });
 
     const fixed = fixByPath(project);
@@ -586,7 +586,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-fix-commit-open-findings
-  it.fails("a fix that leaves a finding open suggests finding list", () => {
+  it("a fix that leaves a finding open suggests finding list", () => {
     const project = reviewedRun(TWO_FINDINGS);
 
     const fixed = fixByPath(project);
@@ -598,7 +598,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-fix-commit-publish
-  it.fails("the last fix of a run with no pull request suggests publish-pr to the operator", () => {
+  it("the last fix of a run with no pull request suggests publish-pr to the operator", () => {
     const project = reviewedRun(ONE_FINDING);
 
     const fixed = fixByPath(project);
@@ -610,7 +610,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-fix-commit-on-base
-  it.fails("a commit already on the base branch is not warned about", () => {
+  it("a commit already on the base branch is not warned about", () => {
     const project = reviewedRun(ONE_FINDING, { pullRequest: true });
     const sha = commitByHand(project.repo, "notes.md", "# Notes\n");
 
@@ -622,7 +622,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-contract
-  it.fails("the review-code and finding fix contracts list next and no fixHint", () => {
+  it("the review-code and finding fix contracts list next and no fixHint", () => {
     const { repo } = newProject();
 
     const review = outputVariants(repo, ["review-code"]);
@@ -639,7 +639,7 @@ describe("the next steps of code review findings and finding fix", { timeout: 18
   });
 
   // ac-text-same
-  it.fails("the text of a review with findings and of a warned fix names the steps of next", () => {
+  it("the text of a review with findings and of a warned fix names the steps of next", () => {
     // A review numbers its findings and a fix records a fate once, so each form of each call
     // gets a run of its own.
     const reviewedJson = runAwaitingReview(TWO_FINDINGS);

@@ -4,6 +4,9 @@
 // record carries no transcript, so no repository visibility is asked, nothing is pushed and no
 // GitHub call is made.
 import { Data, Effect, Result } from "effect";
+import { helpWith, withProblemText } from "../domain/errors.js";
+import { RECORDS_SYNC_STEP } from "../domain/nextSteps/recordSteps.js";
+import type { NextStep } from "../schemas/nextStep.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import {
@@ -27,6 +30,7 @@ export class FindingRecordsUnavailableError extends Data.TaggedError(
   "FindingRecordsUnavailableError",
 )<{
   readonly message: string;
+  readonly next: readonly NextStep[];
 }> {}
 
 /** The key of a fate record: `<runId>/finding/<id>/<NN>`, NN at least two digits. */
@@ -47,7 +51,9 @@ export function fateRecordDestination(
 > {
   return Effect.gen(function* () {
     if (target.kind === "unresolved") {
-      return yield* Effect.fail(new FindingRecordsUnavailableError({ message: target.reason }));
+      return yield* Effect.fail(
+        new FindingRecordsUnavailableError({ message: target.reason, next: [] }),
+      );
     }
     if (!target.records.enabled) {
       return yield* Effect.fail(
@@ -66,10 +72,15 @@ export function fateRecordDestination(
           ? false
           : yield* fs.exists(clone).pipe(Effect.orElseSucceed(() => false));
       if (!present) {
+        const problem = `the records clone ${clone === undefined ? "(unknown path)" : `\`${clone}\``} is missing`;
         return yield* Effect.fail(
-          new FindingRecordsUnavailableError({
-            message: `the records clone ${clone === undefined ? "(unknown path)" : `\`${clone}\``} is missing\nhelp: run \`phax records sync\` to clone it`,
-          }),
+          withProblemText(
+            new FindingRecordsUnavailableError({
+              message: `${problem}\n${helpWith("run ", RECORDS_SYNC_STEP, " to clone it")}`,
+              next: [RECORDS_SYNC_STEP],
+            }),
+            problem,
+          ),
         );
       }
     }

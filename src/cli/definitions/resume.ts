@@ -604,16 +604,20 @@ function runResumeCommand(
     const answer: RunAnswer = {
       qualifiedName,
       crossProject,
-      outcome: reviewOutcome(shortName, {
-        phaseCount: execResult.completedPhaseCount,
-        pullRequest: execResult.prUrl ?? null,
-        completions: completionsValue(execResult.artifactCompletions),
-        finalReport: join(runPath, "final-report.md"),
-        ...(processPlanPath === undefined ? {} : { processPlanPath }),
-        ...(handoff === undefined
-          ? {}
-          : { handoff: handoff.handoff, handoffGaps: handoff.handoffGaps }),
-      }),
+      outcome: reviewOutcome(
+        shortName,
+        {
+          phaseCount: execResult.completedPhaseCount,
+          pullRequest: execResult.prUrl ?? null,
+          completions: completionsValue(execResult.artifactCompletions),
+          finalReport: join(runPath, "final-report.md"),
+          ...(processPlanPath === undefined ? {} : { processPlanPath }),
+          ...(handoff === undefined
+            ? {}
+            : { handoff: handoff.handoff, handoffGaps: handoff.handoffGaps }),
+        },
+        execResult.endReviewFindings,
+      ),
     };
     return answer;
   });

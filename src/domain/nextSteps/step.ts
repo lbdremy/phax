@@ -14,6 +14,8 @@ export function phaxStep(words: readonly string[], why: string, approval: Approv
 /** A value phax does not know, under the name its reader knows it by. */
 interface MissingValue {
   readonly missing: string;
+  /** What the value is, where `the <missing>` does not say it. */
+  readonly named?: string;
 }
 
 /** One word of an unwritten command: a known word, or its known and missing parts in order. */
@@ -39,7 +41,7 @@ export function unwrittenStep(
     return word
       .map((part) => {
         if (typeof part === "string") return shellWord(part);
-        missing.add(`the ${part.missing}`);
+        missing.add(part.named ?? `the ${part.missing}`);
         return `<${part.missing}>`;
       })
       .join("");

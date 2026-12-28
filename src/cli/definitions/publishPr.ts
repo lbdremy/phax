@@ -7,6 +7,7 @@ import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { publishRun } from "../../app/publishRun.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
+import { publishAgainStep } from "../../domain/nextSteps/findingSteps.js";
 import { runKey } from "../../domain/runRef.js";
 import { NodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
@@ -18,14 +19,15 @@ import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { readPackageVersion } from "../commands/usage.js";
 import {
   notOpenSentence,
-  ReviewFailedError,
   ReviewNotOpenError,
   reviewBaseErrors,
   reviewBaseExits,
+  reviewBaseNext,
   reviewBaseTexts,
   reviewConfigured,
   reviewResolved,
 } from "./review.js";
+import { reviewFailed } from "./reviewErrors.js";
 import { outputPortOf } from "./runOutcome.js";
 import { exposeMessage, usableHomeOf, ShortNameArg, defineHomeCommand } from "./shared.js";
 
@@ -71,6 +73,7 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
             }),
           );
         }
+        const target = { qualifiedName, crossProject };
         const verbose = program["verbose"];
         const published = yield* Effect.result(
           publishRun(info, config.publish, {
@@ -97,34 +100,29 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
         );
         if (Result.isFailure(published)) {
           return yield* Effect.fail(
-            new ReviewFailedError({
-              message: `the publication failed with an unexpected error: ${published.failure.message}`,
-              qualifiedName,
-              crossProject,
-            }),
+            reviewFailed(
+              target,
+              `the publication failed with an unexpected error: ${published.failure.message}`,
+            ),
           );
         }
         const publication = published.success;
         // A publication.json stamped by a newer phax: the bridge's message alone, nothing written.
         if (publication.kind === "refused") {
           return yield* Effect.fail(
-            new ReviewFailedError({
-              message:
-                publication.failureReason ?? "`publication.json` was written by a newer phax",
-              qualifiedName,
-              crossProject,
-            }),
+            reviewFailed(
+              target,
+              publication.failureReason ?? "`publication.json` was written by a newer phax",
+            ),
           );
         }
         if (publication.kind === "failed") {
           return yield* Effect.fail(
-            new ReviewFailedError({
-              message:
-                `the publication failed: ${publication.failureReason ?? "unknown error"}\n` +
-                `help: to retry, run \`phax publish-pr ${qualifiedName}\``,
-              qualifiedName,
-              crossProject,
-            }),
+            reviewFailed(
+              target,
+              `the publication failed: ${publication.failureReason ?? "unknown error"}`,
+              publishAgainStep(qualifiedName),
+            ),
           );
         }
         return { qualifiedName, crossProject, pullRequest: publication.prUrl ?? null };
@@ -132,6 +130,7 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
     exits: reviewBaseExits,
     errors: reviewBaseErrors,
     texts: reviewBaseTexts,
+    next: reviewBaseNext,
     render: (value) =>
       [
         ...(value.crossProject ? [`Target: ${value.qualifiedName}`] : []),

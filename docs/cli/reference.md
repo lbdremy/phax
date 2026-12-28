@@ -710,7 +710,11 @@ Exit codes:
 
 ### headless
 
---headless runs the review without a person, whether or not review.code.enabled is set, in a read-only session: its reading tools and read-only git (log, diff, show, status, ls-files, blame). The session answers with its final message; a session that changed the worktree has its changes put back and its answer refused. A refused answer, an empty one included, is asked once more in the same session (its transcript is code-review-retry.session.jsonl) before the review fails naming both refusals; a session that changed the worktree is never resumed. An accepted answer writes code-review.json and code-review-session.json in the run folder; when records are on, it commits the code-review entry, and pushes it when records.autoPush is on. It prints the finding count and how to resume the session to fix them (phax review-code <run> on Claude Code, the provider's own resume otherwise), and exits 1 naming the reason and the retry command when the review fails (14 when the provider was unreachable: a network failure), leaving code-review.json and code-review-session.json as they were.
+--headless runs the review without a person, whether or not review.code.enabled is set, in a read-only session: its reading tools and read-only git (log, diff, show, status, ls-files, blame). The session answers with its final message; a session that changed the worktree has its changes put back and its answer refused. A refused answer, an empty one included, is asked once more in the same session (its transcript is code-review-retry.session.jsonl) before the review fails naming both refusals; a session that changed the worktree is never resumed. An accepted answer writes code-review.json and code-review-session.json in the run folder; when records are on, it commits the code-review entry, and pushes it when records.autoPush is on.
+
+It prints the finding count, then the steps that fix the findings, which --json gives in next. There is one step per finding, and its phax finding fix command commits the fix and records it. The last step is phax review-code <run>, which reopens the review session. When phax cannot reopen a session of that provider, the step says how to resume it by hand instead. A review without findings has no step.
+
+When the review fails, the command exits 1 with the reason, and its next step runs the review again. It exits 14 when the failure is a network failure, because the provider could not be reached. In both cases code-review.json and code-review-session.json stay as they were.
 
 ### doctrine
 
@@ -824,6 +828,8 @@ The ids come first (F2 F5), every operand from the first one not spelled like an
 
 A commit on the run's final-phase branch or on the base branch (publish.baseBranch, else main) is recorded as named. A commit on neither branch, or one the repository no longer holds (named by 4 to 40 hex characters), is followed on the base branch, over its commits since the run started: first by the named findings' Finding-Run and Finding trailers, then by the named commit's patch id. It is recorded when one commit carries them all, and the output names both the named commit and the recorded one; otherwise, when no commit, several commits, or a different commit per finding are found, the call is refused, naming the candidates. A rewrite only on the run's branch is not followed. It works on a run that is no longer open for review and on an archived run, and is the retry when a record failed after the commit landed.
 
+When a rebase changes the diff of a commit, its sha and its patch id change too, so phax can only find the commit again by its trailers. That is why phax warns on stderr when it records a commit that is not on the base branch and that lacks the trailers of a named finding. The finding is still recorded as fixed, and the next step says how to record the new commit after such a rebase.
+
 ### refusals
 
 Every refusal comes before anything is written: no id, no path, an unchanged path, a path outside the worktree, an id the run does not have, a run not open for review, records off, a records clone that is missing, an unknown commit, and a commit followed to none, several or different commits. A record that fails after the commit landed keeps the commit, exits 1, names the ids not recorded and the --commit retry, and pushes and posts nothing.
@@ -834,7 +840,13 @@ When publication.json in the run folder names a pull request (the one phax publi
 
 ### json
 
-With --json it prints { run, commit, recorded, findings, pullRequest }: the named findings as phax finding list reads them after the write, and pullRequest either { kind: not-posted, reason } or { kind: posted, url, pushed, comments }; commit.followed is { named, notOn, matches, branch } when --commit was followed (notOn null when the repository does not hold the named commit; matches says, per named finding, whether it was found by key or by patch id), and null otherwise. Exits 1 for a refusal, a git or file failure, a fate not recorded and a pull request not updated, and 2 for an invalid configuration.
+With --json it prints { run, commit, recorded, findings, pullRequest, next }. findings holds the named findings as phax finding list reads them after the write. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not.
+
+commit.followed is null unless --commit was followed to another commit. Then it is { named, notOn, matches, branch }, where notOn is null when the repository does not hold the named commit, and matches says for each named finding whether it was found by key or by patch id.
+
+next holds the steps that follow, which the text prints too. The first one says how to record the new commit after a rebase, when phax warned that it could lose this one. Then comes phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.
+
+The command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
@@ -879,7 +891,7 @@ Only an operator may do this: --by operator, or no --by from a terminal, names t
 
 ### refusals
 
-Every refusal comes before anything is written. A record that fails names the ids not recorded; running the same command again records them.
+Every refusal comes before anything is written. When a record fails, the error names the ids that are not recorded, and its next step is the same command for those ids.
 
 ### pull-request
 
@@ -887,7 +899,9 @@ When publication.json in the run folder names a pull request (the one phax publi
 
 ### json
 
-With --json it prints { run, commit, recorded, findings, pullRequest }, commit being null and pullRequest either { kind: not-posted, reason } or { kind: posted, url, pushed, comments }. Exits 1 for a refusal, a git or file failure, a fate not recorded and a pull request not updated, and 2 for an invalid configuration.
+With --json it prints { run, commit, recorded, findings, pullRequest, next }, where commit is always null because the command makes none. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not. next holds the step that follows, which the text prints too. It is phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.
+
+The command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
@@ -922,7 +936,7 @@ Only an operator may do this: --by operator, or no --by from a terminal, names t
 
 ### refusals
 
-Every refusal comes before anything is written. A record that fails names the ids not recorded; running the same command again records them.
+Every refusal comes before anything is written. When a record fails, the error names the ids that are not recorded, and its next step is the same command for those ids.
 
 ### pull-request
 
@@ -930,7 +944,9 @@ When publication.json in the run folder names a pull request (the one phax publi
 
 ### json
 
-With --json it prints { run, commit, recorded, findings, pullRequest }, commit being null and pullRequest either { kind: not-posted, reason } or { kind: posted, url, pushed, comments }. Exits 1 for a refusal, a git or file failure, a fate not recorded and a pull request not updated, and 2 for an invalid configuration.
+With --json it prints { run, commit, recorded, findings, pullRequest, next }, where commit is always null because the command makes none. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not. next holds the step that follows, which the text prints too. It is phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.
+
+The command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli

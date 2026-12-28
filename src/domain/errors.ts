@@ -77,6 +77,12 @@ export function problemTextOf(error: { readonly message: string }): string {
   return typeof text === "string" ? text : error.message;
 }
 
+/** `error` with its `problemText`, kept off its enumerable fields: the `error` line under `--json`
+ *  carries every enumerable one. */
+export function withProblemText<E extends object>(error: E, problemText: string): E {
+  return Object.defineProperty(error, "problemText", { value: problemText });
+}
+
 /**
  * The phax home's providers.json carries fields or models an older phax wrote: `problemText` names
  * each, and `phax agent setup providers --yes` drops them.

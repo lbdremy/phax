@@ -28,6 +28,7 @@ const answer = (overrides: Partial<FindingFixOutput>): FindingFixOutput => ({
   ],
   findings: [],
   pullRequest: { kind: "not-posted", reason: "publish-auto-off" },
+  next: [],
   ...overrides,
 });
 
@@ -278,6 +279,7 @@ describe("renderFindingDismiss and renderFindingDefer", () => {
     commit: null,
     recorded: [],
     pullRequest: { kind: "not-posted", reason: "publish-auto-off" },
+    next: [],
   };
   const dismissed = (id: string) => ({
     id,

@@ -19,6 +19,15 @@ import {
   VALIDATE_CONFIG_STEP,
 } from "../../../src/domain/nextSteps/configSteps.js";
 import {
+  findingPostStep,
+  fixAgainStep,
+  fixFollowUps,
+  publishAgainStep,
+  reviewAgainStep,
+  reviewFindingSteps,
+  settleAgainStep,
+} from "../../../src/domain/nextSteps/findingSteps.js";
+import {
   RECORDS_REPLAY_STEP,
   RECORDS_STATUS_STEP,
   RECORDS_SYNC_STEP,
@@ -106,6 +115,29 @@ const built: readonly NextStep[] = [
     phaseCount: 2,
     processPlanPath: PATH,
   }),
+  // The findings of the run `found`.
+  ...reviewFindingSteps("found", ["F1"], {
+    provider: "claude-code",
+    sessionId: "session-cr",
+    worktreePath: "/wt",
+  }),
+  ...fixFollowUps("found", {
+    untrailered: ["F1"],
+    openCodeReviewFindings: true,
+    pullRequest: false,
+  }),
+  ...fixFollowUps("settled", {
+    untrailered: [],
+    openCodeReviewFindings: false,
+    pullRequest: false,
+  }),
+  fixAgainStep("found", ["F1"], "abc1234", "operator"),
+  settleAgainStep("found", ["F2"], { verb: "dismiss", why: "wrong", by: "operator" }),
+  settleAgainStep("found", ["F3"], { verb: "defer", to: "a.md", why: "later", by: undefined }),
+  findingPostStep("found", ["F1"]),
+  reviewAgainStep("code-review", "found"),
+  reviewAgainStep("compliance-review", "found"),
+  publishAgainStep("found"),
 ];
 
 const marked = (approval: NextStep["approval"]): readonly string[] =>
@@ -129,6 +161,10 @@ describe("the approval marks", () => {
         "phax resume paused --yes --skip-acceptance",
         "phax reset-phase paused phase-02 --yes",
         "phax publish-pr reviewed",
+        "phax publish-pr settled",
+        "phax publish-pr found",
+        "phax finding dismiss found F2 --why wrong --by operator",
+        "phax finding defer found F3 --to a.md --why later",
       ].toSorted(),
     );
   });
@@ -162,6 +198,14 @@ describe("the approval marks", () => {
         "phax enter reviewed",
         "phax archive reviewed",
         `phax artifact complete ${PATH}`,
+        "phax finding fix found F1 --by <who> -- <paths>",
+        "phax finding fix found F1 --commit <sha> --by <who>",
+        "phax finding fix found F1 --commit abc1234 --by operator",
+        "phax finding list found",
+        "phax finding post found F1",
+        "phax review-code found",
+        "phax review-code found --headless",
+        "phax review-compliance found",
       ].toSorted(),
     );
   });

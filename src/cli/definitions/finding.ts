@@ -24,12 +24,23 @@ import {
 import { PATH_CLASSES, PathClassSchema } from "../../schemas/pathClass.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
 import { RunStateSchema } from "../../schemas/status.js";
-import { AliasAnnotationId, defineGroup, reject } from "../commandLibrary/contract/index.js";
+import { type FateFollowUps, fixFollowUps } from "../../domain/nextSteps/findingSteps.js";
+import { helpLines } from "../../domain/nextSteps/render.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import {
+  AliasAnnotationId,
+  defineGroup,
+  noSteps,
+  reject,
+} from "../commandLibrary/contract/index.js";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
   exposeMessage,
   MessageFields,
+  ownNext,
+  problemText,
   usableHomeOf,
   publishedFormat,
   ShortNameArg,
@@ -133,6 +144,26 @@ export function renderFindingList(file: FindingListFile): string {
   return [`${header}: ${counts.join(", ")}`, "", ...lines].join("\n");
 }
 
+/** The steps of the errors every finding command fails with: only a configuration has some. */
+const readNext = {
+  FindingRunRefError: noSteps,
+  FindingReviewUnreadableError: noSteps,
+  FindingFateRecordUnreadableError: noSteps,
+  FsError: noSteps,
+  GitError: noSteps,
+  RegistryCorruptionError: noSteps,
+  ConfigValidationError: configErrorSteps,
+} as const;
+
+/** The steps of the errors every command that records a fate fails with. */
+const fateNext = {
+  ...readNext,
+  FindingRecordsOffError: noSteps,
+  FindingRecordsUnavailableError: ownNext,
+  FindingFateNotRecordedError: ownNext,
+  FindingPullRequestNotUpdatedError: ownNext,
+} as const;
+
 const listCommand = defineHomeCommand({
   name: "list",
   summary: "List a run's findings with their ids and fates",
@@ -194,8 +225,9 @@ const listCommand = defineHomeCommand({
     FsError: (error) => error.message,
     GitError: (error) => error.message,
     RegistryCorruptionError: (error) => error.message,
-    ConfigValidationError: (error) => error.message,
+    ConfigValidationError: configProblemText,
   },
+  next: readNext,
   render: (file) => renderFindingList(file),
 });
 
@@ -280,7 +312,7 @@ const FixFlags = reject(
 
 /**
  * A fix's answer (shared by dismiss and defer): the commit, the records written, the named
- * findings read again, and what reached the run's pull request.
+ * findings read again, what reached the run's pull request, and the steps that follow.
  */
 export const FindingFixOutput = Schema.Struct({
   run: Schema.Struct({
@@ -314,8 +346,20 @@ export const FindingFixOutput = Schema.Struct({
     Schema.Union([CodeReviewFindingEntrySchema, ComplianceFindingEntrySchema]),
   ),
   pullRequest: PullRequestOutcomeOutput,
+  next: Schema.Array(NextStep),
 });
 export type FindingFixOutput = typeof FindingFixOutput.Type;
+
+/** A fate command's answer: the use case's, with the steps that follow it on the run `ref`. */
+const withFollowUps = <A extends { readonly followUps: FateFollowUps }>(
+  ref: string,
+  { followUps, ...answer }: A,
+) => ({ ...answer, next: fixFollowUps(ref, followUps) });
+
+/** The warning on a recorded commit that a rebase could make phax lose. */
+const untraileredWarning = (sha: string, ids: readonly string[]): string =>
+  `! commit ${sha.slice(0, 7)} lacks the Finding-Run and Finding trailers of ${ids.join(", ")}, ` +
+  "so phax will lose it when a rebase changes its diff";
 
 /**
  * The lines for what reached the pull request: the push, one per comment. Not posted, one line
@@ -338,6 +382,14 @@ function pullRequestLines(outcome: FindingFixOutput["pullRequest"]): readonly st
     ...outcome.comments.map(({ finding }) => `✓ commented ${finding} on ${outcome.url}`),
   ];
 }
+
+/** A fate command's text: what it recorded, what reached the pull request, then its steps. */
+const fateText = (recorded: readonly string[], answer: FindingFixOutput): string =>
+  [
+    ...recorded,
+    ...pullRequestLines(answer.pullRequest),
+    ...(answer.next.length === 0 ? [] : [helpLines(answer.next)]),
+  ].join("\n");
 
 /** The lines of a fix's answer, from the answer alone. */
 export function renderFindingFix(answer: FindingFixOutput): string {
@@ -377,7 +429,7 @@ export function renderFindingFix(answer: FindingFixOutput): string {
         : `✓ recorded ${finding} fixed by ${short} (${classes.join(", ")}) on phax/records/v1`,
     );
   }
-  return [...lines, ...pullRequestLines(answer.pullRequest)].join("\n");
+  return fateText(lines, answer);
 }
 
 const fixCommand = defineHomeCommand({
@@ -399,7 +451,7 @@ const fixCommand = defineHomeCommand({
     },
     {
       name: "commit-flag",
-      text: "A commit on the run's final-phase branch or on the base branch (publish.baseBranch, else main) is recorded as named. A commit on neither branch, or one the repository no longer holds (named by 4 to 40 hex characters), is followed on the base branch, over its commits since the run started: first by the named findings' Finding-Run and Finding trailers, then by the named commit's patch id. It is recorded when one commit carries them all, and the output names both the named commit and the recorded one; otherwise, when no commit, several commits, or a different commit per finding are found, the call is refused, naming the candidates. A rewrite only on the run's branch is not followed. It works on a run that is no longer open for review and on an archived run, and is the retry when a record failed after the commit landed.",
+      text: "A commit on the run's final-phase branch or on the base branch (publish.baseBranch, else main) is recorded as named. A commit on neither branch, or one the repository no longer holds (named by 4 to 40 hex characters), is followed on the base branch, over its commits since the run started: first by the named findings' Finding-Run and Finding trailers, then by the named commit's patch id. It is recorded when one commit carries them all, and the output names both the named commit and the recorded one; otherwise, when no commit, several commits, or a different commit per finding are found, the call is refused, naming the candidates. A rewrite only on the run's branch is not followed. It works on a run that is no longer open for review and on an archived run, and is the retry when a record failed after the commit landed.\n\nWhen a rebase changes the diff of a commit, its sha and its patch id change too, so phax can only find the commit again by its trailers. That is why phax warns on stderr when it records a commit that is not on the base branch and that lacks the trailers of a named finding. The finding is still recorded as fixed, and the next step says how to record the new commit after such a rebase.",
     },
     {
       name: "refusals",
@@ -411,7 +463,7 @@ const fixCommand = defineHomeCommand({
     },
     {
       name: "json",
-      text: "With --json it prints { run, commit, recorded, findings, pullRequest }: the named findings as phax finding list reads them after the write, and pullRequest either { kind: not-posted, reason } or { kind: posted, url, pushed, comments }; commit.followed is { named, notOn, matches, branch } when --commit was followed (notOn null when the repository does not hold the named commit; matches says, per named finding, whether it was found by key or by patch id), and null otherwise. Exits 1 for a refusal, a git or file failure, a fate not recorded and a pull request not updated, and 2 for an invalid configuration.",
+      text: "With --json it prints { run, commit, recorded, findings, pullRequest, next }. findings holds the named findings as phax finding list reads them after the write. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not.\n\ncommit.followed is null unless --commit was followed to another commit. Then it is { named, notOn, matches, branch }, where notOn is null when the repository does not hold the named commit, and matches says for each named finding whether it was found by key or by patch id.\n\nnext holds the steps that follow, which the text prints too. The first one says how to record the new commit after a rebase, when phax warned that it could lose this one. Then comes phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.\n\nThe command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.",
     },
   ],
   examples: [
@@ -424,12 +476,12 @@ const fixCommand = defineHomeCommand({
   // Without `--by` a terminal stands for the operator: a person's gesture, not a program's.
   prompts: (input) => input.flags.by === undefined,
   unprompted: "pass --by",
-  run: ({ input, preflight }) =>
+  run: ({ input, progress, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "finding fix");
       const config = yield* configured(home);
       const [ref, ...operands] = input.args;
-      return yield* fixFindings({
+      const answer = yield* fixFindings({
         ref,
         operands,
         commit: input.flags.commit,
@@ -451,6 +503,11 @@ const fixCommand = defineHomeCommand({
           ),
         ),
       );
+      const { untrailered } = answer.followUps;
+      if (untrailered.length > 0) {
+        yield* progress(untraileredWarning(answer.commit.sha, untrailered));
+      }
+      return withFollowUps(ref, answer);
     }).pipe(Effect.mapError(exposeMessage)),
   exits: {
     FindingFixRefusedError: 1,
@@ -487,19 +544,20 @@ const fixCommand = defineHomeCommand({
     ConfigValidationError: MessageFields,
   },
   texts: {
-    FindingFixRefusedError: (error) => `✗ fix refused: ${error.message}`,
+    FindingFixRefusedError: (error) => `✗ fix refused: ${problemText(error)}`,
     FindingRecordsOffError: (error) => `✗ fix refused: ${error.message}`,
-    FindingRecordsUnavailableError: (error) => `✗ fix refused: ${error.message}`,
-    FindingFateNotRecordedError: (error) => error.message,
-    FindingPullRequestNotUpdatedError: (error) => error.message,
+    FindingRecordsUnavailableError: (error) => `✗ fix refused: ${problemText(error)}`,
+    FindingFateNotRecordedError: problemText,
+    FindingPullRequestNotUpdatedError: problemText,
     FindingRunRefError: (error) => `✗ fix refused: ${error.message}`,
     FindingReviewUnreadableError: (error) => `✗ fix refused: ${error.message}`,
     FindingFateRecordUnreadableError: (error) => `✗ fix refused: ${error.message}`,
     GitError: (error) => `✗ fix refused: ${error.message}`,
     FsError: (error) => `✗ fix refused: ${error.message}`,
     RegistryCorruptionError: (error) => `✗ fix refused: ${error.message}`,
-    ConfigValidationError: (error) => error.message,
+    ConfigValidationError: configProblemText,
   },
+  next: { ...fateNext, FindingFixRefusedError: ownNext },
   render: renderFindingFix,
 });
 
@@ -537,7 +595,7 @@ export function renderFindingDismiss(answer: FindingFixOutput): string {
         : "operator";
     return `✓ recorded ${finding.id} dismissed on phax/records/v1 (by ${name})`;
   });
-  return [...recorded, ...pullRequestLines(answer.pullRequest)].join("\n");
+  return fateText(recorded, answer);
 }
 
 /** The lines of a deferral's answer, from the answer alone. */
@@ -547,7 +605,7 @@ export function renderFindingDefer(answer: FindingFixOutput): string {
     const to = last?.fate === "deferred" ? last.to : "";
     return `✓ recorded ${finding.id} deferred → ${to} on phax/records/v1`;
   });
-  return [...recorded, ...pullRequestLines(answer.pullRequest)].join("\n");
+  return fateText(recorded, answer);
 }
 
 const settleExits = {
@@ -586,23 +644,24 @@ const settleErrors = {
   ConfigValidationError: MessageFields,
 };
 
-type Msg = { readonly message: string };
-const plain = (error: Msg) => error.message;
+const settleNext = { ...fateNext, FindingSettleRefusedError: ownNext } as const;
+
 const settleTexts = (verb: string) => {
-  const refused = (error: Msg) => `✗ ${verb} refused: ${error.message}`;
+  const refused = (error: { readonly message: string }) =>
+    `✗ ${verb} refused: ${problemText(error)}`;
   return {
     FindingSettleRefusedError: refused,
     FindingRecordsOffError: refused,
     FindingRecordsUnavailableError: refused,
-    FindingFateNotRecordedError: plain,
-    FindingPullRequestNotUpdatedError: plain,
+    FindingFateNotRecordedError: problemText,
+    FindingPullRequestNotUpdatedError: problemText,
     FindingRunRefError: refused,
     FindingReviewUnreadableError: refused,
     FindingFateRecordUnreadableError: refused,
     GitError: refused,
     FsError: refused,
     RegistryCorruptionError: refused,
-    ConfigValidationError: plain,
+    ConfigValidationError: configProblemText,
   };
 };
 
@@ -622,7 +681,7 @@ const SETTLE_TOPICS = [
   },
   {
     name: "refusals",
-    text: "Every refusal comes before anything is written. A record that fails names the ids not recorded; running the same command again records them.",
+    text: "Every refusal comes before anything is written. When a record fails, the error names the ids that are not recorded, and its next step is the same command for those ids.",
   },
   {
     name: "pull-request",
@@ -630,7 +689,7 @@ const SETTLE_TOPICS = [
   },
   {
     name: "json",
-    text: "With --json it prints { run, commit, recorded, findings, pullRequest }, commit being null and pullRequest either { kind: not-posted, reason } or { kind: posted, url, pushed, comments }. Exits 1 for a refusal, a git or file failure, a fate not recorded and a pull request not updated, and 2 for an invalid configuration.",
+    text: "With --json it prints { run, commit, recorded, findings, pullRequest, next }, where commit is always null because the command makes none. pullRequest is { kind: posted, url, pushed, comments } when phax posted on the pull request, and { kind: not-posted, reason } when it did not. next holds the step that follows, which the text prints too. It is phax finding list while a code-review finding is still open, or phax publish-pr when none is open and the run has no pull request.\n\nThe command exits 1 for a refusal, a git or file failure, a fate that is not recorded and a pull request that is not updated. It exits 2 for an invalid configuration.",
   },
 ];
 
@@ -649,7 +708,7 @@ const dismissCommand = defineHomeCommand({
       const home = yield* usableHomeOf(preflight, "finding dismiss");
       const config = yield* configured(home);
       const [ref, ...operands] = input.args;
-      return yield* dismissFindings({
+      const answer = yield* dismissFindings({
         ref,
         operands,
         why: input.flags.why,
@@ -658,10 +717,12 @@ const dismissCommand = defineHomeCommand({
         config,
         home,
       }).pipe(Effect.provide(settleLayer(config)));
+      return withFollowUps(ref, answer);
     }).pipe(Effect.mapError(exposeMessage)),
   exits: settleExits,
   errors: settleErrors,
   texts: settleTexts("dismiss"),
+  next: settleNext,
   render: renderFindingDismiss,
 });
 
@@ -682,7 +743,7 @@ const deferCommand = defineHomeCommand({
       const home = yield* usableHomeOf(preflight, "finding defer");
       const config = yield* configured(home);
       const [ref, ...operands] = input.args;
-      return yield* deferFindings({
+      const answer = yield* deferFindings({
         ref,
         operands,
         to: input.flags.to,
@@ -693,10 +754,12 @@ const deferCommand = defineHomeCommand({
         config,
         home,
       }).pipe(Effect.provide(settleLayer(config)));
+      return withFollowUps(ref, answer);
     }).pipe(Effect.mapError(exposeMessage)),
   exits: settleExits,
   errors: settleErrors,
   texts: settleTexts("defer"),
+  next: settleNext,
   render: renderFindingDefer,
 });
 
@@ -808,15 +871,20 @@ const postCommand = defineHomeCommand({
     ConfigValidationError: MessageFields,
   },
   texts: {
-    FindingPostRefusedError: (error) => `✗ post refused: ${error.message}`,
-    FindingPullRequestNotUpdatedError: (error) => error.message,
+    FindingPostRefusedError: (error) => `✗ post refused: ${problemText(error)}`,
+    FindingPullRequestNotUpdatedError: problemText,
     FindingRunRefError: (error) => `✗ post refused: ${error.message}`,
     FindingReviewUnreadableError: (error) => `✗ post refused: ${error.message}`,
     FindingFateRecordUnreadableError: (error) => `✗ post refused: ${error.message}`,
     GitError: (error) => `✗ post refused: ${error.message}`,
     FsError: (error) => `✗ post refused: ${error.message}`,
     RegistryCorruptionError: (error) => `✗ post refused: ${error.message}`,
-    ConfigValidationError: (error) => error.message,
+    ConfigValidationError: configProblemText,
+  },
+  next: {
+    ...readNext,
+    FindingPostRefusedError: ownNext,
+    FindingPullRequestNotUpdatedError: ownNext,
   },
   render: renderFindingPost,
 });
