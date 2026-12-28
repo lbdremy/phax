@@ -27,10 +27,13 @@ total, because whoever reads the file can count.
 - **Never a step that loses work.** No step carries `--force`.
 - **A step says when a person must agree first.** Each step carries `approval`, which is `operator` or `none`. With
   `operator`, an agent asks the person before it runs the step. The marked steps are listed below.
-- **Both variants when who decides changes the meaning.** `artifact approve`, `artifact reopen` and `artifact decide`
-  each give two steps. The operator's comes first and is marked `operator`. The machine's is marked `none`, and its
-  grant is missing. When the call itself was given `--by machine:<grant>`, the grant is filled in and the machine's step
-  comes first.
+- **Both variants when who decides changes the meaning.** `artifact approve` and `artifact reopen` each give two steps.
+  The operator's comes first and is marked `operator`. The machine's is marked `none`, and its grant is missing. When
+  the call itself was given `--by machine:<grant>`, the grant is filled in and the machine's step comes first.
+- **Two ways to decide, both the operator's.** `artifact decide <path>` asks the questions in a terminal. `artifact
+  decide <path> --verdicts <verdicts> --by operator` records answers that the operator has already given, so an agent
+  can run it once it has them. Both are marked `operator`. A machine has no step here, because phax refuses a verdict
+  that does not come from the operator.
 - **The same steps in every format.** The text and `--json` give the same steps in the same order, with the same marks.
 
 ### The steps marked `operator`
@@ -38,7 +41,7 @@ total, because whoever reads the file can count.
 | Step | Why a person decides |
 | --- | --- |
 | `artifact approve <path> --by operator` | it is recorded as the operator's own decision |
-| `artifact decide <path>`, `artifact reopen <path> --by operator` | the questions and the approval are the operator's |
+| `artifact decide <path>`, with or without `--verdicts`, and `artifact reopen <path> --by operator` | the questions and the approval are the operator's |
 | `finding dismiss`, `finding defer` | phax already refuses a machine for both |
 | `publish-pr <run>` | it makes the work visible to others |
 | `resume <run> --yes` that closes a review stop | the stop exists for a person to review |
@@ -53,6 +56,9 @@ that the person agreed.
 
 ## Found on the way
 
+- **The spec and the first version of the file offered a machine's `artifact decide`, which phax always refuses.** The
+  run of the first plan found it on 2026-12-28, and the operator chose the two steps above. The file is corrected in
+  that run, and the spec (§5.10, §5.24, §5.26 and its criteria) is revised after the merge, before the second plan.
 - **No phax command pushes the records.** `phax records sync` only brings the remote's records in, and `phax records
   status` names a `git push`. The inbox spec suggests `phax records sync` for records not pushed, which would not move
   them. Either `sync` learns to push, or the inbox's step changes.
