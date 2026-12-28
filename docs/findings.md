@@ -105,6 +105,8 @@ The command reads only local files and git.
 
 ## Fixing a finding
 
+When a code review reports findings, phax suggests one `phax finding fix` step for each of them. It cannot know who fixes a finding or which paths they change, so the step writes those two values as `<who>` and `<paths>`. The last step offers the other way, which is to fix the findings in the review session. You read these steps after `phax review-code --headless`, or when a run reaches review with a code review at its end. See [Next steps](json-output.md#next-steps).
+
 Change the files, then name the finding and the paths:
 
 ```bash
@@ -148,6 +150,18 @@ phax records the commit as named when it is on one of two branches, or is an anc
 
 `--commit` writes only a record, so it runs on any run whose records exist, an archived or merged run included. On a merged or closed pull request, it then pushes and posts nothing (see [Which pull request](#which-pull-request)).
 
+`--commit` also warns when phax could lose the commit later. That is the case when the commit is not on the base branch and lacks the `Finding-Run` and `Finding` trailers of a named finding. A rebase that changes the commit's diff would then give it a new sha and a new patch id, and phax would have nothing to find it by. The warning does not refuse anything, so the finding is recorded as fixed and the command exits 0. The next step says what to do if such a rebase happens:
+
+```text
+! commit 9f8e7d6 lacks the Finding-Run and Finding trailers of F3, so phax will lose it when a rebase changes its diff
+✓ recorded F3 fixed by 9f8e7d6 (code) on phax/records/v1
+help: After a rebase that changes this commit's diff, record the new commit with `phax finding fix gate-retry F3 --commit <sha> --by <who>`: the sha and who fixes it.
+help: phax finding list gate-retry
+      See the findings that are still open.
+```
+
+The first line goes to stderr. After such a rebase, find the new commit in the branch's history and record it with the command of the first `help:` line.
+
 ## When the fix commit is rewritten
 
 A fate record holds the fix commit by its sha, and a sha does not survive a rewrite. Several things give the fix a new sha:
@@ -157,7 +171,7 @@ A fate record holds the fix commit by its sha, and a sha does not survive a rewr
 - GitHub's Rebase and merge, which recreates every commit, even when a fast-forward was possible;
 - a squash.
 
-The recorded sha may then be on no branch of the project.
+The recorded sha may then be on no branch of the project. phax can still find a commit that `phax finding fix` made, as long as its message keeps the trailers that name its findings. A commit that you made yourself and recorded with `--commit` usually has no such trailers. phax then finds it only while its patch id is unchanged, so after a rebase that changes its diff, record the new commit with `phax finding fix <run> <id> --commit <sha>`.
 
 ### The key a fix commit carries
 
@@ -441,6 +455,8 @@ A run stays `review_open` until it is archived, even after its pull request was 
 - `dismiss` and `defer` never push. On an archived run, `fix --commit` pushes nothing.
 
 The `--json` answers of `fix`, `dismiss` and `defer` carry a `pullRequest` field. It is either `{ "kind": "not-posted", "reason": "publish-auto-off" | "no-pull-request" | "push-branch-off" | "pull-request-merged" | "pull-request-closed" }` or `{ "kind": "posted", "url", "pushed", "comments" }`. Only `fix` answers `pull-request-merged` or `pull-request-closed`.
+
+The same answers carry `next`, which is the list of steps that the text prints as `help:` lines. It starts with the step for a rebase when `--commit` warned. Then it offers `phax finding list` while a code-review finding is still open. When none is open and the run has no pull request, it offers `phax publish-pr` instead.
 
 ### When a push or a comment fails
 

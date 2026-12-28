@@ -15,7 +15,7 @@ A successful command writes its answer on stdout as one JSON value. The value is
 - Some answers are published documents: `artifact-status`, `plan-overview`, `plan-lint`, `run-list` and `finding-list`. In such an answer, `$schema` is the first key, and it names the format and the release that shapes it. `@lbdremy/phax-schemas` reads these documents. See [Read phax files from code](../README.md#read-phax-files-from-code).
 - Any other answer is an object that the command's contract describes. See [Contracts](#contracts). The object has no `$schema`, and every key is required, so an absent value is `null`.
 
-`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`, which is one of `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped` or `paused`. A `paused` outcome carries its reason, its phase, the resume command and the path of the resume instructions. When the time that the limit resets is known, it carries that time too.
+`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`, which is one of `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped` or `paused`. A `paused` outcome carries its `reason` and its `phase`, and `resumeInstructions`, which is the path of the resume instructions or `null` when the pause writes none. It also carries `resetAt`, which is the time that the limit resets, or `null` when phax does not know it. The `paused`, `stopped`, `review_open` and `already-in-review` outcomes each carry `next`, which lists what to do from there. See [Next steps](#next-steps).
 
 `phax do` answers the same shape, with two additions. The first is its own dry run: `phax do --dry-run` answers the outcome kind `do-dry-run`, whose `report` holds the run name in `qualifiedName`, how the task came in in `input`, and the task's `title`. It then holds the `gateProfile` with its steps, the `files` to create, to edit and optional, and `bound`, which is the file count against the bound and where the bound is set. Next come `model` and `effort`, and the source of each one, `task` or `catalog`, in `modelSource` and `effortSource`. The report ends with `security`, `providerPriority` and `requester`. The second addition is in a `review_open` outcome of a do run, and of `phax resume` on a do run. Beside `phaseCount`, `pullRequest`, `completions` and `finalReport`, that outcome carries `handoff`, which is the phase's accepted `phase-handoff` document, and `handoffGaps`, which lists its recorded gaps and is `[]` when there are none. A plan's run never carries either key. See [phax do: one task, no plan](phax-do.md).
 
@@ -55,7 +55,7 @@ Inside a phase worktree, `phax handoff justify`, `add`, `check` and `deviations`
 
 A refused call exits 64, and a refusal outside a phase worktree exits 1. Both are `refused` or `error` lines, as described below.
 
-The other commands that run or review a run are `review-handoff`, `publish-pr`, `review-compliance` and `review-code --headless`. Each answers an object that starts with `qualifiedName` and `crossProject`.
+The other commands that run or review a run are `review-handoff`, `publish-pr`, `review-compliance` and `review-code --headless`. Each answers an object that starts with `qualifiedName` and `crossProject`. The answer of `review-code --headless` also carries `next`, which has one step for each finding and then a step for the review session. It is `[]` when the review has no finding.
 
 ### The `phax ls` answer
 
@@ -88,29 +88,70 @@ A script that read the old bare array now reads `.runs[]`. See [upgrading](upgra
 
 ## Message lines on stderr
 
-Under `--json`, stderr carries only message lines. Each line is one compact JSON object, tagged by `kind`, and no line has a `$schema`.
+Under `--json`, stderr carries only message lines. Each line is one compact JSON object, tagged by `kind`. Its first key is `$schema`, which names the `message-line` format and the release that shapes it, such as `https://docs.phax.run/schemas/message-line/0.53.0.json`. The five kinds share this one format, so a reader tells them apart by `kind` and not by `$schema`.
 
-| Kind      | Fields                                      | Written when                                                       |
-| --------- | ------------------------------------------- | ------------------------------------------------------------------ |
-| `note`    | `text`                                      | The command has something to tell a person: progress, a warning.   |
-| `written` | `path`, `format`, `digest`                  | The command wrote a file; one line per file of a document answer.  |
-| `error`   | `error`, `exit`, `fields`, `written`        | A declared failure, named by its tag.                              |
+| Kind      | Fields after `$schema` and `kind`            | Written when                                                       |
+| --------- | -------------------------------------------- | ------------------------------------------------------------------ |
+| `note`    | `text`                                       | The command has something to tell a person: progress, a warning.   |
+| `written` | `path`, `format`, `digest`                   | The command wrote a file; one line per file of a document answer.  |
+| `error`   | `error`, `exit`, `fields`, `next`, `written` | A declared failure, named by its tag.                              |
 | `refused` | `source`, `path`, `expected`, `text`, `exit` | The call was refused before any command ran.                       |
-| `defect`  | `text`, `exit`                              | Something no command declared failed: a bug in phax.               |
+| `defect`  | `text`, `exit`                               | Something no command declared failed: a bug in phax.               |
 
 Here are the first note of a resume, a held lock and an unknown option:
 
 ```
-{"kind":"note","text":"Run \"example.garden-sync\" (state: interrupted) — would resume from phase 3: phase-03"}
-{"kind":"error","error":"LockConflictError","exit":7,"fields":{"run":"garden-sync","pid":41207},"written":[]}
-{"kind":"refused","source":"flags","path":["colour"],"expected":"no such option","text":"error: unknown option '--colour'","exit":64}
+{"$schema":"https://docs.phax.run/schemas/message-line/0.53.0.json","kind":"note","text":"Run \"example.garden-sync\" (state: interrupted) — would resume from phase 3: phase-03"}
+{"$schema":"https://docs.phax.run/schemas/message-line/0.53.0.json","kind":"error","error":"LockConflictError","exit":7,"fields":{"run":"garden-sync","pid":41207},"next":[],"written":[]}
+{"$schema":"https://docs.phax.run/schemas/message-line/0.53.0.json","kind":"refused","source":"flags","path":["colour"],"expected":"a declared option","text":"error: unknown option '--colour'","exit":64}
 ```
 
-- An `error` line names a failure by its tag. Its `fields` hold the data that the failure carries, and its `written` lists the files that the command left behind before it failed. Most failures carry the sentence that a person reads as `fields.message`. `LockConflictError` is an exception, because it carries only the run and the pid of the holder. The `--json-schema` entry of a command lists the fields of each of its failures.
+- An `error` line names a failure by its tag. Its `fields` hold the data that the failure carries, and its `written` lists the files that the command left behind before it failed. Its `next` lists the commands that follow from the failure, and it is `[]` when phax suggests none. See [Next steps](#next-steps). Most failures carry the sentence that a person reads as `fields.message`. `LockConflictError` is an exception, because it carries only the run and the pid of the holder. The `--json-schema` entry of a command lists the fields of each of its failures.
 - A `refused` line names the `source` of the field that failed, which is `args`, `flags`, `env`, `stdin` or `command`. It also names the field's `path`. When the `source` is `env`, the `path` names the environment variable that failed to decode, for example `["PHAX_HOME"]`.
 - A refused call is always `refused` and never `error`, because it ran nothing.
 
-Without `--json`, the same failure is the sentence that phax has always written. It goes to stderr, with the same code.
+Without `--json`, a failure is text on stderr, with the same code. When the failure has next steps, the text gives each one on a `help:` line. Those lines replace the sentence that named the command, so the text can differ from `fields.message`.
+
+## Next steps
+
+A next step is one thing that phax suggests you do after an answer or a failure. phax gives the steps as data under the key `next`, so an agent does not have to read a command out of a sentence.
+
+Every `error` line has `next`. When it is `[]`, phax suggests no command. These answers have `next` too:
+
+- the `paused`, `stopped`, `review_open` and `already-in-review` outcomes of `run`, `resume` and `do`;
+- the answer of `phax artifact decide`;
+- the answer of `phax review-code --headless`;
+- the answers of `phax finding fix`, `dismiss` and `defer`.
+
+The other answers gain `next` in a later release. Until then, an answer without the key suggests nothing as data, which does not mean that nothing follows.
+
+The steps are in order, and the one that phax recommends comes first. Each step has these three keys:
+
+| Key        | Value                                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `argv`     | The command, one argument per element, starting with `phax`, or `null` when there is no command to run as is.                             |
+| `why`      | What the step is for. When `argv` is `null`, it says what to do.                                                                          |
+| `approval` | `operator` when a person must agree before the step is run, or `none`.                                                                    |
+
+Run `argv` as it is, without a shell, from the directory where you made the call. Its words are not quoted, and a path in it resolves from that directory.
+
+`argv` is often `null` because the command needs a value that phax does not know, such as the paths that fix a finding. In that case, `why` writes the command with each missing value as `<name>`, and then names the missing values.
+
+`approval` is `operator` when you should ask the person first. It is a request to the caller and it locks nothing, so phax does not check that anyone agreed. A command's `terminal` key in the [contracts](#contracts) is a separate matter, because it says whether the command can take the terminal.
+
+A call made inside a phase worktree can fail with a step whose command phax refuses there. Such a step has a `null` `argv`, and its `why` ends by saying to run the command from the main checkout.
+
+This call tries to approve a spec that still has an open question, and reads the recommended step from the failure:
+
+```bash
+phax artifact approve docs/specs/2611011200-garden-sync.md --by operator --json 2> >(jq -c 'select(.kind == "error") | .next[0] | {argv, approval}')
+```
+
+```
+{"argv":["phax","artifact","decide","docs/specs/2611011200-garden-sync.md"],"approval":"operator"}
+```
+
+The step is to decide the open question, and a person must agree to it first.
 
 ## Exit codes
 
@@ -133,13 +174,15 @@ A command's documented codes stay the same in both modes. See [Exit codes](../RE
 - **64** means `refused`. phax refuses an unknown command, an undeclared argument or option, a source or a document that does not decode, and a terminal read as stdin. phax exits with 64 before any command runs. `phax do` exits 64 the same way for a do-task document that does not decode, `--task` given together with the shorthand's own flags, no task at all, a malformed `--files`, `--gate`, `--model` or `--effort`, a blank intent, or `--by` missing without a terminal.
 - **70** means `defect`. A command died with something that it did not declare, or its output did not encode.
 - The phase guard is the exception. A call made inside a phase worktree is refused with exit 1, and under `--json` it is one `refused` line.
-- **130** means that `phax run` or `phax resume` was interrupted by SIGINT or SIGTERM. The run's state is saved. Under `--json`, its `note` lines name the `phax resume` command that continues the run, first with a blank line and then with the sentence. Nothing is written on stdout.
+- **130** means that `phax run` or `phax resume` was interrupted by SIGINT or SIGTERM. The run's state is saved. Under `--json`, its `note` lines name the `phax resume` command that continues the run, first with a blank line and then with the sentence. These notes are text and carry no next step, because an interrupted call writes neither an answer nor an `error` line.
 
 ## Contracts
 
 `phax --json-schema` prints the contracts catalogue, and `phax <command> --json-schema` prints one command's entry. Nothing runs. Both are JSON Schema 2020-12. An agent or tool author learns a command's full contract here, including the environment variables that it reads, without reading phax's source or its help text.
 
-The catalogue holds `program`, `version`, `exits`, `commands` and `messages`. `exits` holds the `refused` and `defect` codes, and `messages` holds the shapes of the five lines above. A command's entry holds its name words, `input`, `stdin`, `env`, `output` and `errors`. It is equal to the command's entry in the catalogue:
+The catalogue holds `program`, `version`, `exits`, `commands`, `messages` and `$defs`. `exits` holds the `refused` and `defect` codes, and `messages` holds the shapes of the five lines above. In `messages.error`, `next` is an array whose items are `$defs.NextStep`, which is the shape of a next step.
+
+A command's entry holds its name words, `input`, `stdin`, `env`, `output`, `errors` and `terminal`. `terminal` is `true` when some call of the command takes the terminal, so look it up before you run a command that you read from a next step. It is `true` for `enter`, `enter-phase`, `shell`, `open`, `adjust-plan`, `review-code` and `artifact decide`. Some of these commands also have calls that do not take the terminal, such as `review-code --headless` or `artifact decide --verdicts`. A command's entry is equal to its entry in the catalogue:
 
 ```
 $ phax plans lint --json-schema
@@ -148,17 +191,20 @@ $ phax plans lint --json-schema
   "input": { "type": "object", "properties": { "plan": { "type": "string" } } },
   "stdin": null,
   "env": { "type": "object", "properties": { "PHAX_HOME": { "type": "string" } } },
-  "output": { "$ref": "https://docs.phax.run/schemas/plan-lint/0.34.0.json" },
-  "errors": [ { "tag": "ConfigValidationError", "exit": 2, "fields": { "type": "object" } } ]
+  "output": { "$ref": "https://docs.phax.run/schemas/plan-lint/0.43.0.json" },
+  "errors": [ { "tag": "ConfigValidationError", "exit": 2, "fields": { "type": "object" } }, … ],
+  "verdicts": [1],
+  "terminal": false
 }
 
 $ phax --json-schema
 {
   "program": "phax",
-  "version": "0.34.0",
+  "version": "0.53.0",
   "exits": { "refused": 64, "defect": 70 },
   "commands": [ … ],
-  "messages": { … }
+  "messages": { … },
+  "$defs": { "NextStep": { … } }
 }
 ```
 
@@ -175,7 +221,7 @@ An invalid environment variable is refused the same way as any other input. The 
 
 ```
 $ PHAX_HOME=relative phax validate --json
-{"kind":"refused","source":"env","path":["PHAX_HOME"],"expected":"an absolute path to a directory","text":"PHAX_HOME must be an absolute path to a directory, got \"relative\"","exit":2}
+{"$schema":"https://docs.phax.run/schemas/message-line/0.53.0.json","kind":"refused","source":"env","path":["PHAX_HOME"],"expected":"an absolute path to a directory","text":"PHAX_HOME must be an absolute path to a directory, got \"relative\"","exit":2}
 ```
 
 ## Documents read from a file or stdin
@@ -191,8 +237,10 @@ error: --verdicts - reads stdin, which is a terminal: pipe the verdicts in or na
 $? = 64
 
 $ phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts verdicts.json --by operator --json
-{"kind":"refused","source":"stdin","path":["verdicts",0,"chosen"],"expected":"an option id of q-cadence","text":"error: verdicts.json: verdicts[0].chosen is not an option of q-cadence","exit":64}
+{"$schema":"https://docs.phax.run/schemas/message-line/0.53.0.json","kind":"refused","source":"stdin","path":["verdicts",0,"chosen"],"expected":"an option id of q-cadence","text":"error: verdicts.json: verdicts[0].chosen is not an option of q-cadence","exit":64}
 ```
+
+A successful decide answers with `next`, which says what follows now that the artifact is still a Draft. While a question is open, its steps decide again. Otherwise, they approve the artifact, and for a plan they first lint it and read it.
 
 ## Written files
 

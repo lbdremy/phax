@@ -57,7 +57,7 @@ With `--json`, the refusal is one `refused` message line on stderr. The line nam
 
 ```
 $ PHAX_HOME='~/phax-ci' phax run --plan plan.md --json
-{"kind":"refused","source":"env","path":["PHAX_HOME"],"expected":"an absolute path to a directory","text":"PHAX_HOME must be an absolute path to a directory, got \"~/phax-ci\"","exit":2}
+{"$schema":"https://docs.phax.run/schemas/message-line/0.53.0.json","kind":"refused","source":"env","path":["PHAX_HOME"],"expected":"an absolute path to a directory","text":"PHAX_HOME must be an absolute path to a directory, got \"~/phax-ci\"","exit":2}
 ```
 
 See [Message lines on stderr](json-output.md#message-lines-on-stderr) for the shape of a `refused` line.
