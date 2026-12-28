@@ -442,6 +442,11 @@ An orchestrator calls phax and reads documents, not text.
 - [ ] **`do-attempts`** — `docs/briefs/do-attempts.md`, spec to author. A contract agreed
       first, then several attempts in parallel that may not touch it; the contract and the
       gates eliminate, declared measures rank.
+- [ ] **`finding-fix-runs`** — `docs/briefs/finding-fix-runs.md` (2026-12-28), spec to author; its
+      place in the order is the operator's to choose. A review finding is fixed by a small run: a
+      regression test that fails first, then the fix, both on the reviewed pull request, and phax
+      records the fate. Needs a test phase in `phax do`, which `do-attempts` needs too, and a
+      narrow case of `run-start-and-base`.
 - [ ] Later, not briefed: letting a run amend its own plan with a bounded, linted and recorded
       amendment, once `phase-graph` exists.
 
