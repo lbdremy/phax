@@ -2,7 +2,8 @@
 // them: each answers its use case's report and lists the files it wrote as written-file records,
 // and prints today's lines from the report alone. An orphan approval record is a note beside the
 // report, one line each.
-import { configErrorText } from "../commands/reportConfigError.js";
+import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
+import { MIGRATE_APPROVALS_STEP, migrateAgainSteps } from "../../domain/nextSteps/artifactSteps.js";
 import { Effect, Layer, Result } from "effect";
 import * as Schema from "effect/Schema";
 import { migrateApprovals } from "../../app/migrateApprovals.js";
@@ -23,7 +24,7 @@ import { sidecarPathFor } from "../../domain/artifact/sidecar.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { defineCommand, reject, Written } from "../commandLibrary/contract/index.js";
+import { defineCommand, noSteps, reject, Written } from "../commandLibrary/contract/index.js";
 import {
   CommitFailedError,
   CommitFailedFields,
@@ -34,7 +35,9 @@ import {
   MessageFields,
   olderConfigErrors,
   olderConfigExits,
-  olderConfigTexts,
+  olderConfigNext,
+  olderConfigProblemTexts,
+  problemText,
   usableHomeOf,
   writtenRecords,
   defineHomeCommand,
@@ -94,8 +97,6 @@ const DocumentMigrationOutput = Schema.Union([
   }),
 ]);
 
-const sentence = (error: { readonly message: string }): string => error.message;
-
 const MigrateDocumentsFlags = reject(
   Schema.Struct({
     gateProfile: Schema.optionalKey(
@@ -154,12 +155,21 @@ export const artifactMigrateApprovalsCommand = defineCommand({
     ArtifactDirtyWriteSetError: MessageFields,
   },
   texts: {
-    FsError: sentence,
-    GitError: sentence,
-    ArtifactCommitFailedError: sentence,
-    ApprovalRecordUnreadableError: sentence,
-    ApprovalMigrationRefusedError: sentence,
-    ArtifactDirtyWriteSetError: sentence,
+    FsError: problemText,
+    GitError: problemText,
+    ArtifactCommitFailedError: problemText,
+    ApprovalRecordUnreadableError: problemText,
+    ApprovalMigrationRefusedError: problemText,
+    ArtifactDirtyWriteSetError: problemText,
+  },
+  // Each names a file to repair, or a git command: no phax command follows.
+  next: {
+    FsError: noSteps,
+    GitError: noSteps,
+    ArtifactCommitFailedError: noSteps,
+    ApprovalRecordUnreadableError: noSteps,
+    ApprovalMigrationRefusedError: noSteps,
+    ArtifactDirtyWriteSetError: noSteps,
   },
   render: (value) => renderMigrationReport(value).join("\n"),
   notes: (value) =>
@@ -274,16 +284,29 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
     ArtifactCommitFailedError: CommitFailedFields,
   },
   texts: {
-    ...olderConfigTexts,
-    ConfigValidationError: configErrorText,
-    GateProfileUndefinedError: sentence,
-    FsError: sentence,
-    GitError: sentence,
-    ApprovalRecordUnreadableError: sentence,
-    ApprovalLedgerMigrationRequiredError: sentence,
-    DocumentMigrationRefusedError: sentence,
-    ArtifactDirtyWriteSetError: sentence,
-    ArtifactCommitFailedError: sentence,
+    ...olderConfigProblemTexts,
+    ConfigValidationError: configProblemText,
+    GateProfileUndefinedError: problemText,
+    FsError: problemText,
+    GitError: problemText,
+    ApprovalRecordUnreadableError: problemText,
+    ApprovalLedgerMigrationRequiredError: problemText,
+    DocumentMigrationRefusedError: problemText,
+    ArtifactDirtyWriteSetError: problemText,
+    ArtifactCommitFailedError: problemText,
+  },
+  next: {
+    ...olderConfigNext,
+    ConfigValidationError: configErrorSteps,
+    GateProfileUndefinedError: noSteps,
+    FsError: noSteps,
+    GitError: noSteps,
+    ApprovalRecordUnreadableError: noSteps,
+    ApprovalLedgerMigrationRequiredError: () => [MIGRATE_APPROVALS_STEP],
+    DocumentMigrationRefusedError: (error, input) =>
+      migrateAgainSteps(error.needsGateProfile, input.flags.gateProfile),
+    ArtifactDirtyWriteSetError: noSteps,
+    ArtifactCommitFailedError: noSteps,
   },
   // `fromShape` is a release or `pre-schema` in the use case's report; the answer holds it as text.
   render: (value) => renderDocumentMigrationReport(value as DocumentMigrationResult).join("\n"),

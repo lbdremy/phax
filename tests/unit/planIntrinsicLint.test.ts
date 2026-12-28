@@ -5,15 +5,12 @@
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import { lintPlan, type LintReport } from "../../src/app/lintPlan.js";
-import {
-  planIntrinsicErrors,
-  planIntrinsicLint,
-  planLintRefusalMessage,
-} from "../../src/app/planIntrinsicLint.js";
+import { planIntrinsicErrors, planIntrinsicLint } from "../../src/app/planIntrinsicLint.js";
+import { PlanLintRefusedError } from "../../src/domain/errors.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
-import { renderLintReport } from "../../src/domain/plan/lintRender.js";
+import { renderLintFindingRow, renderLintReport } from "../../src/domain/plan/lintRender.js";
 import {
   resolveAuthoringConfig,
   resolveCodeReviewConfig,
@@ -206,7 +203,12 @@ function lint(plan: string, acceptance: boolean): Promise<LintReport> {
 function approvalRows(found: Intrinsic): readonly string[] {
   const errors = planIntrinsicErrors(found);
   if (errors.length === 0) return [];
-  const lines = planLintRefusalMessage(PLAN_REL, errors).split("\n");
+  const refused = new PlanLintRefusedError({
+    path: PLAN_REL,
+    findings: errors,
+    rows: errors.map(renderLintFindingRow),
+  });
+  const lines = refused.message.split("\n");
   expect(lines[0]).toContain(`reports ${errors.length} error`);
   expect(lines.at(-1)).toContain(`phax plans lint ${PLAN_REL}`);
   return lines.slice(1, -1).map((line) => {

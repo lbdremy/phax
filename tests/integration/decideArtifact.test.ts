@@ -764,7 +764,7 @@ describe("decide — preconditions refuse before the session", { timeout: 30_000
     const message = expectRefused(await h.run(), 12, headSha());
 
     expect(message).toBe(
-      `Decide refused: ${SPEC} is Approved — reopen it first with \`phax artifact reopen ${SPEC}\``,
+      `Decide refused: ${SPEC} is Approved — reopen it first with \`phax artifact reopen ${SPEC} --by operator\``,
     );
     expectNoSession(h);
   });
@@ -881,7 +881,9 @@ describe("decide — nothing to decide", { timeout: 30_000 }, () => {
 
     const result = await h.run();
 
-    expect(result).toEqual(Result.succeed({ kind: "nothing", path: SPEC }));
+    expect(result).toEqual(
+      Result.succeed({ kind: "nothing", path: SPEC, artifactKind: "spec", open: [] }),
+    );
     expectNoSession(h);
     expect(headSha()).toBe(head);
   });
@@ -1692,7 +1694,7 @@ describe("decide — the decision record", { timeout: 30_000 }, () => {
     expect(
       error instanceof FailureWithFollowUpsError &&
         error.followUps.every((w) =>
-          w.startsWith("decision record refused, following the failed session: "),
+          w.text.startsWith("decision record refused, following the failed session: "),
         ),
     ).toBe(true);
     expect(h.warnings.some((w) => w.startsWith("decision record refused"))).toBe(false);

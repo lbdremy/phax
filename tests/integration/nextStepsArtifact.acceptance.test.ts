@@ -353,7 +353,7 @@ function expectTextOf(situation: string, text: string, steps: ReadonlyArray<Step
 // ── The tests ──────────────────────────────────────────────────────────────
 
 describe("the next steps of the artifact commands", { timeout: 180_000 }, () => {
-  it.fails("an approval refused for open questions carries the two decide steps", () => {
+  it("an approval refused for open questions carries the two decide steps", () => {
     const { repo, args } = refusedApproval();
 
     const { status, stdout, stderr } = runPhax(repo, [...args, "--json"]);
@@ -376,7 +376,7 @@ describe("the next steps of the artifact commands", { timeout: 180_000 }, () => 
     expect(outsideCommands(stepsOf(next)[1]?.why ?? "")).toContain("verdicts");
   });
 
-  it.fails("the first step's argv runs as is, for a spec whose path holds a space", () => {
+  it("the first step's argv runs as is, for a spec whose path holds a space", () => {
     const { repo, path, args } = refusedApproval({ spaced: true });
     expect(path).toContain(" ");
 
@@ -394,7 +394,7 @@ describe("the next steps of the artifact commands", { timeout: 180_000 }, () => 
     expect(run.stderr).toContain("interactive decide needs one");
   });
 
-  it.fails("decide called by the operator offers the operator's approval, then a machine's", () => {
+  it("decide called by the operator offers the operator's approval, then a machine's", () => {
     const { repo, args } = lastVerdict();
 
     const { status, stdout, stderr } = runPhax(repo, [...args, "--json"]);
@@ -412,7 +412,7 @@ describe("the next steps of the artifact commands", { timeout: 180_000 }, () => 
     expect(outsideCommands(stepsOf(next)[1]?.why ?? "")).toContain("grant");
   });
 
-  it.fails("a failed headless authoring carries phax records sync after the cause's steps", () => {
+  it("a failed headless authoring carries phax records sync after the cause's steps", () => {
     const { repo, args } = failedAuthoring();
 
     const { status, stderr } = runPhax(repo, [...args, "--json"]);
@@ -426,7 +426,7 @@ describe("the next steps of the artifact commands", { timeout: 180_000 }, () => 
     });
   });
 
-  it.fails("the text of each call renders the steps that --json carries", () => {
+  it("the text of each call renders the steps that --json carries", () => {
     // A refusal writes its text on stderr, an answer on stdout.
     const refusal = refusedApproval({ spaced: true });
     const refusedJson = runPhax(refusal.repo, [...refusal.args, "--json"]);
@@ -438,7 +438,8 @@ describe("the next steps of the artifact commands", { timeout: 180_000 }, () => 
       stepsOf(errorLine(refusedJson.stderr)["next"]),
     );
 
-    // decide commits, so each form gets a repository of its own.
+    // decide commits, so each form gets a repository of its own. The call names the spec by its
+    // absolute path, so the text is read with the other repository's path in place of its own.
     const decidedJson = lastVerdict({ spaced: true });
     const answered = runPhax(decidedJson.repo, [...decidedJson.args, "--json"]);
     expect(answered.status, answered.stderr).toBe(0);
@@ -447,7 +448,7 @@ describe("the next steps of the artifact commands", { timeout: 180_000 }, () => 
     expect(printed.status, printed.stderr).toBe(0);
     expectTextOf(
       "decide answered",
-      `${printed.stdout}\n${printed.stderr}`,
+      `${printed.stdout}\n${printed.stderr}`.replaceAll(decidedText.repo, decidedJson.repo),
       stepsOf(answerOf(answered.stdout)["next"]),
     );
 

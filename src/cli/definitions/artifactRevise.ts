@@ -5,7 +5,6 @@
 // outcome. The session's progress lines are said on stdout as they happen (note lines under
 // `--json`); its warnings are progress lines, and the record's and push's warnings notes. Revise
 // never prompts: it commits without asking.
-import { configErrorText } from "../commands/reportConfigError.js";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { loadConfig } from "../../app/loadConfig.js";
@@ -14,7 +13,9 @@ import { effectiveStateRoot } from "../../app/projectContext.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import { reviseArtifact } from "../../app/reviseArtifact.js";
 import { revisionRecordPushWarning, revisionRecordWarning } from "../../app/writeRevisionRecord.js";
-import { AgentInvocationError, DoctrineRefusedError } from "../../domain/errors.js";
+import { DoctrineRefusedError } from "../../domain/errors.js";
+import { callArbiter, rerunStep, type SessionCall } from "../../domain/nextSteps/artifactSteps.js";
+import type { TemplateWord } from "../../domain/nextSteps/step.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
@@ -29,16 +30,8 @@ import type { Terminal } from "../../ports/terminal.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { reject, type StdinDocument, strip, Written } from "../commandLibrary/contract/index.js";
 import { readAuthoringInstructions } from "../commands/bundledInstructions.js";
-import {
-  makeProviderBackendLayer,
-  makeRepoRootedFileSystemLayer,
-  renderAgentInvocationError,
-} from "../commands/runLayers.js";
-import {
-  isSessionFailureError,
-  renderSessionFailure,
-  retryCommandLine,
-} from "../commands/sessionFailureOutput.js";
+import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
+import { sessionCauseReport } from "../commands/sessionFailureOutput.js";
 import {
   exposeMessage,
   usableHomeOf,
@@ -48,9 +41,12 @@ import {
   repoPaths,
   sessionCommandErrors,
   sessionCommandExits,
+  sessionCommandNext,
   sessionCommandRefusal,
   sessionCommandTexts,
+  sessionConfigRefusal,
   sessionFailure,
+  sessionRoutingRefusal,
   writtenRecords,
   defineHomeCommand,
 } from "./shared.js";
@@ -188,24 +184,45 @@ const revisionRecordSentences = {
 const labelOf = (document: StdinDocument): string =>
   document.origin.kind === "file" ? document.origin.path : "stdin";
 
-/** The lines of a revise's failure: a failed session's report with its retry, a handback that
- *  could not resume with Claude Code's stderr, else the cause's sentence. */
-function causeLines(retry: string): (cause: unknown) => ReadonlyArray<string> {
-  return (cause) => {
-    if (isSessionFailureError(cause)) return renderSessionFailure(cause, retry);
-    if (cause instanceof AgentInvocationError) {
-      const { message, logHint } = renderAgentInvocationError(cause);
-      return logHint === undefined ? [`✗ ${message}`] : [`✗ ${message}`, `  ${logHint}`];
-    }
-    return [`✗ ${(cause as { readonly message: string }).message}`];
-  };
-}
-
 interface ReviseFlagValues {
   readonly by?: string;
   readonly model?: string;
   readonly effort?: string;
   readonly doctrine?: string;
+}
+
+/** The call as its refusals correct it, and as it is run again: an amendment read from stdin, or
+ *  not given, is a missing part. */
+function sessionCallOf(
+  path: string,
+  flags: ReviseFlagValues,
+  amendment: StdinDocument | undefined,
+): SessionCall {
+  const source: TemplateWord =
+    amendment?.origin.kind === "file" ? amendment.origin.path : [{ missing: "amendment" }];
+  return {
+    command: "revise",
+    path,
+    by: callArbiter(flags.by),
+    words: (by: TemplateWord | undefined = flags.by) => [
+      "artifact",
+      "revise",
+      path,
+      "--amendment",
+      source,
+      ...(by === undefined ? [] : ["--by", by]),
+      ...(flags.model === undefined ? [] : ["--model", flags.model]),
+      ...(flags.effort === undefined ? [] : ["--effort", flags.effort]),
+      ...(flags.doctrine === undefined ? [] : ["--doctrine", flags.doctrine]),
+    ],
+  };
+}
+
+/** The refusal of a call without `--amendment`. */
+function missingAmendment(path: string, flags: ReviseFlagValues) {
+  return sessionCommandRefusal(12, "--amendment <file|-> is required", [
+    rerunStep(sessionCallOf(path, flags, undefined), "Revise it from an amendment"),
+  ]);
 }
 
 interface ReviseCall {
@@ -228,7 +245,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
     const { pathArg, flags, amendment, home } = call;
     const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult)) {
-      return yield* Effect.fail(sessionCommandRefusal(1, configErrorText(configResult.failure)));
+      return yield* Effect.fail(sessionConfigRefusal(configResult.failure));
     }
     const config = configResult.success;
     const repoRoot = config.repoRoot;
@@ -237,12 +254,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
       loadProviderConfig(home).pipe(Effect.provide(fsLayer)),
     );
     if (Result.isFailure(providerConfig)) {
-      return yield* Effect.fail(
-        sessionCommandRefusal(
-          1,
-          `Failed to load routing config: ${providerConfig.failure.message}`,
-        ),
-      );
+      return yield* Effect.fail(sessionRoutingRefusal(providerConfig.failure));
     }
     const layer = Layer.mergeAll(
       fsLayer,
@@ -256,19 +268,8 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
       log: (text: string): void => Effect.runSync(call.say(text)),
       warn: (text: string): void => Effect.runSync(call.progress(text)),
     };
-    const source = amendment.origin.kind === "file" ? amendment.origin.path : "-";
-    const retry =
-      retryCommandLine([
-        "artifact",
-        "revise",
-        pathArg,
-        "--amendment",
-        source,
-        ...(flags.by === undefined ? [] : ["--by", flags.by]),
-        ...(flags.model === undefined ? [] : ["--model", flags.model]),
-        ...(flags.effort === undefined ? [] : ["--effort", flags.effort]),
-        ...(flags.doctrine === undefined ? [] : ["--doctrine", flags.doctrine]),
-      ]) + (source === "-" ? " (pipe the same amendment again)" : "");
+    const sessionCall = sessionCallOf(pathArg, flags, amendment);
+    const reportOf = (cause: unknown) => sessionCauseReport(cause, sessionCall);
 
     // What the writer reads first, for either kind: the artifact's kind is the use case's to read.
     const read = yield* Effect.result(
@@ -278,7 +279,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
       }).pipe(Effect.provide(fsLayer)),
     );
     if (Result.isFailure(read)) {
-      return yield* Effect.fail(yield* sessionFailure(read.failure, causeLines(retry), repoRoot));
+      return yield* Effect.fail(yield* sessionFailure(read.failure, reportOf, repoRoot));
     }
     const { spec, plan } = read.success;
     if (Result.isFailure(spec)) return yield* Effect.fail(refused(spec.failure));
@@ -322,9 +323,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
       if (revised.failure instanceof DoctrineRefusedError) {
         return yield* Effect.fail(refused(revised.failure.message));
       }
-      return yield* Effect.fail(
-        yield* sessionFailure(revised.failure, causeLines(retry), repoRoot),
-      );
+      return yield* Effect.fail(yield* sessionFailure(revised.failure, reportOf, repoRoot));
     }
     const result = revised.success;
     const answer: ReviseReport = {
@@ -408,7 +407,7 @@ export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
     output: reject(ReviseOutput),
     run: ({ input, document, say, progress, preflight }) =>
       document === undefined
-        ? Effect.fail(sessionCommandRefusal(12, "--amendment <file|-> is required"))
+        ? Effect.fail(missingAmendment(input.args[0], input.flags))
         : Effect.flatMap(usableHomeOf(preflight, "artifact revise"), (home) =>
             runRevise(
               {
@@ -426,6 +425,7 @@ export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
     exits: sessionCommandExits,
     errors: sessionCommandErrors,
     texts: sessionCommandTexts,
+    next: sessionCommandNext,
     render: (value) => renderReviseReport(value).join("\n"),
     notes: (value) => recordNotes(value.record),
   });

@@ -285,12 +285,7 @@ export function refuseOldApprovalLedgers(): Effect.Effect<
     const fs = yield* FileSystem;
     for (const ledgerPath of [OLD_PLAN_LEDGER_PATH, OLD_SPEC_LEDGER_PATH]) {
       if (!(yield* fs.exists(ledgerPath))) continue;
-      return yield* Effect.fail(
-        new ApprovalLedgerMigrationRequiredError({
-          message: `\`${ledgerPath}\` is an approval ledger from an older phax\nhelp: run \`phax artifact migrate-approvals\` first`,
-          ledgerPath,
-        }),
-      );
+      return yield* Effect.fail(new ApprovalLedgerMigrationRequiredError({ ledgerPath }));
     }
     return undefined;
   });

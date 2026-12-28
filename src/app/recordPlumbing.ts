@@ -138,6 +138,28 @@ export function resolveRecordDestination(
   });
 }
 
+/**
+ * `resolveRecordDestination` for a record no run preflight guards (a session's,
+ * a review's): a dedicated clone that does not exist yet is deferred, not
+ * failed, because `phax records sync` makes it.
+ */
+export function resolveUnguardedRecordDestination(
+  input: RecordDestinationInput,
+): Effect.Effect<
+  { readonly kind: "write"; readonly repo: string; readonly remote: string } | RecordSkipped,
+  FsError,
+  FileSystem | GitHub
+> {
+  return Effect.gen(function* () {
+    const destination = yield* resolveRecordDestination(input);
+    if (destination.kind !== "write" || input.records.destination.kind !== "repo") {
+      return destination;
+    }
+    const cloned = yield* (yield* FileSystem).exists(destination.repo);
+    return cloned ? destination : ({ kind: "deferred-destination", destination: "repo" } as const);
+  });
+}
+
 export interface CommitRecordTreeInput {
   /** The repository whose records branch receives the commit. */
   readonly repo: string;

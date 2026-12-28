@@ -134,6 +134,7 @@ export function migrateDocuments(
 
     const migrations: DocumentMigration[] = [];
     const refusals: DocumentMigrationRefusal[] = [];
+    let needsGateProfile = false;
     const mdBefore = new Map<string, string>();
     for (const sidecar of [...unmigrated, ...unreadable]) {
       const md = yield* fs.readText(sidecar.path);
@@ -146,14 +147,17 @@ export function migrateDocuments(
         sidecarJson: sidecar.sidecarJson,
         gateProfile: opts.gateProfile,
       });
-      if (decision.kind === "refuse") refusals.push(decision.refusal);
-      else migrations.push(decision.migration);
+      if (decision.kind === "refuse") {
+        refusals.push(decision.refusal);
+        needsGateProfile ||= decision.needsGateProfile === true;
+      } else migrations.push(decision.migration);
     }
     if (refusals.length > 0) {
       return yield* Effect.fail(
         new DocumentMigrationRefusedError({
           refusals,
           message: renderDocumentMigrationRefusal(refusals),
+          needsGateProfile,
         }),
       );
     }

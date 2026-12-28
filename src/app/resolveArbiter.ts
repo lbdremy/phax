@@ -21,19 +21,24 @@ export function resolveArbiter(
   return Effect.gen(function* () {
     const declared = by === undefined ? Result.succeed(null) : parseArbiterDeclaration(by);
     if (Result.isFailure(declared)) {
-      return yield* Effect.fail(new ArtifactArbiterRefusedError({ message: declared.failure }));
+      return yield* Effect.fail(
+        new ArtifactArbiterRefusedError({ message: declared.failure, reason: "by" }),
+      );
     }
     const stdinIsTerminal = yield* (yield* Terminal).stdinIsTerminal;
-    const committerName = needsOperatorName(declared.success, stdinIsTerminal)
-      ? yield* (yield* Git).committerName(repoRoot)
-      : null;
+    const namesOperator = needsOperatorName(declared.success, stdinIsTerminal);
+    const committerName = namesOperator ? yield* (yield* Git).committerName(repoRoot) : null;
     const resolved = resolveFromFacts({
       declared: declared.success,
       stdinIsTerminal,
       committerName,
     });
     if (Result.isFailure(resolved)) {
-      return yield* Effect.fail(new ArtifactArbiterRefusedError({ message: resolved.failure }));
+      // An operator is refused for a missing name, no one for a missing `--by`.
+      const reason = namesOperator ? "identity" : "no-by";
+      return yield* Effect.fail(
+        new ArtifactArbiterRefusedError({ message: resolved.failure, reason }),
+      );
     }
     return resolved.success;
   });

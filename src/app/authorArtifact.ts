@@ -68,7 +68,7 @@ import { pushRecordsBranch, type RecordsPushResult } from "./recordsSync.js";
 import { resolveSessionDoctrine } from "./resolveSessionDoctrine.js";
 import { writeAuthoringRecord, type WriteAuthoringRecordResult } from "./writeAuthoringRecord.js";
 import { routingRecordOf } from "../schemas/routeRecord.js";
-import { describeRecordsPushFailure } from "./recordsBranch.js";
+import { sessionRecordFollowUp, sessionRecordPushFollowUp } from "./recordFollowUps.js";
 
 /**
  * Files of an authoring session folder, `<stateRoot>/authoring/<authoringId>/`.
@@ -582,8 +582,8 @@ export function authorArtifact(
       // The cause prints first: the record's warnings ride on the error.
       return yield* Effect.fail(
         failWithFollowUps(outcome.failure, [
-          recordWarning(record, isSessionFailureCause(outcome.failure)),
-          recordPushWarning(recordPush),
+          sessionRecordFollowUp("authoring", record, isSessionFailureCause(outcome.failure)),
+          sessionRecordPushFollowUp("authoring", recordPush),
         ]),
       );
     }
@@ -642,22 +642,8 @@ function recordSession(
  * say (written, or records off). A refused destination names its remedy, as
  * phase records do.
  */
-export function recordWarning(
-  record: AuthoringRecordStatus,
-  followingFailedSession = false,
-): string | undefined {
-  switch (record.kind) {
-    case "written":
-      return record.branchNote === null ? undefined : `authoring ${record.branchNote}`;
-    case "records-off":
-      return undefined;
-    case "deferred-destination":
-      return "authoring record not written — the dedicated records clone is not configured (run `phax records sync`)";
-    case "refused":
-      return `authoring record refused${followingFailedSession ? ", following the failed session" : ""}: ${record.message} (remedy: ${record.remedy})`;
-    case "write-failed":
-      return `failed to write the authoring record (${record.message})`;
-  }
+export function recordWarning(record: AuthoringRecordStatus): string | undefined {
+  return sessionRecordFollowUp("authoring", record)?.text;
 }
 
 /**
@@ -666,6 +652,5 @@ export function recordWarning(
  * (there is no `phax records push`).
  */
 export function recordPushWarning(push: AuthoringRecordPush): string | undefined {
-  if (push.kind !== "failed") return undefined;
-  return describeRecordsPushFailure(push, "authoring record");
+  return sessionRecordPushFollowUp("authoring", push)?.text;
 }

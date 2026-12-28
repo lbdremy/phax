@@ -1,0 +1,1399 @@
+{
+  "cli": "0.53.0",
+  "shared": [
+    {
+      "id": "read-failure",
+      "error": "FsError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a file cannot be read or written",
+          "next": [],
+          "because": "The file system says what is wrong, and no phax command repairs it."
+        }
+      ]
+    },
+    {
+      "id": "git-failure",
+      "error": "GitError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a git command failed",
+          "next": [],
+          "because": "git says what is wrong, and no phax command repairs it."
+        }
+      ]
+    },
+    {
+      "id": "commit-failed",
+      "error": "ArtifactCommitFailedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the files are written and their commit failed",
+          "next": [],
+          "because": "The remedy is the git commit that the message gives in full."
+        }
+      ]
+    },
+    {
+      "id": "dirty-paths",
+      "error": "ArtifactDirtyWriteSetError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a path it would write has uncommitted changes",
+          "next": [],
+          "because": "The person commits or stashes the changes with git."
+        }
+      ]
+    },
+    {
+      "id": "record-unreadable",
+      "error": "ApprovalRecordUnreadableError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "an approval record file does not read",
+          "next": [],
+          "because": "The record file has to be repaired by hand."
+        }
+      ]
+    },
+    {
+      "id": "older-ledger",
+      "error": "ApprovalLedgerMigrationRequiredError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "an approval ledger of an older phax still exists",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "migrate-approvals"],
+              "missing": [],
+              "approval": "none",
+              "why": "Split the old approval ledgers first."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "older-documents",
+      "error": "DocumentMigrationRequiredError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a live sidecar has an older shape",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "migrate-documents"],
+              "missing": [],
+              "approval": "none",
+              "why": "Rewrite the older documents first."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "invalid-artifact",
+      "error": "ArtifactValidationError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the path is not a valid spec or plan",
+          "next": [],
+          "because": "The path or the file's frontmatter has to be corrected by hand."
+        }
+      ]
+    },
+    {
+      "id": "code-link",
+      "error": "ConfigValidationError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the code link of phax.json does not resolve",
+          "next": [],
+          "because": "The link, or the repository it names, has to be corrected by hand."
+        }
+      ]
+    },
+    {
+      "id": "illegal-transition",
+      "error": "InvalidArtifactTransitionError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the artifact's status does not allow the transition",
+          "next": [],
+          "because": "The message lists the legal transitions, and phax does not know which one was meant."
+        }
+      ]
+    },
+    {
+      "id": "spec-not-approved",
+      "error": "SpecNotApprovedError",
+      "situations": [
+        {
+          "id": "draft",
+          "when": "the plan's source spec is a Draft",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{spec}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve the spec, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{spec}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "finished",
+          "when": "the plan's source spec is Completed or Abandoned",
+          "next": [],
+          "because": "A finished spec cannot be approved, so the plan needs another source spec."
+        }
+      ]
+    },
+    {
+      "id": "spec-approval-unrecorded",
+      "error": "SpecApprovalUnrecordedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the plan's source spec is Approved and its approval has no record",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{spec}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve the spec again, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{spec}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "spec-edited",
+      "error": "SpecEditedSinceApprovalError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the plan's source spec was edited since its approval",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "approve", "{spec}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Approve the spec again, once the operator has read it and agrees."
+            },
+            {
+              "argv": ["phax", "artifact", "approve", "{spec}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or approve it as a machine that was granted approvals."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "spec-in-use",
+      "error": "SpecRetirementBlockedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "live plans still name the spec as their source",
+          "next": [],
+          "because": "Each plan is abandoned or completed, and phax does not know which."
+        }
+      ]
+    },
+    {
+      "id": "sidecar-diverged",
+      "error": "ArtifactSidecarDivergedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the body is no longer its sidecar's rendering",
+          "next": [],
+          "because": "The person chooses between authoring the artifact again, which removes it first, and deleting the sidecar."
+        }
+      ]
+    },
+    {
+      "id": "summaries-unwritten",
+      "error": "SurfaceSummariesUnwrittenError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the spec still holds the placeholder of a surface summary",
+          "next": [],
+          "because": "The summaries have to be written by hand."
+        }
+      ]
+    },
+    {
+      "id": "open-questions",
+      "error": "ArtifactOpenQuestionsError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the artifact has open questions",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "decide", "{path}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Answer the open questions with the operator."
+            },
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "decide",
+                "{path}",
+                "--verdicts",
+                "{verdicts}",
+                "--by",
+                "operator"
+              ],
+              "missing": ["verdicts"],
+              "approval": "operator",
+              "why": "Or record the operator's answers from a verdicts file."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "questions-unparsed",
+      "error": "ArtifactQuestionsUnparsedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a hand-authored question section departs from its format",
+          "next": [],
+          "because": "The section has to be corrected by hand."
+        }
+      ]
+    },
+    {
+      "id": "plan-lint",
+      "error": "PlanLintRefusedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the lint reports errors in the plan",
+          "next": [
+            {
+              "argv": ["phax", "plans", "lint", "{path}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Fix the plan, then check it before you approve it again."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "no-arbiter-asked",
+      "error": "ArtifactArbiterRefusedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the command takes no --by",
+          "next": [],
+          "because": "The command declares the error and never raises it, because it asks no one."
+        }
+      ]
+    },
+    {
+      "id": "older-config",
+      "error": "OlderConfigRefusedError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a configuration layer was written for phax 0.47 or earlier",
+          "next": [
+            {
+              "argv": ["phax", "schema", "upgrade"],
+              "missing": [],
+              "approval": "none",
+              "why": "Upgrade the configuration, then review and commit the change."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "invalid-config",
+      "error": "ConfigValidationError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "the configuration is invalid",
+          "next": [
+            {
+              "argv": ["phax", "validate"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the configuration again, once it is fixed."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "session-command-failed",
+      "error": "CommandFailedError",
+      "situations": [
+        {
+          "id": "older-config",
+          "when": "a configuration layer was written for phax 0.47 or earlier",
+          "next": [
+            {
+              "argv": ["phax", "schema", "upgrade"],
+              "missing": [],
+              "approval": "none",
+              "why": "Upgrade the configuration, then review and commit the change."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "invalid-config",
+          "when": "the configuration is invalid",
+          "next": [
+            {
+              "argv": ["phax", "validate"],
+              "missing": [],
+              "approval": "none",
+              "why": "Check the configuration again, once it is fixed."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "obsolete-providers",
+          "when": "providers.json holds fields or models that phax no longer reads",
+          "next": [
+            {
+              "argv": ["phax", "agent", "setup", "providers", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Drop them from the file."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "other",
+          "when": "a read, a git command, the routing or the start of the agent failed",
+          "next": [],
+          "because": "The message says what failed, and no phax command repairs it."
+        }
+      ]
+    },
+    {
+      "id": "session-config-invalid",
+      "error": "ConfigInvalidError",
+      "situations": [
+        {
+          "id": "any",
+          "when": "a routing file is invalid",
+          "next": [],
+          "because": "The file has to be corrected by hand."
+        }
+      ]
+    },
+    {
+      "id": "session-failed",
+      "error": "SessionFailedError",
+      "situations": [
+        {
+          "id": "session",
+          "when": "the agent session failed, or its answer was refused",
+          "next": [],
+          "because": "phax does not know that the same session would succeed."
+        },
+        {
+          "id": "records-clone-missing",
+          "when": "the session failed, and its record was not written for want of the records clone",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync"],
+              "missing": [],
+              "approval": "none",
+              "why": "Set up the records clone, so that the next records are written."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "records-behind",
+          "when": "the session failed, and its record was not pushed because the records branch is behind its remote",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync"],
+              "missing": [],
+              "approval": "none",
+              "why": "Bring the records branch up to date, then push it."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "records-diverged",
+          "when": "the session failed, and its record was not pushed because the records branch diverged from its remote",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync", "--replay"],
+              "missing": [],
+              "approval": "none",
+              "why": "Replay the local records on the remote branch, then push it."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "records-push-failed",
+          "when": "the session failed, and the push of its record failed",
+          "next": [
+            {
+              "argv": ["phax", "records", "status"],
+              "missing": [],
+              "approval": "none",
+              "why": "List the records that stay pending."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "session-limit",
+      "error": "ProviderLimitError",
+      "situations": [
+        {
+          "id": "limit",
+          "when": "the provider reached a rate or usage limit",
+          "next": [],
+          "because": "The command is run again once the limit resets, and phax does not always know when."
+        },
+        {
+          "id": "records-clone-missing",
+          "when": "a limit was reached, and the session's record was not written for want of the records clone",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync"],
+              "missing": [],
+              "approval": "none",
+              "why": "Set up the records clone, so that the next records are written."
+            }
+          ],
+          "because": null
+        }
+      ]
+    },
+    {
+      "id": "session-security",
+      "error": "SecurityRefusedError",
+      "situations": [
+        {
+          "id": "policy",
+          "when": "the security policy refused the session",
+          "next": [],
+          "because": "The policy is the operator's, and the configuration is changed by hand."
+        },
+        {
+          "id": "records-clone-missing",
+          "when": "the policy refused the session, and its record was not written for want of the records clone",
+          "next": [
+            {
+              "argv": ["phax", "records", "sync"],
+              "missing": [],
+              "approval": "none",
+              "why": "Set up the records clone, so that the next records are written."
+            }
+          ],
+          "because": null
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "command": ["artifact", "status"],
+      "errors": [
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "ArtifactValidationError", "sameAs": "shared#invalid-artifact" },
+        { "error": "ApprovalRecordUnreadableError", "sameAs": "shared#record-unreadable" },
+        { "error": "ApprovalLedgerMigrationRequiredError", "sameAs": "shared#older-ledger" }
+      ]
+    },
+    {
+      "command": ["artifact", "approve"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#code-link" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ArtifactCommitFailedError", "sameAs": "shared#commit-failed" },
+        { "error": "ApprovalRecordUnreadableError", "sameAs": "shared#record-unreadable" },
+        { "error": "ApprovalLedgerMigrationRequiredError", "sameAs": "shared#older-ledger" },
+        { "error": "ArtifactValidationError", "sameAs": "shared#invalid-artifact" },
+        { "error": "InvalidArtifactTransitionError", "sameAs": "shared#illegal-transition" },
+        { "error": "SpecNotApprovedError", "sameAs": "shared#spec-not-approved" },
+        { "error": "SpecApprovalUnrecordedError", "sameAs": "shared#spec-approval-unrecorded" },
+        { "error": "SpecEditedSinceApprovalError", "sameAs": "shared#spec-edited" },
+        { "error": "SpecRetirementBlockedError", "sameAs": "shared#spec-in-use" },
+        { "error": "ArtifactSidecarDivergedError", "sameAs": "shared#sidecar-diverged" },
+        { "error": "SurfaceSummariesUnwrittenError", "sameAs": "shared#summaries-unwritten" },
+        { "error": "ArtifactDirtyWriteSetError", "sameAs": "shared#dirty-paths" },
+        { "error": "DocumentMigrationRequiredError", "sameAs": "shared#older-documents" },
+        { "error": "ArtifactOpenQuestionsError", "sameAs": "shared#open-questions" },
+        { "error": "ArtifactQuestionsUnparsedError", "sameAs": "shared#questions-unparsed" },
+        { "error": "PlanLintRefusedError", "sameAs": "shared#plan-lint" },
+        {
+          "error": "ArtifactArbiterRefusedError",
+          "situations": [
+            {
+              "id": "by",
+              "when": "--by is missing without a terminal, or does not read",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "approve", "{path}", "--by", "operator"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Approve it, once the operator has read it and agrees."
+                },
+                {
+                  "argv": ["phax", "artifact", "approve", "{path}", "--by", "machine:{grant}"],
+                  "missing": ["grant"],
+                  "approval": "none",
+                  "why": "Or approve it as a machine that was granted approvals."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "identity",
+              "when": "git has no committer name or email for the operator",
+              "next": [],
+              "because": "The identity is set with git config."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["artifact", "stale"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#code-link" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ArtifactCommitFailedError", "sameAs": "shared#commit-failed" },
+        { "error": "ApprovalRecordUnreadableError", "sameAs": "shared#record-unreadable" },
+        { "error": "ApprovalLedgerMigrationRequiredError", "sameAs": "shared#older-ledger" },
+        { "error": "ArtifactValidationError", "sameAs": "shared#invalid-artifact" },
+        { "error": "InvalidArtifactTransitionError", "sameAs": "shared#illegal-transition" },
+        { "error": "SpecNotApprovedError", "sameAs": "shared#spec-not-approved" },
+        { "error": "SpecApprovalUnrecordedError", "sameAs": "shared#spec-approval-unrecorded" },
+        { "error": "SpecEditedSinceApprovalError", "sameAs": "shared#spec-edited" },
+        { "error": "SpecRetirementBlockedError", "sameAs": "shared#spec-in-use" },
+        { "error": "ArtifactSidecarDivergedError", "sameAs": "shared#sidecar-diverged" },
+        { "error": "SurfaceSummariesUnwrittenError", "sameAs": "shared#summaries-unwritten" },
+        { "error": "ArtifactDirtyWriteSetError", "sameAs": "shared#dirty-paths" },
+        { "error": "DocumentMigrationRequiredError", "sameAs": "shared#older-documents" },
+        { "error": "ArtifactOpenQuestionsError", "sameAs": "shared#open-questions" },
+        { "error": "ArtifactQuestionsUnparsedError", "sameAs": "shared#questions-unparsed" },
+        { "error": "PlanLintRefusedError", "sameAs": "shared#plan-lint" },
+        { "error": "ArtifactArbiterRefusedError", "sameAs": "shared#no-arbiter-asked" }
+      ]
+    },
+    {
+      "command": ["artifact", "abandon"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#code-link" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ArtifactCommitFailedError", "sameAs": "shared#commit-failed" },
+        { "error": "ApprovalRecordUnreadableError", "sameAs": "shared#record-unreadable" },
+        { "error": "ApprovalLedgerMigrationRequiredError", "sameAs": "shared#older-ledger" },
+        { "error": "ArtifactValidationError", "sameAs": "shared#invalid-artifact" },
+        { "error": "InvalidArtifactTransitionError", "sameAs": "shared#illegal-transition" },
+        { "error": "SpecNotApprovedError", "sameAs": "shared#spec-not-approved" },
+        { "error": "SpecApprovalUnrecordedError", "sameAs": "shared#spec-approval-unrecorded" },
+        { "error": "SpecEditedSinceApprovalError", "sameAs": "shared#spec-edited" },
+        { "error": "SpecRetirementBlockedError", "sameAs": "shared#spec-in-use" },
+        { "error": "ArtifactSidecarDivergedError", "sameAs": "shared#sidecar-diverged" },
+        { "error": "SurfaceSummariesUnwrittenError", "sameAs": "shared#summaries-unwritten" },
+        { "error": "ArtifactDirtyWriteSetError", "sameAs": "shared#dirty-paths" },
+        { "error": "DocumentMigrationRequiredError", "sameAs": "shared#older-documents" },
+        { "error": "ArtifactOpenQuestionsError", "sameAs": "shared#open-questions" },
+        { "error": "ArtifactQuestionsUnparsedError", "sameAs": "shared#questions-unparsed" },
+        { "error": "PlanLintRefusedError", "sameAs": "shared#plan-lint" },
+        { "error": "ArtifactArbiterRefusedError", "sameAs": "shared#no-arbiter-asked" }
+      ]
+    },
+    {
+      "command": ["artifact", "complete"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#code-link" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ArtifactCommitFailedError", "sameAs": "shared#commit-failed" },
+        { "error": "ApprovalRecordUnreadableError", "sameAs": "shared#record-unreadable" },
+        { "error": "ApprovalLedgerMigrationRequiredError", "sameAs": "shared#older-ledger" },
+        { "error": "ArtifactValidationError", "sameAs": "shared#invalid-artifact" },
+        { "error": "InvalidArtifactTransitionError", "sameAs": "shared#illegal-transition" },
+        { "error": "SpecNotApprovedError", "sameAs": "shared#spec-not-approved" },
+        { "error": "SpecApprovalUnrecordedError", "sameAs": "shared#spec-approval-unrecorded" },
+        { "error": "SpecEditedSinceApprovalError", "sameAs": "shared#spec-edited" },
+        { "error": "SpecRetirementBlockedError", "sameAs": "shared#spec-in-use" },
+        { "error": "ArtifactSidecarDivergedError", "sameAs": "shared#sidecar-diverged" },
+        { "error": "SurfaceSummariesUnwrittenError", "sameAs": "shared#summaries-unwritten" },
+        { "error": "ArtifactDirtyWriteSetError", "sameAs": "shared#dirty-paths" },
+        { "error": "DocumentMigrationRequiredError", "sameAs": "shared#older-documents" },
+        { "error": "ArtifactOpenQuestionsError", "sameAs": "shared#open-questions" },
+        { "error": "ArtifactQuestionsUnparsedError", "sameAs": "shared#questions-unparsed" },
+        { "error": "PlanLintRefusedError", "sameAs": "shared#plan-lint" },
+        { "error": "ArtifactArbiterRefusedError", "sameAs": "shared#no-arbiter-asked" }
+      ]
+    },
+    {
+      "command": ["artifact", "reopen"],
+      "errors": [
+        { "error": "ConfigValidationError", "sameAs": "shared#code-link" },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ArtifactCommitFailedError", "sameAs": "shared#commit-failed" },
+        { "error": "ApprovalRecordUnreadableError", "sameAs": "shared#record-unreadable" },
+        { "error": "ApprovalLedgerMigrationRequiredError", "sameAs": "shared#older-ledger" },
+        { "error": "ArtifactValidationError", "sameAs": "shared#invalid-artifact" },
+        { "error": "InvalidArtifactTransitionError", "sameAs": "shared#illegal-transition" },
+        { "error": "SpecNotApprovedError", "sameAs": "shared#spec-not-approved" },
+        { "error": "SpecApprovalUnrecordedError", "sameAs": "shared#spec-approval-unrecorded" },
+        { "error": "SpecEditedSinceApprovalError", "sameAs": "shared#spec-edited" },
+        { "error": "SpecRetirementBlockedError", "sameAs": "shared#spec-in-use" },
+        { "error": "ArtifactSidecarDivergedError", "sameAs": "shared#sidecar-diverged" },
+        { "error": "SurfaceSummariesUnwrittenError", "sameAs": "shared#summaries-unwritten" },
+        { "error": "ArtifactDirtyWriteSetError", "sameAs": "shared#dirty-paths" },
+        { "error": "DocumentMigrationRequiredError", "sameAs": "shared#older-documents" },
+        { "error": "ArtifactOpenQuestionsError", "sameAs": "shared#open-questions" },
+        { "error": "ArtifactQuestionsUnparsedError", "sameAs": "shared#questions-unparsed" },
+        { "error": "PlanLintRefusedError", "sameAs": "shared#plan-lint" },
+        {
+          "error": "ArtifactArbiterRefusedError",
+          "situations": [
+            {
+              "id": "by",
+              "when": "--by is missing without a terminal, or does not read",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "reopen", "{path}", "--by", "operator"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Reopen it to revise it."
+                },
+                {
+                  "argv": ["phax", "artifact", "reopen", "{path}", "--by", "machine:{grant}"],
+                  "missing": ["grant"],
+                  "approval": "none",
+                  "why": "Or reopen it as a machine that was granted it."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "identity",
+              "when": "git has no committer name or email for the operator",
+              "next": [],
+              "because": "The identity is set with git config."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["artifact", "decide"],
+      "errors": [
+        { "error": "CommandFailedError", "sameAs": "shared#session-command-failed" },
+        { "error": "ConfigInvalidError", "sameAs": "shared#session-config-invalid" },
+        { "error": "SessionFailedError", "sameAs": "shared#session-failed" },
+        { "error": "ProviderLimitError", "sameAs": "shared#session-limit" },
+        { "error": "SecurityRefusedError", "sameAs": "shared#session-security" },
+        {
+          "error": "ArtifactRefusedError",
+          "situations": [
+            {
+              "id": "by-without-verdicts",
+              "when": "--by was given without --verdicts",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "decide",
+                    "{path}",
+                    "--verdicts",
+                    "{verdicts}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": ["verdicts"],
+                  "approval": "operator",
+                  "why": "Record the operator's answers from a verdicts file."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "no-terminal",
+              "when": "an interactive decide has no terminal",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "decide",
+                    "{path}",
+                    "--verdicts",
+                    "{verdicts}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": ["verdicts"],
+                  "approval": "operator",
+                  "why": "Record the operator's answers from a verdicts file."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "by",
+              "when": "--by is missing without a terminal, or names a machine",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "decide",
+                    "{path}",
+                    "--verdicts",
+                    "{file}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Credit the verdicts to the operator."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "not-draft",
+              "when": "the artifact is Approved or Stale",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "reopen", "{path}", "--by", "operator"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Reopen it to revise it."
+                },
+                {
+                  "argv": ["phax", "artifact", "reopen", "{path}", "--by", "machine:{grant}"],
+                  "missing": ["grant"],
+                  "approval": "none",
+                  "why": "Or reopen it as a machine that was granted it."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "older-shape",
+              "when": "its sidecar has an older shape",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "migrate-documents"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Rewrite the older documents first."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "changed",
+              "when": "the artifact changed during the session",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "decide",
+                    "{path}",
+                    "--verdicts",
+                    "{file}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Read what changed, then run the command again."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "changed/records-clone-missing",
+              "when": "the artifact changed during the session, whose record was not written for want of the records clone",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "decide",
+                    "{path}",
+                    "--verdicts",
+                    "{file}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Read what changed, then run the command again."
+                },
+                {
+                  "argv": ["phax", "records", "sync"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Set up the records clone, so that the next records are written."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "another refusal: flags that exclude each other, a finished artifact, a diverged sidecar, uncommitted changes, an unknown question, a doctrine, a model, no git identity, or a failed commit",
+              "next": [],
+              "because": "The remedy is an edit, a git command or a choice, which the message names."
+            }
+          ]
+        },
+        {
+          "error": "ProviderUnreachableError",
+          "situations": [
+            {
+              "id": "network",
+              "when": "the provider was unreachable",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "decide",
+                    "{path}",
+                    "--verdicts",
+                    "{file}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "network/stdin",
+              "when": "the provider was unreachable, and the verdicts came from stdin",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "decide",
+                    "{path}",
+                    "--verdicts",
+                    "{verdicts}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": ["verdicts"],
+                  "approval": "operator",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["artifact", "revise"],
+      "errors": [
+        { "error": "CommandFailedError", "sameAs": "shared#session-command-failed" },
+        { "error": "ConfigInvalidError", "sameAs": "shared#session-config-invalid" },
+        { "error": "SessionFailedError", "sameAs": "shared#session-failed" },
+        { "error": "ProviderLimitError", "sameAs": "shared#session-limit" },
+        { "error": "SecurityRefusedError", "sameAs": "shared#session-security" },
+        {
+          "error": "ArtifactRefusedError",
+          "situations": [
+            {
+              "id": "no-amendment",
+              "when": "--amendment is missing",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{amendment}"],
+                  "missing": ["amendment"],
+                  "approval": "none",
+                  "why": "Revise it from an amendment."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "by",
+              "when": "--by is missing without a terminal, or does not read",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "revise",
+                    "{path}",
+                    "--amendment",
+                    "{file}",
+                    "--by",
+                    "operator"
+                  ],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Revise it for the operator."
+                },
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "revise",
+                    "{path}",
+                    "--amendment",
+                    "{file}",
+                    "--by",
+                    "machine:{grant}"
+                  ],
+                  "missing": ["grant"],
+                  "approval": "none",
+                  "why": "Or revise it as a machine."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "not-draft",
+              "when": "the artifact is Approved or Stale",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "reopen", "{path}", "--by", "operator"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Reopen it to revise it."
+                },
+                {
+                  "argv": ["phax", "artifact", "reopen", "{path}", "--by", "machine:{grant}"],
+                  "missing": ["grant"],
+                  "approval": "none",
+                  "why": "Or reopen it as a machine that was granted it."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "older-shape",
+              "when": "its sidecar has an older shape",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "migrate-documents"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Rewrite the older documents first."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "changed",
+              "when": "the artifact changed during the session",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{file}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Read what changed, then run the command again."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "another refusal: a finished or hand-authored artifact, a diverged sidecar, uncommitted changes, a doctrine, a model, no git identity, or a failed commit",
+              "next": [],
+              "because": "The remedy is an edit, a git command or a choice, which the message names."
+            }
+          ]
+        },
+        {
+          "error": "ProviderUnreachableError",
+          "situations": [
+            {
+              "id": "network",
+              "when": "the provider was unreachable",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{file}"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "network/stdin",
+              "when": "the provider was unreachable, and the amendment came from stdin",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{amendment}"],
+                  "missing": ["amendment"],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["artifact", "new", "spec"],
+      "errors": [
+        {
+          "error": "ArtifactCreationError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the slug or the flags do not make an artifact",
+              "next": [],
+              "because": "The message says which value to correct, and phax does not know it."
+            }
+          ]
+        },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "CommandFailedError", "sameAs": "shared#session-command-failed" },
+        { "error": "ConfigInvalidError", "sameAs": "shared#session-config-invalid" },
+        { "error": "SessionFailedError", "sameAs": "shared#session-failed" },
+        { "error": "ProviderLimitError", "sameAs": "shared#session-limit" },
+        { "error": "SecurityRefusedError", "sameAs": "shared#session-security" },
+        {
+          "error": "ArtifactRefusedError",
+          "situations": [
+            {
+              "id": "no-brief",
+              "when": "--headless was given without --brief",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "new",
+                    "spec",
+                    "{slug}",
+                    "--headless",
+                    "--brief",
+                    "{brief}"
+                  ],
+                  "missing": ["brief"],
+                  "approval": "none",
+                  "why": "Author it from a brief."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "doctrine-without-headless",
+              "when": "--doctrine was given without --headless",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "new",
+                    "spec",
+                    "{slug}",
+                    "--headless",
+                    "--brief",
+                    "{brief}",
+                    "--doctrine",
+                    "{doctrine}"
+                  ],
+                  "missing": ["brief"],
+                  "approval": "none",
+                  "why": "Author it in a session, from a brief."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "another refusal: a contract, a doctrine or a failed commit",
+              "next": [],
+              "because": "The remedy is an edit or a git command, which the message names."
+            }
+          ]
+        },
+        {
+          "error": "ProviderUnreachableError",
+          "situations": [
+            {
+              "id": "network",
+              "when": "the provider was unreachable",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "new",
+                    "spec",
+                    "{slug}",
+                    "--headless",
+                    "--brief",
+                    "{file}"
+                  ],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": ["artifact", "new", "plan"],
+      "errors": [
+        {
+          "error": "ArtifactCreationError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "the slug, the source spec or the flags do not make an artifact",
+              "next": [],
+              "because": "The message says which value to correct, and phax does not know it."
+            }
+          ]
+        },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "CommandFailedError", "sameAs": "shared#session-command-failed" },
+        { "error": "ConfigInvalidError", "sameAs": "shared#session-config-invalid" },
+        { "error": "SessionFailedError", "sameAs": "shared#session-failed" },
+        { "error": "ProviderLimitError", "sameAs": "shared#session-limit" },
+        { "error": "SecurityRefusedError", "sameAs": "shared#session-security" },
+        {
+          "error": "ArtifactRefusedError",
+          "situations": [
+            {
+              "id": "no-brief",
+              "when": "--headless was given without --brief",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "new",
+                    "plan",
+                    "{slug}",
+                    "--spec",
+                    "{spec}",
+                    "--last",
+                    "--headless",
+                    "--brief",
+                    "{brief}"
+                  ],
+                  "missing": ["brief"],
+                  "approval": "none",
+                  "why": "Author it from a brief."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "doctrine-without-headless",
+              "when": "--doctrine was given without --headless",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "new",
+                    "plan",
+                    "{slug}",
+                    "--headless",
+                    "--brief",
+                    "{brief}",
+                    "--doctrine",
+                    "{doctrine}"
+                  ],
+                  "missing": ["brief"],
+                  "approval": "none",
+                  "why": "Author it in a session, from a brief."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "other",
+              "when": "another refusal: a contract, a doctrine or a failed commit",
+              "next": [],
+              "because": "The remedy is an edit or a git command, which the message names."
+            }
+          ]
+        },
+        {
+          "error": "ProviderUnreachableError",
+          "situations": [
+            {
+              "id": "network",
+              "when": "the provider was unreachable",
+              "next": [
+                {
+                  "argv": [
+                    "phax",
+                    "artifact",
+                    "new",
+                    "plan",
+                    "{slug}",
+                    "--headless",
+                    "--brief",
+                    "{file}"
+                  ],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Once the network is back, run the command again."
+                }
+              ],
+              "because": null
+            }
+          ]
+        }
+      ]
+    },
+    { "command": ["artifact", "schema"], "errors": [] },
+    {
+      "command": ["artifact", "migrate-approvals"],
+      "errors": [
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ArtifactCommitFailedError", "sameAs": "shared#commit-failed" },
+        { "error": "ApprovalRecordUnreadableError", "sameAs": "shared#record-unreadable" },
+        {
+          "error": "ApprovalMigrationRefusedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "a ledger entry or an existing record file stops the migration",
+              "next": [],
+              "because": "The file that the message names has to be corrected by hand."
+            }
+          ]
+        },
+        { "error": "ArtifactDirtyWriteSetError", "sameAs": "shared#dirty-paths" }
+      ]
+    },
+    {
+      "command": ["artifact", "migrate-documents"],
+      "errors": [
+        { "error": "OlderConfigRefusedError", "sameAs": "shared#older-config" },
+        { "error": "ConfigValidationError", "sameAs": "shared#invalid-config" },
+        {
+          "error": "GateProfileUndefinedError",
+          "situations": [
+            {
+              "id": "any",
+              "when": "--gate-profile names a profile that phax.json does not define",
+              "next": [],
+              "because": "The message lists the defined profiles, and phax does not know which one was meant."
+            }
+          ]
+        },
+        { "error": "FsError", "sameAs": "shared#read-failure" },
+        { "error": "GitError", "sameAs": "shared#git-failure" },
+        { "error": "ApprovalRecordUnreadableError", "sameAs": "shared#record-unreadable" },
+        { "error": "ApprovalLedgerMigrationRequiredError", "sameAs": "shared#older-ledger" },
+        {
+          "error": "DocumentMigrationRefusedError",
+          "situations": [
+            {
+              "id": "refused",
+              "when": "an artifact has to be corrected before its migration",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "migrate-documents"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Fix each artifact as its line says, then run the migration again."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "gate-profile",
+              "when": "a plan's older sidecar declares no gate profile and the call named none",
+              "next": [
+                {
+                  "argv": ["phax", "artifact", "migrate-documents", "--gate-profile", "{profile}"],
+                  "missing": ["profile"],
+                  "approval": "none",
+                  "why": "Run the migration again with the gate profile of the older plans."
+                }
+              ],
+              "because": null
+            }
+          ]
+        },
+        { "error": "ArtifactDirtyWriteSetError", "sameAs": "shared#dirty-paths" },
+        { "error": "ArtifactCommitFailedError", "sameAs": "shared#commit-failed" }
+      ]
+    }
+  ]
+}

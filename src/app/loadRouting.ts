@@ -1,6 +1,6 @@
 import { Effect, Result } from "effect";
 import { FileSystem, FsError } from "../ports/fs.js";
-import { ConfigValidationError } from "../domain/errors.js";
+import { ConfigValidationError, ObsoleteProviderFileError } from "../domain/errors.js";
 import { phaxHomeFile } from "../domain/phaxHome.js";
 import type { UsableHome } from "./phaxHome.js";
 import { type ModelRouting, decodeModelRouting } from "../schemas/modelRouting.js";
@@ -161,10 +161,8 @@ export function loadProviderConfig(
     if (obsolete.length > 0) {
       const lines = obsolete.map((f) => `  - ${f.path}: ${f.reason}`).join("\n");
       return yield* Effect.fail(
-        new ConfigValidationError({
-          message:
-            `\`${providersPath}\` carries fields that phax no longer reads:\n${lines}\n` +
-            "help: run `phax agent setup providers --yes` to drop them, or delete them from the file",
+        new ObsoleteProviderFileError({
+          problem: `\`${providersPath}\` carries fields that phax no longer reads:\n${lines}`,
           path: providersPath,
         }),
       );
@@ -175,10 +173,8 @@ export function loadProviderConfig(
     if (retired.length > 0) {
       const lines = retired.map((id) => `  - ${id}: ${RETIRED_MODEL_IDS[id]}`).join("\n");
       return yield* Effect.fail(
-        new ConfigValidationError({
-          message:
-            `\`${providersPath}\` lists models that phax no longer routes to:\n${lines}\n` +
-            "help: run `phax agent setup providers --yes` to drop them, or delete them from the file",
+        new ObsoleteProviderFileError({
+          problem: `\`${providersPath}\` lists models that phax no longer routes to:\n${lines}`,
           path: providersPath,
         }),
       );

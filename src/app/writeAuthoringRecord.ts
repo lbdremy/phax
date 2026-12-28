@@ -20,7 +20,7 @@ import {
   commitRecordTree,
   computeSessionUsage,
   RECORD_TRANSCRIPT_FILE,
-  resolveRecordDestination,
+  resolveUnguardedRecordDestination,
   type RecordWriteResult,
 } from "./recordPlumbing.js";
 
@@ -99,7 +99,7 @@ export function writeAuthoringRecord(
   input: WriteAuthoringRecordInput,
 ): Effect.Effect<WriteAuthoringRecordResult, GitError | FsError, Git | FileSystem | GitHub> {
   return Effect.gen(function* () {
-    const destination = yield* resolveRecordDestination(input);
+    const destination = yield* resolveUnguardedRecordDestination(input);
     if (destination.kind !== "write") return destination;
 
     const fs = yield* FileSystem;

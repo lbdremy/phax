@@ -5,7 +5,7 @@ import type { NextStep } from "../../schemas/nextStep.js";
 const SAFE_WORD = /^[A-Za-z0-9_@%+=:,./-]+$/;
 
 /** The word as a POSIX shell reads it back: unchanged when safe, else in single quotes. */
-function shellWord(word: string): string {
+export function shellWord(word: string): string {
   if (SAFE_WORD.test(word)) return word;
   return `'${word.replaceAll("'", "'\\''")}'`;
 }

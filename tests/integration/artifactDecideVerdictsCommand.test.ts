@@ -94,7 +94,7 @@ afterEach(() => {
 
 describe("phax artifact decide --verdicts", { timeout: 30_000 }, () => {
   // Changed by §5.2: the report is one indented value (it was one compact line) and gains
-  // `written` and `record` after its twelve keys; progress lines are note lines on stderr.
+  // `written`, `record` and `next` after its twelve keys; progress lines are note lines on stderr.
   it("--verdicts - --by operator --json: stdout is one indented JSON value with every report key, progress on stderr", async () => {
     seed("not read");
     vi.spyOn(process, "cwd").mockReturnValue(world.repoDir);
@@ -131,6 +131,7 @@ describe("phax artifact decide --verdicts", { timeout: 30_000 }, () => {
       "decisionId",
       "written",
       "record",
+      "next",
     ]);
     expect(report).toMatchObject({
       artifact: SPEC_PATH,
@@ -149,7 +150,7 @@ describe("phax artifact decide --verdicts", { timeout: 30_000 }, () => {
     expect(world.headFiles()).toEqual([SPEC_PATH, SPEC_JSON].toSorted());
   });
 
-  it("a file path: prints the human report on stdout and ends with the Draft status", async () => {
+  it("a file path: prints the human report on stdout and ends with the steps that decide the question left open", async () => {
     seed(FILE_VALID);
     vi.spyOn(process, "cwd").mockReturnValue(world.repoDir);
     const { deps: d } = deps({ answers: [JSON.stringify(ANSWER_FOLLOW)] });
@@ -165,9 +166,12 @@ describe("phax artifact decide --verdicts", { timeout: 30_000 }, () => {
     expect(text).toContain("q-names");
     expect(text).toContain("(not in the verdicts file)");
     expect(text).toMatch(/commit {5}[0-9a-f]{7} — docs\(specs\): decide log-rotation/);
-    expect(text).toContain(
-      `status     Draft — read the verdicts and the diff above, then \`phax artifact approve ${SPEC_PATH} --by operator\``,
-    );
+    expect(text).toContain("\nstatus     Draft — read the verdicts and the diff above\n");
+    expect(text.trimEnd().split("\n").slice(-3)).toEqual([
+      `help: phax artifact decide ${SPEC_PATH}`,
+      "      Answer the open questions with the operator. A person must agree first.",
+      `help: Or, once the operator has answered, record their answers with \`phax artifact decide ${SPEC_PATH} --verdicts <verdicts> --by operator\`: the verdicts. A person must agree first.`,
+    ]);
   });
 
   // Changed by §5.16: a verdicts file that does not decode is refused by the runner before run,

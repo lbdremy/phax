@@ -1,4 +1,4 @@
-import { Effect, absurd } from "effect";
+import { Effect } from "effect";
 import type { ArtifactKind } from "../domain/artifact/status.js";
 import type { DoctrineSource } from "../domain/doctrine/sources.js";
 import { selectRecordArtifacts } from "../domain/records/assemble.js";
@@ -18,10 +18,10 @@ import {
   commitRecordTree,
   computeSessionUsage,
   RECORD_TRANSCRIPT_FILE,
-  resolveRecordDestination,
+  resolveUnguardedRecordDestination,
   type RecordWriteResult,
 } from "./recordPlumbing.js";
-import { describeRecordsPushFailure } from "./recordsBranch.js";
+import { sessionRecordFollowUp, sessionRecordPushFollowUp } from "./recordFollowUps.js";
 import type { RecordsPushResult } from "./recordsSync.js";
 
 /**
@@ -124,7 +124,7 @@ export function writeRevisionRecord(
   input: WriteRevisionRecordInput,
 ): Effect.Effect<WriteRevisionRecordResult, GitError | FsError, Git | FileSystem | GitHub> {
   return Effect.gen(function* () {
-    const destination = yield* resolveRecordDestination(input);
+    const destination = yield* resolveUnguardedRecordDestination(input);
     if (destination.kind !== "write") return destination;
 
     const fs = yield* FileSystem;
@@ -211,28 +211,11 @@ export type RevisionRecordStatus =
 export type RevisionRecordPush = RecordsPushResult | { readonly kind: "no-record" };
 
 /** The warning a revision record outcome deserves, or undefined when there is nothing to say. */
-export function revisionRecordWarning(
-  record: RevisionRecordStatus,
-  followingFailedSession = false,
-): string | undefined {
-  switch (record.kind) {
-    case "written":
-      return record.branchNote === null ? undefined : `revision ${record.branchNote}`;
-    case "records-off":
-      return undefined;
-    case "deferred-destination":
-      return "revision record not written — the dedicated records clone is not configured (run `phax records sync`)";
-    case "refused":
-      return `revision record refused${followingFailedSession ? ", following the failed session" : ""}: ${record.message} (remedy: ${record.remedy})`;
-    case "write-failed":
-      return `failed to write the revision record (${record.message})`;
-    default:
-      return absurd(record);
-  }
+export function revisionRecordWarning(record: RevisionRecordStatus): string | undefined {
+  return sessionRecordFollowUp("revision", record)?.text;
 }
 
 /** The warning a revision record push deserves, or undefined unless it failed. */
 export function revisionRecordPushWarning(push: RevisionRecordPush): string | undefined {
-  if (push.kind !== "failed") return undefined;
-  return describeRecordsPushFailure(push, "revision record");
+  return sessionRecordPushFollowUp("revision", push)?.text;
 }

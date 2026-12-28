@@ -16,33 +16,57 @@ import {
   ArtifactCommitFailedError,
   type ConfigValidationError,
   type LegacyRunRefusedError,
+  ObsoleteProviderFileError,
   OlderConfigLayersError,
+  problemTextOf,
 } from "../../domain/errors.js";
+import { SETUP_PROVIDERS_STEP, UPGRADE_CONFIG_STEP } from "../../domain/nextSteps/configSteps.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { FileSystem } from "../../ports/fs.js";
+import type { NextStep } from "../../schemas/nextStep.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import type { FormatId } from "../../schemas/schemaUrl.js";
 import { currentSchemaUrl } from "../../schemas/persisted.js";
 import {
   CompleterAnnotationId,
   defineCommand,
+  noSteps,
   Written,
   written,
 } from "../commandLibrary/contract/index.js";
+import {
+  configErrorSteps,
+  configErrorText,
+  configProblemText,
+} from "../commands/reportConfigError.js";
 import { exitCodeForAuthoringError } from "../commands/runLayers.js";
-import { splitFollowUps } from "../commands/sessionFailureOutput.js";
+import { type CauseReport, splitFollowUps } from "../commands/sessionFailureOutput.js";
 
 /** The fields of an error these commands declare, as the catalogue lists them: its message. */
 export const MessageFields = Schema.Struct({ message: Schema.String });
 
 /** An error as the runner reads its fields: a `Data.TaggedError` keeps its `message` off its
- *  enumerable own fields, so the `error` line under `--json` would carry none. The record keeps
- *  the tag and the fields, with the message among them when there is one. */
+ *  enumerable own fields, so the `error` line under `--json` would carry none. The error stays
+ *  the instance it was, so that `texts` and `next` read what its class computes, and its message
+ *  becomes the last of its fields when there is one. */
 export function exposeMessage<E extends { readonly _tag: string; readonly message: string }>(
   error: E,
 ): E {
-  // The tag is an own enumerable field, so the spread keeps it.
-  return error.message === "" ? error : { ...error, message: error.message };
+  const { message } = error;
+  if (message === "") return error;
+  Reflect.deleteProperty(error, "message");
+  Object.defineProperty(error, "message", { value: message, enumerable: true, configurable: true });
+  return error;
+}
+
+/** An error's sentence before its steps: the text of a refusal whose command declares `next`. */
+export const problemText = (error: { readonly message: string }): string => problemTextOf(error);
+
+/** A path phax found itself, given from the repository root, as a command run from the
+ *  invocation directory names it. */
+export function callerPath(repoRelPath: string): string {
+  const cwd = process.cwd();
+  return relative(cwd, resolve(findGitRoot(cwd), repoRelPath));
 }
 
 // ── A confirming command's refusal ──────────────────────────────────────────────
@@ -81,7 +105,18 @@ export const confirmationTexts = {
 class OlderConfigRefusedError extends Data.TaggedError("OlderConfigRefusedError")<{
   readonly message: string;
   readonly path?: string | undefined;
-}> {}
+}> {
+  readonly #problem: string;
+
+  constructor(refused: OlderConfigLayersError) {
+    super({ message: refused.message, path: refused.path });
+    this.#problem = refused.problemText;
+  }
+
+  get problemText(): string {
+    return this.#problem;
+  }
+}
 
 /** What such a command spreads into its contract's `exits`, `errors` and `texts`: exit 2, the
  *  message as its field, and the message under an `error: ` label on stderr. */
@@ -93,13 +128,24 @@ export const olderConfigTexts = {
   OlderConfigRefusedError: (error: OlderConfigRefusedError): string => `error: ${error.message}`,
 } as const;
 
+/** What such a command spreads into its `next` and, in place of `olderConfigTexts`, its `texts`:
+ *  the upgrade as a step, and the message without the help line that names it. */
+export const olderConfigNext = {
+  OlderConfigRefusedError: (): ReadonlyArray<NextStep> => [UPGRADE_CONFIG_STEP],
+} as const;
+
+export const olderConfigProblemTexts = {
+  OlderConfigRefusedError: (error: OlderConfigRefusedError): string =>
+    `error: ${error.problemText}`,
+} as const;
+
 /** `exposeMessage` for such a command: an `OlderConfigLayersError` becomes its
  *  `OlderConfigRefusedError`, every other error is kept. */
 export function exposeOlderConfig<E extends { readonly _tag: string; readonly message: string }>(
   error: E,
 ): E | OlderConfigRefusedError {
   return error instanceof OlderConfigLayersError
-    ? exposeMessage(new OlderConfigRefusedError({ message: error.message, path: error.path }))
+    ? exposeMessage(new OlderConfigRefusedError(error))
     : exposeMessage(error);
 }
 
@@ -298,13 +344,20 @@ export function recordNotes(record: RecordOutcome): string {
  *  with, whatever the use case's error: its first line's sentence (`message`), the lines a person
  *  reads on stderr (`lines`: the failure, the session, the files to read, the retry), the warnings
  *  that ride on it (`followUps`: the record's and its push's), and the files left written in the
- *  working tree (`written`: the artifact and its sidecar when only the commit failed, else none). */
+ *  working tree (`written`: the artifact and its sidecar when only the commit failed, else none).
+ *  `next` holds the cause's steps, then each follow-up's; the runner owns it, as it does
+ *  `written`. */
 interface SessionCommandFields {
   readonly message: string;
   readonly lines: ReadonlyArray<string>;
   readonly followUps: ReadonlyArray<string>;
   readonly written: ReadonlyArray<Written>;
+  readonly next: ReadonlyArray<NextStep>;
 }
+
+/** What a session command's error prints before its steps: its lines, then its follow-ups, both
+ *  without the commands the steps hold. Kept beside the error, never among its fields. */
+const problemLines = new WeakMap<object, ReadonlyArray<string>>();
 
 /** The fields of a session command's error, as the catalogue lists them. */
 const SessionCommandFailureFields = Schema.Struct({
@@ -366,9 +419,36 @@ function sessionCommandError(code: number, fields: SessionCommandFields): Sessio
   }
 }
 
-/** A session command's refusal or failure before anything ran, as one sentence and its code. */
-export function sessionCommandRefusal(code: number, line: string): SessionCommandError {
-  return sessionCommandError(code, { message: line, lines: [line], followUps: [], written: [] });
+/** A session command's refusal or failure before anything ran, as one sentence and its code, with
+ *  the steps that correct it and, when the sentence names their commands, the sentence without
+ *  them. */
+export function sessionCommandRefusal(
+  code: number,
+  line: string,
+  next: ReadonlyArray<NextStep> = [],
+  problem: string = line,
+): SessionCommandError {
+  const fields = { message: line, lines: [line], followUps: [], written: [], next };
+  const error = sessionCommandError(code, fields);
+  problemLines.set(error, [problem]);
+  return error;
+}
+
+/** A session command's refusal of a configuration it could not load. */
+export function sessionConfigRefusal(error: ConfigValidationError): SessionCommandError {
+  return sessionCommandRefusal(
+    1,
+    configErrorText(error),
+    configErrorSteps(error),
+    configProblemText(error),
+  );
+}
+
+/** A session command's refusal of a routing file it could not load. */
+export function sessionRoutingRefusal(error: ConfigValidationError): SessionCommandError {
+  const failed = "Failed to load routing config: ";
+  const next = error instanceof ObsoleteProviderFileError ? [SETUP_PROVIDERS_STEP] : [];
+  return sessionCommandRefusal(1, `${failed}${error.message}`, next, failed + problemTextOf(error));
 }
 
 /** What a session command declares of its errors: the codes, the fields and today's text — its
@@ -394,32 +474,50 @@ export const sessionCommandErrors = {
 } as const;
 
 /** A session command's use-case failure as the error the command declares: the code
- *  exitCodeForAuthoringError gives it, the cause's lines (`causeLines`, today's text of the
- *  command), the follow-up warnings that ride on it, and, when only the commit failed, the files
- *  it left written in the repository, each read back from the disk. */
+ *  exitCodeForAuthoringError gives it, the cause's lines and steps (`reportOf`), the follow-up
+ *  warnings that ride on it with their steps, and, when only the commit failed, the files it left
+ *  written in the repository, each read back from the disk. */
 export function sessionFailure(
   failure: unknown,
-  causeLines: (cause: unknown) => ReadonlyArray<string>,
+  reportOf: (cause: unknown) => CauseReport,
   repoRoot: string,
 ): Effect.Effect<SessionCommandError> {
   return Effect.gen(function* () {
-    const { cause, followUps } = splitFollowUps(failure);
-    const lines = causeLines(cause);
+    const { cause, followUps, problems, next } = splitFollowUps(failure);
+    const report = reportOf(cause);
     const leftWritten =
       cause instanceof ArtifactCommitFailedError
         ? yield* writtenRecords(cause.paths, repoRoot)
         : [];
-    return sessionCommandError(exitCodeForAuthoringError(failure), {
-      message: lines[0] ?? "",
-      lines,
+    const error = sessionCommandError(exitCodeForAuthoringError(failure), {
+      message: report.lines[0] ?? "",
+      lines: report.lines,
       followUps,
       written: leftWritten,
+      next: [...report.next, ...next],
     });
+    problemLines.set(error, [...report.problem, ...problems]);
+    return error;
   });
 }
 
 const sessionCommandText = (error: SessionCommandFields): string =>
-  [...error.lines, ...error.followUps].join("\n");
+  (problemLines.get(error) ?? [...error.lines, ...error.followUps]).join("\n");
+
+/** The steps a session command's error was built with: its cause's, then its follow-ups'. */
+const ownNext = (error: SessionCommandFields): ReadonlyArray<NextStep> => error.next;
+
+/** What a session command declares of its errors' steps. An invalid routing configuration is
+ *  refused before any session, by a sentence that names no command. */
+export const sessionCommandNext = {
+  CommandFailedError: ownNext,
+  ConfigInvalidError: noSteps,
+  SessionFailedError: ownNext,
+  ProviderLimitError: ownNext,
+  SecurityRefusedError: ownNext,
+  ArtifactRefusedError: ownNext,
+  ProviderUnreachableError: ownNext,
+} as const;
 
 export const sessionCommandTexts = {
   CommandFailedError: sessionCommandText,

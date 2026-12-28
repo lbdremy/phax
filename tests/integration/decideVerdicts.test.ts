@@ -750,7 +750,7 @@ describe("decide --verdicts — preconditions as interactive decide's", { timeou
 
     expect(error.reason).toBe("not-draft");
     expect(error.message).toBe(
-      `Decide refused: ${SPEC_PATH} is Approved — reopen it first with \`phax artifact reopen ${SPEC_PATH}\``,
+      `Decide refused: ${SPEC_PATH} is Approved — reopen it first with \`phax artifact reopen ${SPEC_PATH} --by operator\``,
     );
     expectNoWriter(world, h);
   });
