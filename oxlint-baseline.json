@@ -580,7 +580,7 @@
       "file": "src/app/resume.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 2,
+      "count": 1,
       "reason": "debt"
     },
     {
