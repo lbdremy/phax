@@ -83,6 +83,11 @@ interface RunFindings {
 export const openCodeReviewSteps = ({ run, ids }: RunFindings): readonly NextStep[] =>
   ids.map((id) => findingStep(run, id));
 
+/** Open code review findings of a run that is no longer in review: phax commits a fix only on a run
+ *  in review, so each finding is recorded with the commit that fixed it. */
+export const openAfterReviewSteps = ({ run, ids }: RunFindings): readonly NextStep[] =>
+  ids.map((id) => fixCommitStep(run, [id], `Once ${id} is fixed, record the commit that fixes it`));
+
 const COMPLIANCE_FINDINGS = { missing: "findings", named: "the ids of the findings" } as const;
 
 /** Open compliance findings: dismissing some, deferring others. phax does not know which. */
@@ -133,8 +138,13 @@ interface ListedFinding {
   readonly landed: { readonly status: "found" | "ambiguous" | "not-found" } | null;
 }
 
-/** Which builders give what follows the list of the run's findings. */
-export function findingListStatesOf(run: string, findings: readonly ListedFinding[]) {
+/** Which builders give what follows the list of the run's findings. `inReview`: whether the run is
+ *  in review, the only state in which phax commits a fix. */
+export function findingListStatesOf(
+  run: string,
+  findings: readonly ListedFinding[],
+  inReview: boolean,
+) {
   const open = findings.filter(({ fate }) => fate === "open");
   const toFix = open.filter(({ source }) => source === "code-review").map(({ id }) => id);
   const toSettle = open.some(({ source }) => source === "compliance-review");
@@ -142,8 +152,10 @@ export function findingListStatesOf(run: string, findings: readonly ListedFindin
     .filter(({ landed }) => landed !== null && landed.status !== "found")
     .map(({ id }) => id);
   if (toFix.length === 0 && !toSettle && lost.length === 0) return { "all-settled": true as const };
+  const fixes = { run, ids: toFix };
   return {
-    ...(toFix.length > 0 ? { "open/code-review": { run, ids: toFix } } : {}),
+    ...(toFix.length > 0 && inReview ? { "open/code-review": fixes } : {}),
+    ...(toFix.length > 0 && !inReview ? { "open/code-review-no-longer-in-review": fixes } : {}),
     ...(toSettle ? { "open/compliance": run } : {}),
     ...(lost.length > 0 ? { "fix-lost": { run, ids: lost } } : {}),
   };
