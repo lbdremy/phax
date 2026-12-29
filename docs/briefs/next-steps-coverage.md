@@ -1,6 +1,6 @@
 Which command naturally follows each phax command. The answer is data, in `tests/fixtures/nextSteps/coverage.json`, and
-this page explains how to read it. The spec `docs/specs/2612221348-next-steps-as-data.md` makes that file the oracle of
-its acceptance test.
+this page explains how to read it. The spec `docs/specs/archive/2612221348-next-steps-as-data.md` makes that file the
+oracle, and `tests/unit/nextSteps/coverageStates.test.ts` compares it with the code.
 
 Asked by the operator on 2026-12-28, before approving the spec.
 
@@ -13,7 +13,6 @@ total, because whoever reads the file can count.
 - `answers` lists every way a successful answer can end, each with an `id` and the condition in `when`. An answer holds
   its steps in `next`. When `next` is empty, `because` says why nothing follows. When another command ends in the same
   state, `sameAs` names that command's answer instead of copying its steps.
-- `suggestedByRefusals` names refusals that already lead to this command. It is not a full inventory of the refusals.
 - `neverSuggested` is null when an answer or a refusal suggests the command. Otherwise it says why nothing does.
 
 ## Rules used to fill the file
@@ -63,8 +62,8 @@ that the person agreed.
 ## Found on the way
 
 - **The spec and the first version of the file offered a machine's `artifact decide`, which phax always refuses.** The
-  run of the first plan found it on 2026-12-28, and the operator chose the two steps above. The file is corrected in
-  that run, and the spec (§5.10, §5.24, §5.26 and its criteria) is revised after the merge, before the second plan.
+  run of the first plan found it on 2026-12-28, and the operator chose the two steps above. That run
+  corrected the file, and the spec was revised on 2026-12-29. The inbox spec still offers the machine's step.
 - **No phax command pushes the records.** `phax records sync` only brings the remote's records in, and `phax records
   status` names a `git push`. The inbox spec suggests `phax records sync` for records not pushed, which would not move
   them. Either `sync` learns to push, or the inbox's step changes.

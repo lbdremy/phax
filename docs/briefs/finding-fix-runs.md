@@ -149,7 +149,7 @@ run and not in the middle of it.
   is a small plan with a graph, or several runs that phax puts in order.
 - `docs/briefs/machine-slots.md` answers the gates that slow each other. The times above are new evidence for it, and
   request 5 makes it more pressing.
-- `docs/briefs/next-steps-as-data.md` gives the next command as data. A finding's next step could be the command of
+- `docs/briefs/archive/next-steps-as-data.md` gives the next command as data. A finding's next step could be the command of
   request 2.
 
 ## How to split it

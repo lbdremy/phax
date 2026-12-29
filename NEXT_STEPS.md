@@ -66,14 +66,13 @@ not touch the same files runs side by side, and on 2026-12-07 by the offer (Wave
 - **Check every pair with `phax plans overlap`** before the second starts: the regenerated files
   and `docs/upgrading.md` may overlap, any other shared file queues the second run behind the
   first merge, and the PR that merges second is rebased and force-pushed.
-- **Cross-cutting work runs alone**: `next-steps-as-data` (about 84 files) and the lint and knip
-  clean-ups (folder by folder, in folders no open run touches).
+- **Cross-cutting work runs alone**: the lint and knip clean-ups, for example (folder by folder, in
+  folders no open run touches).
 
 The files where items collide, which set the order below: `src/infra/git.ts` and the git port
 (SEC-06/07, `finding-fix-identity`, `fewer-git-processes`); `src/app/worktree.ts` (SEC-08,
 `run-start-and-base`, `fewer-git-processes`); `gates.ts`/`fixLoop.ts` (`gate-step-times`,
-`machine-slots`, `gate-tolerances`, `protected-path-exceptions`); `resume.ts`/`executePlan.ts`
-(`next-steps-as-data`, `phax-do`);
+`machine-slots`, `gate-tolerances`, `protected-path-exceptions`);
 `loadConfig.ts` (SEC-03, `e2e-phax-home`, security phase 5).
 
 ### Wave A — one task, one gate (now)
@@ -376,24 +375,22 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       test replays the audit's proof. Chosen on 2026-12-22 for the holidays; SEC-01 waits for
       January. Parked on 2026-12-27 (operator): the spec was revised with four corrections and
       waits for approval as a Draft; the draft plan predates them and must be revised before it runs.
-- [ ] **`next-steps-as-data`**, then **`inbox`** — from wave C below. Both specs were revised on
-      2026-12-28 with the operator, after a review whose fix commands nothing had suggested. A step
-      gains `approval`, which says when a person must agree first, and what each command suggests is
-      data, in `tests/fixtures/nextSteps/coverage.json`, the oracle of the acceptance test.
-      `next-steps-as-data` was approved again the same day, and it takes two plans.
-      - The first plan merged on 2026-12-29 (#370; brief archived; restore #371): the step, the
-        `$schema` of the message lines, the steps of every refusal, and the answers of the run,
-        decide, review and finding commands. It ships in 0.53.0.
-      - The second plan is to write: the other answers of the coverage file, the four published
-        documents that gain `next`, and the acceptance test that compares the whole file with the
-        code. It also settles `artifact new spec`, which the file says is never suggested while its
-        own refusals suggest the same call again.
-      - The spec was revised and approved again on 2026-12-29: phax refuses verdicts from a machine,
-        so `artifact decide` has no machine variant, and a step that runs from another directory
-        says which one.
-      - Left over: phase-04's acceptance step was skipped, because its frozen test compared the
-        paths of two temporary repositories and could never pass. The corrected test passes. The
-        session's agent could not run knip, so phase-12 paused on two unused exports.
+- [x] **`next-steps-as-data`** — landed on 2026-12-29 in two runs (#370, #373; spec completed,
+      briefs archived; the guards lifted by #372 and restored by #371 and #374). It ships in 0.53.0.
+      Every refusal, and every answer of a command that suggests something, carries its next steps
+      as data. The four documents `artifact-status`, `plan-overview`, `plan-lint` and `finding-list`
+      carry them too. `phax --json-schema` lists the commands that suggest nothing. A test compares
+      `tests/fixtures/nextSteps/coverage.json` with the code, state by state. How to read that file
+      is in `docs/briefs/next-steps-coverage.md`, which stays because the file is still the oracle.
+      Left over:
+      - Two states get no step, because the coverage file has none for them: an Approved artifact
+        that a migration leaves with open questions, and a plan that it leaves stale.
+      - The first run skipped phase-04's acceptance step, because its frozen test compared the paths
+        of two temporary repositories and could never pass. The corrected test passes.
+- [ ] **`inbox`** — spec `2612221352-inbox`, from wave C below. The code it reuses is on main. The
+      spec is Approved, but it must be revised before its plan: it still offers a machine's
+      `artifact decide`, which phax always refuses, and it names the next-steps spec at the path
+      that spec had before it was archived.
 
 ### Wave B — the proof that sells
 
@@ -451,11 +448,7 @@ An orchestrator calls phax and reads documents, not text.
 - [ ] **`run-detach`** — `docs/briefs/run-detach.md`, spec to author. Start a run and get its
       id back at once, follow it as versioned events read from a log in the run folder, read
       its end as one outcome document.
-- [ ] **`next-steps-as-data`** — spec `2612221348-next-steps-as-data`, first plan merged (#370),
-      second plan to write.
-      Every refusal and every answer that leaves something to do carries it as `{ argv, why,
-      approval }`, the text rendered from the same data. Cross-cutting: runs alone.
-- [ ] **`inbox`** — spec `2612221352-inbox`, after `next-steps-as-data`. One versioned document for the
+- [ ] **`inbox`** — spec `2612221352-inbox`, to revise first (see wave A). One versioned document for the
       current project: everything that waits, on whom, with its next steps.
 - [ ] **`phase-graph`** — `docs/briefs/phase-graph.md`, spec to author. A plan's phases
       declare what they depend on; disjoint independent phases run at the same time, each

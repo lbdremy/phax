@@ -8,7 +8,7 @@ The operator, 2026-11-19, from a conversation about what an agent would want fro
 where a project stands, an agent today calls `phax artifact status` file by file, `phax ls`, `phax finding list`,
 `phax records status`, `phax plans status`, and joins the answers itself. Every session that picks up the work
 pays that again, and a missed call is a missed item. One call answers "what is next here", and with
-`docs/briefs/next-steps-as-data.md` each item carries the command that moves it.
+`docs/briefs/archive/next-steps-as-data.md` each item carries the command that moves it.
 
 It is the same inbox the brief `docs/briefs/claude-code-mod.md` describes for a person, beside the conversation.
 One document can serve both: the mod reads it instead of joining five commands, and stays a pure reader of phax's
