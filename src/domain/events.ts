@@ -177,7 +177,8 @@ interface HandoffValidated extends PhaxEventBase {
   readonly gaps: number;
 }
 
-/** A handoff draft still undecodable after its second corrective resume. */
+/** A handoff draft still undecodable after its second corrective resume, or, with no finding, a
+ *  handoff turn whose agent could not start. */
 export interface HandoffMissing extends PhaxEventBase {
   readonly type: "HandoffMissing";
   /** The rendered decoder findings that leave the phase with no handoff. */
@@ -284,7 +285,7 @@ interface HandoffTurnFailed extends PhaxEventBase {
 // A protected path differs from the phase commit after the handoff turn, at a
 // resume out of a failed handoff, or at a held phase's hold-point re-entry:
 // takes the transitions HandoffMissing takes, with no missing section, and
-// persists the paths as `lastError`. No new stoppedReason.
+// persists the paths as `lastError`, under a stoppedReason of their own.
 interface HandoffProtectedPathsChanged extends PhaxEventBase {
   readonly type: "HandoffProtectedPathsChanged";
   readonly changes: NonEmptyProtectedChanges;

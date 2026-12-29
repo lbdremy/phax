@@ -357,7 +357,17 @@ describe("recordedStatesOf", () => {
       ["paused:network"],
     ],
     ["a failed handoff turn", at("handoff_failed", "handoff_turn_failed"), ["paused:handoff-turn"]],
-    // A refused handoff records no reason: its files read as other failures' do.
+    ["a refused handoff", at("handoff_failed", "handoff_refused"), ["paused:handoff-refused"]],
+    [
+      "a handoff turn that never started",
+      at("handoff_failed", "handoff_turn_not_started"),
+      ["interrupted"],
+    ],
+    [
+      "protected paths changed after the commit",
+      at("handoff_failed", "protected_paths_changed"),
+      ["interrupted"],
+    ],
     ["a handoff failed with no reason", at("handoff_failed"), ["interrupted"]],
     ["a phase without change", at("skipped", "no_changes"), ["paused:no-changes"]],
     ["a cut run", {}, ["interrupted"]],

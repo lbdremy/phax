@@ -79,11 +79,6 @@ function ownerOf(state: State): State {
 
 // ── The code ───────────────────────────────────────────────────────────────
 
-/** The answers of the file their command cannot report, so does not declare. A run's files do not
- *  tell a refused handoff from other causes, and `session-info` reports such a run as interrupted:
- *  the file and the command disagree until the operator decides. */
-const UNREPORTED: ReadonlySet<string> = new Set(["session-info#paused:handoff-refused"]);
-
 const declared = [...declaredAnswers].flatMap(([command, { ids }]) =>
   ids.map((id): State => ({ command, id })),
 );
@@ -162,9 +157,7 @@ describe("the answer states a command declares", () => {
   it.each([...declaredAnswers.keys()])(
     "of %s are all the answers of the file, in its order",
     (command) => {
-      const listed = answersOf(command)
-        .map(({ id }) => id)
-        .filter((id) => !UNREPORTED.has(keyOf({ command, id })));
+      const listed = answersOf(command).map(({ id }) => id);
       expect(declaredAnswers.get(command)?.ids).toEqual(listed);
     },
   );

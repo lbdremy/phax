@@ -165,7 +165,7 @@
         },
         {
           "id": "interrupted",
-          "when": "interrupted, or stopped with no recorded cause",
+          "when": "interrupted, with no recorded cause that has steps of its own",
           "next": [
             {
               "argv": ["phax", "resume", "{run}", "--yes"],

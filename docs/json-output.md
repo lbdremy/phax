@@ -123,7 +123,7 @@ Every `error` line has `next`. An answer has it too when its command suggests a 
 
 Some commands suggest nothing in any state, and their answers have no `next`. `phax validate` and `phax artifact complete` are two of them. `phax --json-schema` lists all of them in `withoutNext`, each with the reason (see [Contracts](#contracts)).
 
-A state gives the same steps whichever command reports it. For example, `phax resume` and `phax session-info` suggest the same steps for a run that a rate limit paused. There is one exception. The files of a run do not record that its handoff was refused, so `session-info` reports such a run as interrupted and gives the steps of an interrupted run.
+A state gives the same steps whichever command reports it. For example, `phax resume` and `phax session-info` suggest the same steps for a run that a rate limit paused.
 
 One answer can report several states at once. Its `next` then holds the steps of each state, one state after the other, and the order of the states is the same on every call. For example, `phax finding list` gives the steps for the open code-review findings before the steps for the open compliance findings. In the same way, `phax plans estimate` gives the steps for the plan before `phax cost backfill`.
 
