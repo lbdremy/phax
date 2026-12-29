@@ -29,6 +29,7 @@ import { decodeReviewStopFile } from "../../src/schemas/reviewStop.js";
 import { decodeRunListFile } from "../../src/schemas/runList.js";
 import type { GateStep } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
+import { declaredSteps } from "../helpers/declaredSteps.js";
 import {
   createWorld,
   readJson,
@@ -217,6 +218,7 @@ describe("the terminal after a closing turn that lost the network", () => {
       runRef: run.shortName,
       runFolder: run.runPath,
       limitVerb: "paused again",
+      steps: (states) => declaredSteps("resume", states),
     });
     expect(pause).toMatchObject({ reason: "close-refused", phase: "phase-03", exit: 14 });
     expect(pause.next).toEqual([

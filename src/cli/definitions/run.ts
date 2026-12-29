@@ -55,6 +55,7 @@ import {
 import type { ProviderId } from "../../domain/routing/types.js";
 import { nextAvailableShortName, runKey } from "../../domain/runRef.js";
 import type { SecurityMode } from "../../domain/security/types.js";
+import { closeRefusedSteps, processPlanSteps, stoppedSteps } from "../../domain/whatsNext.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
@@ -66,7 +67,13 @@ import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { PhaxPlan } from "../../schemas/phaxPlan.js";
 import { readRegistryFile } from "../../schemas/persisted.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import { OptionalValueAnnotationId, reject, strip } from "../commandLibrary/contract/index.js";
+import {
+  type NextFor,
+  OptionalValueAnnotationId,
+  reject,
+  strip,
+  withSteps,
+} from "../commandLibrary/contract/index.js";
 import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
 import {
   buildSystemTelemetryLayer,
@@ -90,11 +97,13 @@ import {
   dryRunReportValue,
   outcomeNotes,
   outputPortOf,
+  pausedStates,
   pauseOf,
   plannedNoChangeFailure,
   processPlanOf,
   renderOutcome,
   reviewOutcome,
+  reviewStates,
   routingRefusal,
   RunAnswer,
   type RunCaller,
@@ -224,7 +233,19 @@ function resolveSecurityMode(
   return configMode;
 }
 
+/** The states a run's answer ends in, each with the function that builds its steps. */
+const runAnswers = withSteps([
+  ...pausedStates,
+  // Only a resume closes a stop, but resume's own state reads "as run's".
+  ["paused:close-refused", closeRefusedSteps],
+  ["stopped", stoppedSteps],
+  ...reviewStates,
+  ["review_open/process-plan", processPlanSteps],
+]);
+
 interface RunCall {
+  /** The steps as the caller can run them. */
+  readonly nextFor: NextFor;
   readonly shortNameArg: string | undefined;
   readonly flags: RunFlagValues;
   readonly verbose: boolean;
@@ -617,6 +638,8 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       ),
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
 
+    const steps = (states: Parameters<typeof runAnswers.steps>[0]) =>
+      runAnswers.steps(states, call.nextFor);
     if (Result.isFailure(result)) {
       const ridden = splitFollowUps(result.failure);
       const err = ridden.cause;
@@ -624,7 +647,10 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         const answer: RunAnswer = {
           qualifiedName,
           crossProject: false,
-          outcome: stoppedOutcome(err, shortName),
+          outcome: stoppedOutcome(
+            err,
+            steps({ stopped: { commands: err.report.reviewStop.commands, runRef: shortName } }),
+          ),
         };
         return answer;
       }
@@ -633,6 +659,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         runRef: shortName,
         runFolder,
         limitVerb: "paused",
+        steps,
       });
       if (pause !== null) {
         const answer: RunAnswer = { qualifiedName, crossProject: false, outcome: pause };
@@ -669,6 +696,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
           finalReport: join(runFolder, "final-report.md"),
         },
         { findings: execResult.endReviewFindings, processPlan: processPlanOf(planLink) },
+        steps,
       ),
     };
     return answer;
@@ -735,10 +763,12 @@ export function makeRunCommand(deps: RunDeps = {}) {
       env: strip(ProviderVariables),
     },
     output: reject(RunAnswer),
-    run: ({ input, program, say, progress, preflight }) =>
+    answers: runAnswers,
+    run: ({ input, program, nextFor, say, progress, preflight }) =>
       Effect.flatMap(usableHomeOf(preflight, "run"), (home) =>
         runRunCommand(
           {
+            nextFor,
             shortNameArg: input.args[0],
             flags: input.flags,
             verbose: program["verbose"] === true,

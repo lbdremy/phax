@@ -37,7 +37,8 @@ import {
 } from "../../domain/review/complianceRetry.js";
 import {
   reviewAgainStep,
-  reviewFindingSteps,
+  reviewedWithFindingsSteps,
+  reviewedWithoutFindingSteps,
   reviewWords,
 } from "../../domain/nextSteps/findingSteps.js";
 import { commandLine, helpLines } from "../../domain/nextSteps/render.js";
@@ -61,7 +62,15 @@ import { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { ResolvedCodeReviewConfig, ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import { noSteps, reject, strip, Written } from "../commandLibrary/contract/index.js";
+import {
+  type NextFor,
+  noSteps,
+  reject,
+  strip,
+  withoutSteps,
+  withSteps,
+  Written,
+} from "../commandLibrary/contract/index.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeProviderBackendLayer,
@@ -246,6 +255,7 @@ export function makeReviewHandoffCommand() {
       ),
     },
     output: reject(ReviewHandoffOutput),
+    answers: withoutSteps("It rewrites a file."),
     run: ({ input, preflight }) =>
       Effect.gen(function* () {
         const home = yield* usableHomeOf(preflight, "review-handoff");
@@ -614,7 +624,16 @@ const ReviewCodeFlags = reject(
   }),
 );
 
+/** The states a headless review ends in, each with the function that builds its steps. The
+ *  interactive review reports none: phax does not read what its session found. */
+const reviewCodeAnswers = withSteps([
+  ["findings", reviewedWithFindingsSteps],
+  ["no-finding", reviewedWithoutFindingSteps],
+]);
+
 interface HeadlessCall {
+  /** The steps as the caller can run them. */
+  readonly nextFor: NextFor;
   readonly config: ResolvedConfig;
   /** The call's phax home. */
   readonly home: UsableHome;
@@ -742,10 +761,17 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
         ...reviewEntryWarnings(outcome, "code-review", commandLine(again.argv)),
       ],
       written: yield* writtenRecords([review.reviewPath, review.sessionPath], config.repoRoot),
-      next: reviewFindingSteps(
-        retryRef,
-        findings.map(({ id }) => id),
-        review.session,
+      next: reviewCodeAnswers.steps(
+        findings.length === 0
+          ? { "no-finding": retryRef }
+          : {
+              findings: {
+                run: retryRef,
+                ids: findings.map(({ id }) => id),
+                session: review.session,
+              },
+            },
+        call.nextFor,
       ),
     };
     return answer;
@@ -862,7 +888,8 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
     // The interactive review hands the terminal to a session; the headless one never waits.
     prompts: (input) => input.flags.headless !== true,
     unprompted: "pass --headless",
-    run: ({ input, say, progress, preflight }) =>
+    answers: reviewCodeAnswers,
+    run: ({ input, nextFor, say, progress, preflight }) =>
       Effect.gen(function* () {
         const home = yield* usableHomeOf(preflight, "review-code");
         const config = yield* reviewConfigured(home);
@@ -898,6 +925,7 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
           );
         }
         const call: HeadlessCall = {
+          nextFor,
           config,
           home,
           effectiveConfig,

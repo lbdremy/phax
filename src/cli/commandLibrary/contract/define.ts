@@ -6,6 +6,9 @@ import * as Schema from "effect/Schema";
 import type { Effect } from "effect";
 import type { NextStep } from "../../../schemas/nextStep.js";
 import type {
+  AnswerState,
+  AnswersWithoutSteps,
+  AnswersWithSteps,
   Command,
   CommandDef,
   Document,
@@ -15,6 +18,7 @@ import type {
   GuardRefusal,
   Grouping,
   Inputs,
+  NextFor,
   OutputRequired,
   PreflightCall,
   Program,
@@ -256,8 +260,8 @@ interface ProgramDeclared<
   readonly version: string;
   /** Gain (the message format): the `$schema` of every message line. */
   readonly messageFormat: string;
-  /** Gain (next steps): an error's steps as the caller can run them. */
-  readonly nextFor?: (steps: ReadonlyArray<NextStep>) => ReadonlyArray<NextStep>;
+  /** Gain (next steps): the steps of an error or an answer as the caller can run them. */
+  readonly nextFor?: NextFor;
   /** Gain (next steps): an error's steps as text, without `--json`. */
   readonly renderNext?: (steps: ReadonlyArray<NextStep>) => string;
   /** Gain (root help): the program's summary, under root help's usage line and as `about`. */
@@ -295,6 +299,38 @@ interface ProgramDeclared<
 /** Gain carried for upstream (next steps): the `next` entry of an error from which no command
  *  follows. Declared, it says that the error was looked at; an absent entry says that nobody has. */
 export const noSteps = (): ReadonlyArray<NextStep> => [];
+
+/** Gain carried for upstream (answer states): the states a command's answers can end in, each with
+ *  the one builder of its steps, in the order an answer in several states lists them. */
+export function withSteps<const S extends readonly [AnswerState, ...AnswerState[]]>(
+  states: S,
+): AnswersWithSteps<S> {
+  const builders = new Map<string, AnswerState[1]>(states);
+  return {
+    kind: "with-steps",
+    ids: states.map(([id]) => id),
+    builderOf: (id) => builders.get(id),
+    steps: (calls, nextFor) => {
+      const inputs = new Map<string, unknown>(
+        Object.entries(calls).filter(([, input]) => input !== undefined),
+      );
+      const undeclared = [...inputs.keys()].filter((id) => !builders.has(id));
+      if (undeclared.length > 0) {
+        throw new Error(`the command declares no answer state ${undeclared.join(", ")}`);
+      }
+      return nextFor(
+        states.flatMap(([id, build]) => (inputs.has(id) ? build(inputs.get(id)) : [])),
+      );
+    },
+  };
+}
+
+/** Gain carried for upstream (answer states): a command whose answers suggest nothing, and why, in
+ *  one sentence. An empty reason is a mistake in the definition: it stops the program. */
+export function withoutSteps(reason: string): AnswersWithoutSteps {
+  if (reason.trim() === "") throw new Error("withoutSteps takes a sentence that says why");
+  return { kind: "without-steps", reason };
+}
 
 /** The document a command answers: its bytes, its format (its `$schema` URL, none unless said)
  *  and the files written beside it (none unless said). */

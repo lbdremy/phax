@@ -18,6 +18,7 @@ import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
 import { effectiveStateRoot } from "../../app/projectContext.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import { decisionRecordPushWarning, decisionRecordWarning } from "../../app/writeDecisionRecord.js";
+import type { ArtifactKind } from "../../domain/artifact/status.js";
 import {
   bindVerdictsAt,
   questionFactsOfDocument,
@@ -27,9 +28,12 @@ import {
 } from "../../domain/decide/verdicts.js";
 import {
   callArbiter,
-  decidedSteps,
+  decidedStatesOf,
+  decideSteps,
   decideVerdictsStep,
   type SessionCall,
+  settledPlanSteps,
+  settledSpecSteps,
 } from "../../domain/nextSteps/artifactSteps.js";
 import { helpLines } from "../../domain/nextSteps/render.js";
 import type { TemplateWord } from "../../domain/nextSteps/step.js";
@@ -49,10 +53,12 @@ import { DecideVerdictsFileSchema } from "../../schemas/decideVerdicts.js";
 import { NextStep } from "../../schemas/nextStep.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import {
+  type NextFor,
   reject,
   Refused,
   type StdinDocument,
   strip,
+  withSteps,
   Written,
 } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
@@ -316,7 +322,16 @@ interface DecideFlagValues {
   readonly effort?: string;
 }
 
+/** The states a decide leaves the artifact in, each with the function that builds its steps. */
+const decideAnswers = withSteps([
+  ["open-questions", decideSteps],
+  ["no-open-question/spec", settledSpecSteps],
+  ["no-open-question/plan", settledPlanSteps],
+]);
+
 interface DecideCall {
+  /** The steps as the caller can run them. */
+  readonly nextFor: NextFor;
   readonly pathArg: string;
   readonly flags: DecideFlagValues;
   /** The verdicts document as read, when `--verdicts` was given. */
@@ -375,6 +390,8 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
     const sessionCall = sessionCallOf(call);
     const reportOf = (cause: unknown) => sessionCauseReport(cause, sessionCall);
     const by = callArbiter(flags.by);
+    const nextOf = (kind: ArtifactKind, open: ReadonlyArray<string>) =>
+      decideAnswers.steps(decidedStatesOf(kind, pathArg, open, by), call.nextFor);
     const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult)) {
       return yield* Effect.fail(sessionConfigRefusal(configResult.failure));
@@ -464,7 +481,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
         ...verdictsReportJson(result),
         written: yield* writtenRecords(result.paths, repoRoot),
         record: recordOutcome(result.record, result.recordPush, decisionRecordSentences),
-        next: decidedSteps(result.artifactKind, pathArg, result.open, by),
+        next: nextOf(result.artifactKind, result.open),
       };
       return answer as DecideOutput;
     }
@@ -491,7 +508,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
         result.kind === "nothing"
           ? null
           : recordOutcome(result.record, result.recordPush, decisionRecordSentences),
-      next: decidedSteps(result.artifactKind, pathArg, result.open, by),
+      next: nextOf(result.artifactKind, result.open),
     };
     return answer;
   }).pipe(Effect.mapError(exposeMessage));
@@ -625,10 +642,12 @@ export function makeArtifactDecideCommand(deps: ArtifactDecideDeps = {}) {
         file: input.stdin,
         document,
       }),
-    run: ({ input, document, say, progress, preflight }) =>
+    answers: decideAnswers,
+    run: ({ input, document, nextFor, say, progress, preflight }) =>
       Effect.flatMap(usableHomeOf(preflight, "artifact decide"), (home) =>
         runDecide(
           {
+            nextFor,
             pathArg: input.args[0],
             flags: input.flags,
             verdicts: input.stdin === undefined ? undefined : document,

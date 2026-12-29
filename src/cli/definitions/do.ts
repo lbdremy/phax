@@ -39,7 +39,14 @@ import { makeNodeTerminalLayer } from "../../infra/terminal.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { type DoTaskFile, DoTaskFileSchema } from "../../schemas/doTask.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import { noSteps, reject, type StdinDocument, strip } from "../commandLibrary/contract/index.js";
+import {
+  type NextFor,
+  noSteps,
+  reject,
+  type StdinDocument,
+  strip,
+  withSteps,
+} from "../commandLibrary/contract/index.js";
 import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
 import {
   buildSystemTelemetryLayer,
@@ -47,6 +54,7 @@ import {
   provideRunLayers,
 } from "../commands/runLayers.js";
 import { retryStep, splitFollowUps } from "../commands/sessionFailureOutput.js";
+import { stopSteps } from "../commands/stopOutput.js";
 import { readPackageVersion } from "../commands/usage.js";
 import { clearRunInterruptContext, setRunInterruptContext } from "../interruptHandler.js";
 import { UNSAFE_BANNER } from "../unsafeBanner.js";
@@ -57,10 +65,12 @@ import {
   configRefusal,
   outcomeNotes,
   outputPortOf,
+  pausedStates,
   pauseOf,
   plannedNoChangeFailure,
   renderOutcome,
   reviewOutcome,
+  reviewStates,
   routingRefusal,
   RunAnswer,
   type RunCommandError,
@@ -163,8 +173,13 @@ type DoCommandError = RunCommandError | DoCallRefusedError;
 
 type DoFlagValues = typeof DoFlags.contract.Type;
 
+/** The states a do run's answer ends in, each with the function that builds its steps. */
+const doAnswers = withSteps([...pausedStates, ...reviewStates]);
+
 /** What the run reads of a call. */
 interface DoInvocation {
+  /** The steps as the caller can run them. */
+  readonly nextFor: NextFor;
   readonly intent: string | undefined;
   readonly flags: DoFlagValues;
   /** `--task`'s document, decoded, and as read. */
@@ -283,18 +298,24 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
       (line) => Effect.runSync(call.progress(line)),
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
     const { qualifiedName, shortName, runFolder } = named;
+    const steps = (states: Parameters<typeof doAnswers.steps>[0]) =>
+      doAnswers.steps(states, call.nextFor);
 
     if (Result.isFailure(outcome)) {
       const ridden = splitFollowUps(outcome.failure);
       const err = ridden.cause;
       if (err instanceof AwaitingReviewStopError) {
-        return { qualifiedName, crossProject: false, outcome: stoppedOutcome(err, shortName) };
+        // A do run holds no phase and has one headless phase, so no answer of it is declared to end
+        // here: were a stop to reach it, its steps are still a stop's.
+        const next = call.nextFor(stopSteps(err.report, shortName));
+        return { qualifiedName, crossProject: false, outcome: stoppedOutcome(err, next) };
       }
       const pause = pauseOf(err, {
         qualifiedName,
         runRef: shortName,
         runFolder,
         limitVerb: "paused",
+        steps,
       });
       if (pause !== null) return { qualifiedName, crossProject: false, outcome: pause };
       const plannedNoChange = plannedNoChangeFailure(
@@ -328,6 +349,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
           handoffGaps: answer.handoffGaps,
         },
         { findings: result.endReviewFindings },
+        steps,
       ),
     };
     return done;
@@ -366,10 +388,12 @@ export function makeDoCommand(deps: RunDeps = {}) {
       env: strip(ProviderVariables),
     },
     output: reject(RunAnswer),
-    run: ({ input, program, document, say, progress, preflight }) =>
+    answers: doAnswers,
+    run: ({ input, program, document, nextFor, say, progress, preflight }) =>
       Effect.flatMap(usableHomeOf(preflight, "do"), (home) =>
         runDo(
           {
+            nextFor,
             intent: input.args[0],
             flags: input.flags,
             task: input.stdin,

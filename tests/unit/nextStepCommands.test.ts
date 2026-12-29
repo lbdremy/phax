@@ -24,11 +24,7 @@ import { loadProviderConfig } from "../../src/app/loadRouting.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
-import {
-  buildWhatsNext,
-  renderWhatsNext,
-  type WhatsNextScenario,
-} from "../../src/domain/whatsNext.js";
+import { buildWhatsNext, renderWhatsNext } from "../../src/domain/whatsNext.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
@@ -106,7 +102,7 @@ const BASE: ResumeInstructionsInput = {
   platform: "darwin",
 };
 
-const whatsNext = (scenario: WhatsNextScenario): string =>
+const whatsNext = (scenario: Parameters<typeof buildWhatsNext>[0]): string =>
   renderWhatsNext(buildWhatsNext(scenario, NOW));
 
 const instructions = (input: Partial<ResumeInstructionsInput>): string =>

@@ -1043,6 +1043,8 @@ function execute<R>(
     document: ready.document,
     program: ready.program,
     programEnv: ready.programEnv,
+    // Gain (next steps): the rule `nextOf` applies to an error's steps, for an answer's.
+    nextFor: program.nextFor ?? ((steps) => steps),
     // Gain (the preflight's value): handed as the preflight answered it, the key present only
     // when it ran.
     ...(ready.handed === undefined ? {} : { preflight: ready.handed.preflight }),

@@ -17,8 +17,8 @@ import { executePlan } from "../../src/app/executePlan.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { exitCodeForError } from "../../src/cli/commands/runLayers.js";
 import {
-  handoffTurnPause,
-  networkPause,
+  handoffTurnPauseLines,
+  networkPauseLines,
   pausedHandoffFailure,
   pausedNetworkFailure,
   renderSessionFailure,
@@ -37,6 +37,7 @@ import {
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { sessionFailureError } from "../../src/domain/session/failureError.js";
 import type { FailureKind, SessionFailure } from "../../src/domain/session/outcome.js";
+import { buildWhatsNext } from "../../src/domain/whatsNext.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -71,6 +72,11 @@ import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const NAMESPACE = "example";
 const SHORT = "invoice-export";
+
+/** What follows the pause of the run at the phase. */
+const whatsNextOf = (kind: "network" | "handoff_turn", phaseId: string) =>
+  buildWhatsNext({ kind, shortName: SHORT, phaseId }, new Date());
+
 const SESSION = "3f2b9c1e-6a4d-4e8f-9b21-7c5d0e8a1f42";
 const API_ERROR = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)";
 
@@ -433,9 +439,9 @@ describe("a run whose phase session loses the network", { timeout: 60_000 }, () 
     expect(handledEvents(harness)).not.toContain("RunFailed");
 
     // The terminal lines: the failure, the pause, the one command to run.
-    const { lines } = networkPause(
+    const lines = networkPauseLines(
       err as AgentSessionFailedError,
-      SHORT,
+      whatsNextOf("network", "phase-02"),
       join(harness.runPath, "resume-instructions.md"),
     );
     expect(lines[0]).toBe(`✗ claude-code session failed (network): ${API_ERROR}`);
@@ -507,9 +513,10 @@ describe("a phase whose handoff turn fails", { timeout: 60_000 }, () => {
     expect(status["lastError"]).toBe(`claude-code session failed (network): ${API_ERROR}`);
     expect(phaseStatus(harness, "phase-01")["state"]).toBe("handoff_failed");
 
-    const { lines, next } = handoffTurnPause(failure!, SHORT);
+    const whatsNext = whatsNextOf("handoff_turn", "phase-01");
+    const lines = handoffTurnPauseLines(failure!, whatsNext);
     expect(lines[0]).toBe(`✗ claude-code session failed (network): ${API_ERROR}`);
-    expect(next.map((step) => step.argv)).toEqual([["phax", "resume", SHORT, "--yes"]]);
+    expect(whatsNext.steps.map((step) => step.argv)).toEqual([["phax", "resume", SHORT, "--yes"]]);
     expect(lines.join("\n")).toContain(
       `  • Run the handoff turn again.\n    phax resume ${SHORT} --yes`,
     );
@@ -542,7 +549,10 @@ describe("a phase whose handoff turn fails", { timeout: 60_000 }, () => {
 
       expect(err).toBeInstanceOf(HandoffPausedError);
       expect(exitCodeForError(err)).toBe(code);
-      const { lines } = handoffTurnPause(pausedHandoffFailure(err)!, SHORT);
+      const lines = handoffTurnPauseLines(
+        pausedHandoffFailure(err)!,
+        whatsNextOf("handoff_turn", "phase-01"),
+      );
       expect(lines[0]).toContain(`claude-code session failed (${kind})`);
       expect(lines.join("\n")).toContain(`phax resume ${SHORT} --yes`);
       expect(handledEvents(harness)).not.toContain("HandoffMissing");

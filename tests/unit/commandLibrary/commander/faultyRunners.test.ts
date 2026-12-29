@@ -91,6 +91,7 @@ function runOnRefusedCall<R>(program: Program<R>, io: Io): Effect.Effect<ExitCod
           say: () => Effect.void,
           program: {},
           programEnv: {},
+          nextFor: (steps) => steps,
         }),
       ).pipe(Effect.flatMap(() => commander.run(program, io)))
     : commander.run(program, io);

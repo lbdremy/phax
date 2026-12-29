@@ -5,13 +5,14 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   type FateFollowUps,
-  fixFollowUps,
+  fateStatesOf,
   type ReviewFindings,
   reviewFindingSteps,
 } from "../../../src/domain/nextSteps/findingSteps.js";
 import { commandLine } from "../../../src/domain/nextSteps/render.js";
 import { buildWhatsNext } from "../../../src/domain/whatsNext.js";
 import type { NextStep } from "../../../src/schemas/nextStep.js";
+import { declaredSteps } from "../../helpers/declaredSteps.js";
 
 const RUN = "gate-retry";
 const SESSION: ReviewFindings["session"] = {
@@ -176,19 +177,21 @@ describe("what follows a recorded fate", () => {
     ],
   ])("%s, warned or not, for fix, dismiss and defer", (_name, state, states) => {
     for (const command of ["finding fix", "finding dismiss", "finding defer"]) {
-      expect(fixFollowUps(RUN, state).map(shapeOf)).toEqual(
+      expect(declaredSteps(command, fateStatesOf(RUN, state)).map(shapeOf)).toEqual(
         states.flatMap((id) => fileSteps(`${command}${id}`, [])),
       );
     }
     const warned = ["F1", "F2"];
-    expect(fixFollowUps(RUN, { ...state, untrailered: warned }).map(shapeOf)).toEqual([
+    const atRisk = fateStatesOf(RUN, { ...state, untrailered: warned });
+    expect(declaredSteps("finding fix", atRisk).map(shapeOf)).toEqual([
       ...fileSteps(TRAILERS, warned),
       ...states.flatMap((id) => fileSteps(`finding fix${id}`, [])),
     ]);
   });
 
   it("names the rebase and the missing sha in the step of a commit that could be lost", () => {
-    expect(fixFollowUps(RUN, { ...settled, untrailered: ["F1"], pullRequest: true })).toEqual([
+    const atRisk = fateStatesOf(RUN, { ...settled, untrailered: ["F1"], pullRequest: true });
+    expect(declaredSteps("finding fix", atRisk)).toEqual([
       {
         argv: null,
         why: "After a rebase that changes this commit's diff, record the new commit with `phax finding fix gate-retry F1 --commit <sha> --by <who>`: the sha and who fixes it.",

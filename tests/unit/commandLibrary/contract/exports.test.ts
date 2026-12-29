@@ -72,12 +72,16 @@ const gainValues = [
   // Gain (next steps): what a command says of an error that suggests nothing.
   "noSteps",
   "stdinFlagHelp",
+  // Gain (answer states): the states a command's answers can end in, or why they suggest nothing.
+  "withSteps",
+  "withoutSteps",
 ];
 const gainTypes = [
   "Completer",
   "ErrorText",
   "GuardedCall",
   "GuardRefusal",
+  "NextFor",
   "PreflightCall",
   "ProgramUsage",
   "RunContext",

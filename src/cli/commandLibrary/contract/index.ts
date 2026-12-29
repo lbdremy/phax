@@ -5,9 +5,9 @@
 // ./conformance/ to apply what each source declares. The names are the library's, so that
 // swapping in the published package is an import change; the gains the port carries for
 // upstream are the names after the library's (`AliasAnnotationId`, `Completer`,
-// `CompleterAnnotationId`, `GuardedCall`, `GuardRefusal`, `isEnvFree`, `noSteps`,
-// `OptionalValueAnnotationId`, `PreflightCall`, `PreflightRefused`, `ProgramUsage`, `Refused`,
-// `RunContext`, `StdinDocument`).
+// `CompleterAnnotationId`, `GuardedCall`, `GuardRefusal`, `isEnvFree`, `NextFor`,
+// `noSteps`, `OptionalValueAnnotationId`, `PreflightCall`, `PreflightRefused`, `ProgramUsage`,
+// `Refused`, `RunContext`, `StdinDocument`, `withoutSteps`, `withSteps`).
 export type {
   Command,
   CommandDef,
@@ -20,6 +20,7 @@ export type {
   GuardRefusal,
   Inputs,
   Io,
+  NextFor,
   Parsed,
   PreflightCall,
   Program,
@@ -45,6 +46,8 @@ export {
   Refused,
   reject,
   strip,
+  withoutSteps,
+  withSteps,
 } from "./define.js";
 export { Written, written } from "./written.js";
 export type { Catalogue, CommandContract, ErrorContract, StdinContract } from "./catalogue.js";

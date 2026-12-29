@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   approveSteps,
-  decidedSteps,
+  decidedStatesOf,
   decideSteps,
   MIGRATE_APPROVALS_STEP,
   MIGRATE_DOCUMENTS_STEP,
@@ -20,9 +20,10 @@ import {
   VALIDATE_CONFIG_STEP,
 } from "../../../src/domain/nextSteps/configSteps.js";
 import {
+  type FateFollowUps,
+  fateStatesOf,
   findingPostStep,
   fixAgainStep,
-  fixFollowUps,
   publishAgainStep,
   reviewAgainStep,
   reviewFindingSteps,
@@ -43,8 +44,9 @@ import {
   RECORDS_SYNC_THEN_PUSH_STEP,
 } from "../../../src/domain/nextSteps/recordSteps.js";
 import { stopPhaxCommands } from "../../../src/domain/interactive/reviewStop.js";
-import { buildWhatsNext, type WhatsNextScenario } from "../../../src/domain/whatsNext.js";
+import { buildWhatsNext } from "../../../src/domain/whatsNext.js";
 import type { NextStep } from "../../../src/schemas/nextStep.js";
+import { declaredSteps } from "../../helpers/declaredSteps.js";
 
 const PATH = "docs/plans/2609091413-plan-prune-plan.md";
 const GRANT = { kind: "machine", grant: "roadmap-loop" } as const;
@@ -53,8 +55,11 @@ const commandOf = ({ argv, why }: NextStep): string =>
   argv === null ? (/`([^`]*)`/.exec(why)?.[1] ?? why) : argv.join(" ");
 
 const PAUSED = { shortName: "paused", phaseId: "phase-02" } as const;
-const runSteps = (scenario: WhatsNextScenario): readonly NextStep[] =>
+const runSteps = (scenario: Parameters<typeof buildWhatsNext>[0]): readonly NextStep[] =>
   buildWhatsNext(scenario, new Date(0)).steps;
+
+const afterAFix = (run: string, state: FateFollowUps): readonly NextStep[] =>
+  declaredSteps("finding fix", fateStatesOf(run, state));
 
 const built: readonly NextStep[] = [
   ...approveSteps(PATH, null),
@@ -62,7 +67,7 @@ const built: readonly NextStep[] = [
   ...reopenSteps(PATH, null),
   ...reopenSteps(PATH, GRANT),
   ...decideSteps(PATH),
-  ...decidedSteps("plan", PATH, [], null),
+  ...declaredSteps("artifact decide", decidedStatesOf("plan", PATH, [], null)),
   planLintStep(PATH, "Check it."),
   MIGRATE_APPROVALS_STEP,
   MIGRATE_DOCUMENTS_STEP,
@@ -131,13 +136,13 @@ const built: readonly NextStep[] = [
     sessionId: "session-cr",
     worktreePath: "/wt",
   }),
-  ...fixFollowUps("found", {
+  ...afterAFix("found", {
     untrailered: ["F1"],
     openCodeReviewFindings: true,
     pullRequest: false,
     inReview: true,
   }),
-  ...fixFollowUps("settled", {
+  ...afterAFix("settled", {
     untrailered: [],
     openCodeReviewFindings: false,
     pullRequest: false,

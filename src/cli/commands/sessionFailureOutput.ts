@@ -24,7 +24,7 @@ import { phaxStep, type RunnableStep } from "../../domain/nextSteps/step.js";
 import { NOT_AUTHENTICATED_REMEDY_LINES } from "../../domain/session/claudeAuthentication.js";
 import { sessionFailureLine } from "../../domain/session/failureError.js";
 import type { SessionFailure } from "../../domain/session/outcome.js";
-import { buildWhatsNext, renderWhatsNext } from "../../domain/whatsNext.js";
+import { renderWhatsNext, type WhatsNext } from "../../domain/whatsNext.js";
 import type { NextStep } from "../../schemas/nextStep.js";
 import { renderAgentInvocationError } from "./runLayers.js";
 
@@ -195,62 +195,41 @@ export function pausedHandoffRefusal(err: unknown): HandoffRefusal | null {
     : null;
 }
 
-/** A pause as a run reports it: its steps, and the lines a person reads, which render them. */
-interface PauseReport {
-  readonly next: readonly NextStep[];
-  readonly lines: readonly string[];
+/**
+ * The lines of a run paused on a refused handoff: the phase and its refusal,
+ * then, indented, each finding, then the steps of the pause.
+ */
+export function handoffRefusedLines(
+  refusal: HandoffRefusal,
+  whatsNext: WhatsNext,
+): readonly string[] {
+  return [
+    `⏸ ${refusal.phaseId}: handoff refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes`,
+    ...refusal.findings.map((finding) => `  ${finding}`),
+    renderWhatsNext(whatsNext),
+  ];
 }
 
 /**
- * The pause of a run whose handoff was refused: the phase and its refusal, then,
- * indented, each finding, then the steps.
+ * The lines of a run paused on a lost network: the failure, the steps of the
+ * pause, and where the resume instructions are.
  */
-export function handoffRefusedPause(refusal: HandoffRefusal, shortName: string): PauseReport {
-  const whatsNext = buildWhatsNext(
-    { kind: "handoff_refused", shortName, phaseId: refusal.phaseId },
-    new Date(),
-  );
-  return {
-    next: whatsNext.steps,
-    lines: [
-      `⏸ ${refusal.phaseId}: handoff refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes`,
-      ...refusal.findings.map((finding) => `  ${finding}`),
-      renderWhatsNext(whatsNext),
-    ],
-  };
-}
-
-/**
- * The pause of a run that lost the network: the failure, the steps, and where
- * the resume instructions are.
- */
-export function networkPause(
+export function networkPauseLines(
   err: AgentSessionFailedError,
-  shortName: string,
+  whatsNext: WhatsNext,
   resumeInstructionsPath: string,
-): PauseReport {
-  const whatsNext = buildWhatsNext(
-    { kind: "network", shortName, phaseId: err.phaseId },
-    new Date(),
-  );
-  return {
-    next: whatsNext.steps,
-    lines: [
-      ...renderSessionFailure(err, null),
-      renderWhatsNext(whatsNext),
-      `See ${resumeInstructionsPath} for details.`,
-    ],
-  };
+): readonly string[] {
+  return [
+    ...renderSessionFailure(err, null),
+    renderWhatsNext(whatsNext),
+    `See ${resumeInstructionsPath} for details.`,
+  ];
 }
 
-/** The pause of a run whose handoff turn failed: the failure, then the steps. */
-export function handoffTurnPause(err: AgentSessionFailedError, shortName: string): PauseReport {
-  const whatsNext = buildWhatsNext(
-    { kind: "handoff_turn", shortName, phaseId: err.phaseId },
-    new Date(),
-  );
-  return {
-    next: whatsNext.steps,
-    lines: [...renderSessionFailure(err, null), renderWhatsNext(whatsNext)],
-  };
+/** The lines of a run paused on a failed handoff turn: the failure, then the steps of the pause. */
+export function handoffTurnPauseLines(
+  err: AgentSessionFailedError,
+  whatsNext: WhatsNext,
+): readonly string[] {
+  return [...renderSessionFailure(err, null), renderWhatsNext(whatsNext)];
 }

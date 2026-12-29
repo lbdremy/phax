@@ -1,0 +1,118 @@
+// One case per answer state a command declares (`answers: withSteps([...])`) whose entry in
+// coverage.json has steps or a `because` of its own: the input its builder takes, and the value of
+// each slot of the file's steps. A state the file gives as `sameAs` another has no case.
+// tests/unit/nextSteps/coverageStates.test.ts builds each state and compares it with the file.
+
+export interface CoverageCase {
+  /** The command's words, as in `artifact decide`. */
+  readonly command: string;
+  /** The state's id in the file. */
+  readonly state: string;
+  /** What the state's builder takes. */
+  readonly input: unknown;
+  /** The value of each slot phax knows, `runsFrom`'s included. */
+  readonly values: Readonly<Record<string, string>>;
+  /** The names the code gives missing values where the file gives another. */
+  readonly missingAs?: Readonly<Record<string, string>>;
+}
+
+const RUN = "gate-retry";
+const PHASE = "phase-02";
+// Words a shell needs quoted, so that a command is compared as it is rendered.
+const PATH = "docs/plans/2609091413-plan prune-plan.md";
+const PROCESS = "/home/ada/billing process";
+
+const RUN_VALUES = { run: RUN };
+const PHASE_VALUES = { run: RUN, phase: PHASE };
+const AT_PHASE = { shortName: RUN, phaseId: PHASE };
+
+const SESSION = {
+  provider: "claude-code",
+  sessionId: "session-cr",
+  worktreePath: "/wt/phase-02",
+};
+
+/** The commands of a review-stop document, which name the run by its own short name. */
+const STOP_COMMANDS = {
+  close: { argv: ["phax", "resume", RUN, "--yes"] },
+  enterPhase: { argv: ["phax", "enter-phase", RUN, PHASE] },
+  reset: { argv: ["phax", "reset-phase", RUN, PHASE] },
+};
+
+const paused = (state: string, input: object = AT_PHASE): CoverageCase => ({
+  command: "run",
+  state: `paused:${state}`,
+  input,
+  values: PHASE_VALUES,
+});
+
+export const COVERAGE_CASES: readonly CoverageCase[] = [
+  // ── A run: its pauses, its stop, its review ──────────────────────────────
+  paused("limit"),
+  paused("network"),
+  paused("handoff-turn"),
+  paused("handoff-refused"),
+  paused("gates-exhausted/configured"),
+  paused("gates-exhausted/acceptance"),
+  paused("gates-exhausted/protected-paths", { ...AT_PHASE, acceptance: false }),
+  paused("gate-refused/configured", { ...AT_PHASE, acceptance: false }),
+  paused("gate-refused/before-gate"),
+  paused("no-changes"),
+  paused("close-refused"),
+  {
+    command: "run",
+    state: "stopped",
+    input: { commands: STOP_COMMANDS, runRef: RUN },
+    values: PHASE_VALUES,
+  },
+  {
+    command: "run",
+    state: "review_open/findings",
+    input: { run: RUN, findings: { ids: ["F1"], session: SESSION }, pullRequest: false },
+    values: { run: RUN, finding: "F1" },
+  },
+  { command: "run", state: "review_open/no-pull-request", input: RUN, values: RUN_VALUES },
+  { command: "run", state: "review_open/pull-request", input: RUN, values: RUN_VALUES },
+  {
+    command: "run",
+    state: "review_open/process-plan",
+    input: { root: PROCESS, path: PATH },
+    values: { plan: PATH, process: PROCESS },
+  },
+
+  // ── The code review and the fates of its findings ────────────────────────
+  {
+    command: "review-code",
+    state: "findings",
+    input: { run: RUN, ids: ["F1"], session: SESSION },
+    values: { run: RUN, finding: "F1" },
+  },
+  { command: "review-code", state: "no-finding", input: RUN, values: {} },
+  {
+    command: "finding fix",
+    state: "trailers-missing",
+    input: { run: RUN, ids: ["F1"] },
+    values: { run: RUN, findings: "F1" },
+    // The file names the value `commit`; the command's own help writes `<sha>`.
+    missingAs: { commit: "sha" },
+  },
+  { command: "finding fix", state: "findings-open", input: RUN, values: RUN_VALUES },
+  { command: "finding fix", state: "all-settled/no-pull-request", input: RUN, values: RUN_VALUES },
+  { command: "finding fix", state: "all-settled/pull-request", input: RUN, values: {} },
+  { command: "finding fix", state: "all-settled/no-longer-in-review", input: RUN, values: {} },
+
+  // ── Deciding an artifact ─────────────────────────────────────────────────
+  { command: "artifact decide", state: "open-questions", input: PATH, values: { path: PATH } },
+  {
+    command: "artifact decide",
+    state: "no-open-question/spec",
+    input: { path: PATH, by: null },
+    values: { path: PATH },
+  },
+  {
+    command: "artifact decide",
+    state: "no-open-question/plan",
+    input: { path: PATH, by: null },
+    values: { path: PATH },
+  },
+];

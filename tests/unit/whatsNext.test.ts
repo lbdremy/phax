@@ -14,8 +14,9 @@ import {
   secondsUntil,
   toKeepAwakePlatform,
   type WhatsNext,
-  type WhatsNextScenario,
 } from "../../src/domain/whatsNext.js";
+
+type WhatsNextScenario = Parameters<typeof buildWhatsNext>[0];
 
 const NOW = new Date("2026-06-19T12:00:00.000Z");
 const FUTURE = "2026-06-19T13:00:00.000Z"; // 3600s ahead
