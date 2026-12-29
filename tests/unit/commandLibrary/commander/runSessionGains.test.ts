@@ -13,6 +13,7 @@ import {
   reject,
   strip,
   usageSpec,
+  withoutSteps,
   type Command,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
 import { MESSAGE_FORMAT, messageLines } from "../../../helpers/messageLines.js";
@@ -46,6 +47,7 @@ function run() {
     output: strip(Schema.String),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) =>
       Effect.sync(() => {
         seen.push(input.flags.hold);
@@ -111,6 +113,7 @@ function resume() {
     output: strip(Schema.String),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     retiredOptions: { "skip-oracle": SKIP_ORACLE },
     run: ({ input }) =>
       Effect.sync(() => {
@@ -171,6 +174,7 @@ describe("a retired option", () => {
       },
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       retiredOptions: { "skip-oracle": SKIP_ORACLE },
       run: () => Effect.void,
     });
@@ -188,6 +192,7 @@ describe("an empty render", () => {
     output: strip(Schema.Struct({ phaseCount: Schema.Number })),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed({ phaseCount: 3 }),
     render: () => "",
     notes: (value) => `run is already in review (${value.phaseCount} phases)`,
@@ -216,6 +221,7 @@ function enter(code: number) {
     output: strip(Schema.Struct({ exit: Schema.Number })),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     prompts: () => true,
     unprompted: "run `phax session-info <run> --json` for the session",
     run: ({ input }) =>

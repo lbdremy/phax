@@ -28,6 +28,7 @@ import {
   noSteps,
   reject,
   strip,
+  withoutSteps,
   type Command,
   type Inputs,
   type Program,
@@ -68,6 +69,7 @@ const plain = (name: string, input: Inputs): Command<never> =>
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed(name),
     render: (text) => text,
   });
@@ -102,6 +104,7 @@ const legacy = defineCommand({
   output: strip(Str),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   retiredOptions: { "skip-check": "--skip-check is no longer read: write --keep" },
   run: () => Effect.succeed("legacy"),
   render: (text) => text,
@@ -124,6 +127,7 @@ const verdict = defineCommand({
   output: strip(Str),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   verdicts: {
     1: (value) => value === TRIGGER_WORDS.bad,
     2: (value) => value === TRIGGER_WORDS.warn,
@@ -142,6 +146,7 @@ const fail = defineCommand({
   output: strip(Str),
   exits: { Gone: GONE_EXIT },
   next: { Gone: noSteps },
+  answers: withoutSteps("Nothing follows."),
   run: () => Effect.fail(new Gone({ id: "x" })),
   render: (text) => text,
 });
@@ -154,6 +159,7 @@ const refuse = defineCommand({
   output: strip(Str),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   check: ({ input }) =>
     input.args[0] === TRIGGER_WORDS.bad
       ? Effect.fail(

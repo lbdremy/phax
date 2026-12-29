@@ -10,6 +10,7 @@ import {
   defineProgram,
   reject,
   strip,
+  withoutSteps,
   type GuardedCall,
   type GuardRefusal,
 } from "../../../src/cli/commandLibrary/contract/index.js";
@@ -36,6 +37,7 @@ function makeProgram(options: {
     output: strip(Schema.String),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () =>
       Effect.sync(() => {
         order.push("run");

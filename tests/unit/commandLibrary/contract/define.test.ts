@@ -8,6 +8,7 @@ import {
   fullName,
   reject,
   strip,
+  withoutSteps,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
 import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 
@@ -19,6 +20,7 @@ const command = {
   input: {},
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: () => {
     throw new Error("never run by a definition");
   },
@@ -91,6 +93,7 @@ describe("the gains' declarations", () => {
     input: {},
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.void,
   });
   const top = defineCommand({
@@ -99,6 +102,7 @@ describe("the gains' declarations", () => {
     input: {},
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.void,
   });
 

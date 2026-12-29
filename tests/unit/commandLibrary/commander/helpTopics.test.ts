@@ -12,6 +12,7 @@ import {
   noSteps,
   reject,
   usageSpec,
+  withoutSteps,
   type Command,
   type Group,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
@@ -41,6 +42,7 @@ function tour(topics: Topics = TOPICS) {
     run: (): Effect.Effect<string, Jammed> => Effect.succeed("walked"),
     exits: { Jammed: 4 },
     next: { Jammed: noSteps },
+    answers: withoutSteps("Nothing follows."),
     verdicts: { 13: (value: string) => value === "held", 4: (value: string) => value === "x" },
     render: (value) => value,
   });
@@ -53,6 +55,7 @@ const sweep = defineCommand({
   run: () => Effect.void,
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
 });
 
 const LABELS = { 0: "success", 4: "gate failure", 13: "awaiting review", 64: "refused call" };

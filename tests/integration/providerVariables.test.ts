@@ -9,7 +9,12 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineCommand, reject, strip } from "../../src/cli/commandLibrary/contract/index.js";
+import {
+  defineCommand,
+  reject,
+  strip,
+  withoutSteps,
+} from "../../src/cli/commandLibrary/contract/index.js";
 import { makeProviderStoreRootsLayer } from "../../src/infra/providerStoreRoots.js";
 import { ProviderStoreRoots } from "../../src/ports/providerStores.js";
 import { ProviderVariables } from "../../src/schemas/providerVariables.js";
@@ -31,6 +36,7 @@ const rootsCommand = defineCommand({
   ),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: ({ input }) =>
     Effect.gen(function* () {
       return yield* ProviderStoreRoots;

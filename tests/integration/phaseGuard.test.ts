@@ -9,6 +9,7 @@ import {
   defineProgram,
   reject,
   strip,
+  withoutSteps,
   type ExitCode,
 } from "../../src/cli/commandLibrary/contract/index.js";
 import { phaxProgram } from "../../src/cli/definitions/program.js";
@@ -212,6 +213,7 @@ const leaf = (name: string, flags?: Schema.Struct.Fields) =>
     output: strip(Schema.String),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed(name),
   });
 

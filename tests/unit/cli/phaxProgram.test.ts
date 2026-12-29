@@ -12,6 +12,7 @@ import {
   defineProgram,
   reject,
   strip,
+  withoutSteps,
 } from "../../../src/cli/commandLibrary/contract/index.js";
 import {
   makePhaxProgram,
@@ -95,6 +96,7 @@ describe("phaxProgram", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.succeed("ok"),
     });
     const variant = defineProgram({
@@ -148,6 +150,7 @@ describe("makePhaxProgram", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: ({ preflight }) =>
         Effect.map(usableHomeOf(preflight, "probe"), (home) => {
           handed.push(home);

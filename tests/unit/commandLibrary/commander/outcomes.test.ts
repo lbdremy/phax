@@ -7,6 +7,7 @@ import {
   defineProgram,
   reject,
   strip,
+  withoutSteps,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
 import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 import { TodoArchived, TodoNotFound, TodoView } from "../support/renameTodo.js";
@@ -122,6 +123,7 @@ describe("errors to their codes, defects to the defect code", () => {
       input: {},
       exits: { Big: 5 },
       next: { Big: noSteps },
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.fail(new Big({ n: 1n })),
       render: () => "",
     });
@@ -140,6 +142,7 @@ describe("errors to their codes, defects to the defect code", () => {
       input: {},
       exits: { Big: 6 },
       next: { Big: noSteps },
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.fail(new Big({ n: 2n, loop })),
       render: () => "",
     });
@@ -155,6 +158,7 @@ describe("errors to their codes, defects to the defect code", () => {
       input: {},
       exits: { EmptyName: 2 },
       next: { EmptyName: noSteps },
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.fail(new EmptyName()),
       render: () => "",
     });
@@ -227,6 +231,7 @@ describe("a verdict code", () => {
       output: strip(Report),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       verdicts,
       run: ({ input }) => Effect.succeed({ errors: input.args[0], warnings: input.args[1] }),
       render: (report) => `${report.errors} errors, ${report.warnings} warnings`,
@@ -269,6 +274,7 @@ describe("a verdict code", () => {
       output: strip(Schema.Array(Schema.String)),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run,
     });
     const result = await call(programOf([ok, lint({ [code]: () => true })]), { argv: ["ok"] });
@@ -287,6 +293,7 @@ const sentenced = (say: (error: TodoNotFound) => string) =>
     input: {},
     exits: { TodoNotFound: 3, TodoArchived: 4 },
     next: { TodoNotFound: noSteps, TodoArchived: noSteps },
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.fail<TodoNotFound | TodoArchived>(new TodoNotFound({ id: "t9" })),
     texts: { TodoNotFound: say },
   });
@@ -308,6 +315,7 @@ describe("a declared error's text", () => {
       input: {},
       exits: { TodoNotFound: 3, TodoArchived: 4 },
       next: { TodoNotFound: noSteps, TodoArchived: noSteps },
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.fail<TodoNotFound | TodoArchived>(new TodoArchived({ id: "t1" })),
       texts: { TodoNotFound: (error) => `no todo ${error.id}` },
     });
@@ -343,6 +351,7 @@ describe("a command declaring a program option", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run,
     });
     const program = defineProgram({

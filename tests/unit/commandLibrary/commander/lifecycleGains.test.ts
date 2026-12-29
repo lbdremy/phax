@@ -15,6 +15,7 @@ import {
   stdinFlagHelp,
   strip,
   usageSpec,
+  withoutSteps,
   type Command,
   type Group,
   type StdinDocument,
@@ -46,6 +47,7 @@ function prune() {
     output: strip(Schema.String),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) =>
       Effect.sync(() => {
         seen.push(input);
@@ -91,6 +93,7 @@ const read = (contract: Schema.Top) =>
     output: strip(Schema.String),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed("decided"),
     render: (text) => text,
   });
@@ -126,6 +129,7 @@ function author() {
     output: strip(Schema.Struct({ path: Schema.String })),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: ({ say, progress }) =>
       Effect.gen(function* () {
         yield* say("authoring spec garden — opus / high");
@@ -170,6 +174,7 @@ function decide() {
     output: strip(Schema.String),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     check: ({ input, document }) =>
       Effect.suspend(() => {
         documents.push(document);
@@ -270,6 +275,7 @@ describe("a document's check", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       prompts: () => true,
       check: () => Effect.sync(() => void checks.push("checked")),
       run: () => Effect.succeed("approved"),
@@ -287,6 +293,7 @@ describe("a document's check", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       check: () => Effect.die(new Error("no world to check against")),
       run: () => Effect.succeed("ran"),
     });
@@ -309,6 +316,7 @@ describe("a group's retired words", () => {
         output: strip(Schema.String),
         exits: {},
         next: {},
+        answers: withoutSteps("Nothing follows."),
         run: () => Effect.sync(() => (ran.push(name), name)),
       });
     const group = defineGroup({

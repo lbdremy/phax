@@ -269,8 +269,9 @@ export interface CommandDef<
   };
   /** Gain carried for upstream (answer states): the states the command's answers can end in, each
    *  with the builder of its steps (`withSteps`), or why its answers suggest nothing
-   *  (`withoutSteps`). `run` builds its answer's `next` through the same declaration. */
-  readonly answers?: AnswersWithSteps | AnswersWithoutSteps;
+   *  (`withoutSteps`). `run` builds its answer's `next` through the same declaration. The type asks
+   *  for it, as for `exits` and `next`. */
+  readonly answers: AnswersWithSteps | AnswersWithoutSteps;
   /** Gain carried for upstream (a declared error's text form): the sentence a person reads for an
    *  error, by its tag, written on stderr without `--json` in place of the runner's own. Under
    *  `--json` the `error` line alone is written. The errors are inferred from `run`, in the

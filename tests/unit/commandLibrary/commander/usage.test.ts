@@ -13,6 +13,7 @@ import {
   reject,
   strip,
   usageSpec,
+  withoutSteps,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
 import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 import { call } from "./support/memoryIo.js";
@@ -43,6 +44,7 @@ const show = defineCommand({
   output: strip(Schema.Struct({ id: Str })),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: () => Effect.succeed({ id: "t1" }),
   render: (value) => value.id,
 });
@@ -54,6 +56,7 @@ const accept = defineCommand({
   output: strip(Str),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: () => Effect.succeed("accepted"),
   render: (text) => text,
 });
@@ -65,6 +68,7 @@ const list = defineCommand({
   output: strip(Str),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: () => Effect.succeed("listed"),
   render: (text) => text,
 });
@@ -258,6 +262,7 @@ describe("the usage spec of a program that names its usage flag", () => {
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed("resumed"),
     render: (text) => text,
   });
@@ -346,6 +351,7 @@ describe("the usage spec of a documented group and of variadic arguments", () =>
     output: strip(Schema.Array(Str)),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) => Effect.succeed(input.args),
   });
   const brief = defineCommand({
@@ -355,6 +361,7 @@ describe("the usage spec of a documented group and of variadic arguments", () =>
     output: strip(Schema.Array(Str)),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) => Effect.succeed(input.args),
   });
   const documented = defineProgram({

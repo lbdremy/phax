@@ -9,6 +9,7 @@ import {
   noSteps,
   reject,
   strip,
+  withoutSteps,
   type Io,
   type Runner,
 } from "../../src/cli/commandLibrary/contract/index.js";
@@ -22,51 +23,58 @@ import {
 
 const fails = rename("1", "a", "db");
 const both = { TodoNotFound: noSteps, TodoArchived: noSteps };
+const none = withoutSteps("Nothing follows.");
+
+// Gain (answer states): a command that says neither its states nor why it suggests nothing
+// prettier-ignore
+// @ts-expect-error
+defineCommand({ name: "u", summary: "", input: {}, exits: {}, next: {}, run: () => Effect.void });
 
 // Gain (next steps): an error run may fail with, and no next entry for it
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "t", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { TodoNotFound: noSteps }, run: () => fails });
+defineCommand({ name: "t", summary: "", answers: none,input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { TodoNotFound: noSteps }, run: () => fails });
 
 // an error run may fail with, and no exit code for it
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "a", summary: "", input: {}, exits: { TodoNotFound: 3 }, next: both, run: () => fails, render: (t) => t.name });
+defineCommand({ name: "a", summary: "", answers: none,input: {}, exits: { TodoNotFound: 3 }, next: both, run: () => fails, render: (t) => t.name });
 
 // an exit code for an error run never fails with
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "b", summary: "", input: {}, exits: { TodoNotFound: 3, TodoArchived: 4, Gone: 5 }, next: both, run: () => fails, render: (t) => t.name });
+defineCommand({ name: "b", summary: "", answers: none,input: {}, exits: { TodoNotFound: 3, TodoArchived: 4, Gone: 5 }, next: both, run: () => fails, render: (t) => t.name });
 
 // run reads an option the contract does not declare
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "c", summary: "", input: { flags: reject(RenameTodoFlags) }, exits: {}, next: {}, run: ({ input }) => Effect.succeed(input.flags.force), render: String });
+defineCommand({ name: "c", summary: "", answers: none,input: { flags: reject(RenameTodoFlags) }, exits: {}, next: {}, run: ({ input }) => Effect.succeed(input.flags.force), render: String });
 
 // a source without its policy
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "h", summary: "", input: { flags: RenameTodoFlags }, exits: {}, next: {}, run: () => Effect.succeed(1), render: String });
+defineCommand({ name: "h", summary: "", answers: none,input: { flags: RenameTodoFlags }, exits: {}, next: {}, run: () => Effect.succeed(1), render: String });
 
 // an output without its policy
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "i", summary: "", input: {}, output: TodoView, exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, run: () => fails, render: (t) => t.name });
+defineCommand({ name: "i", summary: "", answers: none,input: {}, output: TodoView, exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, run: () => fails, render: (t) => t.name });
 
 // run succeeds with a record and the command declares no output
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "j", summary: "", input: {}, exits: {}, next: {}, run: () => Effect.succeed({ id: "1" }), render: (t) => t.id });
+defineCommand({ name: "j", summary: "", answers: none,input: {}, exits: {}, next: {}, run: () => Effect.succeed({ id: "1" }), render: (t) => t.id });
 
 // run succeeds with a record, no output and no render
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "k", summary: "", input: {}, exits: {}, next: {}, run: () => Effect.succeed({ id: "1" }) });
+defineCommand({ name: "k", summary: "", answers: none,input: {}, exits: {}, next: {}, run: () => Effect.succeed({ id: "1" }) });
 
 // a command that succeeds with nothing needs no output, and no render
 export const answersNothing = defineCommand({
   name: "l",
   summary: "",
+  answers: none,
   input: {},
   exits: {},
   next: {},
@@ -75,57 +83,57 @@ export const answersNothing = defineCommand({
 
 // a command with an output and no render
 // prettier-ignore
-export const answersEncoded = defineCommand({ name: "m", summary: "", input: {}, output: strip(TodoView), exits: {}, next: {}, run: () => Effect.succeed({ id: "1", name: "a" }) });
+export const answersEncoded = defineCommand({ name: "m", summary: "", answers: none,input: {}, output: strip(TodoView), exits: {}, next: {}, run: () => Effect.succeed({ id: "1", name: "a" }) });
 
 // the positional arguments given as a struct
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "d", summary: "", input: { args: reject(RenameTodoFlags) }, exits: {}, next: {}, run: () => Effect.succeed(1), render: String });
+defineCommand({ name: "d", summary: "", answers: none,input: { args: reject(RenameTodoFlags) }, exits: {}, next: {}, run: () => Effect.succeed(1), render: String });
 
 // the options given as a tuple
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "e", summary: "", input: { flags: reject(RenameTodoArgs) }, exits: {}, next: {}, run: () => Effect.succeed(1), render: String });
+defineCommand({ name: "e", summary: "", answers: none,input: { flags: reject(RenameTodoArgs) }, exits: {}, next: {}, run: () => Effect.succeed(1), render: String });
 
 // render reads what the output contract drops
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "f", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, run: () => fails, render: (t) => String(t.archived) });
+defineCommand({ name: "f", summary: "", answers: none,input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, run: () => fails, render: (t) => String(t.archived) });
 
 // run succeeds with what the output contract cannot hold
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "g", summary: "", input: {}, output: strip(TodoView), exits: {}, next: {}, run: () => Effect.succeed({ id: 1 }), render: (t) => t.name });
+defineCommand({ name: "g", summary: "", answers: none,input: {}, output: strip(TodoView), exits: {}, next: {}, run: () => Effect.succeed({ id: 1 }), render: (t) => t.name });
 
 // Gain (a declared error's text form): a text for an error run never fails with
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "n", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, texts: { Gone: () => "gone" }, run: () => fails });
+defineCommand({ name: "n", summary: "", answers: none,input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, texts: { Gone: () => "gone" }, run: () => fails });
 
 // Gain (a declared error's text form): a text reading a field its error does not carry
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "o", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, texts: { TodoNotFound: (error) => error.reason }, run: () => fails });
+defineCommand({ name: "o", summary: "", answers: none,input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, texts: { TodoNotFound: (error) => error.reason }, run: () => fails });
 
 // Gain (verdict codes): a verdict reading what the output contract drops
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "p", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, verdicts: { 1: (t) => t.archived }, run: () => fails });
+defineCommand({ name: "p", summary: "", answers: none,input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: both, verdicts: { 1: (t) => t.archived }, run: () => fails });
 
 // Gain (next steps): steps for a tag the run cannot fail with
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "q", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { ...both, Gone: () => [] }, run: () => fails });
+defineCommand({ name: "q", summary: "", answers: none,input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { ...both, Gone: () => [] }, run: () => fails });
 
 // Gain (next steps): steps reading a field their error does not carry
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "r", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { TodoArchived: noSteps, TodoNotFound: (error) => [{ argv: null, why: error.reason, approval: "none" }] }, run: () => fails });
+defineCommand({ name: "r", summary: "", answers: none,input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { TodoArchived: noSteps, TodoNotFound: (error) => [{ argv: null, why: error.reason, approval: "none" }] }, run: () => fails });
 
 // Gain (next steps): a step without its approval mark
 // prettier-ignore
 // @ts-expect-error
-defineCommand({ name: "s", summary: "", input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { TodoArchived: noSteps, TodoNotFound: () => [{ argv: ["phax", "ls"], why: "List them." }] }, run: () => fails });
+defineCommand({ name: "s", summary: "", answers: none,input: {}, output: strip(TodoView), exits: { TodoNotFound: 3, TodoArchived: 4 }, next: { TodoArchived: noSteps, TodoNotFound: () => [{ argv: ["phax", "ls"], why: "List them." }] }, run: () => fails });
 
 declare const runner: Runner;
 declare const io: Io;

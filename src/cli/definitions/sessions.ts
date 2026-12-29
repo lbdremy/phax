@@ -38,7 +38,13 @@ import { NextStep } from "../../schemas/nextStep.js";
 import { phaseLeftStatesOf, phaseLeftSteps, stoppedSteps } from "../../domain/whatsNext.js";
 import { stepList } from "../../domain/nextSteps/render.js";
 import { stepRef } from "../../domain/nextSteps/runRef.js";
-import { noSteps, reject, strip, withSteps } from "../commandLibrary/contract/index.js";
+import {
+  noSteps,
+  reject,
+  strip,
+  withoutSteps,
+  withSteps,
+} from "../commandLibrary/contract/index.js";
 import {
   exitCodeForError,
   makeProviderBackendLayer,
@@ -223,6 +229,7 @@ export function makeEnterCommand(deps: EnterDeps = {}) {
     examples: ["phax enter usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])) },
     output: reject(HandedOver),
+    answers: withoutSteps("phax does not know what was done in the session."),
     // The session is a person's terminal.
     prompts: () => true,
     unprompted: "phax session-info <run> --json names the session",
@@ -484,6 +491,7 @@ export function makeShellCommand(deps: EnterDeps = {}) {
       env: strip(Schema.Struct({ SHELL: Schema.optionalKey(Schema.String) })),
     },
     output: reject(HandedOver),
+    answers: withoutSteps("phax does not know what was done in the shell."),
     prompts: () => true,
     unprompted: "phax path <run> --json names the worktree",
     run: ({ input, say, preflight }) =>
@@ -538,6 +546,7 @@ export function makeOpenCommand(deps: OpenDeps = {}) {
     examples: ["phax open usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])) },
     output: reject(OpenOutput),
+    answers: withoutSteps("It opens an editor."),
     // Refused under `--json` as a hand-over, and `terminal` in the catalogue as one, though the
     // opener runs detached: what it opens is for the person at the screen.
     terminal: true,

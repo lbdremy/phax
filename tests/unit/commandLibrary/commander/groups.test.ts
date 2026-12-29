@@ -8,6 +8,7 @@ import {
   defineProgram,
   reject,
   strip,
+  withoutSteps,
   type Command,
   type Group,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
@@ -32,6 +33,7 @@ function debtGroup() {
     output: strip(Schema.Struct({ id: Schema.String, why: Schema.String })),
     exits: { NoDebt: NO_DEBT },
     next: { NoDebt: noSteps },
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) =>
       Effect.gen(function* () {
         acceptRun(input);
@@ -48,6 +50,7 @@ function debtGroup() {
     output: strip(Schema.Struct({ ids: Schema.Array(Schema.String) })),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => {
       listRun();
       return Effect.succeed({ ids: ["1", "2"] });
@@ -206,6 +209,7 @@ describe("a command group", () => {
       input: {},
       exits: { NoDebt: 70 },
       next: { NoDebt: noSteps },
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.fail(new NoDebt({ id: "x" })),
     });
     const ok = debtGroup();
@@ -229,6 +233,7 @@ describe("a command group", () => {
       },
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.void,
     });
     const ok = debtGroup();
@@ -272,6 +277,7 @@ describe("a group nested in a group", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: () => {
         lintRun();
         return Effect.succeed("clean");

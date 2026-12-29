@@ -16,6 +16,7 @@ import {
   defineGroup,
   noSteps,
   reject,
+  withoutSteps,
   Written,
   written,
 } from "../commandLibrary/contract/index.js";
@@ -66,6 +67,7 @@ const costBackfillCommand = defineHomeCommand({
   examples: ["phax cost backfill"],
   input: {},
   output: reject(CostBackfillOutput),
+  answers: withoutSteps("It is upkeep."),
   run: ({ preflight }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "cost backfill"));

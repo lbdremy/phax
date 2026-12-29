@@ -49,6 +49,7 @@ import {
   defineGroup,
   noSteps,
   reject,
+  withoutSteps,
   withSteps,
   Written,
   written,
@@ -198,6 +199,7 @@ function makeAgentModelsCommand(layers: AgentLayers) {
     summary: "Print the routing table and provider priority",
     input: {},
     output: reject(AgentModelsOutput),
+    answers: withoutSteps("It only informs."),
     run: ({ preflight }) =>
       Effect.gen(function* () {
         const { routing, providerConfig } = yield* loadConfigs(
@@ -319,6 +321,7 @@ export function makeAgentResolveCommand(layers: AgentLayers) {
       ),
     },
     output: reject(AgentResolveOutput),
+    answers: withoutSteps("It only informs."),
     run: ({ input, preflight }) =>
       Effect.gen(function* () {
         const { model, effort } = input.flags;

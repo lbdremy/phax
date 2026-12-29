@@ -2,7 +2,12 @@ import { Effect } from "effect";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vitest";
 import { runner } from "../../../../src/cli/commandLibrary/commander/index.js";
-import { defineCommand, reject, strip } from "../../../../src/cli/commandLibrary/contract/index.js";
+import {
+  defineCommand,
+  reject,
+  strip,
+  withoutSteps,
+} from "../../../../src/cli/commandLibrary/contract/index.js";
 import { call, memoryIo } from "./support/memoryIo.js";
 import { programOf } from "./support/todos.js";
 
@@ -24,6 +29,7 @@ function make(binding: { readonly required?: boolean } = {}) {
     output: strip(Schema.String),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) =>
       Effect.sync(() => {
         seen.push(input);
@@ -127,6 +133,7 @@ describe("the refusals of a stdin read", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: ({ input }) =>
         Effect.sync(() => {
           seen.push(input);
@@ -184,6 +191,7 @@ describe("the refusals of a stdin read", () => {
         output: strip(Schema.String),
         exits: {},
         next: {},
+        answers: withoutSteps("Nothing follows."),
         run: () => Effect.succeed("ran"),
       });
       const result = await call(programOf([command]), {
@@ -267,6 +275,7 @@ describe("a stdin flag whose value is required", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: ({ input }) =>
         Effect.sync(() => {
           seen.push(input);
@@ -332,6 +341,7 @@ function briefed() {
     output: strip(Schema.String),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) =>
       Effect.sync(() => {
         seen.push(input);

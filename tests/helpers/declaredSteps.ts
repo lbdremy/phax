@@ -7,7 +7,7 @@ import type { NextStep } from "../../src/schemas/nextStep.js";
 export const declaredAnswers = new Map(
   phaxProgram.commands.flatMap((command) => {
     const { answers } = command;
-    return answers?.kind === "with-steps" ? [[fullName(command).join(" "), answers] as const] : [];
+    return answers.kind === "with-steps" ? [[fullName(command).join(" "), answers] as const] : [];
   }),
 );
 

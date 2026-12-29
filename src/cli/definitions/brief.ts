@@ -11,7 +11,7 @@ import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { BriefReportFileSchema } from "../../schemas/briefReport.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
-import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, withoutSteps } from "../commandLibrary/contract/index.js";
 import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { exposeMessage, MessageFields, usableHomeOf, defineHomeCommand } from "./shared.js";
 
@@ -75,6 +75,7 @@ function makeBriefCommand(cwdOf: () => string) {
     examples: ["phax brief src/core/billing/invoice.ts src/core/billing/tax.ts", "phax brief"],
     input: { args: reject(Schema.Array(PathArg)) },
     output: reject(BriefOutput),
+    answers: withoutSteps("The report itself says what to follow."),
     run: ({ input, preflight }) =>
       Effect.gen(function* () {
         const cwd = cwdOf();

@@ -11,6 +11,7 @@ import {
   noSteps,
   reject,
   strip,
+  withoutSteps,
   type Io,
   type Runner,
 } from "../../src/cli/commandLibrary/contract/index.js";
@@ -60,6 +61,7 @@ export const renameTodo = defineCommand({
   output: strip(TodoView),
   exits: { TodoNotFound: 3, TodoArchived: 4 },
   next: { TodoNotFound: noSteps, TodoArchived: noSteps },
+  answers: withoutSteps("Nothing follows."),
   run: ({ input }) => rename(input.args[0], input.flags.to, input.env.TODOS_DB),
   render: (todo) => `${todo.id} ${todo.name}`,
 });
@@ -71,6 +73,7 @@ export const listTodos = defineCommand({
   output: strip(Schema.Array(Schema.String)),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: () => Effect.succeed(["a", "b"]),
   render: (names) => names.join("\n"),
 });
@@ -127,6 +130,7 @@ export const lintTodo = defineCommand({
       return { errors: 0 };
     }),
   texts: { TodoNotFound: (error) => `no todo named ${error.id}` },
+  answers: withoutSteps("Nothing follows."),
   // Its steps, from the error and the call's decoded input.
   next: {
     TodoNotFound: (error, input) => [
@@ -148,6 +152,7 @@ export const briefTodo = defineCommand({
   output: strip(Schema.String),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: ({ input }) => Effect.succeed(input.stdin ?? "no brief"),
 });
 
@@ -196,6 +201,7 @@ export const countTodos = defineDbCommand({
   output: strip(Schema.String),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: ({ preflight }) => Effect.succeed(preflight === undefined ? "none" : preflight.path),
 });
 
@@ -244,6 +250,7 @@ export const misread = defineDbCommand({
   output: strip(Schema.String),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   // @ts-expect-error `preflight` is an `OpenedDb`, not an `Elsewhere`
   run: ({ preflight }: { readonly preflight?: Elsewhere }) => Effect.succeed(preflight?.url ?? ""),
 });
