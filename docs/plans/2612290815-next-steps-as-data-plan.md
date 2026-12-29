@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612221348-next-steps-as-data.md
 completes-spec: true
+approved:
+  date: 2026-12-29
+  baseline: 83e0d0c
 ---
 # Next steps in every answer
 

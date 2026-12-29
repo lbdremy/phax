@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612290815-next-steps-as-data-plan.md",
+  "planFingerprint": "d7c87887398e73fe9a65515001ae66d5869dc71bdc33466af5730ff599fee8a7",
+  "approvedAt": "2026-12-29T09:59:21.267Z",
+  "baseline": "83e0d0cf30bf2853b8278b03bc1a9908e6855f90",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2612221348-next-steps-as-data.md",
+    "fingerprint": "33f0eeef85e9494284da301d73637751b491774990dbdaa6f70fe42c0b1710fa"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
