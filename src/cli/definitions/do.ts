@@ -32,6 +32,7 @@ import {
   ConfigValidationError,
   RecordsSyncRequiredError,
 } from "../../domain/errors.js";
+import { taskPreviewSteps } from "../../domain/whatsNext.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
@@ -174,7 +175,7 @@ type DoCommandError = RunCommandError | DoCallRefusedError;
 type DoFlagValues = typeof DoFlags.contract.Type;
 
 /** The states a do run's answer ends in, each with the function that builds its steps. */
-const doAnswers = withSteps([...pausedStates, ...reviewStates]);
+const doAnswers = withSteps([["dry-run", taskPreviewSteps], ...pausedStates, ...reviewStates]);
 
 /** What the run reads of a call. */
 interface DoInvocation {
@@ -212,11 +213,42 @@ function doError(err: DoPrepareError): DoCommandError {
   return runError(exitCodeForError(err), `phax do failed: ${err.message}`);
 }
 
+/** The words of a call's options, all but `--task` and `--dry-run`. */
+const doOptions = (flags: DoFlagValues): ReadonlyArray<string> => [
+  ...(flags.files === undefined ? [] : ["--files", flags.files]),
+  ...(flags.gate === undefined ? [] : ["--gate", flags.gate]),
+  ...(flags.model === undefined ? [] : ["--model", flags.model]),
+  ...(flags.effort === undefined ? [] : ["--effort", flags.effort]),
+  ...(flags.name === undefined ? [] : ["--name", flags.name]),
+  ...(flags.by === undefined ? [] : ["--by", flags.by]),
+  ...(flags.security === undefined ? [] : ["--security", flags.security]),
+  ...(flags.providerPriority === undefined ? [] : ["--provider-priority", flags.providerPriority]),
+  ...(flags.allowDirty === true ? ["--allow-dirty"] : []),
+];
+
 /** The do dry run's answer. */
-const dryRunAnswer = (prepared: PreparedTask): RunAnswer => ({
+const dryRunAnswer = (prepared: PreparedTask, call: DoInvocation): RunAnswer => ({
   qualifiedName: prepared.dryRun.qualifiedName,
   crossProject: false,
-  outcome: { kind: "do-dry-run", report: prepared.dryRun },
+  outcome: {
+    kind: "do-dry-run",
+    report: prepared.dryRun,
+    next: doAnswers.steps(
+      {
+        "dry-run": {
+          task:
+            call.intent === undefined
+              ? { kind: "read", as: "document" }
+              : call.intent === "-"
+                ? { kind: "read", as: "intent" }
+                : { kind: "given", intent: call.intent },
+          options: doOptions(call.flags),
+          requester: prepared.dryRun.requester.kind === "unresolved" ? "missing" : "known",
+        },
+      },
+      call.nextFor,
+    ),
+  },
 });
 
 function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCommandError> {
@@ -253,7 +285,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
       ),
       Effect.mapError(doError),
     );
-    if (call.flags.dryRun === true) return dryRunAnswer(prepared);
+    if (call.flags.dryRun === true) return dryRunAnswer(prepared, call);
 
     const runConfig = prepared.loaded.config;
     const telemetryConfig = loadTelemetryConfig(call.home);

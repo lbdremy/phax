@@ -3,7 +3,8 @@
 // 64 before anything is read or started, naming the command that answers instead. Without `--json`
 // each writes today's lines before it hands over: the `Target:` line of another project's run, then
 // its announce, on stdout as they happen. The answer of a session is the process's own exit, which
-// the runner exits after the (empty) render. A failure before the hand-over is a declared error
+// the runner exits after the render: empty, but for the next steps of `enter-phase`, which reads
+// the run again once its session ended. A failure before the hand-over is a declared error
 // with exit 1 (7 for a held run lock), its `Target:` line first on stdout as it was printed before
 // the work began; a failure of the hand-over itself comes after the `Target:` line was said.
 import { join } from "node:path";
@@ -16,6 +17,7 @@ import { loadProviderConfig } from "../../app/loadRouting.js";
 import { effectiveStateRoot } from "../../app/projectContext.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import type { RunReviewInfo } from "../../app/resolveRunInfo.js";
+import { readStopInfo } from "../../app/stopInfo.js";
 import { runKey } from "../../domain/runRef.js";
 import { getSessionAdapter } from "../../domain/session/index.js";
 import { makeNodeEditorLayer } from "../../infra/editor.js";
@@ -24,6 +26,7 @@ import { makeNodeLockLayer } from "../../infra/lock.js";
 import { makeNodeSessionLayer } from "../../infra/session.js";
 import type { Backend } from "../../ports/backend.js";
 import { Editor } from "../../ports/editor.js";
+import type { FileSystem } from "../../ports/fs.js";
 import type { Git } from "../../ports/git.js";
 import type { Lock } from "../../ports/lock.js";
 import { Session } from "../../ports/session.js";
@@ -31,7 +34,11 @@ import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { DEFAULT_SHELL, shellToOpen } from "../../domain/session/shell.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { noSteps, reject, strip } from "../commandLibrary/contract/index.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import { phaseLeftStatesOf, phaseLeftSteps, stoppedSteps } from "../../domain/whatsNext.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { stepRef } from "../../domain/nextSteps/runRef.js";
+import { noSteps, reject, strip, withSteps } from "../commandLibrary/contract/index.js";
 import {
   exitCodeForError,
   makeProviderBackendLayer,
@@ -163,6 +170,10 @@ export function resolveTarget(ref: string, home: UsableHome, config?: ResolvedCo
   });
 }
 
+/** The run of `target` as a step names it. Outside a project, a short name finds no run. */
+const targetStepRef = (target: ResolvedTarget): string =>
+  stepRef({ ...target, crossProject: target.crossProject || target.config === undefined });
+
 /** Hands the terminal to `invocation` through the Session port and answers its exit; a process
  *  that cannot start is `HandoverLaunchError`, `<label> could not be launched: <message>`. */
 export function handOver(
@@ -285,6 +296,35 @@ const ENTER_PHASE_TOPICS = [
   },
 ];
 
+/** The handed-over session, then what follows it. */
+const EnterPhaseOutput = Schema.Struct({ ...HandedOver.fields, next: Schema.Array(NextStep) });
+
+/** The states of the run once the session ended, each with the function that builds its steps. */
+const enterPhaseAnswers = withSteps([
+  ["stopped", stoppedSteps],
+  ["paused", phaseLeftSteps],
+]);
+
+/** Where the run `ref` of `target` stands once a session on it ended, read again: the session may
+ *  have been long, and the run closed, resumed or reset meanwhile. A run that no longer reads has
+ *  no steps. */
+function statesAfterSession(ref: string, target: ResolvedTarget, fsLayer: Layer.Layer<FileSystem>) {
+  return Effect.gen(function* () {
+    const again = resolveRunRef(ref, target.config, target.stateRoot);
+    if (Result.isFailure(again)) return {};
+    const { info } = again.success;
+    const stop = yield* readStopInfo(info).pipe(
+      Effect.provide(fsLayer),
+      Effect.orElseSucceed(() => null),
+    );
+    return phaseLeftStatesOf({
+      runRef: targetStepRef(target),
+      state: info.runState,
+      stop: stop?.reviewStop ?? null,
+    });
+  });
+}
+
 export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
   return defineHomeCommand({
     name: "enter-phase",
@@ -317,10 +357,11 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
       ),
       env: strip(ProviderVariables),
     },
-    output: reject(HandedOver),
+    output: reject(EnterPhaseOutput),
+    answers: enterPhaseAnswers,
     prompts: () => true,
     unprompted: "phax session-info <run> --json names the session",
-    run: ({ input, say, progress, preflight }) =>
+    run: ({ input, nextFor, say, progress, preflight }) =>
       Effect.gen(function* () {
         const phaseId = input.args[1];
         const home = yield* usableHomeOf(preflight, "enter-phase");
@@ -403,13 +444,17 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
           executable: command.executable,
           cwd: command.cwd,
           exit,
+          next: enterPhaseAnswers.steps(
+            yield* statesAfterSession(input.args[0], target, fsLayer),
+            nextFor,
+          ),
         };
       }).pipe(Effect.mapError(exposeMessage)),
     exits: handoverExits,
     errors: handoverErrors,
     next: { ...handoverNext, HandoverFailedError: ownNext },
     texts: handoverTexts,
-    render: () => "",
+    render: (value) => stepList(value.next),
     handsOver: (value) => value.exit,
   });
 }

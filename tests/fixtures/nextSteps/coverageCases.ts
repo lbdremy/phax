@@ -21,6 +21,7 @@ const PHASE = "phase-02";
 // Words a shell needs quoted, so that a command is compared as it is rendered.
 const PATH = "docs/plans/2609091413-plan prune-plan.md";
 const PROCESS = "/home/ada/billing process";
+const TASK = "Fix the typo in the export docs";
 
 // A spec's path, whose slug the step that writes its plan takes.
 const SPEC = "docs/specs/2609091412-plan-prune.md";
@@ -91,6 +92,33 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
     input: { root: PROCESS, path: PATH },
     values: { plan: PATH, process: PROCESS },
   },
+
+  // ── The previews of a run, and where a run stands ────────────────────────
+  { command: "run", state: "dry-run", input: { plan: PATH, options: [] }, values: PATH_VALUES },
+  {
+    command: "do",
+    state: "dry-run",
+    input: { task: { kind: "given", intent: TASK }, options: [], requester: "known" },
+    values: { task: TASK },
+  },
+  {
+    command: "resume",
+    state: "dry-run",
+    input: { run: RUN, options: [], closesStop: false },
+    values: RUN_VALUES,
+  },
+  { command: "session-info", state: "running", input: true, values: {} },
+  { command: "session-info", state: "interrupted", input: RUN, values: RUN_VALUES },
+  { command: "session-info", state: "failed", input: AT_PHASE, values: PHASE_VALUES },
+  { command: "session-info", state: "finished", input: true, values: {} },
+  { command: "enter-phase", state: "paused", input: RUN, values: RUN_VALUES },
+  {
+    command: "reset-phase",
+    state: "preview",
+    input: { run: RUN, phaseId: PHASE },
+    values: PHASE_VALUES,
+  },
+  { command: "reset-phase", state: "reset", input: RUN, values: RUN_VALUES },
 
   // ── The code review and the fates of its findings ────────────────────────
   {

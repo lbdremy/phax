@@ -11,7 +11,6 @@ import { Data, Effect, absurd } from "effect";
 import * as Schema from "effect/Schema";
 import { formatDryRunReport, type DryRunReport } from "../../app/dryRun.js";
 import type { RunCompletionReport } from "../../app/completeRunArtifacts.js";
-import type { PlanLink } from "../../app/planLink.js";
 import {
   AgentInvocationError,
   type AwaitingReviewStopError,
@@ -38,7 +37,7 @@ import { boundSource } from "../../domain/doTask/footprint.js";
 import { approveSteps, planLintStep } from "../../domain/nextSteps/artifactSteps.js";
 import { SETUP_PROVIDERS_STEP } from "../../domain/nextSteps/configSteps.js";
 import type { ReviewFindings } from "../../domain/nextSteps/findingSteps.js";
-import { commandLine } from "../../domain/nextSteps/render.js";
+import { commandLine, stepList } from "../../domain/nextSteps/render.js";
 import { namingRunAs } from "../../domain/nextSteps/runRef.js";
 import { type RunnableStep, stepRunFrom } from "../../domain/nextSteps/step.js";
 import {
@@ -361,8 +360,8 @@ const DoDryRunReportSchema = Schema.Struct({
 type DoDryRunReport = typeof DoDryRunReportSchema.Type;
 
 const Outcome = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("dry-run"), report: DryRunReportSchema }),
-  Schema.Struct({ kind: Schema.Literal("do-dry-run"), report: DoDryRunReportSchema }),
+  Schema.Struct({ kind: Schema.Literal("dry-run"), report: DryRunReportSchema, next: Next }),
+  Schema.Struct({ kind: Schema.Literal("do-dry-run"), report: DoDryRunReportSchema, next: Next }),
   Schema.Struct({
     kind: Schema.Literal("preview"),
     fromState: Schema.String,
@@ -376,6 +375,7 @@ const Outcome = Schema.Union([
     /** The provider priority the resume routes by: the recorded one, or the one its
      *  `--provider-priority` replaces it with (source `flag`). */
     providerPriority: PreviewPriority,
+    next: Next,
   }),
   Schema.Struct({
     kind: Schema.Literal("already-in-review"),
@@ -479,10 +479,6 @@ const inReview = (run: {
 
 type ReviewOutcome = Extract<Outcome, { readonly kind: "review_open" }>;
 type AlreadyInReviewOutcome = Extract<Outcome, { readonly kind: "already-in-review" }>;
-
-/** The plan where it lives when it is linked, or undefined for a loose one. */
-export const processPlanOf = (link: PlanLink): ProcessPlan | undefined =>
-  link.kind === "linked" ? { root: link.processRoot, path: link.planPath } : undefined;
 
 /** What a run in review waits for, besides its pull request. */
 interface ReviewWaits {
@@ -597,15 +593,20 @@ function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
   ];
 }
 
+/** The steps of a preview, after a blank line; none for a preview that shows a problem. */
+const previewSteps = (next: ReadonlyArray<NextStep>): ReadonlyArray<string> =>
+  next.length === 0 ? [] : ["", stepList(next)];
+
 /** Today's stdout lines of an outcome, each as the command logged it: the dry-run report whole,
- *  every other line one by one. `headline` writes run's `reached review` line. */
+ *  every other line one by one, a preview's steps last. `headline` writes run's `reached review`
+ *  line. */
 function outcomeSections(value: RunAnswer, headline: boolean): ReadonlyArray<string> {
   const { outcome } = value;
   switch (outcome.kind) {
     case "dry-run":
-      return [formatDryRunReport(dryRunReportOf(outcome.report))];
+      return [formatDryRunReport(dryRunReportOf(outcome.report)), ...previewSteps(outcome.next)];
     case "do-dry-run":
-      return doDryRunLines(outcome.report);
+      return [...doDryRunLines(outcome.report), ...previewSteps(outcome.next)];
     case "review_open":
       return [
         ...(headline
@@ -619,7 +620,9 @@ function outcomeSections(value: RunAnswer, headline: boolean): ReadonlyArray<str
       ];
     case "stopped":
       return renderStop(outcome.report as StopReport, outcome.next);
+    // Its lines were said before the answer.
     case "preview":
+      return previewSteps(outcome.next);
     case "already-in-review":
     case "paused":
       return [];

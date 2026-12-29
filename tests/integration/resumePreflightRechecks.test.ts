@@ -661,6 +661,9 @@ describe("phax resume — the resume preflight's decision, previewed then cleare
       // The mode and priority the run recorded, each with its source.
       "security: secure (recorded at start, from phax.json security.profile)",
       "provider priority: mistral-vibe → codex-cli → claude-code (recorded for this run, from model-routing.json)",
+      "",
+      "  • Resume the run.",
+      `    phax resume ${shortName} --yes`,
     ]);
     expect(out.errors).toEqual([]);
     expect(phaseBranches(r, "phase-02")).toBe("");

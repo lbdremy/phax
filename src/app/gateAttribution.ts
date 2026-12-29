@@ -12,7 +12,8 @@ import { readGateAttributionFile, withSchemaUrl } from "../schemas/persisted.js"
 import type { RecordedSurface } from "../schemas/surface.js";
 import { runVerifiedSurfaces } from "../domain/gate/verifiedSurfaces.js";
 
-function readPhaseAttribution(
+/** The record of the phase's last gate attempt, or undefined when it is missing or unreadable. */
+export function readPhaseAttribution(
   runPath: string,
   phaseId: string,
 ): Effect.Effect<GateAttribution | undefined, never, FileSystem> {

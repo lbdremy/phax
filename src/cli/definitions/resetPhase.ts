@@ -29,9 +29,12 @@ import type { Git } from "../../ports/git.js";
 import type { Lock } from "../../ports/lock.js";
 import type { Shell } from "../../ports/shell.js";
 import type { SystemTelemetry } from "../../ports/systemTelemetry.js";
-import type { NextStep } from "../../schemas/nextStep.js";
+import { phaseResetSteps, resetPreviewSteps } from "../../domain/nextSteps/lifecycleSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { stepRef } from "../../domain/nextSteps/runRef.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
-import { AliasAnnotationId, noSteps, reject } from "../commandLibrary/contract/index.js";
+import { AliasAnnotationId, noSteps, reject, withSteps } from "../commandLibrary/contract/index.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeRepoRootedFileSystemLayer,
@@ -119,6 +122,7 @@ const ResetPhaseOutcome = Schema.Union([
     corrections: Schema.Array(ChangedPath),
     personHandoff: Schema.NullOr(Schema.String),
     worktree: Schema.NullOr(Schema.String),
+    next: Schema.Array(NextStep),
   }),
   Schema.Struct({
     kind: Schema.Literal("reset"),
@@ -127,7 +131,14 @@ const ResetPhaseOutcome = Schema.Union([
     worktreeRemoved: Schema.Boolean,
     branchDeleted: Schema.Boolean,
     wasStopped: Schema.Boolean,
+    next: Schema.Array(NextStep),
   }),
+]);
+
+/** The states a reset's answer ends in, each with the function that builds its steps. */
+const resetPhaseAnswers = withSteps([
+  ["preview", resetPreviewSteps],
+  ["reset", phaseResetSteps],
 ]);
 
 const ResetPhaseOutput = Schema.Struct({
@@ -188,7 +199,7 @@ function renderResetPhase(value: ResetPhaseOutput): string {
         lines.push(`The reset also discards your handoff file: ${outcome.personHandoff}`);
       }
       lines.push(
-        `\`phax resume ${q} --yes\` will run \`${outcome.phaseId}\` again from its start and hold it again.`,
+        `Once it is reset, a resume runs \`${outcome.phaseId}\` again from its start and holds it again.`,
       );
     } else if (outcome.atStop) {
       lines.push(
@@ -200,9 +211,9 @@ function renderResetPhase(value: ResetPhaseOutput): string {
       if (outcome.personHandoff !== null) {
         lines.push(`The reset also discards your handoff file: ${outcome.personHandoff}`);
       }
-      lines.push(`\`phax resume ${q} --yes\` will set the phase up again and stop there.`);
+      lines.push("Once it is reset, a resume sets the phase up again and stops there.");
     }
-    return lines.join("\n");
+    return [...lines, stepList(outcome.next)].join("\n");
   }
   lines.push(`Phase \`${outcome.phaseId}\` of run \`${q}\` has been reset.`);
   if (outcome.archivedPath !== null) lines.push(`  Artifacts archived to: ${outcome.archivedPath}`);
@@ -210,10 +221,10 @@ function renderResetPhase(value: ResetPhaseOutput): string {
   if (outcome.branchDeleted) lines.push(`  Branch deleted.`);
   lines.push(
     outcome.wasStopped
-      ? `The run is now resumable, and \`phax resume ${q} --yes\` sets the phase up again and stops there.`
-      : `The run is now resumable. Use \`phax resume ${q} --yes\` to run the phase again.`,
+      ? "The run is now resumable: a resume sets the phase up again and stops there."
+      : "The run is now resumable.",
   );
-  return lines.join("\n");
+  return [...lines, stepList(outcome.next)].join("\n");
 }
 
 const RESET_PHASE_HELP =
@@ -268,7 +279,8 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       ),
     },
     output: reject(ResetPhaseOutput),
-    run: ({ input, preflight }) =>
+    answers: resetPhaseAnswers,
+    run: ({ input, nextFor, preflight }) =>
       Effect.gen(function* () {
         const [shortNameArg, phaseIdArg] = input.args;
         const home = yield* usableHomeOf(preflight, "reset-phase");
@@ -281,6 +293,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
         }
         const { namespace, shortName: shortNameStr, crossProject } = resolved.success;
         const qualifiedName = runKey(namespace, shortNameStr);
+        const runRef = stepRef({ shortName: shortNameStr, qualifiedName, crossProject });
         // Safe: resolveRunRef already validated the shortName via parseRunRef.
         const decoded = decodeShortName(shortNameStr);
         if (Result.isFailure(decoded)) {
@@ -359,6 +372,10 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
               })),
               personHandoff: preview.personHandoff,
               worktree: preview.worktree,
+              next: resetPhaseAnswers.steps(
+                { preview: { run: runRef, phaseId: preview.phaseId } },
+                nextFor,
+              ),
             },
           };
           return answer;
@@ -378,6 +395,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
             worktreeRemoved: reset.worktreeRemoved,
             branchDeleted: reset.branchDeleted,
             wasStopped: reset.wasStopped,
+            next: resetPhaseAnswers.steps({ reset: runRef }, nextFor),
           },
         };
         return answer;

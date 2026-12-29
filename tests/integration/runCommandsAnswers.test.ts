@@ -111,7 +111,7 @@ describe("phax run and phax resume on the runner", () => {
   });
 
   // ac-text-unchanged
-  it("run --dry-run without --json prints today's report on stdout", async () => {
+  it("run --dry-run without --json prints its report on stdout, then the run to start", async () => {
     const fakes = repo.fakes();
     const first = await call(["run", "--plan", repo.planPath, "--dry-run"], fakes);
     expect(first.code).toBe(0);
@@ -147,6 +147,9 @@ describe("phax run and phax resume on the runner", () => {
       "Phases (1 total):",
       "  [1] phase-01 — First Phase (claude-sonnet-4-6, medium)",
       `       worktree: ${worktrees}`,
+      "",
+      "  • Start the run.",
+      `    phax run --plan ${repo.planPath}`,
       "",
     ].join("\n");
     expect(first.out).toBe(expected);

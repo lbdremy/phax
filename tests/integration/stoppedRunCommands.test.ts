@@ -43,7 +43,11 @@ const fakes = vi.hoisted(() => ({
   editor: undefined as unknown as { layer: unknown },
 }));
 
-vi.mock("../../src/app/loadConfig.js", () => ({ loadConfig: vi.fn() }));
+vi.mock("../../src/app/loadConfig.js", () => ({
+  loadConfig: vi.fn(),
+  // The main checkout's layers cannot be read here: session-info takes loadConfig's config.
+  loadConfigFromMainCheckout: () => Result.fail({ message: "no main checkout in this test" }),
+}));
 vi.mock("../../src/infra/session.js", () => ({
   makeNodeSessionLayer: () => fakes.session.layer,
 }));
@@ -157,10 +161,9 @@ describe("phax ls and phax session-info on a waiting run", () => {
     expect(text).toContain(
       `Seed:             ${join(run.worktree, ".phax-context", "interactive-review.md")}`,
     );
-    expect(text).toContain(
-      "Session:          claude-code X1 (first-turn; continue: phax enter-phase invoice-export phase-03)",
-    );
-    expect(text).toContain("Suggested enter:  phax enter-phase example.invoice-export phase-03");
+    expect(text).toContain("Session:          claude-code X1 (first-turn)");
+    expect(text).toContain("    phax enter-phase invoice-export phase-03");
+    expect(text).toContain("    phax resume invoice-export");
   });
 
   it("session-info prints the session as none when the first turn failed", async () => {
@@ -217,9 +220,8 @@ describe("phax reset-phase on a waiting run", () => {
     expect(text).toContain("  D docs/notes.md");
     expect(text).toContain("  A src/creditNote.ts");
     expect(text).toContain("  M src/invoiceRow.ts");
-    expect(text).toContain(
-      "`phax resume example.invoice-export --yes` will set the phase up again and stop there.",
-    );
+    expect(text).toContain("Once it is reset, a resume sets the phase up again and stops there.");
+    expect(text).toContain("    phax reset-phase invoice-export phase-03 --yes");
     expect(call.err).toBe("");
     expect(existsSync(stopPath(run))).toBe(true);
     expect(existsSync(run.worktree)).toBe(true);
@@ -298,14 +300,17 @@ describe("phax reset-phase on a waiting run", () => {
       expect(reset.err).toBe("");
       const answer = JSON.parse(reset.out) as {
         qualifiedName: string;
-        outcome: { archivedPath: string };
+        outcome: { archivedPath: string; next: { argv: string[] }[] };
       };
+      expect(answer.outcome.next.map((step) => step.argv.join(" "))).toEqual([
+        `phax resume ${run.shortName} --yes`,
+      ]);
       expect(answer.qualifiedName).toBe(`example.${run.shortName}`);
       expect(answer.outcome.archivedPath.startsWith(join(run.runPath, "phase-03.reset-"))).toBe(
         true,
       );
       expect(existsSync(run.worktree)).toBe(false);
-      answers.push({ ...answer.outcome, archivedPath: "<archived>" });
+      answers.push({ ...answer.outcome, archivedPath: "<archived>", next: "<checked above>" });
     }
     expect(answers[0]).toEqual({
       kind: "reset",
@@ -314,6 +319,7 @@ describe("phax reset-phase on a waiting run", () => {
       worktreeRemoved: true,
       branchDeleted: true,
       wasStopped: true,
+      next: "<checked above>",
     });
     expect(answers[1]).toEqual(answers[0]);
   });

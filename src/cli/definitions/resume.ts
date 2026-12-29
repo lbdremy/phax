@@ -36,7 +36,7 @@ import { type ResumeConfigSource, resumeConfiguration } from "../../app/resume.j
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
-import { readOpenFindings, recordedPlanLink } from "../../app/reviewWaits.js";
+import { readOpenFindings, readProcessPlan } from "../../app/reviewWaits.js";
 import { checkResume, isResumePreflightRefusal } from "../../app/resumeCheck.js";
 import type { ResumePreflightRefusal } from "../../app/resumePreflight.js";
 import type { RunId } from "../../domain/branded.js";
@@ -59,6 +59,7 @@ import {
 import type { ResumeRecorded } from "../../domain/resumeRecorded.js";
 import type { ProviderId } from "../../domain/routing/types.js";
 import type { ReviewFindings } from "../../domain/nextSteps/findingSteps.js";
+import { stepRef } from "../../domain/nextSteps/runRef.js";
 import { runKey } from "../../domain/runRef.js";
 import {
   closeRefusedSteps,
@@ -67,6 +68,7 @@ import {
   type ProcessPlan,
   processPlanSteps,
   pullRequestSteps,
+  resumePreviewSteps,
   stoppedSteps,
 } from "../../domain/whatsNext.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
@@ -108,7 +110,6 @@ import {
   pausedStates,
   pauseOf,
   plannedNoChangeFailure,
-  processPlanOf,
   renderOutcome,
   reviewOutcome,
   reviewStates,
@@ -183,6 +184,7 @@ const ResumeFlags = reject(
 
 /** The states a resume's answer ends in, each with the function that builds its steps. */
 const resumeAnswers = withSteps([
+  ["dry-run", resumePreviewSteps],
   ["already-in-review/findings", openFindingsSteps],
   ["already-in-review/no-pull-request", noPullRequestSteps],
   ["already-in-review/pull-request", pullRequestSteps],
@@ -292,56 +294,27 @@ function resumeRefusalExit(refusal: ResumePreflightRefusal): 1 | 2 {
   });
 }
 
-/** The run as the steps of an answer name it: its short name, as resume-instructions.md does, or
- *  its qualified name for a run of another project, which its short name does not find from here. */
-const stepRef = (run: {
-  readonly shortName: string;
-  readonly qualifiedName: string;
-  readonly crossProject: boolean;
-}): string => (run.crossProject ? run.qualifiedName : run.shortName);
-
-/** Where the plan of a linked run lives, derived again from the path the run recorded, which leaves
- *  this repository. A link that cannot be read is a warning: it never fails the resume. */
-function processPlanOfRun(
+/** Where the plan of a linked run lives, read from the repository of `config`. */
+const processPlanOfRun = (
   call: Pick<ResumeCall, "progress">,
   config: ResolvedConfig,
   planRepoRelPath: string | undefined,
-): Effect.Effect<ProcessPlan | undefined> {
-  return recordedPlanLink(config.repoRoot, planRepoRelPath).pipe(
+): Effect.Effect<ProcessPlan | undefined> =>
+  readProcessPlan(config.repoRoot, planRepoRelPath, call.progress).pipe(
     Effect.provide(makeRepoRootedFileSystemLayer(config)),
     Effect.provide(makeNodeGitLayer()),
-    Effect.map(processPlanOf),
-    Effect.catch((reason) =>
-      Effect.as(
-        call.progress(
-          `Warning: the plan's process repository could not be read, so the artifact complete command is not printed: ${reason}`,
-        ),
-        undefined,
-      ),
-    ),
   );
-}
 
-/** The open code-review findings of a run in review. Findings that cannot be read are a warning. */
-function openFindingsOfRun(
+/** The open code-review findings of a run in review, read with `config`. */
+const openFindingsOfRun = (
   call: Pick<ResumeCall, "progress" | "runRefArg" | "home">,
   config: ResolvedConfig,
   runPath: string,
-): Effect.Effect<ReviewFindings | undefined> {
-  return readOpenFindings({ ref: call.runRefArg, runPath, config, home: call.home }).pipe(
+): Effect.Effect<ReviewFindings | undefined> =>
+  readOpenFindings({ ref: call.runRefArg, runPath, config, home: call.home }, call.progress).pipe(
     Effect.provide(makeRepoRootedFileSystemLayer(config)),
     Effect.provide(makeNodeGitLayer()),
-    Effect.map((findings) => findings ?? undefined),
-    Effect.catch((reason) =>
-      Effect.as(
-        call.progress(
-          `Warning: the run's findings could not be read, so no step names them: ${reason}`,
-        ),
-        undefined,
-      ),
-    ),
   );
-}
 
 function runResumeCommand(
   call: ResumeCall,
@@ -547,6 +520,20 @@ function runResumeCommand(
           skipAcceptance: call.skipAcceptance,
           security: { ...recorded.security },
           providerPriority: { ...recorded.providerPriority },
+          // The options of the call: a reload and a priority shape the resume it previews.
+          next: steps({
+            "dry-run": {
+              run: runRef,
+              closesStop: decision.fromState === "awaiting_review",
+              options: [
+                ...(call.providerPriority === undefined
+                  ? []
+                  : ["--provider-priority", call.providerPriority]),
+                ...(call.skipAcceptance ? ["--skip-acceptance"] : []),
+                ...(call.reloadConfig ? ["--reload-config"] : []),
+              ],
+            },
+          }),
         },
       };
       return answer;
