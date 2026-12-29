@@ -111,6 +111,7 @@ $ phax handoff deviations
 renamed            src/export/csv.ts  (from src/export/writer.ts)
 unplanned-created  tests/fixtures/export/empty.csv
 unplanned-created  tests/fixtures/export/quoted.csv
+  • Say why these files differ from the plan with `phax handoff justify src/export/csv.ts tests/fixtures/export/empty.csv tests/fixtures/export/quoted.csv --why <reason>`: the reason.
 
 ["src/export/csv.ts", "tests/fixtures/export/empty.csv", "tests/fixtures/export/quoted.csv"]
 ```

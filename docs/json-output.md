@@ -49,10 +49,12 @@ The `reason` of a `paused` outcome can be `handoff-refused`. It means that a pha
 
 Inside a phase worktree, `phax handoff justify`, `add`, `check` and `deviations` answer with `--json` as follows:
 
-- `justify` answers `{ justifications, covered, remaining }`. They are the draft's count of justifications, the paths that the call just covered, and the deviation paths that are still uncovered.
-- `add` answers `{ field, draft }`. They are the section that the call appended to, and the draft after the call, without `$schema`.
-- `check` answers `{ accepted, deviations, justifications, findings }`. Each finding is `{ kind, field, path, message }`. Its `kind` is `file`, `field`, `dropped`, `changed`, `added`, `uncovered`, `unknown` or `twice`. Its `field` and `path` are `null` when the finding names none. `check` exits 0 when the draft is `accepted` and 1 otherwise, and it writes the answer either way.
-- `deviations` answers `{ deviations, paths }`. Each deviation is `{ kind, path, from }`, where `from` is the old path of a rename and `null` for every other kind. `paths` is an array of the paths.
+- `justify` answers `{ justifications, covered, remaining, next }`. They are the draft's count of justifications, the paths that the call just covered, and the deviation paths that are still uncovered.
+- `add` answers `{ field, draft, next }`. `field` is the section that the call appended to, and `draft` is the draft after the call, without `$schema`.
+- `check` answers `{ accepted, deviations, justifications, findings, next }`. Each finding is `{ kind, field, path, message }`. Its `kind` is `file`, `field`, `dropped`, `changed`, `added`, `uncovered`, `unknown` or `twice`. Its `field` and `path` are `null` when the finding names none. `check` exits 0 when the draft is `accepted` and 1 otherwise, and it writes the answer either way.
+- `deviations` answers `{ deviations, paths, next }`. Each deviation is `{ kind, path, from }`, where `from` is the old path of a rename and `null` for every other kind. `paths` is an array of the paths.
+
+In each answer, `next` holds the steps that follow: the `justify` call for the paths that are still uncovered, the `add` call for an empty `delivered` section, or `phax handoff check`. It is `[]` when nothing follows.
 
 A refused call exits 64, and a refusal outside a phase worktree exits 1. Both are `refused` or `error` lines, as described below.
 

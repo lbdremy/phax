@@ -287,6 +287,27 @@ export interface CheckAnswer {
   /** The document's justifications; 0 when it does not decode. */
   readonly justifications: number;
   readonly findings: ReadonlyArray<CheckFinding>;
+  /** What the draft still lacks, or undefined when the judged document is not the draft or does
+   *  not read as one: `justify` and `add` change the draft alone. */
+  readonly draftGaps?: DraftGaps | undefined;
+}
+
+/** What a readable draft still lacks. */
+interface DraftGaps {
+  /** The deviation paths no justification covers, in the reconciliation's order. */
+  readonly uncovered: ReadonlyArray<string>;
+  /** Its `delivered` section holds no value. */
+  readonly emptyDelivered: boolean;
+}
+
+function draftGapsOf(read: DraftRead, deviations: ReadonlyArray<Deviation>): DraftGaps | undefined {
+  const reading = readDraft(read);
+  if (reading.kind !== "draft") return undefined;
+  const named = new Set(reading.draft.deviationJustifications.flatMap((each) => each.paths));
+  return {
+    uncovered: deviations.map((deviation) => deviation.path).filter((path) => !named.has(path)),
+    emptyDelivered: reading.draft.delivered.length === 0,
+  };
 }
 
 function checkFinding(finding: HandoffFinding): CheckFinding {
@@ -374,6 +395,7 @@ export function handoffCheck(input: {
       justifications:
         judgment.kind === "decoded" ? judgment.document.deviationJustifications.length : 0,
       findings: judgment.findings.map(checkFinding),
+      draftGaps: input.source.kind === "draft" ? draftGapsOf(read, worktree.deviations) : undefined,
     };
   });
 }
@@ -382,17 +404,24 @@ export function handoffCheck(input: {
 export interface DeviationsAnswer {
   readonly kind: "listed";
   readonly deviations: ReadonlyArray<Deviation>;
+  /** What the draft still lacks, or undefined when it does not read as a draft. */
+  readonly draftGaps?: DraftGaps | undefined;
 }
 
 /** `phax handoff deviations`. */
 export function handoffDeviations(input: {
   readonly cwd: string;
 }): Effect.Effect<DeviationsAnswer | HandoffRefusal<"worktree">, never, FileSystem> {
-  return phaseWorktree("deviations", input.cwd).pipe(
-    Effect.map((worktree) =>
-      worktree.kind === "refused"
-        ? worktree
-        : { kind: "listed" as const, deviations: worktree.deviations },
-    ),
-  );
+  return Effect.gen(function* () {
+    const worktree = yield* phaseWorktree("deviations", input.cwd);
+    if (worktree.kind === "refused") return worktree;
+    const draft = yield* Effect.result(readPhaxContextFile(worktree.root, HANDOFF_DRAFT_FILE));
+    return {
+      kind: "listed" as const,
+      deviations: worktree.deviations,
+      draftGaps: Result.isFailure(draft)
+        ? undefined
+        : draftGapsOf(asDraftRead(draft.success), worktree.deviations),
+    };
+  });
 }

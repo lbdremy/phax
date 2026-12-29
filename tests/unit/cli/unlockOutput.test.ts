@@ -11,6 +11,7 @@ const answer = (removed: string) => ({
   shortName: "garden-sync",
   removed,
   qualifiedName: "acme.garden-sync",
+  next: [],
 });
 
 describe("phax unlock --json answer", () => {

@@ -6,10 +6,14 @@
 import { Data, Effect, Result, absurd } from "effect";
 import * as Schema from "effect/Schema";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
+import { lockRemovedSteps, noLockSteps } from "../../domain/nextSteps/lifecycleSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { stepRef } from "../../domain/nextSteps/runRef.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { Lock } from "../../ports/lock.js";
-import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import { noSteps, reject, withSteps } from "../commandLibrary/contract/index.js";
 import {
   configured,
   exposeMessage,
@@ -43,9 +47,16 @@ const UnlockOutput = Schema.Struct({
   shortName: Schema.String,
   removed: Schema.Literals(["stale", "forced", "none"]),
   qualifiedName: Schema.String,
+  next: Schema.Array(NextStep),
 });
 
 type UnlockOutput = typeof UnlockOutput.Type;
+
+/** The states an unlock's answer ends in, each with the function that builds its steps. */
+const unlockAnswers = withSteps([
+  ["removed", lockRemovedSteps],
+  ["no-lock", noLockSteps],
+]);
 
 /** Today's sentence for an answer. */
 function unlockSentence(value: UnlockOutput): string {
@@ -75,7 +86,8 @@ export const unlockCommand = defineHomeCommand({
     ),
   },
   output: reject(UnlockOutput),
-  run: ({ input, preflight }) =>
+  answers: unlockAnswers,
+  run: ({ input, nextFor, preflight }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "unlock")).pipe(
         Effect.mapError(unlockConfigRefused),
@@ -84,12 +96,17 @@ export const unlockCommand = defineHomeCommand({
       if (Result.isFailure(resolved)) {
         return yield* Effect.fail(new UnlockRunRefError({ message: resolved.failure.message }));
       }
-      const { namespace, shortName } = resolved.success;
+      const { namespace, shortName, crossProject } = resolved.success;
       const qualifiedName = runKey(namespace, shortName);
+      const run = stepRef({ shortName, qualifiedName, crossProject });
       const removing = (removed: UnlockOutput["removed"]): UnlockOutput => ({
         shortName,
         removed,
         qualifiedName,
+        next: unlockAnswers.steps(
+          removed === "none" ? { "no-lock": true } : { removed: run },
+          nextFor,
+        ),
       });
 
       return yield* Effect.gen(function* () {
@@ -141,5 +158,8 @@ export const unlockCommand = defineHomeCommand({
     UnlockFailedError: (error) => error.message,
     LockHeldError: (error) => error.message,
   },
-  render: unlockSentence,
+  render: (value) =>
+    value.next.length === 0
+      ? unlockSentence(value)
+      : `${unlockSentence(value)}\n${stepList(value.next)}`,
 });

@@ -15,7 +15,14 @@ import {
   PruneRefusedError,
   RegistryCorruptionError,
 } from "../../domain/errors.js";
-import { pruneSelectionSteps } from "../../domain/nextSteps/lifecycleSteps.js";
+import {
+  keptRunsSteps,
+  pruneDeletableSteps,
+  prunedRunsSteps,
+  pruneSelectionSteps,
+} from "../../domain/nextSteps/lifecycleSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { stepRef } from "../../domain/nextSteps/runRef.js";
 import {
   formatBytes,
   parsePruneSelection,
@@ -27,9 +34,10 @@ import { makeNodeLockLayer } from "../../infra/lock.js";
 import type { FileSystem } from "../../ports/fs.js";
 import type { Git } from "../../ports/git.js";
 import type { Lock } from "../../ports/lock.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { AliasAnnotationId, noSteps, reject } from "../commandLibrary/contract/index.js";
+import { AliasAnnotationId, noSteps, reject, withSteps } from "../commandLibrary/contract/index.js";
 import {
   confirmationErrors,
   confirmationExits,
@@ -127,11 +135,29 @@ const PruneOutput = Schema.Struct({
     kept: Schema.Number,
     bytesFreed: Schema.Number,
   }),
+  next: Schema.Array(NextStep),
 });
 
 type PruneOutput = typeof PruneOutput.Type;
 
-function planDocument(plan: PrunePlan, dryRun: boolean): PruneOutput {
+/** The states a prune's answer ends in, each with the function that builds its steps. */
+const pruneAnswers = withSteps([
+  ["dry-run/deletable", pruneDeletableSteps],
+  ["dry-run/kept", keptRunsSteps],
+  ["pruned", prunedRunsSteps],
+]);
+
+/** The runs of a preview that `prune <runs> --yes` deletes: not those that only `--force` would,
+ *  since it discards their commits. */
+function deletableRuns(plan: PrunePlan): readonly string[] {
+  return plan.runs
+    .filter((run) => run.outcome === "would-prune" && run.branchesDiscarded.length === 0)
+    .map((run) =>
+      stepRef({ shortName: run.shortName, qualifiedName: run.qualifiedName, crossProject: false }),
+    );
+}
+
+function planDocument(plan: PrunePlan, dryRun: boolean): Omit<PruneOutput, "next"> {
   return {
     namespace: plan.namespace,
     dryRun,
@@ -227,7 +253,10 @@ function appliedLines(value: PruneOutput): string[] {
 }
 
 function renderPrune(value: PruneOutput): string {
-  if (value.dryRun) return "Dry run: nothing deleted.";
+  if (value.dryRun) {
+    const sentence = "Dry run: nothing deleted.";
+    return value.next.length === 0 ? sentence : `${sentence}\n${stepList(value.next)}`;
+  }
   if (value.runs.length === 0) return "Nothing to prune: no archived run in this namespace.";
   return appliedLines(value).join("\n");
 }
@@ -285,11 +314,12 @@ function makePruneCommand(layers: PruneLayers) {
       ),
     },
     output: reject(PruneOutput),
+    answers: pruneAnswers,
     verdicts: {
       // An applied prune that kept a run.
       3: (value) => !value.dryRun && value.runs.some((run) => run.outcome === "kept"),
     },
-    run: ({ input, say, preflight }) =>
+    run: ({ input, say, nextFor, preflight }) =>
       Effect.gen(function* () {
         const config = yield* configured(yield* usableHomeOf(preflight, "prune")).pipe(
           Effect.mapError(pruneConfigRefused),
@@ -336,9 +366,20 @@ function makePruneCommand(layers: PruneLayers) {
               dryRun: false,
               runs: [],
               totals: { pruned: 0, kept: 0, bytesFreed: 0 },
+              next: [],
             } satisfies PruneOutput;
-          case "previewed":
-            return planDocument(result.plan, true);
+          case "previewed": {
+            const deletable = deletableRuns(result.plan);
+            return {
+              ...planDocument(result.plan, true),
+              next: pruneAnswers.steps(
+                deletable.length === 0
+                  ? { "dry-run/kept": true }
+                  : { "dry-run/deletable": deletable },
+                nextFor,
+              ),
+            } satisfies PruneOutput;
+          }
           case "applied":
             return {
               namespace: result.plan.namespace,
@@ -355,6 +396,7 @@ function makePruneCommand(layers: PruneLayers) {
                 kept: run.kept,
               })),
               totals: result.report.totals,
+              next: pruneAnswers.steps({ pruned: true }, nextFor),
             } satisfies PruneOutput;
           default:
             return absurd<never>(result);

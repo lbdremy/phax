@@ -36,6 +36,7 @@ const settled = (command: string, state: string, input: unknown = SETTLED): Cove
 });
 
 const RUN_VALUES = { run: RUN };
+const DEVIATION = "docs/export page.md";
 const PHASE_VALUES = { run: RUN, phase: PHASE };
 const AT_PHASE = { shortName: RUN, phaseId: PHASE };
 
@@ -119,6 +120,39 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
     values: PHASE_VALUES,
   },
   { command: "reset-phase", state: "reset", input: RUN, values: RUN_VALUES },
+
+  // ── A run's lock, archive and prune ──────────────────────────────────────
+  { command: "unlock", state: "removed", input: RUN, values: RUN_VALUES },
+  { command: "unlock", state: "no-lock", input: true, values: {} },
+  { command: "archive", state: "archived", input: { run: RUN }, values: RUN_VALUES },
+  { command: "prune", state: "dry-run/deletable", input: [RUN], values: { runs: RUN } },
+  { command: "prune", state: "dry-run/kept", input: true, values: {} },
+  { command: "prune", state: "pruned", input: true, values: {} },
+
+  // ── A phase's handoff draft ──────────────────────────────────────────────
+  {
+    command: "handoff justify",
+    state: "remaining",
+    input: [DEVIATION],
+    values: { paths: DEVIATION },
+  },
+  { command: "handoff justify", state: "covered", input: true, values: {} },
+  { command: "handoff add", state: "added", input: true, values: {} },
+  {
+    command: "handoff check",
+    state: "uncovered",
+    input: [DEVIATION],
+    values: { paths: DEVIATION },
+  },
+  { command: "handoff check", state: "field", input: "delivered", values: { field: "delivered" } },
+  { command: "handoff check", state: "accepted", input: true, values: {} },
+  {
+    command: "handoff deviations",
+    state: "uncovered",
+    input: [DEVIATION],
+    values: { paths: DEVIATION },
+  },
+  { command: "handoff deviations", state: "none", input: true, values: {} },
 
   // ── The code review and the fates of its findings ────────────────────────
   {
