@@ -77,7 +77,7 @@
   "terminology": [
     {
       "term": "next step",
-      "definition": "One thing phax suggests the caller do next: `argv`, the exact phax command as an array with one element per argument, or null when the step is not a command phax can write in full; `why`, one sentence for a person; and `approval`, `operator` or `none`."
+      "definition": "One thing phax suggests the caller do next: `argv`, the exact phax command as an array with one element per argument, or null when the step is not a command phax can write in full or that runs from the caller's directory; `why`, one sentence for a person; and `approval`, `operator` or `none`."
     },
     {
       "term": "approval",
@@ -109,7 +109,11 @@
     },
     {
       "term": "the two variants",
-      "definition": "The pair of steps phax gives whenever it suggests `phax artifact approve`, `phax artifact decide` or `phax artifact reopen`. The operator's variant comes first and is marked `operator`: `--by operator` for approve and reopen, and the plain `artifact decide <path>` for decide. The machine's variant follows and is marked `none`: `--by machine:<grant>`, plus `--verdicts <verdicts>` for decide. It has `argv` null, and its `why` names the missing values. When the call was itself given `--by machine:<grant>`, that grant fills the machine's variant, which then comes first."
+      "definition": "The pair of steps phax gives whenever it suggests `phax artifact approve` or `phax artifact reopen`. The operator's variant, `--by operator`, comes first and is marked `operator`. The machine's variant, `--by machine:<grant>`, follows and is marked `none`. It has `argv` null, and its `why` names the grant as the missing value. When the call was itself given `--by machine:<grant>`, that grant fills the machine's variant, which then comes first."
+    },
+    {
+      "term": "the two ways to decide",
+      "definition": "The pair of steps phax gives whenever it suggests `phax artifact decide`. Both are the operator's, because phax refuses a decide by a machine whatever the grant. First comes `phax artifact decide <path>`, with a runnable `argv` and marked `operator`, to answer the questions in a session. Then comes `phax artifact decide <path> --verdicts <verdicts> --by operator`, marked `operator`, with `argv` null and the verdicts as the only missing value, to record answers the operator has already given."
     },
     {
       "term": "coverage file",
@@ -136,6 +140,12 @@
       "title": "A step runs where it was given",
       "pattern": "ubiquitous",
       "statement": "The system shall write every non-null `argv` so that it runs as is, with no shell, from the directory where the command that emitted it ran."
+    },
+    {
+      "id": "step-elsewhere",
+      "title": "A step that runs elsewhere says where",
+      "pattern": "unwanted",
+      "statement": "IF a step's command cannot run from the directory where the command that emitted it ran (a command that phax refuses inside the phase worktree the call was made in, or a step about the plan of a linked run, which lives in its process repository) THEN the system SHALL emit that step with `argv` null and a `why` that gives the command and where to run it: the main checkout, or the process repository's path."
     },
     {
       "id": "no-placeholder",
@@ -267,7 +277,7 @@
       "id": "approval-mark",
       "title": "A step says when a person must agree first",
       "pattern": "ubiquitous",
-      "statement": "The system shall mark `operator` exactly these steps: `artifact approve <path> --by operator`, `artifact decide <path>`, `artifact reopen <path> --by operator`, `finding dismiss`, `finding defer`, `publish-pr <run>`, a `resume <run> --yes` that closes a review stop, `resume <run> --yes --skip-acceptance`, `reset-phase <run> <phase> --yes`, `prune <runs> --yes` and `agent setup providers --yes`. It shall mark every other step `none`, including a `run --plan <path>` of an approved plan and a plain `resume`."
+      "statement": "The system shall mark `operator` exactly these steps: `artifact approve <path> --by operator`, `artifact decide <path>`, `artifact decide <path> --verdicts <verdicts> --by operator`, `artifact reopen <path> --by operator`, `finding dismiss`, `finding defer`, `publish-pr <run>`, a `resume <run> --yes` that closes a review stop, `resume <run> --yes --skip-acceptance`, `reset-phase <run> <phase> --yes`, `prune <runs> --yes` and `agent setup providers --yes`. It shall mark every other step `none`, including a `run --plan <path>` of an approved plan and a plain `resume`."
     },
     {
       "id": "approval-text",
@@ -279,7 +289,13 @@
       "id": "approve-variants",
       "title": "Both the operator's and a machine's variant are offered",
       "pattern": "event",
-      "statement": "WHEN the system suggests `phax artifact approve`, `phax artifact decide` or `phax artifact reopen` THE system SHALL give the two variants, the operator's first, unless the call was itself given `--by machine:<grant>`. In that case the grant fills the machine's variant, which comes first and carries a runnable `argv` when no other value is missing."
+      "statement": "WHEN the system suggests `phax artifact approve` or `phax artifact reopen` THE system SHALL give the two variants, the operator's first, unless the call was itself given `--by machine:<grant>`, in which case the grant fills the machine's variant, which comes first and carries a runnable `argv` when no other value is missing."
+    },
+    {
+      "id": "decide-ways",
+      "title": "Both ways to decide are the operator's",
+      "pattern": "event",
+      "statement": "WHEN the system suggests `phax artifact decide` THE system SHALL give the two ways to decide, whoever made the call, and SHALL NOT suggest a decide by a machine."
     },
     {
       "id": "no-force",
@@ -362,7 +378,7 @@
       "summary": "A failure's error line names its remedy commands in `next`, so an agent runs the remedy instead of reading it out of `fields.message`.",
       "binding": "indicative",
       "before": "{\"kind\":\"error\",\"error\":\"ArtifactOpenQuestionsError\",\"exit\":12,\"fields\":{\"message\":\"Approval refused: `docs/specs/2611011200-garden-sync.md` has open questions: q-cadence\\nhelp: answer them with `phax artifact decide docs/specs/2611011200-garden-sync.md`\"},\"written\":[]}",
-      "after": "{\"kind\":\"error\",\"error\":\"ArtifactOpenQuestionsError\",\"exit\":12,\"fields\":{\"message\":\"…\"},\"next\":[\n  {\"argv\":[\"phax\",\"artifact\",\"decide\",\"docs/specs/2611011200-garden-sync.md\"],\"why\":\"Answer the open questions with the operator, then approve again.\",\"approval\":\"operator\"},\n  {\"argv\":null,\"why\":\"Or answer them as a machine with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by machine:<grant>`: the verdicts and the grant.\",\"approval\":\"none\"}\n],\"written\":[]}\n\n{\"kind\":\"error\",\"error\":\"RunFailedError\",\"exit\":1,\"fields\":{\"message\":\"Run \\\"phax.nonexistent-run\\\" not found.\"},\"next\":[],\"written\":[]}"
+      "after": "{\"kind\":\"error\",\"error\":\"ArtifactOpenQuestionsError\",\"exit\":12,\"fields\":{\"message\":\"…\"},\"next\":[\n  {\"argv\":[\"phax\",\"artifact\",\"decide\",\"docs/specs/2611011200-garden-sync.md\"],\"why\":\"Answer the open questions with the operator, then approve again.\",\"approval\":\"operator\"},\n  {\"argv\":null,\"why\":\"Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.\",\"approval\":\"operator\"}\n],\"written\":[]}\n\n{\"kind\":\"error\",\"error\":\"RunFailedError\",\"exit\":1,\"fields\":{\"message\":\"Run \\\"phax.nonexistent-run\\\" not found.\"},\"next\":[],\"written\":[]}"
     },
     {
       "surface": "cli: phax resume --json, paused outcome",
@@ -383,7 +399,7 @@
       "summary": "After the last question is decided, the answer offers both approvals: the operator's, which a person must agree to, and a machine's, with its grant to fill in.",
       "binding": "indicative",
       "before": "status     Draft — read the verdicts and the diff above, then `phax artifact approve docs/specs/2611011200-garden-sync.md --by operator`",
-      "after": "$ phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts v.json --by operator --json\n{ …, \"next\": [\n  { \"argv\": [\"phax\",\"artifact\",\"approve\",\"docs/specs/2611011200-garden-sync.md\",\"--by\",\"operator\"], \"why\": \"Read the verdicts and the diff, then approve the spec as the operator.\", \"approval\": \"operator\" },\n  { \"argv\": null, \"why\": \"Or approve it as a machine with `phax artifact approve docs/specs/2611011200-garden-sync.md --by machine:<grant>`: the grant.\", \"approval\": \"none\" }\n] }\n\n$ phax artifact decide … --by machine:orchestrator --json\n{ …, \"next\": [\n  { \"argv\": [\"phax\",\"artifact\",\"approve\",\"docs/specs/2611011200-garden-sync.md\",\"--by\",\"machine:orchestrator\"], \"why\": \"Approve the spec under the same grant.\", \"approval\": \"none\" },\n  { \"argv\": [\"phax\",\"artifact\",\"approve\",\"docs/specs/2611011200-garden-sync.md\",\"--by\",\"operator\"], \"why\": \"Or have the operator approve it.\", \"approval\": \"operator\" }\n] }"
+      "after": "$ phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts v.json --by operator --json\n{ …, \"next\": [\n  { \"argv\": [\"phax\",\"artifact\",\"approve\",\"docs/specs/2611011200-garden-sync.md\",\"--by\",\"operator\"], \"why\": \"Read the verdicts and the diff, then approve the spec as the operator.\", \"approval\": \"operator\" },\n  { \"argv\": null, \"why\": \"Or approve it as a machine with `phax artifact approve docs/specs/2611011200-garden-sync.md --by machine:<grant>`: the grant.\", \"approval\": \"none\" }\n] }"
     },
     {
       "surface": "cli: phax review-code --headless --json",
@@ -436,11 +452,12 @@
       "name": "A refusal carries its remedy as the two decide steps",
       "given": "a spec with the open question `q-cadence`",
       "when": "`phax artifact approve <spec> --by operator --json` runs",
-      "then": "it exits 12, stdout is empty, and the `error` line's `next` is exactly two steps: first `argv` [\"phax\",\"artifact\",\"decide\",\"<spec>\"] with `approval` `operator`, then `argv` null with `approval` `none` and a `why` that gives `--verdicts <verdicts> --by machine:<grant>` and names the verdicts and the grant as the missing values",
+      "then": "it exits 12, stdout is empty, and the `error` line's `next` is exactly two steps: first `argv` [\"phax\",\"artifact\",\"decide\",\"<spec>\"] with `approval` `operator`, then `argv` null with `approval` `operator` and a `why` that gives `phax artifact decide <spec> --verdicts <verdicts> --by operator` and names the verdicts as the only missing value",
       "refs": [
         "error-next",
         "step-shape",
-        "approve-variants"
+        "decide-ways",
+        "approval-mark"
       ]
     },
     {
@@ -540,19 +557,18 @@
       ]
     },
     {
-      "id": "ac-decide-approve",
-      "name": "decide offers the machine's approval first when called by a machine",
-      "given": "a spec whose last open question the verdicts file answers",
-      "when": "`phax artifact decide <spec> --verdicts <file> --by machine:orchestrator --json` runs",
-      "then": "its answer's `next[0]` has `argv` [\"phax\",\"artifact\",\"approve\",\"<spec>\",\"--by\",\"machine:orchestrator\"] and `approval` `none`, and `next[1]` has `argv` [\"phax\",\"artifact\",\"approve\",\"<spec>\",\"--by\",\"operator\"] and `approval` `operator`",
+      "id": "ac-linked-plan-complete",
+      "name": "A step about a linked run's plan says where to run it",
+      "given": "a run whose plan lives in a process repository",
+      "when": "the run reaches review and `phax run --plan <plan> --json` answers `review_open`",
+      "then": "the step that completes the plan has `argv` null, `approval` `none`, and a `why` that gives the process repository's path and `phax artifact complete <plan>`",
       "refs": [
-        "decide-next",
-        "approve-variants"
+        "step-elsewhere"
       ]
     },
     {
       "id": "ac-decide-approve-operator",
-      "name": "decide offers the operator's approval first otherwise",
+      "name": "decide offers the operator's approval first",
       "given": "a spec whose last open question the verdicts file answers",
       "when": "`phax artifact decide <spec> --verdicts <file> --by operator --json` runs",
       "then": "its answer's `next[0]` has `argv` [\"phax\",\"artifact\",\"approve\",\"<spec>\",\"--by\",\"operator\"] and `approval` `operator`, and `next[1]` has `argv` null, `approval` `none` and a `why` that gives `--by machine:<grant>` and names the grant as the missing value",
@@ -1133,8 +1149,10 @@
     "settled": [
       "A next step is `{ argv, why, approval }`. `argv` is a string array starting with `phax`, or null. `approval` is `operator` or `none`. No shell string appears anywhere in the data.",
       "The operator added the third key, `approval`, on 2026-12-28. The need for agreement belongs to the step, not to the command: the same command with `--by operator` and with `--by machine:<grant>`, or with and without `--skip-acceptance`, does not need the same agreement. The q-terminal decision stands for the terminal: whether a command takes the terminal stays in its contract.",
-      "`operator` marks exactly the steps listed in the approval-mark requirement, `artifact decide <path>` and `artifact reopen <path> --by operator` included; every other step is `none`, following the inbox spec's q-whom. The mark is an instruction to the caller, not a lock.",
-      "Every suggestion of `phax artifact approve`, `phax artifact decide` or `phax artifact reopen` gives the two variants, the operator's first unless the call was given `--by machine:<grant>`. The single-step rule that reused the decide call's own `--by` is replaced.",
+      "`operator` marks exactly the steps listed in the approval-mark requirement, both ways to decide and `artifact reopen <path> --by operator` included; every other step is `none`, following the inbox spec's q-whom. The mark is an instruction to the caller, not a lock.",
+      "Every suggestion of `phax artifact approve` or `phax artifact reopen` gives the two variants, the operator's first unless the call was given `--by machine:<grant>`.",
+      "The operator removed the machine variant of `phax artifact decide` on 2026-12-28: phax refuses `phax artifact decide <path> --verdicts <file> --by machine:<grant>` whatever the grant, so a step that suggested it could only be refused. Every suggestion of `phax artifact decide` gives the two ways to decide, both the operator's: `phax artifact decide <path>`, runnable, then `phax artifact decide <path> --verdicts <verdicts> --by operator`, with the verdicts as the only missing value. phax never reuses a decide call's `--by` to suggest a decide by a machine.",
+      "A step whose command cannot run from the caller's directory has `argv` null, and its `why` gives the command and where to run it, as the first plan shipped (#370): a call made inside a phase worktree points at the main checkout for a command phax refuses there, and a step about the plan of a linked run gives the path of its process repository.",
       "On 2026-12-28 the operator made tests/fixtures/nextSteps/coverage.json the oracle of the coverage, in place of the table and the list of commands that suggest nothing that §6 held. Where an earlier revision or the spec's example and the file differ, the file is right. The spec states no total that comes from the file, so a change to the file does not change the spec.",
       "On 2026-12-28 the operator asked that an approved plan suggest `phax plans lint`, and that a plan suggest `phax plans overview` around its approval. Approval checks only the plan itself, while `plans lint` also checks the planned files, the commands and the protected paths. The file now gives these steps.",
       "`next` is always present (`[]` when empty) on every error line and on every answer of a command that has a state with a step in the coverage file or that this spec names. The commands that suggest nothing carry no `next`, and the catalogue lists them once with their reasons. The paused outcome's `resumeCommand` and the `review-code --headless` answer's `fixHint` are removed, not kept beside `next`.",
@@ -1155,7 +1173,7 @@
       "The key that names the commands that suggest nothing in the catalogue (`withoutNext` is indicative)."
     ],
     "constraints": [
-      "The work may take two plans: first the step shape, the refusals and the answers this spec names one by one; then the wider coverage that the coverage file states, and its acceptance test.",
+      "The work may take two plans: first the step shape, the refusals and the answers this spec names one by one; then the wider coverage that the coverage file states, and its acceptance test. The first has shipped (#370).",
       "The acceptance criteria that read the coverage file are written first and marked as expected failures by an acceptance phase. The criteria that drive a real command stay, because the file's criteria do not prove that a command reaches the state.",
       "No phase edits tests/fixtures/nextSteps/coverage.json, except to remove `suggestedByRefusals` once the refusals file holds the refusals. A phase that disagrees with the file stops and says so in its handoff, and the operator decides.",
       "The plan writes tests/fixtures/nextSteps/refusals.json, one entry per command and declared error of the catalogue, with its steps or an explicit reason for having none.",
@@ -1165,7 +1183,7 @@
       "One owner per state: the steps of a state (a run in review, a paused run, a stale plan) are built in one place and reused by every command that reports it, and by the inbox.",
       "Schema policy: `next` and `approval` are required keys, with no optional field and no back-compat shim. Document the removal of `resumeCommand` and `fixHint`, the new key and the published documents' new format in the upgrading page.",
       "Exit codes, failure tags and `fields` stay as they are; `fields.message` keeps its sentence.",
-      "Holes: phax fills every value it can know (the decide call's `--by`, the recorded phase, the run and the finding id) before it falls back to `argv: null`.",
+      "Holes: phax fills every value it can know (the machine grant an approve or reopen suggestion's call was given, the recorded phase, the run and the finding id) before it falls back to `argv: null`.",
       "The architecture boundaries hold: steps are pure data built in domain or app code, and only the CLI renders text."
     ]
   },
