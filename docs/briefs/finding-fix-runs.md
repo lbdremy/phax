@@ -1,7 +1,7 @@
 Write the phax spec `finding-fix-runs`: `phax do` is given one or more findings of a run in review, and fixes them.
 Naming the findings is enough for phax to know the rest. The task starts from the reviewed run's final branch, its
 commits land on that run's pull request, and phax records the findings as fixed and comments on the pull request. The
-task writes a regression test that fails because of the findings before it writes the fix.
+caller can also ask for a regression test that fails because of the findings before the fix is written.
 
 Since 2026-12-29 this brief also holds what ten runs of `phax do` in one day on another project showed. Part of it is
 in this spec and the rest is for other specs, as [What this spec takes](#what-this-spec-takes) says.
@@ -57,15 +57,18 @@ What naming the findings decides by default:
 | Where its commits go | that same branch, and its pull request when the run has one; phax opens no other pull request |
 | What the agent is told | what the review said of each finding, so the caller copies nothing |
 | Which gate judges it | the reviewed run's gate profile |
-| How it proceeds | the test first, then the fix |
+| How it proceeds | one phase; two when the caller asks for the test first |
+| Where it works | a worktree of its own, so several tasks can run at once |
+| What runs after the gate | what the run profile for a task on findings says (`docs/briefs/run-profiles.md`) |
 | What is recorded | each named finding as fixed, with its comment on the pull request, once the gate is green |
 
 1. **The fix run writes the regression test, not the review.** The review stays a judge that changes no code. If it
    wrote the tests, a finding that the operator dismisses would leave its test in the pull request. The finding
    gives the fix run its starting point, through its message, its escape and the test line that it names.
-2. **Two phases at most, the test first.** The first phase writes the regression test, marked as an expected failure.
-   The second writes the fix, and it may only remove the mark. The existing acceptance pair does this, so there is no
-   second mechanism.
+2. **The test first is a choice, not a rule (2026-12-29).** A task has one phase by default. When the caller asks for
+   it, the task has two: the first writes the regression test, marked as an expected failure, and the second writes
+   the fix and may only remove the mark. The existing acceptance pair does this, so there is no second mechanism.
+   Every `phax do` can ask for it, not only one that fixes findings.
 3. **The caller names the findings.** The run knows which run and which findings it answers. phax gives the agent what
    the review said of them, so the caller does not copy it.
 4. **phax records the fate, not the agent.** When the gate is green, phax puts the trailers on the commits, records
@@ -74,18 +77,18 @@ What naming the findings decides by default:
    branch, and its commits end there. A run that fails, or that the caller abandons, leaves the pull request as it was.
 6. **The caller groups the findings.** One task fixes every finding that it is given. The caller names several
    together when they share a cause, and starts another task for the others.
-7. **No test only when the caller says so, with a reason.** Some findings have nothing to test, such as a wrong
-   sentence in the docs. The reason is recorded and shown with the fix.
-
+7. **The pull request says whether a test failed first.** A fix made in one phase is as valid as one made in two, and
+   the comment on the finding says which it was, so that whoever reviews the fix knows what was proved.
 8. **The dry run says what will happen outside.** It names the branch and the pull request that will receive the
    commits, and the findings that will be recorded.
 9. **The review suggests it.** The next steps of an open code-review finding offer this command. They suggest
    `phax finding fix` today, which stays for a fix that a person or an agent makes by hand.
 
-For example (the spelling is the spec's to settle), with the finding `F2` of the run `gate-retry`:
+For example (the spelling is the spec's to settle), with the finding `F2` of the run `gate-retry`, and the test asked
+for first:
 
 ```text
-phax do --fixes gate-retry F2 --by machine:orchestrator
+phax do --fixes gate-retry F2 --test-first --by machine:orchestrator
 
 test(gate): keep the exit code of a retried step    phase-01, the test fails as expected
 fix(gate): keep the exit code of a retried step     phase-02, the mark is removed and the gate is green
@@ -185,17 +188,18 @@ run and not in the middle of it.
 - **Request 2, with the part of request 1 that a finding needs.** A task that names no finding lands where it does
   today.
 - **From request 3, only what the caller is told**, in the dry run and in the run's first lines, for a task that names
-  findings. Such a task needs no switch, because it opens no pull request.
+  findings. Such a task opens no pull request of its own.
 
 The rest, each its own spec, in the order in which they help:
 
 1. **`phase-commit-body`**: request 6, in the brief that exists.
 2. **`do-follow-up`**: request 4.
 3. **`do-task-list`**: request 5, after `machine-slots`, or it makes every gate slower.
-4. **The rest of request 3**: a switch that overrides `publish.auto` for an ordinary task, and a word when phax does
-   not read the `phax.local.json` of the current worktree. Small, and not placed yet.
 
-The spec may take two plans: the task that lands and records its findings, then the test that comes first. Say so if
+The rest of request 3, whether an ordinary task publishes, is in `docs/briefs/run-profiles.md`, which comes before this
+spec. What stays unplaced is a word when phax does not read the `phax.local.json` of the current worktree.
+
+The spec may take two plans: the task that lands and records its findings, then the test that can come first. Say so if
 the first is useful alone.
 
 ## Questions for the spec's §9
@@ -204,16 +208,14 @@ Bring only the ones that the code and the direction above leave open, with a rec
 spec and say how.
 
 - **How the findings are named.** An option of `phax do`, a field of the do-task document, or both.
-- **Whether every `phax do` can declare a test phase**, or only a run that fixes findings. `do-attempts` needs the
-  general form.
 - **How the commits reach the branch.** The run may work directly on the reviewed run's branch, or on a branch
   of its own that phax brings in by fast-forward once the gate is green. Say what a failed or abandoned fix run leaves
   on the pull request, since a test still marked as an expected failure should not stay there alone.
 - **What the reviewed run becomes meanwhile.** It is in `review_open` and holds the final worktree. Say what happens
   to uncommitted changes in it, and whether the operator can still run `phax finding fix`, `phax publish-pr` or an
   archive during a fix run.
-- **Several fix runs on one pull request.** They share a branch, so say whether phax runs them one at a time, refuses
-  the second, or lets the caller put them in order.
+- **Several fix runs on one pull request.** Each works in its own worktree, and they share the branch where they land.
+  Say how the second one lands after the first.
 - **Who names the files.** `phax do` asks the caller for the planned files. A finding names one file and line, which
   may be neither the test's file nor the cause's.
 - **A test that fails for the wrong reason.** The provider sees that a marked test fails, not why. Say what the
@@ -221,8 +223,7 @@ spec and say how.
 - **A finding that turns out to be wrong.** When no test can be made to fail, the finding may be false. Say how the
   run ends and what it reports, because only the operator can dismiss a finding.
 - **A finding about an acceptance test.** `R4` sends it back to the spec. Say whether phax refuses the fix run.
-- **Without an acceptance provider.** Say whether the run is refused, or runs in one phase and records that no test
-  was proved to fail first.
+- **The test asked for without an acceptance provider.** Say whether the task is refused before anything is created.
 - **Which commit is the fix.** The record names one commit today, and the pair makes two. Say which one the fate
   names, and whether both carry the `Finding` trailer, because two commits with the same key are `ambiguous` after a
   rebase.

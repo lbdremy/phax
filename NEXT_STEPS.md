@@ -387,13 +387,16 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         that a migration leaves with open questions, and a plan that it leaves stale.
       - The first run skipped phase-04's acceptance step, because its frozen test compared the paths
         of two temporary repositories and could never pass. The corrected test passes.
-- [ ] **`finding-fix-runs`** — `docs/briefs/finding-fix-runs.md`, spec to author, before `inbox`
-      (operator, 2026-12-29). `phax do` is given one or more findings of a run in review, and
-      everything else follows from them: the task starts from that run's final branch, writes a test
-      that fails and then the fix, and lands on the run's pull request, and phax records the fates.
+- [ ] **`run-profiles`** — `docs/briefs/run-profiles.md`, spec to author, first (operator,
+      2026-12-29). Named profiles in phax.json say what follows a green gate: the two reviews, the
+      push and the pull request. `phax run` and `phax do` each have a default, and a call can name
+      another. The gate, the protected paths and the security mode stay out of it.
+- [ ] **`finding-fix-runs`** — `docs/briefs/finding-fix-runs.md`, spec to author, after
+      `run-profiles` and before `inbox`. `phax do` is given one or more findings of a run in review,
+      and everything else follows from them: the task starts from that run's final branch, lands on
+      its pull request, and phax records the fates. The caller can ask for a failing test first.
       Ten `phax do` runs in one day on another project, and the five findings of #373 fixed by
-      hand, asked for it. Needs a test phase in `phax do`, which `do-attempts` needs too, and a
-      narrow case of `run-start-and-base`.
+      hand, asked for it.
 - [ ] **`inbox`** — spec `2612221352-inbox`, from wave C below. The code it reuses is on main. The
       spec is Approved, but it must be revised before its plan: it still offers a machine's
       `artifact decide`, which phax always refuses, and it names the next-steps spec at the path
