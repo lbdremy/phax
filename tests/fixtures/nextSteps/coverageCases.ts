@@ -211,6 +211,44 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
   settled("plans estimate", "ledgers-missing", true),
   settled("plans estimate", "backfill-failed", true),
 
+  // ── Publishing and reviewing ─────────────────────────────────────────────
+  { command: "publish-pr", state: "findings-open", input: RUN, values: RUN_VALUES },
+  { command: "publish-pr", state: "no-open-finding", input: RUN, values: RUN_VALUES },
+  { command: "review-compliance", state: "findings", input: RUN, values: RUN_VALUES },
+  { command: "review-compliance", state: "no-finding", input: RUN, values: {} },
+
+  // ── Setting a project up ─────────────────────────────────────────────────
+  { command: "init", state: "created", input: true, values: {} },
+  { command: "init", state: "aborted", input: true, values: {} },
+  { command: "agent probe", state: "differs", input: true, values: {} },
+  { command: "agent probe", state: "matches", input: true, values: {} },
+  {
+    command: "agent setup providers",
+    state: "preview/changes",
+    input: { prune: false, withRouting: false },
+    values: {},
+  },
+  { command: "agent setup providers", state: "preview/unchanged", input: true, values: {} },
+  { command: "agent setup providers", state: "written", input: true, values: {} },
+  { command: "schema upgrade", state: "upgraded", input: true, values: {} },
+  { command: "schema upgrade", state: "current", input: true, values: {} },
+
+  // ── The records ──────────────────────────────────────────────────────────
+  { command: "records init", state: "sync-refused", input: true, values: {} },
+  { command: "records init", state: "configured", input: true, values: {} },
+  { command: "records sync", state: "disabled", input: true, values: {} },
+  { command: "records sync", state: "ahead", input: true, values: {} },
+  { command: "records sync", state: "level", input: true, values: {} },
+  { command: "records status", state: "disabled", input: true, values: {} },
+  { command: "records status", state: "not-fetched", input: true, values: {} },
+  { command: "records status", state: "diverged", input: true, values: {} },
+  { command: "records status", state: "ahead", input: true, values: {} },
+  { command: "records status", state: "level", input: true, values: {} },
+  { command: "records list", state: "disabled", input: true, values: {} },
+  { command: "records list", state: "listed", input: true, values: {} },
+  { command: "records explain", state: "records-disabled", input: true, values: {} },
+  { command: "records explain", state: "explained", input: true, values: {} },
+
   // ── Deciding an artifact ─────────────────────────────────────────────────
   { command: "artifact decide", state: "open-questions", input: PATH, values: { path: PATH } },
   {

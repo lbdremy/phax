@@ -36,12 +36,14 @@ import {
   complianceFailureReason,
 } from "../../domain/review/complianceRetry.js";
 import {
+  complianceWithoutFindingSteps,
+  findingsOpenSteps,
   reviewAgainStep,
   reviewedWithFindingsSteps,
   reviewedWithoutFindingSteps,
   reviewWords,
 } from "../../domain/nextSteps/findingSteps.js";
-import { commandLine, helpLines } from "../../domain/nextSteps/render.js";
+import { commandLine, helpLines, stepList } from "../../domain/nextSteps/render.js";
 import type { RunnableStep } from "../../domain/nextSteps/step.js";
 import { NextStep } from "../../schemas/nextStep.js";
 import { describeFindingCounts } from "../../domain/review/codeReviewFindings.js";
@@ -341,7 +343,14 @@ const ReviewComplianceOutput = Schema.Struct({
   notice: nullable(Schema.String),
   warnings: Schema.Array(Schema.String),
   written: Schema.Array(Written),
+  next: Schema.Array(NextStep),
 });
+
+/** The states a compliance review ends in, each with the function that builds its steps. */
+const reviewComplianceAnswers = withSteps([
+  ["findings", findingsOpenSteps],
+  ["no-finding", complianceWithoutFindingSteps],
+]);
 
 /** Where the project's review doctrine lives, from the repository root. */
 const REVIEW_DOCTRINE_PATH = projectDoctrinePath("review");
@@ -396,7 +405,8 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
     examples: ["phax review-compliance usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])), env: strip(ProviderVariables) },
     output: reject(ReviewComplianceOutput),
-    run: ({ input, program, say, progress, preflight }) =>
+    answers: reviewComplianceAnswers,
+    run: ({ input, program, say, progress, preflight, nextFor }) =>
       Effect.gen(function* () {
         const home = yield* usableHomeOf(preflight, "review-compliance");
         const config = yield* reviewConfigured(home);
@@ -520,6 +530,12 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
             [review.mdArtifactPath, review.jsonArtifactPath],
             config.repoRoot,
           ),
+          next: reviewComplianceAnswers.steps(
+            review.review.perPhase.some((phase) => phase.findings.length > 0)
+              ? { findings: retryRef }
+              : { "no-finding": retryRef },
+            nextFor,
+          ),
         };
       }).pipe(Effect.mapError(exposeMessage)),
     exits: { ...reviewBaseExits, ReviewDisabledError: 1, ...sessionExits },
@@ -535,6 +551,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
         `Verdict: ${value.verdict}`,
         `Compliance review: ${value.review}`,
         ...(value.notice === null ? [] : [value.notice]),
+        ...(value.next.length === 0 ? [] : [stepList(value.next)]),
       ]),
     notes: (value) => value.warnings.join("\n"),
   });

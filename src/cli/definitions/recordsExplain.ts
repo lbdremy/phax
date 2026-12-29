@@ -1,7 +1,8 @@
 // `phax records explain <sha>` as the runner reads it: a commit explained from its record. The
 // answer is the record's facts by kind (a phase, a headless authoring session, a decide session,
 // a run-level review entry, or records not configured) with the text of each artifact a flag asks
-// for, `null` when the record does not carry it; today's text is rendered from those facts alone.
+// for, `null` when the record does not carry it; the text is rendered from those facts alone. Each
+// answer ends with the steps that follow, `next`.
 // A commit that is not found, that no phax phase produced, or whose record is not found is a
 // declared error, exit 1, with today's sentence.
 import { Data, Effect, Layer, absurd } from "effect";
@@ -18,6 +19,8 @@ import {
 } from "../../app/recordsExplain.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import { displayStepCommand } from "../../domain/gate/stepCommand.js";
+import { recordsDisabledSteps, recordsExplainedSteps } from "../../domain/nextSteps/recordSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import {
@@ -33,7 +36,8 @@ import {
   RevisionRecordOutcomeSchema,
 } from "../../schemas/revisionRecord.js";
 import { ProviderIdSchema } from "../../schemas/providerId.js";
-import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import { noSteps, reject, withSteps } from "../commandLibrary/contract/index.js";
 import { configErrorSteps } from "../commands/reportConfigError.js";
 import {
   configured,
@@ -44,7 +48,7 @@ import {
   problemText,
 } from "./shared.js";
 
-const DISABLED_TEXT = "Records are not configured for this project. Run `phax records init` first.";
+const DISABLED_TEXT = "Records are not configured for this project.";
 
 /** The commit is none of this repository's. */
 class CommitNotFoundError extends Data.TaggedError("CommitNotFoundError")<{
@@ -229,6 +233,7 @@ const PhaseExplained = Schema.Struct({
   /** How many brief records the record carries. */
   briefCount: Schema.Number,
   requested: PhaseRequested,
+  next: Schema.Array(NextStep),
 });
 
 /** One doctrine source a record names: where the text came from and its sha256. */
@@ -258,6 +263,7 @@ const AuthoringExplained = Schema.Struct({
   promptBytes: Schema.NullOr(Schema.Number),
   documentPresent: Schema.Boolean,
   requested: SessionRequested,
+  next: Schema.Array(NextStep),
 });
 
 const DecisionExplained = Schema.Struct({
@@ -291,6 +297,7 @@ const DecisionExplained = Schema.Struct({
   /** The record's file names. */
   files: Schema.Array(Schema.String),
   requested: SessionRequested,
+  next: Schema.Array(NextStep),
 });
 
 const RevisionExplained = Schema.Struct({
@@ -329,11 +336,12 @@ const RevisionExplained = Schema.Struct({
   /** The record's file names. */
   files: Schema.Array(Schema.String),
   requested: SessionRequested,
+  next: Schema.Array(NextStep),
 });
 
 /** The answer of `phax records explain`. */
 const ExplainOutput = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("records-disabled") }),
+  Schema.Struct({ kind: Schema.Literal("records-disabled"), next: Schema.Array(NextStep) }),
   Schema.Struct({
     kind: Schema.Literal("review-entry"),
     resolvedSha: Schema.String,
@@ -341,6 +349,7 @@ const ExplainOutput = Schema.Union([
     review: ReviewRecordKindSchema,
     /** Where the review's file sits in that commit's tree. */
     path: Schema.String,
+    next: Schema.Array(NextStep),
   }),
   PhaseExplained,
   AuthoringExplained,
@@ -372,7 +381,15 @@ const ExplainFlags = Schema.Struct({
   ),
 });
 
+/** The states `records explain` ends in, each with the function that builds its steps. */
+const recordsExplainAnswers = withSteps([
+  ["records-disabled", recordsDisabledSteps],
+  ["explained", recordsExplainedSteps],
+]);
+
 type Explained = typeof ExplainOutput.Type;
+/** The facts of a record, before the steps that follow them. */
+type Facts<A> = Omit<A, "next">;
 type PhaseFacts = typeof PhaseExplained.Type;
 type GateAttemptFacts = typeof GateAttempt.Type;
 type GateTimeFacts = typeof GateTime.Type;
@@ -431,7 +448,7 @@ function gateAttemptFacts(attempt: ExplainedGateAttempt): GateAttemptFacts {
   };
 }
 
-function phaseFacts(record: ExplainedRecord, flags: Flags): PhaseFacts {
+function phaseFacts(record: ExplainedRecord, flags: Flags): Facts<PhaseFacts> {
   const { manifest, artifacts } = record;
   const briefs = briefArtifactsInOrder(artifacts);
   return {
@@ -484,7 +501,7 @@ const doctrineFacts = (sources: readonly DoctrineFacts[]): readonly DoctrineFact
       : { kind: source.kind, path: source.path, sha256: source.sha256 },
   );
 
-function authoringFacts(record: ExplainedAuthoringRecord, flags: Flags): AuthoringFacts {
+function authoringFacts(record: ExplainedAuthoringRecord, flags: Flags): Facts<AuthoringFacts> {
   const { manifest, artifacts } = record;
   return {
     kind: "authoring",
@@ -512,7 +529,7 @@ function authoringFacts(record: ExplainedAuthoringRecord, flags: Flags): Authori
   };
 }
 
-function decisionFacts(record: ExplainedDecisionRecord, flags: Flags): DecisionFacts {
+function decisionFacts(record: ExplainedDecisionRecord, flags: Flags): Facts<DecisionFacts> {
   const { manifest, artifacts } = record;
   return {
     kind: "decision",
@@ -549,7 +566,7 @@ function decisionFacts(record: ExplainedDecisionRecord, flags: Flags): DecisionF
   };
 }
 
-function revisionFacts(record: ExplainedRevisionRecord, flags: Flags): RevisionFacts {
+function revisionFacts(record: ExplainedRevisionRecord, flags: Flags): Facts<RevisionFacts> {
   const { manifest, artifacts } = record;
   return {
     kind: "revision",
@@ -927,7 +944,7 @@ function renderRevision(facts: RevisionFacts): string[] {
 function renderExplained(value: Explained): string {
   switch (value.kind) {
     case "records-disabled":
-      return DISABLED_TEXT;
+      return [DISABLED_TEXT, stepList(value.next)].join("\n");
     case "review-entry":
       return `Commit "${value.resolvedSha.slice(0, 8)}" is the ${value.review} entry of run ${value.runId} on phax/records/v1, not a source commit. Read it with: git show ${value.resolvedSha.slice(0, 8)}:${value.path}`;
     case "phase":
@@ -964,7 +981,8 @@ export const recordsExplainCommand = defineHomeCommand({
   examples: ["phax records explain 3f9c2a1", "phax records explain 3f9c2a1 --gates"],
   input: { args: reject(ExplainArgs), flags: reject(ExplainFlags) },
   output: reject(ExplainOutput),
-  run: ({ input, preflight }) =>
+  answers: recordsExplainAnswers,
+  run: ({ input, preflight, nextFor }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "records explain"));
       const clonePath =
@@ -983,9 +1001,13 @@ export const recordsExplainCommand = defineHomeCommand({
         ),
       );
 
+      const explained = recordsExplainAnswers.steps({ explained: true }, nextFor);
       switch (outcome.kind) {
         case "records-disabled":
-          return { kind: "records-disabled" } as const;
+          return {
+            kind: "records-disabled",
+            next: recordsExplainAnswers.steps({ "records-disabled": true }, nextFor),
+          } as const;
         case "commit-not-found":
           return yield* Effect.fail(
             new CommitNotFoundError({
@@ -999,6 +1021,7 @@ export const recordsExplainCommand = defineHomeCommand({
             runId: outcome.runId,
             review: outcome.review,
             path: outcome.path,
+            next: explained,
           } as const;
         case "not-phax-commit":
           return yield* Effect.fail(
@@ -1018,13 +1041,13 @@ export const recordsExplainCommand = defineHomeCommand({
             }),
           );
         case "found":
-          return phaseFacts(outcome.record, input.flags);
+          return { ...phaseFacts(outcome.record, input.flags), next: explained };
         case "found-authoring":
-          return authoringFacts(outcome.record, input.flags);
+          return { ...authoringFacts(outcome.record, input.flags), next: explained };
         case "found-decision":
-          return decisionFacts(outcome.record, input.flags);
+          return { ...decisionFacts(outcome.record, input.flags), next: explained };
         case "found-revision":
-          return revisionFacts(outcome.record, input.flags);
+          return { ...revisionFacts(outcome.record, input.flags), next: explained };
         default:
           return absurd<never>(outcome);
       }

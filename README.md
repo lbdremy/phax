@@ -623,14 +623,17 @@ For example, a clone whose records branch was started again, so that it shares n
 ```console
 $ phax records status
 Records destination: repo "git@example.com:team/records.git" (local clone: /home/me/.phax/records/team-records)
-Records branch: unrelated to origin's (local a41c0de, origin 3f2a9c1) — run `phax records sync --replay`
+Records branch: unrelated to origin's (local a41c0de, origin 3f2a9c1)
 Pending: 3 record(s) across 1 run(s)
   add-export (phase-01, phase-02, phase-03)
+  • Replay the local records onto the remote.
+    phax records sync --replay
 
 $ phax records sync --replay
 Fetched records into /home/me/.phax/records/team-records
 Replayed 3 record(s) onto origin's tip 3f2a9c1 → new tip 8be40d2 (previous tip a41c0de)
 Push them with the next record, or `git -C /home/me/.phax/records/team-records push origin phax/records/v1`
+  • Push the records branch with git: no phax command pushes it.
 ```
 
 The next push, whether the next record's or the `git push` printed above, fast-forwards the remote.

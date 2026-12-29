@@ -1,17 +1,21 @@
 // The `records` group as the runner reads it: `init`, `sync`, `status`, `list` and `explain`
-// (recordsExplain.ts). Each answers one value under `--json` and today's text without it, with
-// today's sentences and codes. `init` asks a person three questions through its Prompt port, so it
+// (recordsExplain.ts). Each answers one value under `--json`, with the steps that follow in
+// `next`, and its text without it. `init` asks a person three questions through its Prompt port, so it
 // declares that it prompts and `--json` is refused before it starts; its answer is phax.json's
 // written-file record. `sync` writes into a Git clone, not a file the caller reads by path, so it
 // answers what it pulled or found with no written-file record. A group called alone is refused by
 // the runner with the group's help.
-import { Data, Effect, Layer } from "effect";
+import { absurd, Data, Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { configureRecords } from "../../app/configureRecords.js";
 import { locatePhaxConfig } from "../../app/loadConfig.js";
 import { listRecords } from "../../app/recordsList.js";
 import { computeRecordsPending, groupPendingByRun } from "../../app/recordsStatus.js";
-import { recordsClonePath, type RecordsSyncResult } from "../../app/recordsSync.js";
+import {
+  recordsClonePath,
+  recordsManualRemedy,
+  type RecordsSyncResult,
+} from "../../app/recordsSync.js";
 import { ORIGIN, RECORDS_BRANCH_NAME } from "../../app/recordsBranch.js";
 import { syncRecordsBranch } from "../../app/recordsBranchSync.js";
 import { readRegistry } from "../../app/registry.js";
@@ -25,12 +29,26 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { INIT_STEP } from "../../domain/nextSteps/configSteps.js";
-import { RECORDS_REPLAY_STEP, RECORDS_SYNC_STEP } from "../../domain/nextSteps/recordSteps.js";
+import {
+  RECORDS_REPLAY_STEP,
+  RECORDS_SYNC_STEP,
+  recordsAheadSteps,
+  recordsConfiguredSteps,
+  recordsDisabledSteps,
+  recordsDivergedSteps,
+  recordsLevelSteps,
+  recordsListedSteps,
+  recordsNotFetchedSteps,
+  recordsStatusStateOf,
+  recordsSyncRefusedSteps,
+} from "../../domain/nextSteps/recordSteps.js";
+import { helpLines, stepList } from "../../domain/nextSteps/render.js";
 import { FileSystem } from "../../ports/fs.js";
 import type { GitHub } from "../../ports/github.js";
 import type { Prompt } from "../../ports/prompt.js";
 import { AuthoringRecordOutcomeSchema } from "../../schemas/authoringRecord.js";
 import { DecisionRecordOutcomeSchema } from "../../schemas/decisionRecord.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import { RevisionRecordOutcomeSchema } from "../../schemas/revisionRecord.js";
 import { ReviewRecordKindSchema } from "../../schemas/reviewRecord.js";
 import { RecordPhaseOutcomeSchema, RecordShapeSchema } from "../../schemas/runRecord.js";
@@ -39,6 +57,7 @@ import {
   defineGroup,
   noSteps,
   reject,
+  withSteps,
   Written,
   written,
 } from "../commandLibrary/contract/index.js";
@@ -56,7 +75,11 @@ import {
   problemText,
 } from "./shared.js";
 
-const DISABLED_TEXT = "Records are not configured for this project. Run `phax records init` first.";
+const DISABLED_TEXT = "Records are not configured for this project.";
+
+/** A text followed by the steps of its answer, when it has some. */
+const withStepList = (text: string, next: readonly NextStep[]): string =>
+  next.length === 0 ? text : `${text}\n${stepList(next)}`;
 
 /** Records are configured, and `--force` was not given. */
 class RecordsAlreadyConfiguredError extends Data.TaggedError("RecordsAlreadyConfiguredError")<{
@@ -125,8 +148,15 @@ const RecordsInitOutput = Schema.Union([
     sync: Schema.Union([SyncDone, SyncRefused]),
     /** phax.json, which the command configured. */
     written: Schema.Array(Written),
+    next: Schema.Array(NextStep),
   }),
-  Schema.Struct({ kind: Schema.Literal("aborted") }),
+  Schema.Struct({ kind: Schema.Literal("aborted"), next: Schema.Array(NextStep) }),
+]);
+
+/** The states `records init` ends in, each with the function that builds its steps. */
+const recordsInitAnswers = withSteps([
+  ["sync-refused", recordsSyncRefusedSteps],
+  ["configured", recordsConfiguredSteps],
 ]);
 
 /** `phax records init` over this Prompt layer (and the GitHub layer that tells the repository's
@@ -150,11 +180,12 @@ export function makeRecordsInitCommand(
       ),
     },
     output: reject(RecordsInitOutput),
+    answers: recordsInitAnswers,
     // It asks three questions on every call, so `--json` never reaches it.
     prompts: () => true,
     // A sync the records clone refuses configures records all the same, and exits 0 as today:
     // the refusal is reported, and `phax records sync` is the command that exits 1 on it.
-    run: ({ input, preflight }) =>
+    run: ({ input, preflight, nextFor }) =>
       Effect.gen(function* () {
         const config = yield* configured(yield* usableHomeOf(preflight, "records init"));
         const configPath = locatePhaxConfig(process.cwd());
@@ -180,7 +211,9 @@ export function makeRecordsInitCommand(
           // A cancelled prompt writes nothing and is not a failure.
           Effect.catchTag("PromptCancelled", () => Effect.succeed(undefined)),
         );
-        if (outcome === undefined) return { kind: "aborted" } as const;
+        if (outcome === undefined) {
+          return { kind: "aborted", next: recordsInitAnswers.steps({}, nextFor) } as const;
+        }
         if (outcome.kind === "already_configured") {
           return yield* Effect.fail(
             new RecordsAlreadyConfiguredError({
@@ -198,6 +231,10 @@ export function makeRecordsInitCommand(
           configPath: outcome.configPath,
           sync: syncValue(outcome.sync),
           written: [yield* written(recordedPath(outcome.configPath, config.repoRoot), bytes)],
+          next: recordsInitAnswers.steps(
+            outcome.sync.kind === "refused" ? { "sync-refused": true } : { configured: true },
+            nextFor,
+          ),
         } as const;
       }).pipe(Effect.mapError(exposeMessage)),
     exits: {
@@ -241,10 +278,14 @@ export function makeRecordsInitCommand(
       value.kind === "aborted"
         ? "phax records init aborted — no changes written."
         : [`Configured records in ${value.configPath}`, ...syncLines(value.sync)].join("\n"),
-    // What the clone refused and how to put it right, on the standard error.
+    // What the clone refused, what only a person can do, and the step, on the standard error.
     notes: (value) =>
       value.kind === "configured" && value.sync.kind === "refused"
-        ? `${value.sync.message}\n${value.sync.remedy}`
+        ? [
+            value.sync.message,
+            recordsManualRemedy(value.sync.reason, value.sync.path),
+            helpLines(value.next),
+          ].join("\n")
         : "",
   });
 }
@@ -277,7 +318,7 @@ const BranchOutcome = Schema.Union([
 ]);
 
 const RecordsSyncOutput = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("disabled") }),
+  Schema.Struct({ kind: Schema.Literal("disabled"), next: Schema.Array(NextStep) }),
   Schema.Struct({
     kind: Schema.Literals(["cloned", "fetched"]),
     /** Where the records branch lives: the local clone, or the source repository in-repo. */
@@ -289,8 +330,31 @@ const RecordsSyncOutput = Schema.Union([
     /** Whether `--replay` was given. */
     replay: Schema.Boolean,
     branch: BranchOutcome,
+    next: Schema.Array(NextStep),
   }),
 ]);
+
+/** The states `records sync` ends in, each with the function that builds its steps. */
+const recordsSyncAnswers = withSteps([
+  ["disabled", recordsDisabledSteps],
+  ["ahead", recordsAheadSteps],
+  ["level", recordsLevelSteps],
+]);
+
+/** Whether the local records branch holds records the remote does not, after a sync. */
+function aheadAfterSync(branch: typeof BranchOutcome.Type): boolean {
+  switch (branch.kind) {
+    case "replayed":
+      return branch.count > 0;
+    case "unchanged":
+      return branch.state === "ahead" || branch.state === "no-remote-branch";
+    case "created":
+    case "fast-forwarded":
+      return false;
+    default:
+      return absurd(branch);
+  }
+}
 
 type SyncedValue = Extract<typeof RecordsSyncOutput.Type, { readonly kind: "cloned" | "fetched" }>;
 
@@ -349,10 +413,16 @@ const recordsSyncCommand = defineHomeCommand({
     ),
   },
   output: reject(RecordsSyncOutput),
-  run: ({ input, say, preflight }) =>
+  answers: recordsSyncAnswers,
+  run: ({ input, say, preflight, nextFor }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "records sync"));
-      if (!config.records.enabled) return { kind: "disabled" } as const;
+      if (!config.records.enabled) {
+        return {
+          kind: "disabled",
+          next: recordsSyncAnswers.steps({ disabled: true }, nextFor),
+        } as const;
+      }
       const sync = yield* syncRecordsBranch({
         records: config.records,
         stateRoot: config.stateRoot,
@@ -386,6 +456,10 @@ const recordsSyncCommand = defineHomeCommand({
             remoteName,
             replay: input.flags.replay === true,
             branch: sync.branch,
+            next: recordsSyncAnswers.steps(
+              aheadAfterSync(sync.branch) ? { ahead: true } : { level: true },
+              nextFor,
+            ),
           } as const;
       }
     }).pipe(Effect.mapError(exposeMessage)),
@@ -432,20 +506,23 @@ const recordsSyncCommand = defineHomeCommand({
     RecordsBranchDivergedError: (error) => `✗ ${problemText(error)}`,
   },
   render: (value) =>
-    value.kind === "disabled"
-      ? DISABLED_TEXT
-      : [
-          value.kind === "cloned"
-            ? `Cloned records into ${value.path}`
-            : `Fetched records into ${value.path}`,
-          ...branchLines(value),
-        ].join("\n"),
+    withStepList(
+      value.kind === "disabled"
+        ? DISABLED_TEXT
+        : [
+            value.kind === "cloned"
+              ? `Cloned records into ${value.path}`
+              : `Fetched records into ${value.path}`,
+            ...branchLines(value),
+          ].join("\n"),
+      value.next,
+    ),
 });
 
 // ── status ──────────────────────────────────────────────────────────────────────
 
 const RecordsStatusOutput = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("disabled") }),
+  Schema.Struct({ kind: Schema.Literal("disabled"), next: Schema.Array(NextStep) }),
   Schema.Struct({
     kind: Schema.Literal("status"),
     destination: Schema.Union([
@@ -473,7 +550,17 @@ const RecordsStatusOutput = Schema.Union([
         phaseIds: Schema.Array(Schema.String),
       }),
     ),
+    next: Schema.Array(NextStep),
   }),
+]);
+
+/** The states `records status` ends in, each with the function that builds its steps. */
+const recordsStatusAnswers = withSteps([
+  ["disabled", recordsDisabledSteps],
+  ["not-fetched", recordsNotFetchedSteps],
+  ["diverged", recordsDivergedSteps],
+  ["ahead", recordsAheadSteps],
+  ["level", recordsLevelSteps],
 ]);
 
 const recordsStatusCommand = defineHomeCommand({
@@ -481,10 +568,16 @@ const recordsStatusCommand = defineHomeCommand({
   summary: "Show the pending records that are not pushed yet, by run and phase",
   input: {},
   output: reject(RecordsStatusOutput),
-  run: ({ preflight }) =>
+  answers: recordsStatusAnswers,
+  run: ({ preflight, nextFor }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "records status"));
-      if (!config.records.enabled) return { kind: "disabled" } as const;
+      if (!config.records.enabled) {
+        return {
+          kind: "disabled",
+          next: recordsStatusAnswers.steps({ disabled: true }, nextFor),
+        } as const;
+      }
       const clonePath =
         config.records.destination.kind === "repo"
           ? recordsClonePath(config.stateRoot, config.namespace)
@@ -526,6 +619,7 @@ const recordsStatusCommand = defineHomeCommand({
           namespace: run.namespace,
           phaseIds: run.phaseIds,
         })),
+        next: recordsStatusAnswers.steps({ [recordsStatusStateOf(pending.branch)]: true }, nextFor),
       } as const;
     }).pipe(Effect.mapError(exposeMessage)),
   exits: {
@@ -553,7 +647,7 @@ const recordsStatusCommand = defineHomeCommand({
     RegistryCorruptionError: (error) => error.message,
   },
   render: (value) => {
-    if (value.kind === "disabled") return DISABLED_TEXT;
+    if (value.kind === "disabled") return withStepList(DISABLED_TEXT, value.next);
     const destinationLabel =
       value.destination.kind === "in-repo"
         ? `in-repo (${value.localPath}, remote "${value.remote}")`
@@ -563,25 +657,26 @@ const recordsStatusCommand = defineHomeCommand({
     if (branch.localTip === null && branch.remoteTip === null) {
       // In sync only because nothing is there yet: the remote may hold records phax never fetched.
       lines.push(
-        `Records branch: none here and none fetched from ${value.remote} — run \`phax records sync\``,
+        `Records branch: none here and none fetched from ${value.remote}`,
         "No record written here yet.",
       );
-      return lines.join("\n");
+      return withStepList(lines.join("\n"), value.next);
     }
-    const remedy = recordsBranchRemedy(branch.state, {
-      localPath: value.localPath,
-      remote: value.remote,
-    });
+    // Only git pushes: the other remedies are phax commands, which the steps hold.
+    const push =
+      branch.state === "ahead"
+        ? recordsBranchRemedy(branch.state, { localPath: value.localPath, remote: value.remote })
+        : null;
     lines.push(
-      `Records branch: ${recordsBranchPhrase(branch.state, value.remote)} (local ${branch.localTip === null ? "none" : short(branch.localTip)}, ${value.remote} ${branch.remoteTip === null ? "none" : short(branch.remoteTip)})${remedy === null ? "" : ` — run \`${remedy}\``}`,
+      `Records branch: ${recordsBranchPhrase(branch.state, value.remote)} (local ${branch.localTip === null ? "none" : short(branch.localTip)}, ${value.remote} ${branch.remoteTip === null ? "none" : short(branch.remoteTip)})${push === null ? "" : ` — run \`${push}\``}`,
     );
     if (value.runs.length === 0) {
       lines.push("All records are pushed. Nothing pending.");
-      return lines.join("\n");
+      return withStepList(lines.join("\n"), value.next);
     }
     lines.push(`Pending: ${value.pending} record(s) across ${value.runs.length} run(s)`);
     for (const run of value.runs) lines.push(`  ${run.shortName} (${run.phaseIds.join(", ")})`);
-    return lines.join("\n");
+    return withStepList(lines.join("\n"), value.next);
   },
 });
 
@@ -638,8 +733,18 @@ const RecordListEntry = Schema.Union([
 ]);
 
 const RecordsListOutput = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("disabled") }),
-  Schema.Struct({ kind: Schema.Literal("listed"), records: Schema.Array(RecordListEntry) }),
+  Schema.Struct({ kind: Schema.Literal("disabled"), next: Schema.Array(NextStep) }),
+  Schema.Struct({
+    kind: Schema.Literal("listed"),
+    records: Schema.Array(RecordListEntry),
+    next: Schema.Array(NextStep),
+  }),
+]);
+
+/** The states `records list` ends in, each with the function that builds its steps. */
+const recordsListAnswers = withSteps([
+  ["disabled", recordsDisabledSteps],
+  ["listed", recordsListedSteps],
 ]);
 
 type ListEntry = typeof RecordListEntry.Type;
@@ -685,7 +790,8 @@ const recordsListCommand = defineHomeCommand({
     ),
   },
   output: reject(RecordsListOutput),
-  run: ({ input, preflight }) =>
+  answers: recordsListAnswers,
+  run: ({ input, preflight, nextFor }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "records list"));
       const clonePath =
@@ -704,8 +810,15 @@ const recordsListCommand = defineHomeCommand({
         ),
       );
       return outcome.kind === "disabled"
-        ? ({ kind: "disabled" } as const)
-        : ({ kind: "listed", records: outcome.records } as const);
+        ? ({
+            kind: "disabled",
+            next: recordsListAnswers.steps({ disabled: true }, nextFor),
+          } as const)
+        : ({
+            kind: "listed",
+            records: outcome.records,
+            next: recordsListAnswers.steps({ listed: true }, nextFor),
+          } as const);
     }).pipe(Effect.mapError(exposeMessage)),
   exits: { ConfigValidationError: 2, GitError: 1, ShellError: 1 },
   errors: {
@@ -720,7 +833,7 @@ const recordsListCommand = defineHomeCommand({
     ShellError: (error) => error.message,
   },
   render: (value) => {
-    if (value.kind === "disabled") return DISABLED_TEXT;
+    if (value.kind === "disabled") return withStepList(DISABLED_TEXT, value.next);
     if (value.records.length === 0) return "No records found.";
     return value.records.map(listRow).join("\n");
   },

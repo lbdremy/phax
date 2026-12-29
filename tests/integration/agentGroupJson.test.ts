@@ -19,6 +19,7 @@ import { resolvedModel } from "../helpers/resolution.js";
 import type { ThinkingLevel } from "../../src/domain/routing/types.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
+import { declaredSteps } from "../helpers/declaredSteps.js";
 import { runnerCall } from "../helpers/runnerCall.js";
 
 vi.mock("node:os", async (importOriginal) =>
@@ -111,6 +112,7 @@ describe("agent --json", () => {
         { provider: "mistral-vibe", available: true, enabled: false },
         { provider: "codex-cli", available: false, enabled: false },
       ],
+      next: declaredSteps("agent probe", { differs: true }),
     });
   });
 
