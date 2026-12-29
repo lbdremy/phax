@@ -1,5 +1,5 @@
 {
-  "cli": "0.52.0",
+  "cli": "0.53.0",
   "commands": [
     {
       "command": ["validate"],
@@ -702,10 +702,11 @@
           "when": "in review, and the plan lives in a linked process repository",
           "next": [
             {
-              "argv": null,
+              "argv": ["phax", "artifact", "complete", "{plan}"],
               "missing": [],
               "approval": "none",
-              "why": "Complete the plan in its own repository, once the work is merged. Run it from {process}: `phax artifact complete {plan}`. Added after the steps of the run in review."
+              "runsFrom": "{process}",
+              "why": "Complete the plan in its own repository, once the work is merged. Added after the steps of the run in review."
             }
           ],
           "because": null
@@ -2244,7 +2245,7 @@
           "because": null
         }
       ],
-      "neverSuggested": "Starting a piece of work is the operator's idea, never the continuation of a command."
+      "neverSuggested": null
     },
     {
       "command": ["artifact", "new", "plan"],
@@ -2628,6 +2629,32 @@
           "when": "a pause is expected",
           "next": [],
           "because": "The verdict is to wait for the subscription window, which is not a command."
+        },
+        {
+          "id": "ledgers-missing",
+          "when": "kept runs still have no cost ledger, and the estimate's own backfill did not fail",
+          "next": [
+            {
+              "argv": ["phax", "cost", "backfill"],
+              "missing": [],
+              "approval": "none",
+              "why": "Add the cost ledgers that kept runs lack, so that later estimates read them. Added after the steps of the plan's state."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "backfill-failed",
+          "when": "the estimate's own backfill of the cost ledgers failed",
+          "next": [
+            {
+              "argv": ["phax", "cost", "backfill"],
+              "missing": [],
+              "approval": "none",
+              "why": "Backfill the cost ledgers again, once the cause is fixed. Added after the steps of the plan's state."
+            }
+          ],
+          "because": null
         }
       ],
       "neverSuggested": null
