@@ -3,6 +3,7 @@ import type { ProviderConfig } from "../../../src/schemas/providerConfig.js";
 import {
   obsoleteProviderFields,
   planProviderConfig,
+  providerFlagStatesOf,
   providerSetupWouldWrite,
   retiredEquivalenceKeys,
   withoutObsoleteProviderFields,
@@ -188,6 +189,21 @@ const PRE_REFRESH: ProviderConfig = {
     },
   },
 };
+
+describe("providerFlagStatesOf", () => {
+  // source × claude-code (enabled) installed × mistral-vibe (disabled) installed
+  it.each([
+    ["built-in", true, true, "differs"],
+    ["built-in", true, false, "matches"],
+    ["built-in", false, true, "enabled-missing"],
+    ["file", true, true, "matches"],
+    ["file", true, false, "matches"],
+    ["file", false, true, "enabled-missing"],
+  ] as const)("source %s, claude %s, vibe %s → %s", (source, claude, vibe, state) => {
+    const probes = [probe("claude-code", claude), probe("mistral-vibe", vibe)];
+    expect(providerFlagStatesOf(BASE_CONFIG, probes, source)).toEqual({ [state]: true });
+  });
+});
 
 describe("planProviderConfig", () => {
   it("with no file (the built-in catalog), enables an available-but-disabled provider", () => {

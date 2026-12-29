@@ -185,8 +185,8 @@ export function loadProviderConfig(
 
 /**
  * providers.json in the phax home, decoded as it is, retired ids included and obsolete fields stripped
- * (and returned), else the built-in catalog; `source` says which. Only `phax agent setup
- * providers` reads it this way, to rewrite the file without them.
+ * (and returned), else the built-in catalog; `source` says which. `phax agent setup providers`
+ * reads it this way, to rewrite the file without them, and `phax agent probe` for its `source`.
  */
 export function readProviderConfigFile(home: UsableHome): Effect.Effect<
   {

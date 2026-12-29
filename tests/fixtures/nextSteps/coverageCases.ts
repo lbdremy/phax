@@ -248,6 +248,7 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
   // ── Setting a project up ─────────────────────────────────────────────────
   { command: "init", state: "created", input: true, values: {} },
   { command: "init", state: "aborted", input: true, values: {} },
+  { command: "agent probe", state: "enabled-missing", input: true, values: {} },
   { command: "agent probe", state: "differs", input: true, values: {} },
   { command: "agent probe", state: "matches", input: true, values: {} },
   {

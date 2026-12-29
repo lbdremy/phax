@@ -14,11 +14,16 @@
 // for exits 1 with the refusal's lines, naming the providers.json of the phax home in use.
 import { Data, Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
-import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
+import {
+  loadModelRouting,
+  loadProviderConfig,
+  readProviderConfigFile,
+} from "../../app/loadRouting.js";
 import { probeProviders } from "../../app/providerProbe.js";
 import { applyProviderSetup, planProviderSetup } from "../../app/providerSetup.js";
 import { confirmationOf } from "../../domain/confirmation.js";
 import {
+  enabledMissingSteps,
   providersDifferSteps,
   providersMatchSteps,
   setupPreviewChangesSteps,
@@ -31,6 +36,7 @@ import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { securityFilterFor } from "../../domain/security/capabilities.js";
 import type { SecurityPolicy } from "../../domain/security/types.js";
 import { DEFAULT_SECURITY_PROFILE } from "../../schemas/securityConfig.js";
+import { providerFlagStatesOf } from "../../domain/routing/providerSetup.js";
 import { resolveModel } from "../../domain/routing/resolve.js";
 import type { ThinkingLevel } from "../../domain/routing/types.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
@@ -403,6 +409,7 @@ const AgentProbeOutput = Schema.Struct({
 
 /** The states a probe ends in, each with the function that builds its steps. */
 const agentProbeAnswers = withSteps([
+  ["enabled-missing", enabledMissingSteps],
   ["differs", providersDifferSteps],
   ["matches", providersMatchSteps],
 ]);
@@ -418,9 +425,12 @@ function makeAgentProbeCommand(layers: AgentLayers) {
     answers: agentProbeAnswers,
     run: ({ preflight, nextFor }) =>
       Effect.gen(function* () {
-        const { providerConfig } = yield* loadConfigs(
-          layers,
-          yield* usableHomeOf(preflight, "agent probe"),
+        const home = yield* usableHomeOf(preflight, "agent probe");
+        const { providerConfig } = yield* loadConfigs(layers, home);
+        const { source } = yield* readProviderConfigFile(home).pipe(
+          Effect.provide(layers.fileSystem),
+          Effect.mapError(routingRefused),
+          Effect.mapError(exposeMessage),
         );
         const results = yield* probeProviders(providerConfig).pipe(Effect.provide(layers.shell));
         const providers = results.map(({ provider, available }) => ({
@@ -430,10 +440,12 @@ function makeAgentProbeCommand(layers: AgentLayers) {
             providerConfig.providers[provider as keyof typeof providerConfig.providers]?.enabled ===
             true,
         }));
-        const differs = providers.some(({ available, enabled }) => available !== enabled);
         return {
           providers,
-          next: agentProbeAnswers.steps(differs ? { differs: true } : { matches: true }, nextFor),
+          next: agentProbeAnswers.steps(
+            providerFlagStatesOf(providerConfig, results, source),
+            nextFor,
+          ),
         };
       }),
     exits: configErrors,

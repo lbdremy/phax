@@ -182,24 +182,6 @@ describe("the next of the setup, records and review commands", { timeout: 180_00
     expect(nextOf(repo, "schema", "upgrade")).toEqual([]);
   });
 
-  it("answers a probe by whether the enabled providers are the installed ones", () => {
-    const answer = Schema.decodeUnknownSync(
-      Schema.fromJsonString(
-        Schema.Struct({
-          providers: Schema.Array(
-            Schema.Struct({ available: Schema.Boolean, enabled: Schema.Boolean }),
-          ),
-          next: Schema.Array(NextStep),
-        }),
-      ),
-    )(succeeds(scratchRepo(), "agent", "probe", "--json").stdout);
-    const differs = answer.providers.some(({ available, enabled }) => available !== enabled);
-
-    expect(answer.next).toEqual(
-      declaredSteps("agent probe", differs ? { differs: true } : { matches: true }),
-    );
-  });
-
   it("answers a compliance review with a finding, and a publication, with their steps", () => {
     project = createPreflightRepo({ files: { ".gitignore": ".phax-context/\n" } });
     const { repo } = project;

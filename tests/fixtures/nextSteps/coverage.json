@@ -1577,8 +1577,21 @@
       "command": ["agent", "probe"],
       "answers": [
         {
+          "id": "enabled-missing",
+          "when": "an enabled provider is not installed",
+          "next": [
+            {
+              "argv": ["phax", "agent", "setup", "providers", "--prune", "--dry-run"],
+              "missing": [],
+              "approval": "none",
+              "why": "See what turning off the providers that are not installed would change."
+            }
+          ],
+          "because": null
+        },
+        {
           "id": "differs",
-          "when": "the enabled providers are not the installed ones",
+          "when": "no providers.json yet, an installed provider is off, and every enabled one is installed",
           "next": [
             {
               "argv": ["phax", "agent", "setup", "providers", "--dry-run"],
@@ -1591,7 +1604,7 @@
         },
         {
           "id": "matches",
-          "when": "the enabled providers are installed",
+          "when": "the setup would change no provider: a provider that the person's file turns off stays off",
           "next": [],
           "because": "Nothing needs a change."
         }
