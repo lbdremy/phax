@@ -10,11 +10,15 @@ import { archive } from "../../app/archive.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { decodeShortName } from "../../domain/branded.js";
 import { ArchiveRefusedError, LegacyRunRefusedError } from "../../domain/errors.js";
+import { archivedSteps } from "../../domain/nextSteps/lifecycleSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { stepRef } from "../../domain/nextSteps/runRef.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { NodeShellLayer } from "../../infra/shell.js";
-import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import { noSteps, reject, withSteps } from "../commandLibrary/contract/index.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeRepoRootedFileSystemLayer,
@@ -50,7 +54,11 @@ class ArchiveRefused extends Data.TaggedError("ArchiveRefused")<{
 const ArchiveOutput = Schema.Struct({
   qualifiedName: Schema.String,
   crossProject: Schema.Boolean,
+  next: Schema.Array(NextStep),
 });
+
+/** The states an archive's answer ends in, each with the function that builds its steps. */
+const archiveAnswers = withSteps([["archived", archivedSteps]]);
 
 const TargetedFields = Schema.Struct({
   message: Schema.String,
@@ -86,7 +94,8 @@ export const archiveCommand = defineHomeCommand({
     ),
   },
   output: reject(ArchiveOutput),
-  run: ({ input, preflight }) =>
+  answers: archiveAnswers,
+  run: ({ input, nextFor, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "archive");
       const config = yield* configured(home).pipe(Effect.mapError(archiveConfigRefused));
@@ -124,7 +133,13 @@ export const archiveCommand = defineHomeCommand({
               : archiveFailed({ qualifiedName, crossProject }, input.args[0], error),
         ),
       );
-      return { qualifiedName, crossProject };
+      const run = stepRef({ shortName, qualifiedName, crossProject });
+      const elsewhere = crossProject ? namespace : undefined;
+      return {
+        qualifiedName,
+        crossProject,
+        next: archiveAnswers.steps({ archived: { run, elsewhere } }, nextFor),
+      };
     }).pipe(Effect.mapError(exposeMessage)),
   exits: {
     ArchiveConfigError: 1,
@@ -154,8 +169,8 @@ export const archiveCommand = defineHomeCommand({
     ArchiveFailed: (error) => targeted(error, problemText(error)),
     ...legacyRunTexts,
   },
-  render: (value) =>
-    value.crossProject
-      ? `Target: ${value.qualifiedName}\nRun "${value.qualifiedName}" archived successfully.`
-      : `Run "${value.qualifiedName}" archived successfully.`,
+  render: (value) => {
+    const target = value.crossProject ? `Target: ${value.qualifiedName}\n` : "";
+    return `${target}Run "${value.qualifiedName}" archived successfully.\n${stepList(value.next)}`;
+  },
 });

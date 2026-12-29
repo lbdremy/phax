@@ -16,6 +16,8 @@ import { join, relative } from "node:path";
 import { Readable } from "node:stream";
 import { Ajv } from "ajv";
 import { afterEach, describe, expect, it } from "vitest";
+import { stepList } from "../../src/domain/nextSteps/render.js";
+import { declaredSteps } from "../helpers/declaredSteps.js";
 import {
   draftOf,
   type HandoffCall,
@@ -43,6 +45,10 @@ const COVERING = [
 ];
 
 const worlds: PhaseWorktree[] = [];
+
+/** The lines a command's text ends with in the states of `calls`. */
+const stepsText = (command: string, calls: object): string =>
+  `${stepList(declaredSteps(command, calls))}\n`;
 
 function phase(): PhaseWorktree {
   const world = makePhaseWorktree();
@@ -160,6 +166,7 @@ describe("phax handoff --json: each answer matches its declared output", () => {
       justifications: 1,
       covered: [A_CSV, B_CSV],
       remaining: [RENAMED, DELETED, EXPORT_DOC],
+      next: declaredSteps("handoff justify", { remaining: [RENAMED, DELETED, EXPORT_DOC] }),
     });
   });
 
@@ -183,6 +190,7 @@ describe("phax handoff --json: each answer matches its declared output", () => {
           { path: "src/app/exportInvoices.ts", names: ["exportInvoices", "ExportError"] },
         ],
       },
+      next: declaredSteps("handoff add", { added: true }),
     });
   });
 
@@ -195,7 +203,13 @@ describe("phax handoff --json: each answer matches its declared output", () => {
     });
     const { code, value } = await answer(world, "check");
     expect(code).toBe(0);
-    expect(value).toEqual({ accepted: true, deviations: 5, justifications: 2, findings: [] });
+    expect(value).toEqual({
+      accepted: true,
+      deviations: 5,
+      justifications: 2,
+      findings: [],
+      next: [],
+    });
   });
 
   it("check answers each finding with its kind, field and path, and exits 1", async () => {
@@ -234,6 +248,7 @@ describe("phax handoff --json: each answer matches its declared output", () => {
           message: `deviationJustifications[1].paths[2]: \`${A_CSV}\` is also named by deviationJustifications[0].paths[1]`,
         },
       ],
+      next: declaredSteps("handoff check", { uncovered: [RENAMED] }),
     });
   });
 
@@ -251,6 +266,10 @@ describe("phax handoff --json: each answer matches its declared output", () => {
           expect.objectContaining({ kind: "uncovered", field: null, path }),
         ),
       ],
+      next: declaredSteps("handoff check", {
+        uncovered: [RENAMED, DELETED, A_CSV, B_CSV, EXPORT_DOC],
+        field: "delivered",
+      }),
     });
   });
 
@@ -267,6 +286,9 @@ describe("phax handoff --json: each answer matches its declared output", () => {
         { kind: "missing-edit", path: EXPORT_DOC, from: null },
       ],
       paths: [RENAMED, DELETED, A_CSV, B_CSV, EXPORT_DOC],
+      next: declaredSteps("handoff deviations", {
+        uncovered: [RENAMED, DELETED, A_CSV, B_CSV, EXPORT_DOC],
+      }),
     });
   });
 });
@@ -343,7 +365,7 @@ describe("phax handoff: the spec's examples, as text", () => {
     );
     expect([justified.code, justified.stdout]).toEqual([
       0,
-      "✓ 1 justification covers 2 deviations (3 deviations still need a reason)\n",
+      `✓ 1 justification covers 2 deviations (3 deviations still need a reason)\n${stepsText("handoff justify", { remaining: [RENAMED, DELETED, EXPORT_DOC] })}`,
     ]);
 
     const covered = await call("justify", A_CSV, EXPORT_DOC, "--why", "kept as planned");
@@ -379,7 +401,10 @@ describe("phax handoff: the spec's examples, as text", () => {
       ["add", "must-know", "An export reads at most 10 000 invoices per call"],
     ]) {
       const added = await call(...argv);
-      expect([added.code, added.stdout]).toEqual([0, "✓ added to .phax-context/handoff.json\n"]);
+      expect([added.code, added.stdout]).toEqual([
+        0,
+        `✓ added to .phax-context/handoff.json\n${stepsText("handoff add", { added: true })}`,
+      ]);
     }
 
     const refused = await call("check");
@@ -390,14 +415,14 @@ describe("phax handoff: the spec's examples, as text", () => {
         `  deviation \`${RENAMED}\` (renamed from \`${RENAMED_FROM}\`) is covered by no justification`,
         `  deviation \`${DELETED}\` (deleted) is covered by no justification`,
         `  deviation \`${EXPORT_DOC}\` (missing-edit) is covered by no justification`,
-        "",
+        stepsText("handoff check", { uncovered: [RENAMED, DELETED, EXPORT_DOC] }),
       ].join("\n"),
     ]);
 
     const rest = await call("justify", RENAMED, DELETED, EXPORT_DOC, "--why", "the module moved");
     expect([rest.code, rest.stdout]).toEqual([
       0,
-      "✓ 1 justification covers 3 deviations (0 deviations still need a reason)\n",
+      `✓ 1 justification covers 3 deviations (0 deviations still need a reason)\n${stepsText("handoff justify", { covered: true })}`,
     ]);
     const accepted = await call("check");
     expect([accepted.code, accepted.stdout]).toEqual([
@@ -414,6 +439,7 @@ describe("phax handoff: the spec's examples, as text", () => {
         "unplanned-created  tests/fixtures/invoices/a.csv",
         "unplanned-created  tests/fixtures/invoices/b.csv",
         "missing-edit       docs/export.md",
+        stepsText("handoff deviations", { none: true }).trimEnd(),
         "",
         '["src/app/csv.ts", "src/legacy/format.ts", "tests/fixtures/invoices/a.csv", "tests/fixtures/invoices/b.csv", "docs/export.md"]',
         "",

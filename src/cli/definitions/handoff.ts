@@ -14,11 +14,25 @@ import {
   type HandoffRefusal,
 } from "../../app/handoffCommands.js";
 import { renderDeviationLines } from "../../domain/handoff/draft.js";
+import {
+  acceptedHandoffSteps,
+  checkHandoffSteps,
+  missingFieldSteps,
+  uncoveredDeviationSteps,
+} from "../../domain/nextSteps/lifecycleSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeTerminalLayer } from "../../infra/terminal.js";
 import { DEVIATION_KINDS } from "../../schemas/deviation.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import { PhaseHandoffFileSchema } from "../../schemas/phaseHandoff.js";
-import { defineCommand, defineGroup, noSteps, reject } from "../commandLibrary/contract/index.js";
+import {
+  defineCommand,
+  defineGroup,
+  noSteps,
+  reject,
+  withSteps,
+} from "../commandLibrary/contract/index.js";
 import { JustifyRefusedError, justifyRefused } from "./lifecycleErrors.js";
 import { exposeMessage, MessageFields, ownNext, problemText } from "./shared.js";
 
@@ -92,6 +106,10 @@ const counted = (count: number, noun: string): string =>
 const stillNeed = (count: number): string =>
   `${counted(count, "deviation")} still need${count === 1 ? "s" : ""} a reason`;
 
+/** The sentence of an answer, followed by its steps when it has any. */
+const withNext = (text: string, next: ReadonlyArray<NextStep>): string =>
+  next.length === 0 ? text : `${text}\n${stepList(next)}`;
+
 // ── justify ─────────────────────────────────────────────────────────────────────
 
 const JustifyOutput = Schema.Struct({
@@ -101,7 +119,13 @@ const JustifyOutput = Schema.Struct({
   covered: Schema.Array(Schema.String),
   /** The deviation paths no justification covers yet, in the reconciliation's order. */
   remaining: Schema.Array(Schema.String),
+  next: Schema.Array(NextStep),
 });
+
+const justifyAnswers = withSteps([
+  ["remaining", uncoveredDeviationSteps],
+  ["covered", checkHandoffSteps],
+]);
 
 const justifyCommand = defineCommand({
   name: "justify",
@@ -129,7 +153,8 @@ const justifyCommand = defineCommand({
     ),
   },
   output: reject(JustifyOutput),
-  run: ({ input }) => {
+  answers: justifyAnswers,
+  run: ({ input, nextFor }) => {
     const cwd = process.cwd();
     return handoffJustify({
       cwd,
@@ -145,6 +170,10 @@ const justifyCommand = defineCommand({
               justifications: answer.justifications,
               covered: [...answer.covered],
               remaining: [...answer.remaining],
+              next: justifyAnswers.steps(
+                answer.remaining.length === 0 ? { covered: true } : { remaining: answer.remaining },
+                nextFor,
+              ),
             }),
       ),
     );
@@ -174,7 +203,10 @@ const justifyCommand = defineCommand({
     CallRefusedError: (error) => error.message,
   },
   render: (value) =>
-    `✓ 1 justification covers ${counted(value.covered.length, "deviation")} (${stillNeed(value.remaining.length)})`,
+    withNext(
+      `✓ 1 justification covers ${counted(value.covered.length, "deviation")} (${stillNeed(value.remaining.length)})`,
+      value.next,
+    ),
 });
 
 // ── add ─────────────────────────────────────────────────────────────────────────
@@ -200,7 +232,10 @@ const DraftOutput = Schema.Struct({
 const AddOutput = Schema.Struct({
   field: AddField,
   draft: DraftOutput,
+  next: Schema.Array(NextStep),
 });
+
+const addAnswers = withSteps([["added", checkHandoffSteps]]);
 
 const addCommand = defineCommand({
   name: "add",
@@ -241,7 +276,8 @@ const addCommand = defineCommand({
     ),
   },
   output: reject(AddOutput),
-  run: ({ input }) => {
+  answers: addAnswers,
+  run: ({ input, nextFor }) => {
     const cwd = process.cwd();
     const [field, value] = input.args;
     return handoffAdd({ cwd, field, value, why: input.flags.why, names: input.flags.names }).pipe(
@@ -249,7 +285,8 @@ const addCommand = defineCommand({
       Effect.flatMap((answer) => {
         if (answer.kind === "refused") return Effect.fail(refusalError(answer));
         const { $schema: _schema, ...draft } = answer.draft;
-        return Effect.succeed({ field: answer.field, draft });
+        const next = addAnswers.steps({ added: true }, nextFor);
+        return Effect.succeed({ field: answer.field, draft, next });
       }),
     );
   },
@@ -265,7 +302,7 @@ const addCommand = defineCommand({
     DraftUnreadableError: (error) => error.message,
     CallRefusedError: (error) => error.message,
   },
-  render: () => "✓ added to .phax-context/handoff.json",
+  render: (value) => withNext("✓ added to .phax-context/handoff.json", value.next),
 });
 
 // ── check ───────────────────────────────────────────────────────────────────────
@@ -299,7 +336,14 @@ const CheckOutput = Schema.Struct({
   /** How many justifications the document holds (0 when it does not decode). */
   justifications: Schema.Number,
   findings: Schema.Array(Finding),
+  next: Schema.Array(NextStep),
 });
+
+const checkAnswers = withSteps([
+  ["uncovered", uncoveredDeviationSteps],
+  ["field", missingFieldSteps],
+  ["accepted", acceptedHandoffSteps],
+]);
 
 const checkCommand = defineCommand({
   name: "check",
@@ -319,9 +363,10 @@ const checkCommand = defineCommand({
     ),
   },
   output: reject(CheckOutput),
+  answers: checkAnswers,
   // `-` is read by the run, not the runner (the runner binds stdin only to a flag): through the
   // Terminal port, built at call time over `process.stdin`, which a test may have swapped.
-  run: ({ input }) => {
+  run: ({ input, nextFor }) => {
     const cwd = process.cwd();
     const [file] = input.args;
     return handoffCheck({
@@ -344,6 +389,16 @@ const checkCommand = defineCommand({
               deviations: answer.deviations,
               justifications: answer.justifications,
               findings: answer.findings.map((finding) => ({ ...finding })),
+              next: checkAnswers.steps(
+                {
+                  uncovered: answer.draftGaps?.uncovered.length
+                    ? answer.draftGaps.uncovered
+                    : undefined,
+                  field: answer.draftGaps?.emptyDelivered === true ? "delivered" : undefined,
+                  accepted: answer.accepted ? true : undefined,
+                },
+                nextFor,
+              ),
             }),
       ),
     );
@@ -354,12 +409,15 @@ const checkCommand = defineCommand({
   texts: { ...worktreeTexts, CallRefusedError: (error) => error.message },
   verdicts: { 1: (value) => !value.accepted },
   render: (value) =>
-    value.accepted
-      ? `✓ handoff accepted: ${value.deviations} deviations, ${value.justifications} justifications`
-      : [
-          `✗ handoff refused: ${value.findings.length} findings`,
-          ...value.findings.map((finding) => `  ${finding.message}`),
-        ].join("\n"),
+    withNext(
+      value.accepted
+        ? `✓ handoff accepted: ${value.deviations} deviations, ${value.justifications} justifications`
+        : [
+            `✗ handoff refused: ${value.findings.length} findings`,
+            ...value.findings.map((finding) => `  ${finding.message}`),
+          ].join("\n"),
+      value.next,
+    ),
 });
 
 // ── deviations ──────────────────────────────────────────────────────────────────
@@ -375,7 +433,21 @@ const DeviationsOutput = Schema.Struct({
   ),
   /** The deviation paths, in order: what `justify` takes. */
   paths: Schema.Array(Schema.String),
+  next: Schema.Array(NextStep),
 });
+
+const deviationsAnswers = withSteps([
+  ["uncovered", uncoveredDeviationSteps],
+  ["none", checkHandoffSteps],
+]);
+
+/** The state of a deviations listing: what the draft leaves uncovered, else the check. A draft
+ *  that does not read leaves a phase with deviations no command to suggest. */
+function deviationStates(count: number, uncovered: ReadonlyArray<string> | undefined) {
+  if (count === 0) return { none: true as const };
+  if (uncovered === undefined) return {};
+  return uncovered.length === 0 ? { none: true as const } : { uncovered };
+}
 
 const deviationsCommand = defineCommand({
   name: "deviations",
@@ -385,7 +457,8 @@ const deviationsCommand = defineCommand({
   examples: ["phax handoff deviations"],
   input: {},
   output: reject(DeviationsOutput),
-  run: () => {
+  answers: deviationsAnswers,
+  run: ({ nextFor }) => {
     const cwd = process.cwd();
     return handoffDeviations({ cwd }).pipe(
       Effect.provide(makeRootedNodeFileSystemLayer(cwd)),
@@ -399,6 +472,10 @@ const deviationsCommand = defineCommand({
                 from: deviation.kind === "renamed" ? deviation.from : null,
               })),
               paths: answer.deviations.map((deviation) => deviation.path),
+              next: deviationsAnswers.steps(
+                deviationStates(answer.deviations.length, answer.draftGaps?.uncovered),
+                nextFor,
+              ),
             }),
       ),
     );
@@ -407,7 +484,11 @@ const deviationsCommand = defineCommand({
   next: worktreeNext,
   errors: worktreeErrors,
   texts: worktreeTexts,
-  render: (value) => renderDeviationLines(value.deviations),
+  // The steps go before the last line, so that the paths' JSON array stays last, ready to paste.
+  render: (value) => {
+    const lines = renderDeviationLines(value.deviations).split("\n");
+    return [withNext(lines.slice(0, -2).join("\n"), value.next), ...lines.slice(-2)].join("\n");
+  },
 });
 
 // ── the group ───────────────────────────────────────────────────────────────────

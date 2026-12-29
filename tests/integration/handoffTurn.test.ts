@@ -446,7 +446,9 @@ async function checkIn(worktree: string): Promise<{ code: number; lines: string[
     const result = await runnerCall(phaxProgram.commands, ["handoff", "check"], {
       env: { PHAX_HOME: phaxHome },
     });
-    const [head = "", ...rest] = result.out.trimEnd().split("\n");
+    // The findings end where the answer's next steps begin.
+    const [findings = ""] = result.out.trimEnd().split("\n  • ");
+    const [head = "", ...rest] = findings.split("\n");
     return {
       code: result.code,
       lines: head.startsWith("✗") ? rest.map((line) => line.replace(/^ {2}/, "")) : [],

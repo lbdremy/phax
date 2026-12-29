@@ -12,7 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
+import { stepList } from "../../src/domain/nextSteps/render.js";
 import { makeNodeLockLayer } from "../../src/infra/lock.js";
+import { declaredSteps } from "../helpers/declaredSteps.js";
 import { Lock } from "../../src/ports/lock.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
@@ -240,9 +242,10 @@ describe("phax unlock", { timeout: 120_000 }, () => {
       shortName: "garden-sync",
       removed: "none",
       qualifiedName: "acme.garden-sync",
+      next: [],
     });
     expect(result.stdout).toBe(
-      `${JSON.stringify({ shortName: "garden-sync", removed: "none", qualifiedName: "acme.garden-sync" }, null, 2)}\n`,
+      `${JSON.stringify({ shortName: "garden-sync", removed: "none", qualifiedName: "acme.garden-sync", next: [] }, null, 2)}\n`,
     );
     expect(messageLines(result.stderr)).toEqual([]);
   });
@@ -258,6 +261,7 @@ describe("phax unlock", { timeout: 120_000 }, () => {
       shortName: "garden-sync",
       removed: "stale",
       qualifiedName: "acme.garden-sync",
+      next: declaredSteps("unlock", { removed: "garden-sync" }),
     });
     expect(existsSync(lockPath("garden-sync"))).toBe(false);
   });
@@ -285,11 +289,12 @@ describe("phax unlock", { timeout: 120_000 }, () => {
     writeLock("garden-sync", process.pid, new Date().toISOString());
     const forced = runCli(["unlock", "garden-sync", "--force"]);
     expect(forced.status).toBe(0);
-    expect(forced.stdout).toBe('Lock for "acme.garden-sync" forcibly removed.\n');
+    const steps = stepList(declaredSteps("unlock", { removed: "garden-sync" }));
+    expect(forced.stdout).toBe(`Lock for "acme.garden-sync" forcibly removed.\n${steps}\n`);
 
     writeLock("garden-sync", deadPid(), new Date().toISOString());
     expect(runCli(["unlock", "garden-sync"]).stdout).toBe(
-      'Stale lock for "acme.garden-sync" removed (process no longer running).\n',
+      `Stale lock for "acme.garden-sync" removed (process no longer running).\n${steps}\n`,
     );
   });
 
@@ -352,7 +357,7 @@ describe("phax archive", { timeout: 120_000 }, () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe(
-      `${JSON.stringify({ qualifiedName: "acme.ship-it", crossProject: false }, null, 2)}\n`,
+      `${JSON.stringify({ qualifiedName: "acme.ship-it", crossProject: false, next: declaredSteps("archive", { archived: { run: "ship-it" } }) }, null, 2)}\n`,
     );
     expect(messageLines(result.stderr)).toEqual([]);
     expect(existsSync(join(roots.stateRoot, "archive", "acme.ship-it"))).toBe(true);
@@ -364,7 +369,8 @@ describe("phax archive", { timeout: 120_000 }, () => {
     const result = runCli(["archive", "ship-it"]);
 
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe('Run "acme.ship-it" archived successfully.\n');
+    const steps = stepList(declaredSteps("archive", { archived: { run: "ship-it" } }));
+    expect(result.stdout).toBe(`Run "acme.ship-it" archived successfully.\n${steps}\n`);
   });
 
   it("refuses an unfinished run with today's sentence, one error line under --json", () => {
@@ -408,6 +414,7 @@ describe("phax prune --json", { timeout: 120_000 }, () => {
         },
       ],
       totals: { pruned: 1, kept: 0, bytesFreed: size },
+      next: declaredSteps("prune", { "dry-run/deletable": ["old-idea"] }),
     };
     expect(result.stdout).toBe(`${JSON.stringify(expected, null, 2)}\n`);
     // The preview is said before the answer, as note lines.
@@ -443,6 +450,7 @@ describe("phax prune --json", { timeout: 120_000 }, () => {
         },
       ],
       totals: { pruned: 1, kept: 0, bytesFreed: size },
+      next: [],
     };
     expect(result.stdout).toBe(`${JSON.stringify(expected, null, 2)}\n`);
     for (const line of messageLines(result.stderr)) expect(line.kind).toBe("note");
@@ -454,7 +462,7 @@ describe("phax prune --json", { timeout: 120_000 }, () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe(
-      `${JSON.stringify({ namespace: "acme", dryRun: false, runs: [], totals: { pruned: 0, kept: 0, bytesFreed: 0 } }, null, 2)}\n`,
+      `${JSON.stringify({ namespace: "acme", dryRun: false, runs: [], totals: { pruned: 0, kept: 0, bytesFreed: 0 }, next: [] }, null, 2)}\n`,
     );
   });
 

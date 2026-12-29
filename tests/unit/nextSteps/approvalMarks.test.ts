@@ -183,6 +183,7 @@ const built: readonly NextStep[] = [
   // The refusals of the lifecycle and handoff commands.
   ...pruneSelectionSteps({ names: ["old"], delete: true }),
   ...pruneSelectionSteps({ names: [], delete: false }),
+  ...declaredSteps("prune", { "dry-run/deletable": ["old"] }),
   unlockStep("paused"),
   resumeCloseStep("halted"),
   closeStopStep("halted"),

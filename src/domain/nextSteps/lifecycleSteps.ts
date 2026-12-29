@@ -1,5 +1,5 @@
 // The steps that follow an answer or a refusal of the session, lifecycle and handoff commands.
-import { phaxStep, unwrittenStep } from "./step.js";
+import { phaxStep, stepRunFrom, unwrittenStep } from "./step.js";
 import type { NextStep } from "../../schemas/nextStep.js";
 
 /** The preview of a phase's reset: the reset itself. */
@@ -16,6 +16,74 @@ export const resetPreviewSteps = ({
 /** A phase that was reset: resuming the run, which runs the phase again. */
 export const phaseResetSteps = (run: string): readonly NextStep[] => [
   phaxStep(["resume", run, "--yes"], "Run the phase again.", "none"),
+];
+
+/** A removed lock: looking at where the run stands. */
+export const lockRemovedSteps = (run: string): readonly NextStep[] => [
+  phaxStep(["session-info", run], "See where the run stands.", "none"),
+];
+
+/** There was no lock: nothing changed. */
+export const noLockSteps = (_answered: true): readonly NextStep[] => [];
+
+/** Every run of a preview is kept: phax never suggests losing commits. */
+export const keptRunsSteps = (_answered: true): readonly NextStep[] => [];
+
+/** The runs were deleted: they are gone. */
+export const prunedRunsSteps = (_answered: true): readonly NextStep[] => [];
+
+/** The handoff is accepted: the agent's turn can end. */
+export const acceptedHandoffSteps = (_answered: true): readonly NextStep[] => [];
+
+/** An archived run: the preview of its deletion. `prune` deletes only the runs of the current
+ *  project, so for a run of another one, `elsewhere`, the step says where to run it. */
+export const archivedSteps = ({
+  run,
+  elsewhere,
+}: {
+  readonly run: string;
+  readonly elsewhere?: string | undefined;
+}): readonly NextStep[] => {
+  const step = phaxStep(
+    ["prune", run, "--dry-run"],
+    "See what deleting the run would free.",
+    "none",
+  );
+  return [
+    elsewhere === undefined ? step : stepRunFrom(step, `a checkout of project \`${elsewhere}\``),
+  ];
+};
+
+/** A preview of a prune with runs to delete: deleting exactly those runs. Never `--force`. */
+export const pruneDeletableSteps = (runs: readonly string[]): readonly NextStep[] => [
+  phaxStep(["prune", ...runs, "--yes"], "Delete these runs for good.", "operator"),
+];
+
+/** Justifying the deviations that no justification covers: the reason is the caller's to give. A
+ *  path is written as the reconciliation lists it, which is how `justify` accepts it. When one
+ *  would read as an option, the paths go after `--`. */
+export const uncoveredDeviationSteps = (paths: readonly string[]): readonly NextStep[] => {
+  const reason = [{ missing: "reason" }] as const;
+  return [
+    unwrittenStep(
+      "Say why these files differ from the plan",
+      paths.some((path) => path.startsWith("-"))
+        ? ["handoff", "justify", "--why", reason, "--", ...paths]
+        : ["handoff", "justify", ...paths, "--why", reason],
+      "none",
+    ),
+  ];
+};
+
+/** A handoff draft with nothing left to justify or add: checking it. */
+export const checkHandoffSteps = (_draft: true): readonly NextStep[] => [
+  phaxStep(["handoff", "check"], "Check the handoff.", "none"),
+];
+
+/** A required section the draft leaves empty: adding to it. `delivered` is the only section the
+ *  format requires to hold a value. */
+export const missingFieldSteps = (field: "delivered"): readonly NextStep[] => [
+  unwrittenStep("Fill the field", ["handoff", "add", field, [{ missing: "value" }]], "none"),
 ];
 
 /** Removing a run's lock, which `phax unlock` does once its holder has ended. */
