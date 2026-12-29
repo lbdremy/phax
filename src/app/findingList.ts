@@ -64,7 +64,8 @@ export class FindingFateRecordUnreadableError extends Data.TaggedError(
 
 /** What listing a run's findings answers. */
 export interface FindingListResult {
-  readonly document: FindingListDocument;
+  /** The published document without its next steps, which `phax finding list` adds. */
+  readonly document: Omit<FindingListDocument, "next">;
   /** Message lines for stderr: records off or unreadable, or an archive folder that is gone. */
   readonly notes: readonly string[];
 }

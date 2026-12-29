@@ -513,9 +513,8 @@ describe("migrate-documents — plan documents in flight", { timeout: 30_000 }, 
     commitAll();
 
     const before = await statusLines(PLAN);
-    expect(lineOf(before, "Authored")).toContain(
-      "plan-document 0.20.0 — migrate with `phax artifact migrate-documents`",
-    );
+    expect(lineOf(before, "Authored")).toContain("(plan-document 0.20.0)");
+    expect(before).toContain("    phax artifact migrate-documents");
     expect(lineOf(before, "Questions")).toBeUndefined();
 
     const result = await migrated();
@@ -574,9 +573,8 @@ describe("migrate-documents — plan documents in flight", { timeout: 30_000 }, 
     expect(md).toContain(`\n**Model reason:** ${PHASE_REASON}\n`);
 
     const before = await statusLines(PLAN);
-    expect(lineOf(before, "Authored")).toContain(
-      "plan-document 0.25.0 — migrate with `phax artifact migrate-documents`",
-    );
+    expect(lineOf(before, "Authored")).toContain("(plan-document 0.25.0)");
+    expect(before).toContain("    phax artifact migrate-documents");
 
     const result = await migrated();
 
@@ -833,8 +831,9 @@ describe("migrate-documents — spec documents in flight", { timeout: 30_000 }, 
 
     const before = await statusLines(LOG_ROTATION);
     expect(lineOf(before, "Authored")).toBe(
-      `Authored:          headless — sidecar ${sidecarOf(LOG_ROTATION)} (spec-document 0.17.0 — migrate with \`phax artifact migrate-documents\`)`,
+      `Authored:          headless — sidecar ${sidecarOf(LOG_ROTATION)} (spec-document 0.17.0)`,
     );
+    expect(before).toContain("    phax artifact migrate-documents");
 
     const head = headSha();
     const refused = await approve(LOG_ROTATION);
@@ -1630,9 +1629,11 @@ describe("migrate-documents — the acceptance loop", { timeout: 30_000 }, () =>
     }
     expect(headSha()).toBe(head);
     expect(porcelain()).toBe("");
-    expect(lineOf(await statusLines(PLAN), "Authored")).toBe(
-      `Authored:          headless — sidecar ${sidecarOf(PLAN)} (plan-document 0.32.0 — migrate with \`phax artifact migrate-documents\`)`,
+    const lines = await statusLines(PLAN);
+    expect(lineOf(lines, "Authored")).toBe(
+      `Authored:          headless — sidecar ${sidecarOf(PLAN)} (plan-document 0.32.0)`,
     );
+    expect(lines).toContain("    phax artifact migrate-documents");
   });
 
   // ac-archived

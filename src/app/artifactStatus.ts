@@ -131,6 +131,8 @@ export interface ArtifactReport {
   readonly approval: ApprovalInfo;
   readonly authoring: ArtifactAuthoring;
   readonly questions: ArtifactQuestions;
+  /** Whether a live plan names the spec as its source; false for a plan. */
+  readonly planned: boolean;
   /** Record files of the inspected artifact's kind whose artifact does not exist. */
   readonly orphanRecords: readonly OrphanApprovalRecord[];
 }
@@ -309,9 +311,25 @@ export function inspectArtifact(
     const sidecar = yield* readSidecar(repoRelPath, kind, md);
     const authoring = authoringOf(sidecar);
     const questions = questionsOf(kind, md, sidecar);
+    const planned = kind === "spec" && (yield* hasLivePlan(repoRelPath));
     const orphanRecords = yield* findOrphanApprovalRecords(kind);
 
-    return { kind, status, legalTargets, approval, authoring, questions, orphanRecords };
+    return { kind, status, legalTargets, approval, authoring, questions, planned, orphanRecords };
+  });
+}
+
+/** Whether a plan directly under docs/plans/ names the spec as its source. An invalid plan is read
+ *  for that alone, so that it never fails the status of a spec. */
+function hasLivePlan(specPath: string): Effect.Effect<boolean, FsError, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    if (!(yield* fs.exists("docs/plans"))) return false;
+    for (const entry of yield* fs.list("docs/plans")) {
+      if (!entry.endsWith(".md")) continue; // skips the archive/ subdirectory entry
+      const declaration = readSourceSpec(yield* fs.readText(`docs/plans/${entry}`));
+      if (declaration?.kind === "spec" && declaration.path === specPath) return true;
+    }
+    return false;
   });
 }
 

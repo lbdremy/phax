@@ -4,7 +4,7 @@
     {
       "name": "accepts a typical document",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/artifact-status/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/artifact-status/0.53.0.json",
         "path": "docs/specs/2611011200-garden-sync.md",
         "kind": "spec",
         "status": "Draft",
@@ -29,44 +29,78 @@
             "q-store"
           ],
           "lifted": []
-        }
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "artifact",
+              "decide",
+              "docs/specs/2611011200-garden-sync.md"
+            ],
+            "why": "Answer the open questions with the operator.",
+            "approval": "operator"
+          },
+          {
+            "argv": null,
+            "why": "Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.",
+            "approval": "operator"
+          }
+        ]
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/artifact-status/0.34.0.json",
-          "approval": {
-            "kind": "none"
-          },
-          "authoring": {
-            "agreement": "in-sync",
-            "kind": "headless",
-            "sidecar": "docs/specs/2611011200-garden-sync.json"
-          },
+          "$schema": "https://docs.phax.run/schemas/artifact-status/0.53.0.json",
+          "path": "docs/specs/2611011200-garden-sync.md",
           "kind": "spec",
+          "status": "Draft",
           "legalTransitions": [
             "Approved",
             "Abandoned"
           ],
-          "path": "docs/specs/2611011200-garden-sync.md",
+          "approval": {
+            "kind": "none"
+          },
+          "authoring": {
+            "kind": "headless",
+            "sidecar": "docs/specs/2611011200-garden-sync.json",
+            "agreement": "in-sync"
+          },
           "questions": {
+            "kind": "parsed",
+            "open": [
+              "q-cadence"
+            ],
             "arbitrated": [
               "q-store"
             ],
-            "kind": "parsed",
-            "lifted": [],
-            "open": [
-              "q-cadence"
-            ]
+            "lifted": []
           },
-          "status": "Draft"
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "decide",
+                "docs/specs/2611011200-garden-sync.md"
+              ],
+              "why": "Answer the open questions with the operator.",
+              "approval": "operator"
+            },
+            {
+              "argv": null,
+              "why": "Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.",
+              "approval": "operator"
+            }
+          ]
         }
       }
     },
     {
       "name": "accepts a document setting every field",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/artifact-status/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/artifact-status/0.53.0.json",
         "path": "docs/specs/2611011200-garden-sync.md",
         "kind": "spec",
         "status": "Draft",
@@ -96,49 +130,83 @@
           "kind": "departs",
           "line": 1,
           "text": "text-7"
-        }
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "artifact",
+              "decide",
+              "docs/specs/2611011200-garden-sync.md"
+            ],
+            "why": "Answer the open questions with the operator.",
+            "approval": "operator"
+          },
+          {
+            "argv": null,
+            "why": "Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.",
+            "approval": "operator"
+          }
+        ]
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/artifact-status/0.34.0.json",
-          "approval": {
-            "approver": {
-              "grant": "slug",
-              "kind": "machine"
-            },
-            "baseline": "text-3",
-            "date": "text-2",
-            "editedSinceApproval": true,
-            "kind": "recorded"
-          },
-          "authoring": {
-            "agreement": {
-              "format": "spec-document",
-              "kind": "stamped",
-              "shape": "text-6"
-            },
-            "kind": "headless",
-            "sidecar": "docs/specs/2611011200-garden-sync.json"
-          },
+          "$schema": "https://docs.phax.run/schemas/artifact-status/0.53.0.json",
+          "path": "docs/specs/2611011200-garden-sync.md",
           "kind": "spec",
+          "status": "Draft",
           "legalTransitions": [
             "Approved"
           ],
-          "path": "docs/specs/2611011200-garden-sync.md",
+          "approval": {
+            "kind": "recorded",
+            "date": "text-2",
+            "baseline": "text-3",
+            "approver": {
+              "kind": "machine",
+              "grant": "slug"
+            },
+            "editedSinceApproval": true
+          },
+          "authoring": {
+            "kind": "headless",
+            "sidecar": "docs/specs/2611011200-garden-sync.json",
+            "agreement": {
+              "kind": "stamped",
+              "format": "spec-document",
+              "shape": "text-6"
+            }
+          },
           "questions": {
             "kind": "departs",
             "line": 1,
             "text": "text-7"
           },
-          "status": "Draft"
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "decide",
+                "docs/specs/2611011200-garden-sync.md"
+              ],
+              "why": "Answer the open questions with the operator.",
+              "approval": "operator"
+            },
+            {
+              "argv": null,
+              "why": "Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.",
+              "approval": "operator"
+            }
+          ]
         }
       }
     },
     {
       "name": "accepts a document setting every field, variant 2",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/artifact-status/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/artifact-status/0.53.0.json",
         "path": "docs/specs/2611011200-garden-sync.md",
         "kind": "spec",
         "status": "Draft",
@@ -174,55 +242,89 @@
           "lifted": [
             "text-9"
           ]
-        }
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "artifact",
+              "decide",
+              "docs/specs/2611011200-garden-sync.md"
+            ],
+            "why": "Answer the open questions with the operator.",
+            "approval": "operator"
+          },
+          {
+            "argv": null,
+            "why": "Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.",
+            "approval": "operator"
+          }
+        ]
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/artifact-status/0.34.0.json",
+          "$schema": "https://docs.phax.run/schemas/artifact-status/0.53.0.json",
+          "path": "docs/specs/2611011200-garden-sync.md",
+          "kind": "spec",
+          "status": "Draft",
+          "legalTransitions": [
+            "Approved"
+          ],
           "approval": {
+            "kind": "recorded",
+            "date": "text-2",
+            "baseline": "text-3",
             "approver": {
               "kind": "operator",
               "name": "text-4"
             },
-            "baseline": "text-3",
-            "date": "text-2",
-            "editedSinceApproval": true,
-            "kind": "recorded"
+            "editedSinceApproval": true
           },
           "authoring": {
+            "kind": "headless",
+            "sidecar": "docs/specs/2611011200-garden-sync.json",
             "agreement": {
               "kind": "invalid",
               "message": "text-6"
-            },
-            "kind": "headless",
-            "sidecar": "docs/specs/2611011200-garden-sync.json"
+            }
           },
-          "kind": "spec",
-          "legalTransitions": [
-            "Approved"
-          ],
-          "path": "docs/specs/2611011200-garden-sync.md",
           "questions": {
+            "kind": "parsed",
+            "open": [
+              "q-cadence"
+            ],
             "arbitrated": [
               "q-store"
             ],
-            "kind": "parsed",
             "lifted": [
               "text-9"
-            ],
-            "open": [
-              "q-cadence"
             ]
           },
-          "status": "Draft"
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "decide",
+                "docs/specs/2611011200-garden-sync.md"
+              ],
+              "why": "Answer the open questions with the operator.",
+              "approval": "operator"
+            },
+            {
+              "argv": null,
+              "why": "Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.",
+              "approval": "operator"
+            }
+          ]
         }
       }
     },
     {
       "name": "accepts a document with only its required fields",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/artifact-status/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/artifact-status/0.53.0.json",
         "path": "docs/specs/2611011200-garden-sync.md",
         "kind": "spec",
         "status": "Draft",
@@ -259,49 +361,83 @@
           "lifted": [
             "text-9"
           ]
-        }
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "artifact",
+              "decide",
+              "docs/specs/2611011200-garden-sync.md"
+            ],
+            "why": "Answer the open questions with the operator.",
+            "approval": "operator"
+          },
+          {
+            "argv": null,
+            "why": "Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.",
+            "approval": "operator"
+          }
+        ]
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/artifact-status/0.34.0.json",
-          "approval": {
-            "approver": {
-              "grant": "slug",
-              "kind": "machine"
-            },
-            "baseline": "text-3",
-            "date": "text-2",
-            "editedSinceApproval": true,
-            "kind": "recorded"
-          },
-          "authoring": {
-            "agreement": {
-              "format": "spec-document",
-              "kind": "stamped",
-              "shape": "text-6"
-            },
-            "kind": "headless",
-            "sidecar": "docs/specs/2611011200-garden-sync.json"
-          },
+          "$schema": "https://docs.phax.run/schemas/artifact-status/0.53.0.json",
+          "path": "docs/specs/2611011200-garden-sync.md",
           "kind": "spec",
+          "status": "Draft",
           "legalTransitions": [
             "Approved"
           ],
-          "path": "docs/specs/2611011200-garden-sync.md",
+          "approval": {
+            "kind": "recorded",
+            "date": "text-2",
+            "baseline": "text-3",
+            "approver": {
+              "kind": "machine",
+              "grant": "slug"
+            },
+            "editedSinceApproval": true
+          },
+          "authoring": {
+            "kind": "headless",
+            "sidecar": "docs/specs/2611011200-garden-sync.json",
+            "agreement": {
+              "kind": "stamped",
+              "format": "spec-document",
+              "shape": "text-6"
+            }
+          },
           "questions": {
+            "kind": "parsed",
+            "open": [
+              "q-cadence"
+            ],
             "arbitrated": [
               "q-store"
             ],
-            "kind": "parsed",
             "lifted": [
               "text-9"
-            ],
-            "open": [
-              "q-cadence"
             ]
           },
-          "status": "Draft"
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "artifact",
+                "decide",
+                "docs/specs/2611011200-garden-sync.md"
+              ],
+              "why": "Answer the open questions with the operator.",
+              "approval": "operator"
+            },
+            {
+              "argv": null,
+              "why": "Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.",
+              "approval": "operator"
+            }
+          ]
         }
       }
     }

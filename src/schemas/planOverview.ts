@@ -1,10 +1,13 @@
 // The `plan-overview` document: what `phax plans overview <plan> --json`
 // prints, never saved. Born at 0.34.0 with `$schema`, then exactly the fields
 // of phax's plan overview in their order (src/domain/plan/overview.ts, whose
-// type tests/type/schemasPackage.ts holds equal to this one); every key is
-// required and any other key is refused. Imports only `effect` and schema
-// modules, because the schemas package publishes it.
+// type tests/type/schemasPackage.ts holds equal to them), then `next`, the
+// steps that follow (0.53.0; the 0.34.0 shape, without it, is frozen in
+// src/schemas/history/plan-overview/0.34.0.ts); every key is required and any
+// other key is refused. Imports only `effect` and schema modules, because the
+// schemas package publishes it.
 import { Schema } from "effect";
+import { NextStep } from "./nextStep.js";
 import { schemaUrlField } from "./schemaUrl.js";
 import { TestLineSchema } from "./testLine.js";
 
@@ -91,6 +94,9 @@ export const PlanOverviewFileSchema = Schema.Struct({
   architecture: ArchitectureSchema,
   phases: Schema.Array(PhaseSchema),
   coverage: CoverageSchema,
+  next: Schema.Array(NextStep).annotate({
+    description: "The steps that follow from the plan's status; empty when none does.",
+  }),
 }).annotate(strictKeys);
 
 export type PlanOverviewFile = Schema.Schema.Type<typeof PlanOverviewFileSchema>;

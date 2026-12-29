@@ -125,6 +125,7 @@ describe("runArtifactStatus", () => {
         approval: { kind: "none" },
         authoring: { kind: "interactive" },
         questions: { kind: "none" },
+        planned: false,
         orphanRecords: [],
       }),
     );
@@ -159,6 +160,7 @@ describe("runArtifactStatus", () => {
       approval: { kind: "none" as const },
       authoring: { kind: "interactive" as const },
       questions: { kind: "none" as const },
+      planned: false,
     };
     inspectArtifact.mockReturnValue(Effect.succeed({ ...report, orphanRecords: [] }));
     const clean = await phaxCall(["artifact", "status", "docs/specs/2609101221-foo.md"]);

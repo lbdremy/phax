@@ -35,6 +35,11 @@ acceptance criteria of invoice-export
   ac-2       phase-01 acceptance
   ac-3       (no test line)
   uncovered  ac-3
+
+  • Run the approved plan.
+    phax run --plan docs/plans/2610240900-invoice-export-plan.md
+  • Or see first what the run would cost.
+    phax plans estimate docs/plans/2610240900-invoice-export-plan.md
 ```
 
 ## Reading it
@@ -43,12 +48,17 @@ acceptance criteria of invoice-export
 - **Each phase block** starts with the phase's model, effort and mode. The `acceptance role` row says whether the phase writes acceptance tests (`acceptance phase, passed by phase-02`) or passes an earlier acceptance phase (`passes phase-01`). When it does neither, the row says `none`. See [Acceptance phases](acceptance-phases.md).
 - **The parts.** Each row names a part of the repository's architecture, followed by the planned files that the part holds, whether to create or to edit. The rows come in the order in which the provider reports its parts. A file is shown under every part whose globs match it, and the files that no part holds sit under `(no part)`. Phase-02 touches two parts, so it is the phase to read for boundary crossings. A phase that plans no file to create or edit has no such row, and it shows `(no planned files)` in its place.
 - **The test lines** are the phase's `### Test strategy` lines, in the line format of the phax-planning skill: `<guarantee> — <size> · <technique> · <oracle> · <loop>[ · <criterion>]`. A phase without them shows `(no test lines)`, and the overview does not flag a phase that tests nothing.
-- **The coverage block** ends the overview. It lists each acceptance criterion of the source spec, with the phases and loops whose lines name it, and then the criteria that no line names. When several lines of one phase and loop name the same criterion, the overview shows the pair once with its count, as in `phase-02 in-phase ×2`. A criterion that no line names shows `(no test line)`. The `uncovered` row reads `(none)` when every criterion is named. Here `ac-3` has no test, and `phax plans lint` reports it as a warning:
+- **The coverage block** follows the phases. It lists each acceptance criterion of the source spec, with the phases and loops whose lines name it, and then the criteria that no line names. When several lines of one phase and loop name the same criterion, the overview shows the pair once with its count, as in `phase-02 in-phase ×2`. A criterion that no line names shows `(no test line)`. The `uncovered` row reads `(none)` when every criterion is named. Here `ac-3` has no test, and `phax plans lint` reports it as a warning:
 
 ```
 docs/plans/2610240900-invoice-export-plan.md: 0 errors, 1 warning
 warning  tests      -         criterion "ac-3" of invoice-export is named by no test line
+
+  • Run the approved plan.
+    phax run --plan docs/plans/2610240900-invoice-export-plan.md
 ```
+
+- **The next steps** end the overview, and they depend on the plan's status. An Approved plan can be run, or priced first. A Draft can be approved, now that you have read it. A Stale plan can be reopened, or checked and approved again when it still holds. A Completed or Abandoned plan has no next step. A loose plan.md has one only when its frontmatter says `Approved`, because phax approves and reopens only the plans under `docs/plans/`.
 
 The overview shows what lint judges, but it does not judge anything itself. So use the overview to see the plan, and lint to gate it. The cost is not in the overview either, because `phax plans estimate` gives it (see [Estimating a plan](plan-estimate.md)).
 
@@ -68,7 +78,7 @@ phax never reads a `source-spec` that is not a spec path inside the repository, 
 
 ## `--json`
 
-`--json` prints one JSON document on stdout and nothing else, while warnings stay on stderr. The document carries the same content as the text, and every variant has a `kind`. Its top-level keys come in this order: `plan`, `name`, `title`, `frontmatter`, `sourceSpec`, `architecture`, `phases` and `coverage`. `plan` is the path as you typed it.
+`--json` prints one `plan-overview` document on stdout and nothing else, while warnings stay on stderr. The document carries the same content as the text, and every variant has a `kind`. Its first key is `$schema`, which names the format and the release that shapes it. The other top-level keys follow in this order: `plan`, `name`, `title`, `frontmatter`, `sourceSpec`, `architecture`, `phases`, `coverage` and `next`. `plan` is the path as you typed it.
 
 - `frontmatter.kind` is `decoded` (with `status`), `none`, or `undecodable` (with `problem`).
 - `sourceSpec` is `{ path, slug }` as the frontmatter declares it. It is `null` when there is none, and also when the frontmatter does not decode.
@@ -82,8 +92,9 @@ phax never reads a `source-spec` that is not a spec path inside the repository, 
   - `no-source-spec`.
   - `frontmatter-undecodable`, with `message`.
   - `no-criterion-ids`, with `spec`, `message` and a `reason`. The `reason` is `not-a-spec-path`, `no-sidecar`, `not-found` or `unreadable`.
+- `next` lists the steps that the text ends with, and it is empty when none follows. See [Next steps](json-output.md#next-steps).
 
-The document is unversioned, like the one of `plans lint`, so a script reads it without a `$schema` guarantee.
+The document is versioned, like the one of `plans lint`. A script can therefore check its shape against the JSON Schema that `$schema` names.
 
 ## Exit codes
 

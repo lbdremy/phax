@@ -1,9 +1,17 @@
-// The steps that follow from reading plans: what `plans status` says of the stale ones and what
-// `plans estimate` says of one. A path is one a command run from the invocation directory takes.
+// The steps that follow from reading plans: what `plans status` says of the stale ones, and what
+// `plans lint`, `plans overview` and `plans estimate` say of one. A path is one a command run from
+// the invocation directory takes.
 import type { NextStep } from "../../schemas/nextStep.js";
 import type { EstimateReport } from "../cost/estimate.js";
-import type { ArtifactStatus } from "../artifact/status.js";
-import { approveAgainSteps, planLintStep, settledPlanSteps } from "./artifactSteps.js";
+import { type ArtifactStatus, isTerminalStatus } from "../artifact/status.js";
+import {
+  approveAgainSteps,
+  approveSteps,
+  overviewStep,
+  planLintStep,
+  reviseStep,
+  settledPlanSteps,
+} from "./artifactSteps.js";
 import { phaxStep, unwrittenStep } from "./step.js";
 
 // ── plans status ────────────────────────────────────────────────────────────
@@ -41,11 +49,85 @@ export function statusStatesOf(paths: readonly string[], applied: boolean) {
   return paths.length > 0 ? { stale: { paths, applied } } : { fresh: true as const };
 }
 
+const runApprovedStep = (path: string): NextStep =>
+  phaxStep(["run", "--plan", path], "Run the approved plan.", "none");
+
+/** A plan as a reading of it finds it. */
+interface ReadPlan {
+  readonly path: string;
+  /** The status its frontmatter decodes to, or null when it has none that reads. */
+  readonly status: ArtifactStatus | null;
+  /** Whether it lives under docs/plans/. phax approves, reopens and revises no other plan, and
+   *  runs any Approved one. */
+  readonly tracked: boolean;
+}
+
+// ── plans lint ──────────────────────────────────────────────────────────────
+
+/** A Draft with no error: reading it, then approving it. */
+export const lintedDraftPlanSteps = (path: string): readonly NextStep[] => [
+  overviewStep(path),
+  ...approveSteps(path, null),
+];
+
+/** An Approved plan with no error: running it. */
+export const lintedApprovedPlanSteps = (path: string): readonly NextStep[] => [
+  runApprovedStep(path),
+];
+
+/** Errors in a plan authored headless: its writer revises it. */
+export const refusedHeadlessPlanSteps = (path: string): readonly NextStep[] => [reviseStep(path)];
+
+/** Errors in a plan written by hand: the remedy is an edit, no command. */
+export const refusedHandPlanSteps = (_edit: true): readonly NextStep[] => [];
+
+/** Which builder gives what follows a lint: `errors` is whether a finding is an error, `headless`
+ *  whether a sidecar sits beside the plan. A Stale plan without error and a finished plan have
+ *  no state. */
+export function lintStatesOf({
+  path,
+  status,
+  tracked,
+  headless,
+  errors,
+}: ReadPlan & { readonly headless: boolean; readonly errors: boolean }) {
+  if (status !== null && isTerminalStatus(status)) return {};
+  if (errors) {
+    return tracked && headless
+      ? { "errors/headless": path }
+      : { "errors/hand-authored": true as const };
+  }
+  if (status === "Approved") return { "clean/approved": path };
+  return tracked && status === "Draft" ? { "clean/draft": path } : {};
+}
+
+// ── plans overview ──────────────────────────────────────────────────────────
+
+/** A Draft the caller has just read: approving it. */
+export const readDraftPlanSteps = (path: string): readonly NextStep[] => approveSteps(path, null);
+
+/** An Approved plan: running it, or pricing it first. */
+export const readApprovedPlanSteps = (path: string): readonly NextStep[] => [
+  runApprovedStep(path),
+  phaxStep(["plans", "estimate", path], "Or see first what the run would cost.", "none"),
+];
+
+/** A plan whose status calls for no step. */
+export const readOtherPlanSteps = (_other: true): readonly NextStep[] => [];
+
+/** Which builder gives what follows an overview. */
+export function overviewStatesOf({ path, status, tracked }: ReadPlan) {
+  if (status === "Approved") return { approved: path };
+  if (tracked && status === "Draft") return { draft: path };
+  if (tracked && status === "Stale") return { stale: { path, by: null } };
+  return { other: true as const };
+}
+
 // ── plans estimate ──────────────────────────────────────────────────────────
 
 /** An Approved plan the estimate lets go: running it. */
 export const estimatedApprovedPlanSteps = (path: string): readonly NextStep[] => [
-  phaxStep(["run", "--plan", path], "Run the approved plan.", "none"),
+  runApprovedStep(path),
 ];
 
 /** A Draft the estimate lets go: checking it, reading it, then approving it. */

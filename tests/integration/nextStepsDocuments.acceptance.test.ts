@@ -284,7 +284,7 @@ function expectPublished(document: Readonly<Record<string, unknown>>, format: st
 // ── The tests ──────────────────────────────────────────────────────────────
 
 describe("the next steps of the published documents", { timeout: 180_000 }, () => {
-  it.fails("plans lint on an Approved plan answers the run alone", () => {
+  it("plans lint on an Approved plan answers the run alone", () => {
     const project = approvedPlanProject();
 
     const document = documentOf(project, ["plans", "lint", WIDGET_PLAN_REL]);
@@ -298,7 +298,7 @@ describe("the next steps of the published documents", { timeout: 180_000 }, () =
     ]);
   });
 
-  it.fails("artifact status on a Draft spec with an open question answers the two ways to decide", () => {
+  it("artifact status on a Draft spec with an open question answers the two ways to decide", () => {
     const project = draftSpecProject();
 
     const document = documentOf(project, ["artifact", "status", SPEC_PATH]);
@@ -312,7 +312,7 @@ describe("the next steps of the published documents", { timeout: 180_000 }, () =
     expect.soft(stepAt(next, 1)).toMatchObject({ argv: null, approval: "operator" });
   });
 
-  it.fails("the plan-overview, plan-lint and finding-list documents carry next", () => {
+  it("the plan-overview, plan-lint and finding-list documents carry next", () => {
     const overview = documentOf(draftPlanProject(), ["plans", "overview", WIDGET_PLAN_REL]);
     const lint = documentOf(approvedPlanProject(), ["plans", "lint", WIDGET_PLAN_REL]);
     const findings = documentOf(reviewedRunProject(), ["finding", "list", "foo"]);
@@ -331,7 +331,7 @@ describe("the next steps of the published documents", { timeout: 180_000 }, () =
     }
   });
 
-  it.fails("the text of plans lint names exactly the steps of its --json next", () => {
+  it("the text of plans lint names exactly the steps of its --json next", () => {
     const project = approvedPlanProject();
 
     const next = documentOf(project, ["plans", "lint", WIDGET_PLAN_REL])["next"];

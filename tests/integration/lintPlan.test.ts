@@ -15,6 +15,7 @@ import { Effect, Result, Exit, Layer } from "effect";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { lintPlan, type LintReport } from "../../src/app/lintPlan.js";
+import { lintPlanWithState } from "../../src/app/lintPlanWithState.js";
 import { testHome } from "../helpers/testHome.js";
 import { ArtifactValidationError } from "../../src/domain/errors.js";
 import { hasLintErrors, type LintFinding } from "../../src/domain/plan/lint.js";
@@ -1031,6 +1032,51 @@ describe("lintPlan", () => {
         );
         expect(report.findings.filter((f) => f.check !== "tests")).toEqual([]);
       }
+    });
+  });
+
+  describe("what the next steps depend on", () => {
+    it.each([
+      [
+        "a tracked Draft beside its sidecar",
+        PLAN_REL,
+        DRAFT_FRONTMATTER,
+        { [PLAN_PATH.replace(/\.md$/, ".json")]: "{}" },
+        { status: "Draft", tracked: true, headless: true },
+      ],
+      [
+        "a tracked Draft written by hand",
+        PLAN_REL,
+        DRAFT_FRONTMATTER,
+        {},
+        { status: "Draft", tracked: true, headless: false },
+      ],
+      [
+        "a loose plan with no frontmatter",
+        "examples/hello-world/plan.md",
+        "",
+        {},
+        { status: null, tracked: false, headless: false },
+      ],
+    ] as const)("reads %s", async (_label, planRel, frontmatter, files, linted) => {
+      const planPath = `${REPO_ROOT}/${planRel}`;
+      const fakeFs = makeFakeFileSystem();
+      fakeFs.impl.setFile(planPath, planMd({ frontmatter }));
+      for (const [path, content] of Object.entries(files)) fakeFs.impl.setFile(path, content);
+
+      const answer = await Effect.runPromise(
+        lintPlanWithState({
+          planMdPath: planPath,
+          reportPath: planPath,
+          repoRelPath: planRel,
+          config,
+          home: testHome("/home/user/.phax"),
+        }).pipe(
+          Effect.provide(Layer.mergeAll(fakeFs.layer, makeFakeShell().layer, makeFakeGit().layer)),
+        ),
+      );
+
+      expect(answer.linted).toEqual(linted);
     });
   });
 

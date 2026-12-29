@@ -479,7 +479,10 @@ export {
   type LatestFindingList,
   type LatestPlanLint,
   type LatestPlanOverview,
+  type LiftedArtifactStatus,
   type LiftedFindingList,
+  type LiftedPlanLint,
+  type LiftedPlanOverview,
   type PlanLintShape,
   type PlanOverviewShape,
 } from "./formats/commandAnswers.js";
@@ -986,9 +989,25 @@ export {
   type PlanLintV0_34_0,
 } from "../../../src/schemas/history/plan-lint/0.34.0.js";
 export {
+  PlanLintV0_43_0Schema,
+  type PlanLintV0_43_0,
+} from "../../../src/schemas/history/plan-lint/0.43.0.js";
+export {
+  ArtifactStatusV0_34_0Schema,
+  type ArtifactStatusV0_34_0,
+} from "../../../src/schemas/history/artifact-status/0.34.0.js";
+export {
+  PlanOverviewV0_34_0Schema,
+  type PlanOverviewV0_34_0,
+} from "../../../src/schemas/history/plan-overview/0.34.0.js";
+export {
   FindingListV0_40_0Schema,
   type FindingListV0_40_0,
 } from "../../../src/schemas/history/finding-list/0.40.0.js";
+export {
+  FindingListV0_44_0Schema,
+  type FindingListV0_44_0,
+} from "../../../src/schemas/history/finding-list/0.44.0.js";
 export {
   PhaseStatusV0_17_0Schema,
   type PhaseStatusV0_17_0,

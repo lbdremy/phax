@@ -1,3 +1,4 @@
+import { Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { CURRENT_SHAPES } from "../../../packages/schemas/src/generated/index.js";
 import {
@@ -14,18 +15,148 @@ import {
   toLatestRunList,
   UNKNOWN,
 } from "../../../packages/schemas/src/index.js";
+import {
+  ArtifactStatusFileSchema,
+  decodeArtifactStatusFile,
+  encodeArtifactStatusFile,
+} from "../../../src/schemas/artifactStatusDocument.js";
+import {
+  decodeFindingListFile,
+  encodeFindingListFile,
+  FindingListFileSchema,
+} from "../../../src/schemas/findingList.js";
+import {
+  decodePlanLintFile,
+  encodePlanLintFile,
+  PlanLintFileSchema,
+} from "../../../src/schemas/planLint.js";
+import {
+  decodePlanOverviewFile,
+  encodePlanOverviewFile,
+  PlanOverviewFileSchema,
+} from "../../../src/schemas/planOverview.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
+import { fromSchema } from "../../helpers/property/fromEffect.js";
+import { checkProperty, propertyTimeout } from "../../helpers/property/harness.js";
 import { validDocuments, withKey, withoutKey, type Doc } from "./documents.js";
 
-// parse, toLatest and parseDocument for the three formats born at 0.34.0, and
+// parse, toLatest and parseDocument for the published command answers: their
+// current shapes, which carry `next`, their frozen releases, which do not, and
 // run-list's frozen 0.30.0 beside its current shape.
 
-const FORMATS = [
+type AnswerId = "artifact-status" | "plan-overview" | "plan-lint" | "finding-list";
+
+/** Reads a document of any release of a format, then lifts what it read. */
+type Lift = (value: never) => object;
+type Parse = (
+  input: unknown,
+) =>
+  | { readonly ok: true; readonly shape: string; readonly value: unknown }
+  | { readonly ok: false };
+
+const FORMATS: ReadonlyArray<readonly [AnswerId, Parse, Lift]> = [
   ["artifact-status", parseArtifactStatus, toLatestArtifactStatus],
   ["plan-overview", parsePlanOverview, toLatestPlanOverview],
   ["plan-lint", parsePlanLint, toLatestPlanLint],
   ["finding-list", parseFindingList, toLatestFindingList],
-] as const;
+];
+
+/** The format's valid document as the release wrote it, before `next`. */
+const olderDocument = (id: AnswerId, release: string): Doc => ({
+  ...withoutKey(validDocuments[id], "next"),
+  $schema: schemaUrl(id, release),
+});
+
+/** Parses a document and lifts what it read, or answers null when it does not parse. */
+const lifting =
+  <T>(
+    parse: (input: unknown) => { readonly ok: true; readonly value: T } | { readonly ok: false },
+    toLatest: (value: T) => object,
+  ) =>
+  (input: unknown): object | null => {
+    const parsed = parse(input);
+    return parsed.ok ? toLatest(parsed.value) : null;
+  };
+
+const OLDER: ReadonlyArray<readonly [AnswerId, string, Parse, (input: unknown) => object | null]> =
+  [
+    [
+      "artifact-status",
+      "0.34.0",
+      parseArtifactStatus,
+      lifting(parseArtifactStatus, toLatestArtifactStatus),
+    ],
+    [
+      "plan-overview",
+      "0.34.0",
+      parsePlanOverview,
+      lifting(parsePlanOverview, toLatestPlanOverview),
+    ],
+    ["plan-lint", "0.34.0", parsePlanLint, lifting(parsePlanLint, toLatestPlanLint)],
+    ["plan-lint", "0.43.0", parsePlanLint, lifting(parsePlanLint, toLatestPlanLint)],
+    ["finding-list", "0.44.0", parseFindingList, lifting(parseFindingList, toLatestFindingList)],
+  ];
+
+describe.each(OLDER)("%s %s, before next", (id, release, parse, lift) => {
+  const older = olderDocument(id, release);
+
+  it("is still parsed, at its own shape", () => {
+    const parsed = parse(older);
+    expect(parsed.ok && parsed.shape).toBe(release);
+    const identified = parseDocument(older);
+    expect(identified.ok && [identified.format, identified.shape]).toEqual([id, release]);
+  });
+
+  it("lifts with next Unknown, never an empty list, and keeps every other fact", () => {
+    const { $schema: _schema, ...recorded } = older;
+    expect(lift(older)).toEqual({ ...recorded, next: UNKNOWN });
+  });
+
+  it("refuses next under its own stamp", () => {
+    expect(parse({ ...validDocuments[id], $schema: schemaUrl(id, release) }).ok).toBe(false);
+  });
+});
+
+/** The documents of a format as its current schema generates them, encoded, and its decoder. */
+const generated = <S extends Schema.Constraint>(
+  id: AnswerId,
+  schema: S,
+  encode: (value: S["Type"]) => unknown,
+  decode: (input: unknown) => Result.Result<unknown, unknown>,
+) => ({ id, documents: fromSchema(id, schema).map((value) => encode(value)), decode });
+
+const asDocument = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Unknown));
+
+describe("a document of any content", () => {
+  it.each([
+    generated(
+      "artifact-status",
+      ArtifactStatusFileSchema,
+      encodeArtifactStatusFile,
+      decodeArtifactStatusFile,
+    ),
+    generated(
+      "plan-overview",
+      PlanOverviewFileSchema,
+      encodePlanOverviewFile,
+      decodePlanOverviewFile,
+    ),
+    generated("plan-lint", PlanLintFileSchema, encodePlanLintFile, decodePlanLintFile),
+    generated("finding-list", FindingListFileSchema, encodeFindingListFile, decodeFindingListFile),
+  ])(
+    "of $id reads back with its next, its last key, and is refused without it",
+    ({ documents, decode }) => {
+      checkProperty(documents, (document) => {
+        const written = asDocument(JSON.parse(JSON.stringify(document)));
+        const read = decode(written);
+        expect(Result.isSuccess(read) && read.success).toEqual(written);
+        expect(Object.keys(written).at(-1)).toBe("next");
+        return Result.isFailure(decode(withoutKey(written, "next")));
+      });
+    },
+    propertyTimeout(),
+  );
+});
 
 describe.each(FORMATS)("%s", (id, parse, toLatest) => {
   const document = validDocuments[id];
@@ -126,6 +257,7 @@ describe("finding-list 0.40.0", () => {
       ["F4", null],
       ["C1", UNKNOWN],
     ]);
+    expect(lifted.next).toEqual(UNKNOWN);
     expect(lifted.run.baseBranch).toEqual(UNKNOWN);
     expect(lifted.findings.map((entry) => entry.history)).toEqual(
       findings.map((entry) => entry.history),

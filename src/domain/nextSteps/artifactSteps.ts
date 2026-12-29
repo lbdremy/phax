@@ -6,7 +6,7 @@ import { Result } from "effect";
 import type { NextStep } from "../../schemas/nextStep.js";
 import { type ArbiterDeclaration, parseArbiterDeclaration } from "../artifact/arbiter.js";
 import { parseArtifactName } from "../artifact/name.js";
-import type { ArtifactKind } from "../artifact/status.js";
+import { type ArtifactKind, type ArtifactStatus, isTerminalStatus } from "../artifact/status.js";
 import { commandLine } from "./render.js";
 import { phaxStep, type RunnableStep, type TemplateWord, unwrittenStep } from "./step.js";
 
@@ -118,7 +118,8 @@ const planReadingSteps = (path: string): readonly NextStep[] => [
   overviewStep(path),
 ];
 
-const overviewStep = (path: string): NextStep =>
+/** Reading a plan phase by phase before its approval. */
+export const overviewStep = (path: string): NextStep =>
   phaxStep(
     ["plans", "overview", path],
     "Read it phase by phase, with its tests and the criteria they cover, before it is approved.",
@@ -190,7 +191,8 @@ export const staledPlanSteps = ({ path, by }: SettledArtifact): readonly NextSte
   ...approveAgainSteps(path, by, "once the operator agrees."),
 ];
 
-const reviseStep = (path: string): NextStep =>
+/** Revising the artifact at `path` from an amendment phax does not know. */
+export const reviseStep = (path: string): NextStep =>
   unwrittenStep(
     "Revise it from an amendment",
     ["artifact", "revise", path, "--amendment", [{ missing: "amendment" }]],
@@ -287,6 +289,71 @@ export function decidedStatesOf(
   return kind === "spec"
     ? { "no-open-question/spec": { path, by } }
     : { "no-open-question/plan": { path, by } };
+}
+
+// ── Where an artifact stands ────────────────────────────────────────────────
+
+const READ_AGAIN = "once the operator has read it as it is now and agrees.";
+
+/** A spec whose approval no longer covers its text: approving it again. */
+export const editedSpecSteps = (path: string): readonly NextStep[] =>
+  approveAgainSteps(path, null, READ_AGAIN);
+
+/** A plan whose approval no longer covers its text: reading it, then approving it again. */
+export const editedPlanSteps = (path: string): readonly NextStep[] => [
+  ...planReadingSteps(path),
+  ...editedSpecSteps(path),
+];
+
+/** An artifact whose sidecar an older phax wrote: every other gesture on it waits for this. */
+export const olderShapeSteps = (_older: true): readonly NextStep[] => [
+  phaxStep(
+    ["artifact", "migrate-documents"],
+    "Rewrite the live sidecars at their current shape first.",
+    "none",
+  ),
+];
+
+/** A Completed or Abandoned artifact. */
+export const finishedArtifactSteps = (_finished: true): readonly NextStep[] => [];
+
+/** What of an artifact's state its next steps depend on. */
+interface StandingArtifact {
+  readonly path: string;
+  readonly kind: ArtifactKind;
+  readonly status: ArtifactStatus;
+  /** Whether an approval record covers the artifact's text as it is now. */
+  readonly approvalStands: boolean;
+  /** `older` is stamped below the current shape; `broken` does not decode, or no longer renders
+   *  the artifact's body. */
+  readonly sidecar: "none" | "in-sync" | "older" | "broken";
+  /** `unreadable`: a hand-authored question section departs from the format. */
+  readonly questions: "settled" | "open" | "unreadable";
+  /** Whether a live plan implements the spec. */
+  readonly planned: boolean;
+}
+
+/** Which builder gives what follows from where an artifact stands: at most one. phax refuses to
+ *  approve or decide an artifact whose sidecar is broken or whose questions do not read, and to
+ *  approve one with an open question; the remedy is an edit, so no state gives it a step. */
+export function standingStatesOf(artifact: StandingArtifact) {
+  const { path, kind, status, sidecar, questions } = artifact;
+  if (isTerminalStatus(status)) return { finished: true as const };
+  if (sidecar === "older") return { "older-shape": true as const };
+  if (status === "Stale") return { stale: { path, by: null } };
+  if (status === "Approved" && artifact.approvalStands) {
+    if (kind === "plan") return { "approved/plan": path };
+    return artifact.planned ? {} : { "approved/spec": path };
+  }
+  if (sidecar === "broken" || questions === "unreadable") return {};
+  if (status === "Draft") {
+    if (questions === "open") return { "draft/open-questions": path };
+    return kind === "spec"
+      ? { "draft/spec": { path, by: null } }
+      : { "draft/plan": { path, by: null } };
+  }
+  if (questions === "open") return {};
+  return kind === "spec" ? { "edited/spec": path } : { "edited/plan": path };
 }
 
 /** Splitting the approval ledgers an older phax wrote. */

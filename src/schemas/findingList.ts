@@ -3,9 +3,11 @@
 // its records could be read, and every finding of the run with its id, source,
 // the review's own fields, its fate, its history and where its latest fix
 // landed (spec finding-fix-identity §6, 0.44.0; the run names the base branch
-// that resolution searched first). Every key is required and any other key is
-// refused. The 0.40.0 shape, without `landed` and `run.baseBranch`, stays
-// readable by the schemas package through src/schemas/history/finding-list/.
+// that resolution searched first), then `next`, the steps that follow (spec
+// next-steps-as-data, 0.53.0). Every key is required and any other key is
+// refused. The 0.40.0 shape, without `landed` and `run.baseBranch`, and the
+// 0.44.0 shape, without `next`, stay readable by the schemas package through
+// src/schemas/history/finding-list/.
 // Imports only `effect` and schema modules, because the schemas package
 // publishes it.
 import { Schema } from "effect";
@@ -17,6 +19,7 @@ import {
 } from "./codeReview.js";
 import { ComplianceFindingIdSchema, DimensionSchema, SeveritySchema } from "./complianceReview.js";
 import { FindingFateEntrySchema } from "./findingFateRecord.js";
+import { NextStep } from "./nextStep.js";
 import { refusalMessage, refusalOverride } from "./refusal/adapter.js";
 import { schemaUrlField } from "./schemaUrl.js";
 import { FullCommitShaSchema, RunStateSchema } from "./status.js";
@@ -200,6 +203,9 @@ const fields = {
   findings: Schema.Array(
     Schema.Union([CodeReviewFindingEntrySchema, ComplianceFindingEntrySchema]),
   ),
+  next: Schema.Array(NextStep).annotate({
+    description: "The steps that follow from the findings' fates; empty when none does.",
+  }),
 };
 
 /** A finding list without `$schema`. */

@@ -1,10 +1,13 @@
 // The `artifact-status` document: what `phax artifact status <path> --json`
 // prints, never saved. Born at 0.34.0 with `$schema`; every key is required
-// (a `kind` stands where a fact is absent) and any other key is refused.
+// (a `kind` stands where a fact is absent) and any other key is refused. Its
+// last key, `next`, holds the steps that follow (0.53.0; the 0.34.0 shape,
+// without it, is frozen in src/schemas/history/artifact-status/0.34.0.ts).
 // Imports only `effect` and schema modules, because the schemas package
 // publishes it.
 import { Schema } from "effect";
 import { ApprovedBySchema } from "./approvedBy.js";
+import { NextStep } from "./nextStep.js";
 import { schemaUrlField } from "./schemaUrl.js";
 
 const strictKeys = { parseOptions: { onExcessProperty: "error" } } as const;
@@ -94,6 +97,9 @@ export const ArtifactStatusFileSchema = Schema.Struct({
   approval: ApprovalSchema,
   authoring: AuthoringSchema,
   questions: QuestionsSchema,
+  next: Schema.Array(NextStep).annotate({
+    description: "The steps that follow from where the artifact stands; empty when none does.",
+  }),
 }).annotate(strictKeys);
 
 export type ArtifactStatusFile = Schema.Schema.Type<typeof ArtifactStatusFileSchema>;

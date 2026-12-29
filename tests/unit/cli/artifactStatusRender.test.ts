@@ -32,6 +32,7 @@ describe("runArtifactStatus — approval rendering", () => {
         },
         authoring: INTERACTIVE,
         questions: NO_QUESTIONS,
+        planned: false,
         orphanRecords: [],
       }),
     );
@@ -69,6 +70,7 @@ describe("runArtifactStatus — approval rendering", () => {
           },
           authoring: INTERACTIVE,
           questions: NO_QUESTIONS,
+          planned: false,
           orphanRecords: [],
         }),
       );
@@ -103,6 +105,7 @@ describe("runArtifactStatus — approval rendering", () => {
         },
         authoring: INTERACTIVE,
         questions: NO_QUESTIONS,
+        planned: false,
         orphanRecords: [],
       }),
     );
@@ -119,7 +122,7 @@ describe("runArtifactStatus — approval rendering", () => {
     expect(text).toContain("Edited since:      yes");
   });
 
-  it("unrecorded: prints the unrecorded remedy line", async () => {
+  it("unrecorded: says so, and gives the approval as a next step", async () => {
     const { inspectArtifact } = vi.mocked(await import("../../../src/app/artifactStatus.js"));
     inspectArtifact.mockReturnValue(
       Effect.succeed({
@@ -129,6 +132,7 @@ describe("runArtifactStatus — approval rendering", () => {
         approval: { kind: "unrecorded" },
         authoring: INTERACTIVE,
         questions: NO_QUESTIONS,
+        planned: false,
         orphanRecords: [],
       }),
     );
@@ -141,7 +145,10 @@ describe("runArtifactStatus — approval rendering", () => {
 
     expect(code).toBe(0);
     const text = lines.join("\n");
-    expect(text).toContain("Approved:          (unrecorded — run phax artifact approve to record)");
+    expect(lines).toContain("Approved:          (unrecorded)");
+    expect(text).toContain(
+      "\n    phax artifact approve docs/specs/2609101231-spec-approval-ground.md --by operator",
+    );
     expect(text).not.toContain("Edited since:");
   });
 
@@ -155,6 +162,7 @@ describe("runArtifactStatus — approval rendering", () => {
         approval: { kind: "none" },
         authoring: INTERACTIVE,
         questions: NO_QUESTIONS,
+        planned: false,
         orphanRecords: [],
       }),
     );
@@ -210,6 +218,7 @@ describe("runArtifactStatus — authoring rendering", () => {
         approval: { kind: "none" },
         authoring,
         questions: NO_QUESTIONS,
+        planned: false,
         orphanRecords: [],
       }),
     );
@@ -233,7 +242,7 @@ describe("runArtifactStatus — authoring rendering", () => {
         sidecarPath: SIDECAR,
         agreement: { kind: "unmigrated", format: "spec-document", shape: "0.17.0" },
       },
-      `Authored:          headless — sidecar ${SIDECAR} (spec-document 0.17.0 — migrate with \`phax artifact migrate-documents\`)`,
+      `Authored:          headless — sidecar ${SIDECAR} (spec-document 0.17.0)`,
     ],
     [
       "spec written before $schema",
@@ -242,10 +251,10 @@ describe("runArtifactStatus — authoring rendering", () => {
         sidecarPath: SIDECAR,
         agreement: { kind: "unmigrated", format: "spec-document", shape: "pre-schema" },
       },
-      `Authored:          headless — sidecar ${SIDECAR} (spec-document written before $schema — migrate with \`phax artifact migrate-documents\`)`,
+      `Authored:          headless — sidecar ${SIDECAR} (spec-document written before $schema)`,
     ],
   ])(
-    "unmigrated %s: names the stamped shape and the migrate command",
+    "unmigrated %s: names the stamped shape, and gives the migration as the next step",
     async (_l, authoring, expected) => {
       const { inspectArtifact } = vi.mocked(await import("../../../src/app/artifactStatus.js"));
       inspectArtifact.mockReturnValue(
@@ -256,6 +265,7 @@ describe("runArtifactStatus — authoring rendering", () => {
           approval: { kind: "none" },
           authoring,
           questions: NO_QUESTIONS,
+          planned: false,
           orphanRecords: [],
         }),
       );
@@ -267,6 +277,7 @@ describe("runArtifactStatus — authoring rendering", () => {
       ]);
 
       expect(lines).toContain(expected);
+      expect(lines.join("\n")).toMatch(/\n {4}phax artifact migrate-documents$/);
     },
   );
 });
@@ -286,6 +297,7 @@ describe("runArtifactStatus — questions rendering", () => {
         approval: { kind: "none" },
         authoring: INTERACTIVE,
         questions,
+        planned: false,
         orphanRecords: [],
       }),
     );
@@ -309,21 +321,25 @@ describe("runArtifactStatus — questions rendering", () => {
     expect(lines[at + 1]).toBe("Questions:         4 — open 2 (Q3, Q4) · arbitrated 2 (1 lifted)");
   });
 
-  it("points at decide under the Questions line and annotates Approved while one is open", async () => {
+  it("gives decide as the first step and annotates Approved while one is open", async () => {
     const lines = await questionLines({
       kind: "summary",
       summary: { open: ["Q3", "Q4"], arbitrated: 2, lifted: 1 },
       arbitrated: ["Q1", "Q2"],
       lifted: ["Q2"],
     });
-    const at = lines.findIndex((l) => l.startsWith("Questions:"));
-    expect(lines[at + 1]).toBe(
-      "  decide with `phax artifact decide docs/specs/2609230835-plan-prune.md`",
+    const text = lines.join("\n");
+    expect(text).toContain(
+      [
+        "Legal transitions: Approved (once no question is open), Abandoned",
+        "",
+        "  • Answer the open questions with the operator. A person must agree first.",
+        "    phax artifact decide docs/specs/2609230835-plan-prune.md",
+      ].join("\n"),
     );
-    expect(lines).toContain("Legal transitions: Approved (once no question is open), Abandoned");
   });
 
-  it("omits the parenthesized ids, the decide pointer and the annotation when nothing is open", async () => {
+  it("omits the parenthesized ids, the decide steps and the annotation when nothing is open", async () => {
     const lines = await questionLines({
       kind: "summary",
       summary: { open: [], arbitrated: 3, lifted: 3 },

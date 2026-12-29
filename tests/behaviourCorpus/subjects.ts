@@ -106,7 +106,9 @@ import { decodeDecisionRecordManifestV0_25_0 } from "../../src/schemas/history/d
 import { decodeDecisionRecordManifestV0_28_0 } from "../../src/schemas/history/decision-record-manifest/0.28.0.js";
 import { decodeDecisionRecordManifestV0_30_0 } from "../../src/schemas/history/decision-record-manifest/0.30.0.js";
 import { decodeDecisionRecordManifestV0_34_0 } from "../../src/schemas/history/decision-record-manifest/0.34.0.js";
+import { decodeArtifactStatusV0_34_0 } from "../../src/schemas/history/artifact-status/0.34.0.js";
 import { decodeFindingListV0_40_0 } from "../../src/schemas/history/finding-list/0.40.0.js";
+import { decodeFindingListV0_44_0 } from "../../src/schemas/history/finding-list/0.44.0.js";
 import { decodeFirstReadingV0_26_0 } from "../../src/schemas/history/first-reading/0.26.0.js";
 import { decodeGateAttributionV0_17_0 } from "../../src/schemas/history/gate-attribution/0.17.0.js";
 import { decodeGateAttributionV0_20_0 } from "../../src/schemas/history/gate-attribution/0.20.0.js";
@@ -156,6 +158,8 @@ import { decodePlanDocumentV0_33_0 } from "../../src/schemas/history/plan-docume
 import { decodePlanDocumentV0_38_0 } from "../../src/schemas/history/plan-document/0.38.0.js";
 import { decodePlanDocumentPreSchema } from "../../src/schemas/history/plan-document/pre-schema.js";
 import { decodePlanLintV0_34_0 } from "../../src/schemas/history/plan-lint/0.34.0.js";
+import { decodePlanLintV0_43_0 } from "../../src/schemas/history/plan-lint/0.43.0.js";
+import { decodePlanOverviewV0_34_0 } from "../../src/schemas/history/plan-overview/0.34.0.js";
 import { decodeRegistryV0_17_0 } from "../../src/schemas/history/registry/0.17.0.js";
 import { decodeRegistryPreSchema } from "../../src/schemas/history/registry/pre-schema.js";
 import { decodeReviewStopV0_26_0 } from "../../src/schemas/history/review-stop/0.26.0.js";
@@ -586,6 +590,7 @@ function frozen<A>(
 
 // One subject per module of packages/schemas/history.lock.json.
 const FROZEN_SUBJECTS = new Map<string, Subject>([
+  frozen("artifact-status/0.34.0", decodeArtifactStatusV0_34_0, "package"),
   frozen("authoring-record-manifest/0.17.0", decodeAuthoringRecordManifestV0_17_0, "first"),
   frozen("authoring-record-manifest/0.23.0", decodeAuthoringRecordManifestV0_23_0, "first"),
   frozen("authoring-record-manifest/0.30.0", decodeAuthoringRecordManifestV0_30_0, "first"),
@@ -616,6 +621,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("decision-record-manifest/0.30.0", decodeDecisionRecordManifestV0_30_0, "first"),
   frozen("decision-record-manifest/0.34.0", decodeDecisionRecordManifestV0_34_0, "first"),
   frozen("finding-list/0.40.0", decodeFindingListV0_40_0, "package"),
+  frozen("finding-list/0.44.0", decodeFindingListV0_44_0, "package"),
   frozen("first-reading/0.26.0", decodeFirstReadingV0_26_0, "package"),
   frozen("gate-attribution/0.17.0", decodeGateAttributionV0_17_0, "package"),
   frozen("gate-attribution/0.20.0", decodeGateAttributionV0_20_0, "package"),
@@ -665,6 +671,8 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("plan-document/0.38.0", decodePlanDocumentV0_38_0, "plan-document"),
   frozen("plan-document/pre-schema", decodePlanDocumentPreSchema, "first"),
   frozen("plan-lint/0.34.0", decodePlanLintV0_34_0, "package"),
+  frozen("plan-lint/0.43.0", decodePlanLintV0_43_0, "package"),
+  frozen("plan-overview/0.34.0", decodePlanOverviewV0_34_0, "package"),
   frozen("registry/0.17.0", decodeRegistryV0_17_0, "first"),
   frozen("registry/pre-schema", decodeRegistryPreSchema, "first"),
   frozen("review-record-manifest/0.29.0", decodeReviewRecordManifestV0_29_0, "first"),

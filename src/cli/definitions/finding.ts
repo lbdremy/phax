@@ -28,13 +28,20 @@ import {
   type FateFollowUps,
   type FateStates,
   fateStatesOf,
+  findingListStatesOf,
   findingsOpenSteps,
+  lostFixSteps,
+  noFindingWaitsSteps,
+  openCodeReviewSteps,
+  openComplianceSteps,
   settledNoLongerInReviewSteps,
   settledPublishedSteps,
   settledUnpublishedSteps,
   trailersMissingSteps,
 } from "../../domain/nextSteps/findingSteps.js";
-import { helpLines } from "../../domain/nextSteps/render.js";
+import { helpLines, textWithSteps } from "../../domain/nextSteps/render.js";
+import { stepRef } from "../../domain/nextSteps/runRef.js";
+import { runKey } from "../../domain/runRef.js";
 import { NextStep } from "../../schemas/nextStep.js";
 import {
   AliasAnnotationId,
@@ -114,10 +121,10 @@ function fateDetails(
 }
 
 /**
- * The list as text, from the document alone: a header with the run's state and its non-zero fate
- * counts, an empty line, then one row per finding — id, severity, fate, location, message — each
- * column padded to its widest value and separated by two spaces. A fixed, dismissed or deferred
- * finding's row is followed by detail lines indented to the fate column.
+ * The list as text, without its next steps, from the document alone: a header with the run's state
+ * and its non-zero fate counts, an empty line, then one row per finding — id, severity, fate,
+ * location, message — each column padded to its widest value and separated by two spaces. A fixed,
+ * dismissed or deferred finding's row is followed by detail lines indented to the fate column.
  */
 export function renderFindingList(file: FindingListFile): string {
   const { shortName, state } = file.run;
@@ -175,6 +182,14 @@ const fateNext = {
   FindingPullRequestNotUpdatedError: ownNext,
 } as const;
 
+/** The states a list finds the run's findings in, each with the function that builds its steps. */
+const listAnswers = withSteps([
+  ["open/code-review", openCodeReviewSteps],
+  ["open/compliance", openComplianceSteps],
+  ["fix-lost", lostFixSteps],
+  ["all-settled", noFindingWaitsSteps],
+]);
+
 const listCommand = defineHomeCommand({
   name: "list",
   summary: "List a run's findings with their ids and fates",
@@ -190,13 +205,14 @@ const listCommand = defineHomeCommand({
     },
     {
       name: "json",
-      text: "With --json it prints the finding-list document: a $schema, the run with the base branch it searched, whether its records were read, and the findings, F before C, each by number.",
+      text: "With --json it prints the finding-list document: a $schema, the run with the base branch it searched, whether its records were read, the findings, F before C, each by number, and in next the steps that the text ends with.",
     },
   ],
   examples: ["phax finding list gate-retry", "phax finding list gate-retry --json"],
   input: { args: reject(Schema.Tuple([ShortNameArg])) },
   output: reject(FindingListFileSchema.annotate(publishedFormat("finding-list"))),
-  run: ({ input, say, preflight }) =>
+  answers: listAnswers,
+  run: ({ input, nextFor, say, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "finding list");
       const config = yield* configured(home);
@@ -209,7 +225,16 @@ const listCommand = defineHomeCommand({
         ),
       );
       for (const note of answer.notes) yield* say(note);
-      return withSchemaUrl("finding-list", answer.document);
+      const { run, findings } = answer.document;
+      const runRef = stepRef({
+        shortName: run.shortName,
+        qualifiedName: runKey(run.namespace, run.shortName),
+        crossProject: run.namespace !== config.namespace,
+      });
+      return withSchemaUrl("finding-list", {
+        ...answer.document,
+        next: listAnswers.steps(findingListStatesOf(runRef, findings), nextFor),
+      });
     }).pipe(Effect.mapError(exposeMessage)),
   exits: {
     FindingRunRefError: 1,
@@ -239,7 +264,7 @@ const listCommand = defineHomeCommand({
     ConfigValidationError: configProblemText,
   },
   next: readNext,
-  render: (file) => renderFindingList(file),
+  render: (file) => textWithSteps(renderFindingList(file), file.next),
 });
 
 const PullRequestPostedOutput = Schema.Struct({

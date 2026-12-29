@@ -55,15 +55,21 @@ F3  info       dismissed  docs/retry.md:9      The page still names the old flag
 F4  concern    deferred   src/gate.ts:12       The gate reads the config twice
                → NEXT_STEPS.md
 C1  deviation  open       phase-02 files       src/gate.ts was edited and not planned
+
+  • Fix F2, then commit and record it with `phax finding fix gate-retry F2 --by <who> -- <paths>`: who fixes it and the paths.
+  • Dismiss the compliance findings that need nothing with `phax finding dismiss gate-retry <findings> --by operator --why <reason>`: the ids of the findings and the reason. A person must agree first.
+  • Or defer the ones to take up later with `phax finding defer gate-retry <findings> --by operator --to <file> --why <reason>`: the ids of the findings, the file that takes them over and the reason. A person must agree first.
 ```
 
 The list has one row per finding, with its id, severity, fate, location and message. A fixed finding adds a line for each fix, with the commit and the path classes. A dismissed finding adds its operator and reason, and a deferred one adds its pointer. The location of a code-review finding is `<file>:<line>`, and the location of a compliance finding is its phase and dimension. The `F` findings come before the `C` findings, and each kind is ordered by number. The command takes a short name in the current project, or `<namespace>.<short-name>`.
+
+The next steps come after the rows, and phax writes `<…>` for each value that it cannot know. Each open code-review finding has a step of its own that fixes it. The open compliance findings share two steps, because you decide which ones to dismiss and which ones to defer. A fix that phax finds on no branch, or finds twice, has a step that names its commit (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)). When none of these cases applies, no step follows the list.
 
 With `--json`, the command prints a `finding-list` document. Here it is shortened to one finding:
 
 ```json
 {
-  "$schema": "https://docs.phax.run/schemas/finding-list/0.44.0.json",
+  "$schema": "https://docs.phax.run/schemas/finding-list/0.53.0.json",
   "run": { "namespace": "acme", "shortName": "gate-retry", "runId": "…", "state": "review_open", "baseBranch": "main" },
   "records": "read",
   "findings": [
@@ -90,7 +96,8 @@ With `--json`, the command prints a `finding-list` document. Here it is shortene
       ],
       "landed": { "status": "found", "by": "recorded", "commit": "8c1d2e4…", "branch": "main", "recorded": "8c1d2e4…" }
     }
-  ]
+  ],
+  "next": []
 }
 ```
 
@@ -98,6 +105,7 @@ With `--json`, the command prints a `finding-list` document. Here it is shortene
 - `history` holds the finding's fate records, oldest first. It is empty for an open finding.
 - `landed` says where the latest fix of a fixed finding is now, as resolved when the list is read. It is `null` for every other fate.
 - `run.baseBranch` is the base branch that phax searches first (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)).
+- `next` holds the steps that the text prints after the rows. It is empty here, because the one finding shown is fixed.
 
 See [Machine answers](json-output.md) for `--json` in general.
 
@@ -227,6 +235,10 @@ F3  info       dismissed  docs/retry.md:9      The page still names the old flag
 F4  concern    fixed      src/gate.ts:12       The gate reads the config twice
                5e17c0d (code) → not found on main or phax/gate-retry--phase-03
 C1  deviation  open       phase-02 files       src/gate.ts was edited and not planned
+
+  • Dismiss the compliance findings that need nothing with `phax finding dismiss gate-retry <findings> --by operator --why <reason>`: the ids of the findings and the reason. A person must agree first.
+  • Or defer the ones to take up later with `phax finding defer gate-retry <findings> --by operator --to <file> --why <reason>`: the ids of the findings, the file that takes them over and the reason. A person must agree first.
+  • Name the commit that carries the fix of F4 with `phax finding fix gate-retry F4 --commit <sha> --by <who>`: the sha and who fixes it.
 ```
 
 The arrow ends with `by key`, `by patch id` or `by recorded sha`. Otherwise it reads `→ ambiguous on <branch>: <sha>, <sha>` or `→ not found on <branches>`. Before the run branch is merged, a fix line points at the run branch, by recorded sha.

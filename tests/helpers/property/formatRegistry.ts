@@ -220,7 +220,11 @@ import { ReviewStopV0_26_0Schema } from "../../../src/schemas/history/review-sto
 import { RunListV0_26_0Schema } from "../../../src/schemas/history/run-list/0.26.0.js";
 import { RunListV0_30_0Schema } from "../../../src/schemas/history/run-list/0.30.0.js";
 import { PlanLintV0_34_0Schema } from "../../../src/schemas/history/plan-lint/0.34.0.js";
+import { PlanLintV0_43_0Schema } from "../../../src/schemas/history/plan-lint/0.43.0.js";
+import { ArtifactStatusV0_34_0Schema } from "../../../src/schemas/history/artifact-status/0.34.0.js";
+import { PlanOverviewV0_34_0Schema } from "../../../src/schemas/history/plan-overview/0.34.0.js";
 import { FindingListV0_40_0Schema } from "../../../src/schemas/history/finding-list/0.40.0.js";
+import { FindingListV0_44_0Schema } from "../../../src/schemas/history/finding-list/0.44.0.js";
 import { RunStatusV0_17_0Schema } from "../../../src/schemas/history/run-status/0.17.0.js";
 import { RunStatusV0_26_0Schema } from "../../../src/schemas/history/run-status/0.26.0.js";
 import { RunStatusV0_33_0Schema } from "../../../src/schemas/history/run-status/0.33.0.js";
@@ -1165,8 +1169,13 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "interactive-session": [shape("0.26.0", InteractiveSessionV0_26_0Schema)],
   "review-stop": [shape("0.26.0", ReviewStopV0_26_0Schema)],
   "run-list": [shape("0.26.0", RunListV0_26_0Schema), shape("0.30.0", RunListV0_30_0Schema)],
-  "plan-lint": [shape("0.34.0", PlanLintV0_34_0Schema)],
-  "finding-list": [shape("0.40.0", FindingListV0_40_0Schema)],
+  "artifact-status": [shape("0.34.0", ArtifactStatusV0_34_0Schema)],
+  "plan-overview": [shape("0.34.0", PlanOverviewV0_34_0Schema)],
+  "plan-lint": [shape("0.34.0", PlanLintV0_34_0Schema), shape("0.43.0", PlanLintV0_43_0Schema)],
+  "finding-list": [
+    shape("0.40.0", FindingListV0_40_0Schema),
+    shape("0.44.0", FindingListV0_44_0Schema),
+  ],
   "code-review": [
     shape("0.29.0", CodeReviewV0_29_0Schema),
     shape("0.32.0", CodeReviewV0_32_0Schema, { ownStampOnly: ANSWER_STAMP_IS_A_CONST }),

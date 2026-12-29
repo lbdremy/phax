@@ -52,6 +52,7 @@ const listOf = (findings: FindingListFile["findings"], baseBranch = "main"): Fin
   },
   records: "read",
   findings,
+  next: [],
 });
 
 describe("renderFindingList", () => {

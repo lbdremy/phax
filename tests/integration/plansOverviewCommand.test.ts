@@ -212,6 +212,10 @@ describe("phax plans overview", () => {
         "",
         "no source spec: no criterion coverage",
         "",
+        "  • Approve it, once the operator has read it and agrees. A person must agree first.",
+        `    phax artifact approve ${PLAN_REL} --by operator`,
+        `  • Or approve it as a machine that was granted approvals, with \`phax artifact approve ${PLAN_REL} --by machine:<grant>\`: the grant.`,
+        "",
       ].join("\n"),
     );
     expect(fake.invocations()).toEqual([]);
@@ -310,7 +314,7 @@ describe("phax plans overview", () => {
     const document = JSON.parse(result.stdout) as Record<string, unknown>;
     expect(Object.keys(document)[0]).toBe("$schema");
     expect(document).toMatchObject({
-      $schema: schemaUrl("plan-overview", "0.34.0"),
+      $schema: schemaUrl("plan-overview", "0.53.0"),
       architecture: { kind: "failed" },
     });
     // Under --json the warning is one note line.

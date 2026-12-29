@@ -209,7 +209,7 @@ describe("phax artifact status --json", () => {
     const document = answer(DRAFT_SPEC);
 
     expect(Object.keys(document)[0]).toBe("$schema");
-    expect(document["$schema"]).toBe(schemaUrl("artifact-status", "0.34.0"));
+    expect(document["$schema"]).toBe(schemaUrl("artifact-status", "0.53.0"));
     expect(document).toMatchObject({
       path: DRAFT_SPEC,
       kind: "spec",
@@ -245,6 +245,6 @@ describe("phax artifact status --json", () => {
     expect(result.status, result.stderr).toBe(0);
     const entry = JSON.parse(result.stdout) as { name: string[]; output: unknown };
     expect(entry.name).toEqual(["artifact", "status"]);
-    expect(entry.output).toEqual({ $ref: schemaUrl("artifact-status", "0.34.0") });
+    expect(entry.output).toEqual({ $ref: schemaUrl("artifact-status", "0.53.0") });
   });
 });
