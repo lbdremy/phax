@@ -22,8 +22,14 @@ total, because whoever reads the file can count.
   do carries `[]`.
 - **One owner per state.** Several commands can report the same state, such as a run in review. They suggest the same
   steps, built once. The inbox (`docs/specs/2612221352-inbox.md`) reuses them too.
-- **`null` when a value is missing.** A name in braces, such as `{run}`, stands for a value. When the step's `missing`
-  lists that name, phax does not know the value, so the step it answers has `argv` null and its `why` names the value.
+- **`null` when a value is missing.** A name in braces, such as `{run}`, stands for a value. The step's `missing`
+  lists the names whose values phax does not know. When it lists one, phax answers the step with `argv` null, and the
+  step's `why` names the value.
+- **A step that runs from another directory says where.** Such a step keeps its command in `argv` as a template, so
+  that a test can read it. It also has a `runsFrom` key, which names the directory with a value in braces, such as
+  `{process}`. phax answers the step with `argv` null, because the command would not work from the caller's
+  directory. The step's `why` gives the command and the directory to run it from. A step that runs from the caller's
+  directory has no `runsFrom`.
 - **Never a step that loses work.** No step carries `--force`.
 - **A step says when a person must agree first.** Each step carries `approval`, which is `operator` or `none`. With
   `operator`, an agent asks the person before it runs the step. The marked steps are listed below.

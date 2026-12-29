@@ -126,6 +126,7 @@ const FileStep = Schema.Struct({
   argv: Schema.NullOr(Schema.Array(Schema.String)),
   missing: Schema.Array(Schema.String),
   approval: Schema.String,
+  runsFrom: Schema.optionalKey(Schema.String),
   why: Schema.String,
 });
 
@@ -201,10 +202,11 @@ describe("each state's steps are the coverage file's", () => {
     expect(none).toEqual([]);
     const { steps } = build({ ...review, processPlan: { root: PROCESS, path: PLAN } });
     expect(steps.slice(0, -1)).toEqual(build(review).steps);
-    expect(steps.at(-1)).toMatchObject({ argv: complete?.argv, approval: complete?.approval });
-    // The file's why goes on to say where the step stands in the list.
-    const why = complete?.why.replace("{process}", PROCESS).replace("{plan}", PLAN);
-    expect(why?.startsWith(steps.at(-1)?.why ?? "-")).toBe(true);
+    // The step runs from another directory: it has no argv, and its why gives the command.
+    expect(steps.at(-1)).toMatchObject({ argv: null, approval: complete?.approval });
+    expect(complete?.runsFrom).toBe("{process}");
+    expect(steps.at(-1)?.why).toContain(commandLine(complete?.argv ?? []));
+    expect(steps.at(-1)?.why).toContain(PROCESS);
   });
 
   it("covers every pause, stop and review of the file but the findings of the end review", () => {
