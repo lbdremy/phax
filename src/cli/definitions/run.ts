@@ -16,7 +16,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { Effect, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { checkPlanRunnable } from "../../app/artifactStatus.js";
-import { buildDryRunReport } from "../../app/dryRun.js";
+import { buildDryRunReport, type DryRunReport } from "../../app/dryRun.js";
 import { executePlan } from "../../app/executePlan.js";
 import { loadConfigFromMainCheckout } from "../../app/loadConfig.js";
 import { loadOrExtractPlan } from "../../app/loadOrExtractPlan.js";
@@ -24,6 +24,7 @@ import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
 import { type PlanLink, resolvePlanLink } from "../../app/planLink.js";
+import { processPlanOf } from "../../app/reviewWaits.js";
 import { createRunFolder, type RunRecording } from "../../app/runFolder.js";
 import {
   type FreshRunClearance,
@@ -55,7 +56,12 @@ import {
 import type { ProviderId } from "../../domain/routing/types.js";
 import { nextAvailableShortName, runKey } from "../../domain/runRef.js";
 import type { SecurityMode } from "../../domain/security/types.js";
-import { closeRefusedSteps, processPlanSteps, stoppedSteps } from "../../domain/whatsNext.js";
+import {
+  closeRefusedSteps,
+  processPlanSteps,
+  runPreviewSteps,
+  stoppedSteps,
+} from "../../domain/whatsNext.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
@@ -100,7 +106,6 @@ import {
   pausedStates,
   pauseOf,
   plannedNoChangeFailure,
-  processPlanOf,
   renderOutcome,
   reviewOutcome,
   reviewStates,
@@ -176,6 +181,16 @@ const RunFlags = reject(
 
 type RunFlagValues = typeof RunFlags.contract.Type;
 
+/** The words of a call's options that shape its run, all but `--plan`, `--dry-run` and
+ *  `--refresh`. */
+const runOptions = (flags: RunFlagValues): ReadonlyArray<string> => [
+  ...(flags.allowDirty === true ? ["--allow-dirty"] : []),
+  ...(flags.providerPriority === undefined ? [] : ["--provider-priority", flags.providerPriority]),
+  ...(flags.security === undefined ? [] : ["--security", flags.security]),
+  ...(flags.allowSkillEdits === true ? ["--allow-skill-edits"] : []),
+  ...(flags.hold === undefined ? [] : flags.hold === true ? ["--hold"] : ["--hold", flags.hold]),
+];
+
 /** The `phax run` call these flags were parsed from, as the step that runs it again. */
 function runRetryStep(shortName: string | undefined, flags: RunFlagValues): RunnableStep {
   return retryStep([
@@ -183,17 +198,18 @@ function runRetryStep(shortName: string | undefined, flags: RunFlagValues): Runn
     ...(shortName === undefined ? [] : [shortName]),
     "--plan",
     flags.plan,
-    ...(flags.allowDirty === true ? ["--allow-dirty"] : []),
-    ...(flags.providerPriority === undefined
-      ? []
-      : ["--provider-priority", flags.providerPriority]),
     ...(flags.dryRun === true ? ["--dry-run"] : []),
-    ...(flags.security === undefined ? [] : ["--security", flags.security]),
     ...(flags.refresh === true ? ["--refresh"] : []),
-    ...(flags.allowSkillEdits === true ? ["--allow-skill-edits"] : []),
-    ...(flags.hold === undefined ? [] : flags.hold === true ? ["--hold"] : ["--hold", flags.hold]),
+    ...runOptions(flags),
   ]);
 }
+
+/** Whether a dry run shows what stops the run: `phax run` would refuse the plan as it stands. The
+ *  file gives such a preview no state, and no phax command lifts it. */
+const showsProblem = (report: DryRunReport): boolean =>
+  report.uncoveredRequiredCommands.length > 0 ||
+  report.skillEditConsentMissing ||
+  report.holdFindings.length > 0;
 
 function readRegistrySync(stateRoot: string) {
   try {
@@ -235,6 +251,7 @@ function resolveSecurityMode(
 
 /** The states a run's answer ends in, each with the function that builds its steps. */
 const runAnswers = withSteps([
+  ["dry-run", runPreviewSteps],
   ...pausedStates,
   // Only a resume closes a stop, but resume's own state reads "as run's".
   ["paused:close-refused", closeRefusedSteps],
@@ -309,6 +326,8 @@ function freshRunRefusal(err: Error, caller: RunCaller): RunCommandError {
 function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, RunCommandError> {
   return Effect.gen(function* () {
     const { flags } = call;
+    const steps = (states: Parameters<typeof runAnswers.steps>[0]) =>
+      runAnswers.steps(states, call.nextFor);
     const out: OutputPort = outputPortOf(call);
     const telemetryOptions = { verbose: call.verbose, trace: call.trace };
     // The hold's value is read before the config or the plan is, so a malformed
@@ -514,7 +533,15 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       const answer: RunAnswer = {
         qualifiedName: report.qualifiedName,
         crossProject: false,
-        outcome: { kind: "dry-run", report: dryRunReportValue(report) },
+        outcome: {
+          kind: "dry-run",
+          report: dryRunReportValue(report),
+          next: steps({
+            "dry-run": showsProblem(report)
+              ? undefined
+              : { plan: flags.plan, shortName: call.shortNameArg, options: runOptions(flags) },
+          }),
+        },
       };
       return answer;
     }
@@ -638,8 +665,6 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       ),
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
 
-    const steps = (states: Parameters<typeof runAnswers.steps>[0]) =>
-      runAnswers.steps(states, call.nextFor);
     if (Result.isFailure(result)) {
       const ridden = splitFollowUps(result.failure);
       const err = ridden.cause;

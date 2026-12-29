@@ -28,6 +28,7 @@ const PREVIEW: RunAnswer = {
     skipAcceptance: false,
     security: { mode: "secure", source: "config" },
     providerPriority: { providers: ["claude-code"], source: "model-routing" },
+    next: [],
   },
 };
 

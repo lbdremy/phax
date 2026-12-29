@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Result } from "effect";
 import { writeAgentBinding } from "../../src/app/agentBinding.js";
 import { findCurrentPhase } from "../../src/app/resolveRunInfo.js";
+import { ConfigValidationError } from "../../src/domain/errors.js";
 import type { PhaseAgentBinding } from "../../src/schemas/phaseAgentBinding.js";
 import type { PhaseStatus } from "../../src/schemas/status.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
@@ -14,6 +15,7 @@ import { phaxCall } from "../helpers/runnerCall.js";
 
 vi.mock("../../src/app/loadConfig.js", () => ({
   loadConfig: vi.fn(),
+  loadConfigFromMainCheckout: vi.fn(),
 }));
 
 // No test reads ~/.phax: providers.json is the built-in catalog.
@@ -130,50 +132,53 @@ describe("runSessionInfo", () => {
   beforeEach(async () => {
     stateRoot = await mkdtemp(join(tmpdir(), "phax-sessioninfo-test-"));
 
-    const { loadConfig } = await import("../../src/app/loadConfig.js");
-    vi.mocked(loadConfig).mockReturnValue(
-      Result.succeed({
-        stateRoot,
-        namespace: "test",
-        repoRoot: stateRoot,
-        maxFixAttempts: 3,
-        extractPlanModel: "claude-haiku-4-5-20251001",
-        extractPlanEffort: "low",
-        fileReconciliationMode: "report_only",
-        security: {
-          profile: "unsafe",
-          filesystem: { allowRead: [], allowWrite: [] },
-          network: { profile: "provider-only" },
-          mcp: { mode: "disabled", allow: [] },
-          agentCommands: [],
-        },
-        publish: {
-          auto: false,
-          remote: "origin",
-          provider: "github",
-          pushBranch: true,
-          createPullRequest: true,
-        },
-        complianceReview: { enabled: false, model: "claude-sonnet-5", effort: "medium" },
-        codeReview: { enabled: false, model: "claude-opus-5-5", effort: "high" },
-        authoring: {
-          spec: { model: "claude-opus-5-5", effort: "high" },
-          plan: { model: "claude-opus-5-5", effort: "high" },
-        },
-        records: {
-          enabled: false,
-          transcript: false,
-          destination: { kind: "in-repo" },
-          autoPush: false,
-        },
-        raw: {
-          name: "test",
-          state: { root: stateRoot },
-          beforeGate: [],
-          gateProfiles: {},
-          commands: { setup: ["true"] },
-        },
-      } satisfies ResolvedConfig),
+    const { loadConfig, loadConfigFromMainCheckout } = await import("../../src/app/loadConfig.js");
+    const config = {
+      stateRoot,
+      namespace: "test",
+      repoRoot: stateRoot,
+      maxFixAttempts: 3,
+      extractPlanModel: "claude-haiku-4-5-20251001",
+      extractPlanEffort: "low",
+      fileReconciliationMode: "report_only",
+      security: {
+        profile: "unsafe",
+        filesystem: { allowRead: [], allowWrite: [] },
+        network: { profile: "provider-only" },
+        mcp: { mode: "disabled", allow: [] },
+        agentCommands: [],
+      },
+      publish: {
+        auto: false,
+        remote: "origin",
+        provider: "github",
+        pushBranch: true,
+        createPullRequest: true,
+      },
+      complianceReview: { enabled: false, model: "claude-sonnet-5", effort: "medium" },
+      codeReview: { enabled: false, model: "claude-opus-5-5", effort: "high" },
+      authoring: {
+        spec: { model: "claude-opus-5-5", effort: "high" },
+        plan: { model: "claude-opus-5-5", effort: "high" },
+      },
+      records: {
+        enabled: false,
+        transcript: false,
+        destination: { kind: "in-repo" },
+        autoPush: false,
+      },
+      raw: {
+        name: "test",
+        state: { root: stateRoot },
+        beforeGate: [],
+        gateProfiles: {},
+        commands: { setup: ["true"] },
+      },
+    } satisfies ResolvedConfig;
+    vi.mocked(loadConfig).mockReturnValue(Result.succeed(config));
+    // The main checkout's layers cannot be read here: session-info takes loadConfig's config.
+    vi.mocked(loadConfigFromMainCheckout).mockReturnValue(
+      Result.fail(new ConfigValidationError({ message: "no main checkout in this test" })),
     );
   });
 
@@ -199,7 +204,9 @@ describe("runSessionInfo", () => {
     expect(exitCode).toBe(0);
     expect(lines.some((l) => l.includes("rate_limited"))).toBe(true);
     expect(lines.some((l) => l.includes("phase-02"))).toBe(true);
-    expect(lines.some((l) => l.includes("phax resume test.my-run"))).toBe(true);
+    expect(lines.slice(lines.indexOf("Next steps:")).join("\n")).toContain(
+      "\n    phax resume my-run",
+    );
     expect(lines.some((l) => l.includes("Rate limit exceeded"))).toBe(true);
   });
 
@@ -236,7 +243,7 @@ describe("runSessionInfo", () => {
     });
   });
 
-  it("prints 'not resumable' for a review_open run", async () => {
+  it("names the review steps, and no resume, for a review_open run", async () => {
     const worktreePath = join(stateRoot, "worktrees", "test.my-run", "phase-01");
     await buildFakeRunFolder(stateRoot, "review_open", [
       { id: "phase-01", index: 0, state: "review_open", sessionId: "sess-ro", worktreePath },
@@ -245,7 +252,9 @@ describe("runSessionInfo", () => {
     const { code: exitCode, outLines: lines } = await phaxCall(["session-info", "my-run"]);
 
     expect(exitCode).toBe(0);
-    expect(lines.some((l) => l.includes("not resumable"))).toBe(true);
+    const steps = lines.slice(lines.indexOf("Next steps:")).join("\n");
+    expect(steps).toContain("phax publish-pr my-run");
+    expect(steps).not.toContain("phax resume");
     expect(lines.some((l) => l.includes("review_open"))).toBe(true);
   });
 
@@ -297,13 +306,11 @@ describe("runSessionInfo", () => {
     expect(lines.some((l) => l.includes("Session ID:") && l.includes("codex-sess-xyz"))).toBe(true);
     // This phase recorded no security.json, so enter-phase would refuse to open
     // its session unconfined: no enter-phase is suggested, and the line says why.
-    expect(lines.some((l) => l.includes("Suggested enter:") && l.includes("enter-phase"))).toBe(
-      false,
-    );
+    expect(lines.some((l) => l.includes("phax enter-phase"))).toBe(false);
     expect(lines.some((l) => l.startsWith("Resume:") && l.includes("security.json"))).toBe(true);
   });
 
-  it("suggests phax enter-phase for a committed headless codex phase", async () => {
+  it("answers canEnter, and prints no refusal, for a committed headless codex phase", async () => {
     const worktreePath = join(stateRoot, "worktrees", "test.my-run", "phase-01");
     await buildFakeRunFolder(stateRoot, "review_open", [
       { id: "phase-01", index: 0, state: "review_open", worktreePath },
@@ -351,9 +358,10 @@ describe("runSessionInfo", () => {
     const { code, outLines: lines } = await phaxCall(["session-info", "my-run"]);
 
     expect(code).toBe(0);
-
-    expect(lines).toContain("Suggested enter:  phax enter-phase test.my-run phase-01");
     expect(lines.some((l) => l.startsWith("Resume:"))).toBe(false);
+
+    const json = await phaxCall(["session-info", "my-run", "--json"]);
+    expect(JSON.parse(json.out)).toMatchObject({ canEnter: true });
   });
 
   it("shows mistral binding after routing config changes (AC-6 regression)", async () => {

@@ -8,24 +8,48 @@ import { Data, Effect, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { readAgentBinding } from "../../app/agentBinding.js";
 import { planEnterPhase, type EnterPhaseResult } from "../../app/enterPhase.js";
-import { loadConfig } from "../../app/loadConfig.js";
+import { loadConfig, loadConfigFromMainCheckout } from "../../app/loadConfig.js";
 import { loadProviderConfig } from "../../app/loadRouting.js";
 import { composePhaxState } from "../../app/phaxState.js";
 import { effectiveStateRoot } from "../../app/projectContext.js";
 import { findCurrentPhase, type RunReviewInfo } from "../../app/resolveRunInfo.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { canResume } from "../../app/resume.js";
+import { readRecordedRun } from "../../app/reviewWaits.js";
 import { readStopInfo } from "../../app/stopInfo.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { stepRef } from "../../domain/nextSteps/runRef.js";
 import { runKey } from "../../domain/runRef.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
+import {
+  acceptanceExhaustedSteps,
+  beforeGateRefusedSteps,
+  closeRefusedSteps,
+  failedSteps,
+  finishedSteps,
+  gateRefusedSteps,
+  gatesExhaustedSteps,
+  handoffTurnSteps,
+  interruptedSteps,
+  limitSteps,
+  networkSteps,
+  noChangesSteps,
+  processPlanSteps,
+  protectedPathsSteps,
+  recordedStatesOf,
+  runningSteps,
+  stoppedSteps,
+} from "../../domain/whatsNext.js";
+import { makeNodeGitLayer } from "../../infra/git.js";
 import type { FileSystem } from "../../ports/fs.js";
 import {
   type PhaseAgentBinding,
   PhaseAgentBindingSchema,
 } from "../../schemas/phaseAgentBinding.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
 import type { RunStatus } from "../../schemas/status.js";
-import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, withSteps } from "../commandLibrary/contract/index.js";
 import {
   makeRepoRootedFileSystemLayer,
   makeStateRootedFileSystemLayer,
@@ -38,6 +62,7 @@ import {
   ShortNameArg,
   defineHomeCommand,
 } from "./shared.js";
+import { reviewStates } from "./runOutcome.js";
 
 /** The run reference was refused: the resolver's sentence. */
 class RunRefError extends Data.TaggedError("RunRefError")<{ readonly message: string }> {}
@@ -89,7 +114,32 @@ const SessionInfoOutput = Schema.Struct({
       modelResolution: Schema.NullOr(Schema.String),
     }),
   ),
+  next: Schema.Array(NextStep),
 });
+
+/** The states a run is reported in, each with the function that builds its steps: those `phax run`
+ *  and `phax resume` answer with, then the run's own. A refused handoff is not among them: the
+ *  run's files do not tell it from a handoff turn whose agent could not start or from protected
+ *  paths changed after the commit, so such a run is reported as interrupted. */
+const sessionInfoAnswers = withSteps([
+  ["running", runningSteps],
+  ["paused:limit", limitSteps],
+  ["paused:network", networkSteps],
+  ["paused:handoff-turn", handoffTurnSteps],
+  ["paused:gates-exhausted/configured", gatesExhaustedSteps],
+  ["paused:gates-exhausted/acceptance", acceptanceExhaustedSteps],
+  ["paused:gates-exhausted/protected-paths", protectedPathsSteps],
+  ["paused:gate-refused/configured", gateRefusedSteps],
+  ["paused:gate-refused/before-gate", beforeGateRefusedSteps],
+  ["paused:no-changes", noChangesSteps],
+  ["paused:close-refused", closeRefusedSteps],
+  ["stopped", stoppedSteps],
+  ...reviewStates,
+  ["review_open/process-plan", processPlanSteps],
+  ["interrupted", interruptedSteps],
+  ["failed", failedSteps],
+  ["finished", finishedSteps],
+]);
 
 const SessionInfoFlags = Schema.Struct({
   debug: Schema.optionalKey(
@@ -166,7 +216,7 @@ function renderSessionInfo(value: Output): string {
       `Session:          ${
         stop.session === null
           ? "none"
-          : `${stop.session.provider} ${stop.session.sessionId} (${stop.session.origin}; continue: ${stop.session.enterPhase})`
+          : `${stop.session.provider} ${stop.session.sessionId} (${stop.session.origin})`
       }`,
     );
   } else if (binding !== null) {
@@ -181,24 +231,8 @@ function renderSessionInfo(value: Output): string {
     lines.push(`Binding status:   ${binding.status}`);
     if (value.enterRefusal !== null) lines.push(`Resume:           ${value.enterRefusal}`);
   } else {
-    lines.push(
-      `Provider:         (no agent binding recorded — run \`phax session-info ${value.qualifiedName} --debug\` for raw metadata)`,
-    );
+    lines.push("Provider:         (no agent binding recorded; --debug prints the raw metadata)");
   }
-  lines.push(
-    `Suggested enter:  ${
-      value.canEnter
-        ? `phax enter-phase ${value.qualifiedName} ${value.phase.id}`
-        : "(interactive resume not available for this provider/session)"
-    }`,
-  );
-  lines.push(
-    `Suggested resume: ${
-      value.canResume
-        ? `phax resume ${value.qualifiedName} --yes`
-        : "(run is not resumable from this state)"
-    }`,
-  );
   if (value.lastError !== null) lines.push(`Last error:       ${value.lastError}`);
   if (value.stoppedReason !== null) lines.push(`Stopped reason:   ${value.stoppedReason}`);
   if (value.debug !== null) {
@@ -211,6 +245,7 @@ function renderSessionInfo(value: Output): string {
     lines.push(`\n--- Debug: model-resolution.json ---`);
     lines.push(value.debug.modelResolution ?? "(not present)");
   }
+  if (value.next.length > 0) lines.push("", "Next steps:", stepList(value.next));
   return lines.join("\n");
 }
 
@@ -224,7 +259,8 @@ export const sessionInfoCommand = defineHomeCommand({
     flags: reject(SessionInfoFlags),
   },
   output: reject(SessionInfoOutput),
-  run: ({ input, preflight }) =>
+  answers: sessionInfoAnswers,
+  run: ({ input, nextFor, progress, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "session-info");
       const configResult = loadConfig(process.cwd(), home);
@@ -288,6 +324,26 @@ export const sessionInfoCommand = defineHomeCommand({
         debug = { agentBinding: binding, modelResolution };
       }
 
+      // A resume reads the findings and the plan with the main checkout's configuration.
+      const main = Result.map(
+        loadConfigFromMainCheckout(process.cwd(), home),
+        (loaded) => loaded.config,
+      );
+      const recorded = yield* readRecordedRun({
+        // Outside a project, a short name finds no run.
+        runRef: stepRef({
+          shortName,
+          qualifiedName,
+          crossProject: crossProject || config === undefined,
+        }),
+        ref: input.args[0],
+        info,
+        stop,
+        config: Result.isSuccess(main) ? main.success : config,
+        home,
+        warn: progress,
+      }).pipe(Effect.provide(target.fsLayer), Effect.provide(makeNodeGitLayer()));
+
       return {
         qualifiedName,
         crossProject,
@@ -327,6 +383,7 @@ export const sessionInfoCommand = defineHomeCommand({
         lastError: info.lastError ? info.lastError : null,
         stoppedReason: info.stoppedReason ? info.stoppedReason : null,
         debug,
+        next: sessionInfoAnswers.steps(recordedStatesOf(recorded), nextFor),
       };
     }).pipe(Effect.mapError(exposeMessage)),
   exits: { RunRefError: 1, NewerRunFileError: 1 },

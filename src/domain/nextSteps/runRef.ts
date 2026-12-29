@@ -1,9 +1,17 @@
-// The commands a refusal names, as the caller can run them: phax builds them with the run's short
-// name, which from another project finds no run, or another run of the same short name.
+// How a step names a run, so that the caller can run its command: the run's short name, which from
+// another project finds no run, or another run of the same short name, and there its qualified name.
 import { Result } from "effect";
 import type { NextStep } from "../../schemas/nextStep.js";
 import { parseRunRef } from "../runRef.js";
 import { commandLine } from "./render.js";
+
+/** The run as the steps of an answer name it: its short name, as resume-instructions.md does, or
+ *  its qualified name for a run of another project, which its short name does not find from here. */
+export const stepRef = (run: {
+  readonly shortName: string;
+  readonly qualifiedName: string;
+  readonly crossProject: boolean;
+}): string => (run.crossProject ? run.qualifiedName : run.shortName);
 
 /** The commands of a refusal whose first argument is the run. */
 const RUN_COMMANDS: ReadonlySet<string> = new Set([

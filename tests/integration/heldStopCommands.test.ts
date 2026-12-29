@@ -47,7 +47,11 @@ const fakes = vi.hoisted(() => ({
   editor: undefined as unknown as { layer: unknown },
 }));
 
-vi.mock("../../src/app/loadConfig.js", () => ({ loadConfig: vi.fn() }));
+vi.mock("../../src/app/loadConfig.js", () => ({
+  loadConfig: vi.fn(),
+  // The main checkout's layers cannot be read here: session-info takes loadConfig's config.
+  loadConfigFromMainCheckout: () => Result.fail({ message: "no main checkout in this test" }),
+}));
 vi.mock("../../src/infra/session.js", () => ({
   makeNodeSessionLayer: () => fakes.session.layer,
 }));
@@ -199,9 +203,8 @@ describe("phax ls and phax session-info on a held run", () => {
     expect(text).toContain(
       `Seed:             ${join(tree(), ".phax-context", "interactive-review.md")}`,
     );
-    expect(text).toContain(
-      "Session:          codex-cli X0 (builder; continue: phax enter-phase invoice-export phase-02)",
-    );
+    expect(text).toContain("Session:          codex-cli X0 (builder)");
+    expect(text).toContain("    phax enter-phase invoice-export phase-02");
   });
 
   it("session-info prints the session as none when the builder recorded no id", async () => {
@@ -414,8 +417,9 @@ describe("phax reset-phase on a held run", () => {
     expect(text).toContain("  A src/creditNote.ts");
     expect(text).toContain("  M src/invoiceRow.ts");
     expect(text).toContain(
-      "`phax resume example.invoice-export --yes` will run `phase-02` again from its start and hold it again.",
+      "Once it is reset, a resume runs `phase-02` again from its start and holds it again.",
     );
+    expect(text).toContain("    phax reset-phase invoice-export phase-02 --yes");
     expect(call.err).toBe("");
     expect(existsSync(stopPath())).toBe(true);
     expect(existsSync(tree())).toBe(true);

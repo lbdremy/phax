@@ -172,7 +172,7 @@ function stepsOf(next: unknown, whose: string): ReadonlyArray<Step> {
 // ── The tests ──────────────────────────────────────────────────────────────
 
 describe("the next steps of one run state, asked of two commands", { timeout: 180_000 }, () => {
-  it.fails("session-info answers the same next as resume's paused outcome on a network pause", () => {
+  it("session-info answers the same next as resume's paused outcome on a network pause", () => {
     const repo = networkPausedRepo();
     const paused = stepsOf(pausedNextOfResume(repo), "the paused outcome of resume");
 
@@ -181,7 +181,7 @@ describe("the next steps of one run state, asked of two commands", { timeout: 18
     expect(stepsOf(next, "the answer of session-info")).toStrictEqual(paused);
   });
 
-  it.fails("the text of session-info names exactly the steps of its --json next", () => {
+  it("the text of session-info names exactly the steps of its --json next", () => {
     const repo = networkPausedRepo();
     const steps = stepsOf(nextOfSessionInfo(repo), "the answer of session-info");
     expect(steps.map((step) => step.approval)).toStrictEqual(steps.map(() => "none"));

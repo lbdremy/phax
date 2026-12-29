@@ -33,7 +33,9 @@ import {
   archiveFirstStep,
   closeStopStep,
   HANDOFF_DEVIATIONS_STEP,
+  phaseResetSteps,
   pruneSelectionSteps,
+  resetPreviewSteps,
   resumeCloseStep,
   unlockStep,
 } from "../../../src/domain/nextSteps/lifecycleSteps.js";
@@ -44,7 +46,15 @@ import {
   RECORDS_SYNC_THEN_PUSH_STEP,
 } from "../../../src/domain/nextSteps/recordSteps.js";
 import { stopPhaxCommands } from "../../../src/domain/interactive/reviewStop.js";
-import { buildWhatsNext } from "../../../src/domain/whatsNext.js";
+import {
+  buildWhatsNext,
+  failedSteps,
+  interruptedSteps,
+  phaseLeftSteps,
+  resumePreviewSteps,
+  runPreviewSteps,
+  taskPreviewSteps,
+} from "../../../src/domain/whatsNext.js";
 import type { NextStep } from "../../../src/schemas/nextStep.js";
 import { declaredSteps } from "../../helpers/declaredSteps.js";
 
@@ -130,6 +140,21 @@ const built: readonly NextStep[] = [
     phaseCount: 2,
     processPlan: { root: "/home/ada/billing", path: PATH },
   }),
+  // Where a run stands, and the previews.
+  ...interruptedSteps("cut"),
+  ...failedSteps({ shortName: "broken", phaseId: "phase-01" }),
+  ...phaseLeftSteps("left"),
+  ...resetPreviewSteps({ run: "previewed", phaseId: "phase-01" }),
+  ...phaseResetSteps("reset"),
+  ...runPreviewSteps({ plan: PATH, options: [] }),
+  ...taskPreviewSteps({
+    task: { kind: "given", intent: "tidy" },
+    options: [],
+    requester: "known",
+  }),
+  ...resumePreviewSteps({ run: "previewed", options: [], closesStop: false }),
+  ...resumePreviewSteps({ run: "previewed", options: ["--skip-acceptance"], closesStop: false }),
+  ...resumePreviewSteps({ run: "halted", options: [], closesStop: true }),
   // The findings of the run `found`.
   ...reviewFindingSteps("found", ["F1"], {
     provider: "claude-code",
@@ -185,6 +210,9 @@ describe("the approval marks", () => {
         "phax reset-phase halted phase-02 --yes",
         "phax resume paused --yes --skip-acceptance",
         "phax reset-phase paused phase-02 --yes",
+        "phax reset-phase broken phase-01 --yes",
+        "phax reset-phase previewed phase-01 --yes",
+        "phax resume previewed --yes --skip-acceptance",
         "phax publish-pr reviewed",
         "phax publish-pr settled",
         "phax publish-pr found",
@@ -221,6 +249,14 @@ describe("the approval marks", () => {
         "phax resume paused --yes --reload-config",
         "phax enter-phase paused phase-02",
         "phax enter-phase halted phase-02",
+        "phax resume cut --yes",
+        "phax resume broken --yes",
+        "phax enter-phase broken phase-01",
+        "phax resume left --yes",
+        "phax resume reset --yes",
+        "phax resume previewed --yes",
+        `phax run --plan ${PATH}`,
+        "phax do tidy",
         "phax open reviewed",
         "phax shell reviewed",
         "phax enter reviewed",

@@ -1,7 +1,9 @@
 // The one owner of what a run suggests next, by the state it is in: a pause, a stop, a run in
 // review. Every surface renders these steps (the answers, the text a person reads,
 // resume-instructions.md), and none adds a command of its own.
+import type { GateAttribution } from "../schemas/gateAttribution.js";
 import type { NextStep } from "../schemas/nextStep.js";
+import type { LastClose } from "../schemas/reviewStop.js";
 import {
   publishPrStep,
   type ReviewFindings,
@@ -9,7 +11,13 @@ import {
 } from "./nextSteps/findingSteps.js";
 import { commandLine, shellWord, stepList } from "./nextSteps/render.js";
 import { namingRunAs } from "./nextSteps/runRef.js";
-import { phaxStep, type RunnableStep, stepRunFrom, unwrittenStep } from "./nextSteps/step.js";
+import {
+  phaxStep,
+  type RunnableStep,
+  stepRunFrom,
+  type TemplateWord,
+  unwrittenStep,
+} from "./nextSteps/step.js";
 import { describeProtectedChange, type ProtectedChange } from "./security/protectedPaths.js";
 
 export interface WhatsNext {
@@ -348,6 +356,96 @@ export const processPlanSteps = ({ root, path }: ProcessPlan): readonly NextStep
   ),
 ];
 
+/** The dry run of a plan that shows no problem: the run it previews, with the options of the call. */
+export const runPreviewSteps = ({
+  plan,
+  shortName,
+  options,
+}: {
+  /** The plan's path as the call gave it. */
+  readonly plan: string;
+  readonly shortName?: string | undefined;
+  /** The call's other options, which shape the run it previews. */
+  readonly options: readonly string[];
+}): readonly NextStep[] => [
+  phaxStep(
+    ["run", ...(shortName === undefined ? [] : [shortName]), "--plan", plan, ...options],
+    "Start the run.",
+    "none",
+  ),
+];
+
+/** The dry run of a task: the task it previews, with the options of the call. A task read from
+ *  stdin or from a file is a value the step leaves out, as is a requester the call did not name
+ *  where phax could not ask for it. */
+export function taskPreviewSteps({
+  task,
+  options,
+  requester,
+}: {
+  readonly task:
+    | { readonly kind: "given"; readonly intent: string }
+    /** `intent`: read from stdin as `-`; `document`: the `--task` document. */
+    | { readonly kind: "read"; readonly as: "intent" | "document" };
+  readonly options: readonly string[];
+  readonly requester: "known" | "missing";
+}): readonly NextStep[] {
+  if (task.kind === "given" && requester === "known") {
+    return [phaxStep(["do", task.intent, ...options], "Start the task.", "none")];
+  }
+  const missingTask: TemplateWord = [{ missing: "task" }];
+  const given: readonly TemplateWord[] =
+    task.kind === "given"
+      ? [task.intent]
+      : task.as === "intent"
+        ? [missingTask]
+        : ["--task", missingTask];
+  const by: readonly TemplateWord[] =
+    requester === "known" ? [] : ["--by", [{ missing: "requester" }]];
+  return [unwrittenStep("Start the task", ["do", ...given, ...options, ...by], "none")];
+}
+
+/** The preview of a resume: the resume it previews, with the options of the call. One that closes a
+ *  stop, or that skips the acceptance step, is the operator's. */
+export const resumePreviewSteps = ({
+  run,
+  options,
+  closesStop,
+}: {
+  readonly run: string;
+  readonly options: readonly string[];
+  readonly closesStop: boolean;
+}): readonly NextStep[] => [
+  phaxStep(
+    ["resume", run, "--yes", ...options],
+    "Resume the run.",
+    closesStop || options.includes("--skip-acceptance") ? "operator" : "none",
+  ),
+];
+
+/** A run phax is working on. */
+export const runningSteps = (_running: true): readonly NextStep[] => [];
+
+/** A run completed or archived. */
+export const finishedSteps = (_finished: true): readonly NextStep[] => [];
+
+/** A run cut short, with no cause recorded that has steps of its own. */
+export const interruptedSteps = (run: string): readonly NextStep[] => [
+  resumeStep(run, "Resume the run where it was cut."),
+];
+
+/** A run that failed at a phase, which a resume alone refuses: its phase is reset first. */
+export const failedSteps = (phase: RunPhase): readonly NextStep[] => [
+  resetPhaseStep(phase, "Start the failed phase over"),
+  resumeStep(phase.shortName, "Then resume the run."),
+  enterPhaseStep(phase, "Or look at the phase first"),
+];
+
+/** A session on a phase of a paused run that ended. */
+export const phaseLeftSteps = (run: string): readonly NextStep[] => [
+  resumeStep(run, "Resume the run, once the phase is ready."),
+];
+
 /** The states an answer about a run reports, by their id, each with the input of its builder. The
  *  ids are those a command declares (`answers`). */
 export interface RunStates {
@@ -440,6 +538,124 @@ export function runStatesOf(scenario: AnsweredScenario): RunStates {
   return scenario.failedStep === "before-gate"
     ? { "paused:gate-refused/before-gate": phase }
     : { "paused:gate-refused/configured": { ...phase, acceptance } };
+}
+
+/** What a run's files record of where it stands. */
+export interface RecordedRun {
+  /** The run as its steps name it. */
+  readonly runRef: string;
+  readonly state: string;
+  /** The last reason a pause recorded. No later event clears it, so it says why the run waits only
+   *  beside the states it was recorded with. */
+  readonly stoppedReason: string | undefined;
+  /** The last phase the run started; null before it started one. */
+  readonly lastPhase: { readonly id: string; readonly state: string } | null;
+  /** The last gate attempt of that phase; undefined when it has none, or when it cannot be read. */
+  readonly gate: GateAttribution | undefined;
+  /** The review stop the run waits at; null for a run at none, or whose document cannot be read. */
+  readonly stop: { readonly commands: StopCommands; readonly lastClose: LastClose | null } | null;
+  /** What a run in review waits for; null for any other run. */
+  readonly review: {
+    readonly prUrl: string | undefined;
+    readonly findings: ReviewFindings | undefined;
+    readonly processPlan: ProcessPlan | undefined;
+  } | null;
+}
+
+/** The states of a run read from its files, by their id. */
+interface RecordedStates extends RunStates {
+  readonly running?: true;
+  readonly stopped?: Parameters<typeof stoppedSteps>[0];
+  readonly interrupted?: string;
+  readonly failed?: RunPhase;
+  readonly finished?: true;
+}
+
+/** A phase whose gate failed after every fix attempt, or refused to run, from its last attempt.
+ *  A gate stops at its first failure, so its last step is the one that failed. */
+function gateStatesOf(phase: RunPhase, refused: boolean, gate: GateAttribution): RecordedStates {
+  const before = gate.beforeGate.at(-1)?.outcome;
+  if (refused && before === "refused") return { "paused:gate-refused/before-gate": phase };
+  const step = gate.steps.at(-1);
+  // A step recorded as failed because it changed the worktree is no failure of its own.
+  const acceptance =
+    gate.gateWrites?.result !== "fail" &&
+    step?.surface === "acceptance" &&
+    (step.result === "fail" || step.result === "refused");
+  if (gate.protectedPaths?.result === "fail" || before === "protected") {
+    return { "paused:gates-exhausted/protected-paths": { ...phase, acceptance } };
+  }
+  if (refused) return { "paused:gate-refused/configured": { ...phase, acceptance } };
+  return acceptance
+    ? { "paused:gates-exhausted/acceptance": phase }
+    : { "paused:gates-exhausted/configured": phase };
+}
+
+/** A pause that a resume takes up. One whose cause its files do not tell is an interrupted run: a
+ *  refused handoff among them, which records no reason. */
+function interruptedStatesOf(run: RecordedRun, phase: RunPhase): RecordedStates {
+  const { stoppedReason, lastPhase, gate } = run;
+  switch (lastPhase?.state) {
+    case "gates_exhausted":
+      if (gate === undefined) break;
+      return gateStatesOf(phase, stoppedReason === "gate_refused", gate);
+    case "handoff_failed":
+      if (stoppedReason !== "handoff_turn_failed") break;
+      return { "paused:handoff-turn": phase };
+    case "skipped":
+      if (stoppedReason !== "no_changes") break;
+      return { "paused:no-changes": phase };
+  }
+  return { interrupted: run.runRef };
+}
+
+/** The states of a run by what its files record, never by a sentence of theirs: which builders
+ *  give its steps. None when they do not say what the run waits for. */
+export function recordedStatesOf(run: RecordedRun): RecordedStates {
+  const { runRef, stop, review } = run;
+  const phase: RunPhase = { shortName: runRef, phaseId: run.lastPhase?.id };
+  switch (run.state) {
+    case "created":
+    case "running":
+      return { running: true };
+    case "completed":
+    case "archived":
+      return { finished: true };
+    case "failed":
+      return { failed: phase };
+    case "rate_limited":
+      return run.stoppedReason === "network_failure"
+        ? { "paused:network": phase }
+        : { "paused:limit": phase };
+    case "interrupted":
+      return interruptedStatesOf(run, phase);
+    case "awaiting_review":
+      if (stop === null) return {};
+      // An interrupted close was not refused: the stop is as it was before it.
+      return stop.lastClose === null || stop.lastClose.result === "interrupted"
+        ? { stopped: { commands: stop.commands, runRef } }
+        : { "paused:close-refused": phase };
+    case "review_open":
+      return review === null
+        ? {}
+        : reviewStatesOf({ kind: "review_open", shortName: runRef, phaseCount: 0, ...review });
+    // `stopped`, which no resume takes up.
+    default:
+      return {};
+  }
+}
+
+/** The states of a run once a session on one of its phases ended: at its stop, or paused. None for
+ *  any other run, which waits for nothing that session was opened for. */
+export function phaseLeftStatesOf({
+  runRef,
+  state,
+  stop,
+}: Pick<RecordedRun, "runRef" | "state" | "stop">) {
+  if (state === "awaiting_review") {
+    return stop === null ? {} : { stopped: { commands: stop.commands, runRef } };
+  }
+  return state === "interrupted" || state === "rate_limited" ? { paused: runRef } : {};
 }
 
 // ── What each scenario says ────────────────────────────────────────────────

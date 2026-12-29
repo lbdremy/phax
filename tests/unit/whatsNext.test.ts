@@ -5,16 +5,26 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { stopPhaxCommands } from "../../src/domain/interactive/reviewStop.js";
 import { commandLine } from "../../src/domain/nextSteps/render.js";
+import { stepRef } from "../../src/domain/nextSteps/runRef.js";
 import { phaxStep } from "../../src/domain/nextSteps/step.js";
 import {
   RESUME_BUFFER_SECONDS,
   buildWhatsNext,
+  phaseLeftStatesOf,
+  type RecordedRun,
+  recordedStatesOf,
   renderWhatsNext,
+  resumePreviewSteps,
   resumeWhenClearCommand,
+  runPreviewSteps,
   secondsUntil,
+  taskPreviewSteps,
   toKeepAwakePlatform,
   type WhatsNext,
 } from "../../src/domain/whatsNext.js";
+import type { GateAttribution } from "../../src/schemas/gateAttribution.js";
+import type { NextStep } from "../../src/schemas/nextStep.js";
+import type { LastClose } from "../../src/schemas/reviewStop.js";
 
 type WhatsNextScenario = Parameters<typeof buildWhatsNext>[0];
 
@@ -217,6 +227,263 @@ describe("each state's steps are the coverage file's", () => {
     expect(states.toSorted()).toEqual(
       [...STATES.map(([id]) => id), "review_open/process-plan", "review_open/findings"].toSorted(),
     );
+  });
+});
+
+// ── The previews ───────────────────────────────────────────────────────────
+
+/** Each step as its command line, or its why when it has none, with its mark. */
+const said = (steps: ReadonlyArray<NextStep>) =>
+  steps.map(({ argv, why, approval }) => [argv === null ? why : commandLine(argv), approval]);
+
+describe("the step of a preview", () => {
+  it("starts the run it previews, with the call's own name and options", () => {
+    const options = ["--security", "unsafe", "--hold"];
+    expect(said(runPreviewSteps({ plan: PLAN, shortName: "mine", options }))).toEqual([
+      [`phax run mine --plan ${PLAN} --security unsafe --hold`, "none"],
+    ]);
+  });
+
+  it.each([
+    ["none", [], false],
+    ["none", ["--reload-config"], false],
+    ["operator", ["--skip-acceptance"], false],
+    ["operator", [], true],
+  ] as const)("resumes the run, marked %s with %j, closing a stop: %s", (mark, options, closes) => {
+    expect(said(resumePreviewSteps({ run: RUN, options, closesStop: closes }))).toEqual([
+      [[RESUME, ...options].join(" "), mark],
+    ]);
+  });
+
+  it.each([
+    [
+      "a task given in words",
+      { kind: "given", intent: "Fix it" },
+      "known",
+      "phax do 'Fix it' --gate docs",
+    ],
+    [
+      "a task given in words and no requester",
+      { kind: "given", intent: "Fix it" },
+      "missing",
+      "Start the task with `phax do 'Fix it' --gate docs --by <requester>`: the requester.",
+    ],
+    [
+      "a task read from stdin",
+      { kind: "read", as: "intent" },
+      "known",
+      "Start the task with `phax do <task> --gate docs`: the task.",
+    ],
+    [
+      "a document and no requester",
+      { kind: "read", as: "document" },
+      "missing",
+      "Start the task with `phax do --task <task> --gate docs --by <requester>`: the task and the requester.",
+    ],
+  ] as const)("starts the task: %s", (_name, task, requester, expected) => {
+    expect(said(taskPreviewSteps({ task, options: ["--gate", "docs"], requester }))).toEqual([
+      [expected, "none"],
+    ]);
+  });
+});
+
+// ── A run read from its files ──────────────────────────────────────────────
+
+const TIME = { kind: "unknown" } as const;
+const GATE: GateAttribution = {
+  phase: PHASE,
+  time: TIME,
+  beforeGate: [],
+  steps: [{ command: "pnpm test", surface: "local", result: "fail", time: TIME }],
+  gateWrites: null,
+  protectedPaths: null,
+};
+const PATHS_CHANGED = {
+  result: "fail",
+  changes: [{ path: CHANGE.path, kind: CHANGE.kind, entry: CHANGE.entry }],
+  time: TIME,
+} as const;
+const acceptanceStep = (result: "fail" | "refused") =>
+  ({ command: "node a.mjs", surface: "acceptance", result, time: TIME }) as const;
+const beforeStep = (outcome: "refused" | "protected") => {
+  const entry = {
+    id: "prune",
+    command: "pnpm prune",
+    exitCode: 0,
+    changed: [CHANGE.path],
+    time: { kind: "measured", startedAt: "2026-06-19T12:00:00.000Z", durationMs: 1 },
+  } as const;
+  return outcome === "refused"
+    ? ({ ...entry, outcome, treeBefore: "a".repeat(40), written: [] } as const)
+    : ({ ...entry, outcome } as const);
+};
+
+const RECORDED: RecordedRun = {
+  runRef: RUN,
+  state: "interrupted",
+  stoppedReason: undefined,
+  lastPhase: { id: PHASE, state: "running" },
+  gate: undefined,
+  stop: null,
+  review: null,
+};
+const atGate = (stoppedReason: string, gate: Partial<GateAttribution>): Partial<RecordedRun> => ({
+  stoppedReason,
+  lastPhase: { id: PHASE, state: "gates_exhausted" },
+  gate: { ...GATE, ...gate },
+});
+const at = (state: string, stoppedReason?: string): Partial<RecordedRun> => ({
+  stoppedReason,
+  lastPhase: { id: PHASE, state },
+});
+const AT = "2026-06-19T12:00:00.000Z";
+const atStop = (lastClose: LastClose | null): Partial<RecordedRun> => ({
+  ...at("awaiting_review", "awaiting_review"),
+  state: "awaiting_review",
+  stop: { commands: stopPhaxCommands(RUN, PHASE), lastClose },
+});
+
+describe("recordedStatesOf", () => {
+  it.each<[string, Partial<RecordedRun>, readonly string[]]>([
+    ["created", { state: "created", lastPhase: null }, ["running"]],
+    ["running", { state: "running" }, ["running"]],
+    ["completed", { state: "completed" }, ["finished"]],
+    ["archived", { state: "archived" }, ["finished"]],
+    ["failed", { state: "failed", ...at("failed") }, ["failed"]],
+    ["a limit", { state: "rate_limited", stoppedReason: "rate_limited" }, ["paused:limit"]],
+    [
+      "a lost network",
+      { state: "rate_limited", stoppedReason: "network_failure" },
+      ["paused:network"],
+    ],
+    ["a failed handoff turn", at("handoff_failed", "handoff_turn_failed"), ["paused:handoff-turn"]],
+    // A refused handoff records no reason: its files read as other failures' do.
+    ["a handoff failed with no reason", at("handoff_failed"), ["interrupted"]],
+    ["a phase without change", at("skipped", "no_changes"), ["paused:no-changes"]],
+    ["a cut run", {}, ["interrupted"]],
+    // The reason of an earlier pause stays on record once the run went on.
+    ["a cut run with a stale reason", at("running", "gates_exhausted"), ["interrupted"]],
+    ["a failed gate step", atGate("gates_exhausted", {}), ["paused:gates-exhausted/configured"]],
+    [
+      "a failed acceptance step",
+      atGate("gates_exhausted", { steps: [...GATE.steps, acceptanceStep("fail")] }),
+      ["paused:gates-exhausted/acceptance"],
+    ],
+    [
+      "an acceptance step that changed the worktree",
+      atGate("gates_exhausted", {
+        steps: [acceptanceStep("fail")],
+        gateWrites: { result: "fail", command: "node a.mjs", changed: ["a.ts"] },
+      }),
+      ["paused:gates-exhausted/configured"],
+    ],
+    [
+      "changed protected paths",
+      atGate("gates_exhausted", { steps: [], protectedPaths: PATHS_CHANGED }),
+      ["paused:gates-exhausted/protected-paths"],
+    ],
+    [
+      "a before-gate step that changed a protected path",
+      atGate("gates_exhausted", { steps: [], beforeGate: [beforeStep("protected")] }),
+      ["paused:gates-exhausted/protected-paths"],
+    ],
+    [
+      "a refused gate step",
+      atGate("gate_refused", {
+        steps: [{ command: "node b.mjs", surface: "local", result: "refused", time: TIME }],
+      }),
+      ["paused:gate-refused/configured"],
+    ],
+    [
+      "a refused gate step beside changed protected paths",
+      atGate("gate_refused", { protectedPaths: PATHS_CHANGED }),
+      ["paused:gates-exhausted/protected-paths"],
+    ],
+    [
+      "a refused before-gate step",
+      atGate("gate_refused", { steps: [], beforeGate: [beforeStep("refused")] }),
+      ["paused:gate-refused/before-gate"],
+    ],
+    [
+      "a failed gate whose record is gone",
+      at("gates_exhausted", "gates_exhausted"),
+      ["interrupted"],
+    ],
+    ["a stop", atStop(null), ["stopped"]],
+    [
+      "a stop whose close was interrupted",
+      atStop({ result: "interrupted", at: AT, exitCode: 130 }),
+      ["stopped"],
+    ],
+    [
+      "a stop whose close was refused",
+      atStop({ result: "gate-failed", at: AT, exitCode: 4, log: "/l" }),
+      ["paused:close-refused"],
+    ],
+    ["a stop whose document is gone", { ...atStop(null), stop: null }, []],
+    [
+      "a review with a finding and a linked plan",
+      {
+        state: "review_open",
+        review: {
+          prUrl: PR,
+          findings: { ids: ["F1"], session: null },
+          processPlan: { root: PROCESS, path: PLAN },
+        },
+      },
+      ["review_open/findings", "review_open/process-plan"],
+    ],
+    [
+      "a review without a pull request",
+      {
+        state: "review_open",
+        review: { prUrl: undefined, findings: undefined, processPlan: undefined },
+      },
+      ["review_open/no-pull-request"],
+    ],
+    // No resume takes up a run in the state `stopped`.
+    ["stopped", { state: "stopped" }, []],
+  ])("reads %s", (_name, recorded, ids) => {
+    expect(Object.keys(recordedStatesOf({ ...RECORDED, ...recorded })).toSorted()).toEqual(
+      ids.toSorted(),
+    );
+  });
+
+  it("keeps the skip of a refused acceptance step beside its remedy", () => {
+    const states = recordedStatesOf({
+      ...RECORDED,
+      ...atGate("gate_refused", { steps: [acceptanceStep("refused")] }),
+    });
+    expect(states).toEqual({
+      "paused:gate-refused/configured": { shortName: RUN, phaseId: PHASE, acceptance: true },
+    });
+  });
+});
+
+describe("phaseLeftStatesOf", () => {
+  const stop = { commands: stopPhaxCommands(RUN, PHASE), lastClose: null };
+
+  it.each([
+    ["awaiting_review", ["stopped"]],
+    ["interrupted", ["paused"]],
+    ["rate_limited", ["paused"]],
+    ["running", []],
+    ["review_open", []],
+    ["failed", []],
+  ])("gives the run %s the states %j", (state, ids) => {
+    expect(Object.keys(phaseLeftStatesOf({ runRef: RUN, state, stop }))).toEqual(ids);
+  });
+});
+
+describe("stepRef", () => {
+  const run = { shortName: "gate-retry", qualifiedName: "acme.gate-retry" };
+
+  it("names a run of the current project by its short name, whatever the call gave", () => {
+    expect(stepRef({ ...run, crossProject: false })).toBe("gate-retry");
+  });
+
+  it("names a run of another project by its qualified name", () => {
+    expect(stepRef({ ...run, crossProject: true })).toBe("acme.gate-retry");
   });
 });
 

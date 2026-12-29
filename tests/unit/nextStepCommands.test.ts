@@ -283,11 +283,13 @@ describe("next-step lines carry --yes (examples)", () => {
   it.each([
     ["a held stop", "abcdef1234567890"],
     ["an interactive stop", null],
-  ] as const)("the reset-phase preview at %s names phax resume with --yes", async (_n, commit) => {
+  ] as const)("the reset-phase preview at %s names its reset with --yes", async (_n, commit) => {
     fakeReset.preview = preview({ phaseCommit: commit });
     const call = await resetCall(["invoice-export", "--dry-run"]);
     expect(call.code).toBe(0);
-    expect(expectEveryCommandConfirmed(call.out, "example.invoice-export")).toHaveLength(1);
+    expect(expectEveryCommandConfirmed(call.out, "invoice-export")).toEqual([
+      "phax reset-phase invoice-export phase-02 --yes",
+    ]);
   });
 
   it.each([true, false])(
@@ -303,7 +305,9 @@ describe("next-step lines carry --yes (examples)", () => {
       };
       const call = await resetCall(["invoice-export", "--yes"]);
       expect(call.code).toBe(0);
-      expect(expectEveryCommandConfirmed(call.out, "example.invoice-export")).toHaveLength(1);
+      expect(expectEveryCommandConfirmed(call.out, "invoice-export")).toEqual([
+        "phax resume invoice-export --yes",
+      ]);
     },
   );
 

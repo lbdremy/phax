@@ -1,6 +1,22 @@
-// The steps that follow a refusal of the session, lifecycle and handoff commands.
+// The steps that follow an answer or a refusal of the session, lifecycle and handoff commands.
 import { phaxStep, unwrittenStep } from "./step.js";
 import type { NextStep } from "../../schemas/nextStep.js";
+
+/** The preview of a phase's reset: the reset itself. */
+export const resetPreviewSteps = ({
+  run,
+  phaseId,
+}: {
+  readonly run: string;
+  readonly phaseId: string;
+}): readonly NextStep[] => [
+  phaxStep(["reset-phase", run, phaseId, "--yes"], "Reset the phase.", "operator"),
+];
+
+/** A phase that was reset: resuming the run, which runs the phase again. */
+export const phaseResetSteps = (run: string): readonly NextStep[] => [
+  phaxStep(["resume", run, "--yes"], "Run the phase again.", "none"),
+];
 
 /** Removing a run's lock, which `phax unlock` does once its holder has ended. */
 export const unlockStep = (run: string): NextStep =>

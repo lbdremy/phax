@@ -492,6 +492,9 @@ describe("runResume — a committed phase owing its handoff", () => {
       "configuration: the run had no snapshot; taken now from the main checkout",
       "security: secure (recorded at start, from phax.json security.profile)",
       "provider priority: claude-code (recorded for this run, from model-routing.json)",
+      "",
+      "  • Resume the run.",
+      "    phax resume my-run --yes",
     ]);
     // A preview writes nothing: the snapshot taken now is saved only by a cleared resume.
     expect(existsSync(join(runPath, "config-snapshot.json"))).toBe(false);
@@ -508,6 +511,9 @@ describe("runResume — a committed phase owing its handoff", () => {
       "configuration: the run had no snapshot; taken now from the main checkout",
       "security: secure (recorded at start, from phax.json security.profile)",
       "provider priority: claude-code (recorded for this run, from model-routing.json)",
+      "",
+      "  • Resume the run.",
+      "    phax resume my-run --yes",
     ]);
   });
 
