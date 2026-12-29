@@ -12,6 +12,9 @@ import type { ModelRouting } from "../../../src/schemas/modelRouting.js";
 vi.mock("../../../src/app/loadRouting.js", () => ({
   loadModelRouting: vi.fn(() => Effect.succeed(DEFAULT_MODEL_ROUTING)),
   loadProviderConfig: vi.fn(() => Effect.succeed(DEFAULT_PROVIDER_CONFIG)),
+  readProviderConfigFile: vi.fn(() =>
+    Effect.succeed({ source: "built-in", config: DEFAULT_PROVIDER_CONFIG, fieldsDropped: [] }),
+  ),
 }));
 
 // Every spawn fails as a missing executable would, so the probe never depends

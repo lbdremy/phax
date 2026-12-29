@@ -265,6 +265,21 @@ export function planProviderConfig(
 }
 
 /**
+ * What `agent setup providers` would do to the enabled flags, given the probes: turn off an enabled
+ * provider that is not installed (with `--prune` only), turn on an installed one (with no file
+ * only), or neither. A provider that the person's file turns off is their choice, so it is neither.
+ */
+export function providerFlagStatesOf(
+  current: ProviderConfig,
+  probes: readonly ProviderProbeResult[],
+  source: ProviderConfigSource,
+) {
+  const plan = planProviderConfig(current, probes, { source, prune: true, fieldsDropped: [] });
+  if (plan.disabled.length > 0) return { "enabled-missing": true as const };
+  return plan.enabled.length > 0 ? { differs: true as const } : { matches: true as const };
+}
+
+/**
  * Whether `agent setup providers --yes` would write anything: false only when providers.json
  * exists (`currentText` is its text, null when absent) with exactly the planned bytes
  * (`plannedText`, the reconciled config as written) and no model-routing.json scaffold is owed

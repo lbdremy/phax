@@ -40,7 +40,16 @@ export const configCreatedSteps = (_answered: true): readonly NextStep[] => [
 /** The person gave up: nothing was written. */
 export const initAbortedSteps = (_answered: true): readonly NextStep[] => [];
 
-/** The enabled providers are not the installed ones: looking at what reconciling would change. */
+/** An enabled provider is not installed: only `--prune` turns it off. */
+export const enabledMissingSteps = (_answered: true): readonly NextStep[] => [
+  phaxStep(
+    ["agent", "setup", "providers", "--prune", "--dry-run"],
+    "See what turning off the providers that are not installed would change.",
+    "none",
+  ),
+];
+
+/** An installed provider is off and no file says so: looking at what a first setup would change. */
 export const providersDifferSteps = (_answered: true): readonly NextStep[] => [
   phaxStep(
     ["agent", "setup", "providers", "--dry-run"],

@@ -1,6 +1,6 @@
 import { unfilteredRouting } from "../../src/domain/routing/resolve.js";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as Schema from "effect/Schema";
@@ -114,6 +114,41 @@ describe("agent --json", () => {
       ],
       next: declaredSteps("agent probe", { differs: true }),
     });
+  });
+
+  // The fake shell finds claude and vibe, and not codex.
+  it.each([
+    [
+      "an installed provider that the file turns off, which stays off",
+      { "claude-code": true, "mistral-vibe": false, "codex-cli": false },
+      { matches: true },
+    ],
+    [
+      "an enabled provider that is not installed",
+      { "claude-code": true, "mistral-vibe": false, "codex-cli": true },
+      { "enabled-missing": true },
+    ],
+  ])("probe suggests what the setup would change: %s", async (_name, enabled, state) => {
+    const providers = Object.fromEntries(
+      Object.entries(DEFAULT_PROVIDER_CONFIG.providers).map(([provider, entry]) => [
+        provider,
+        { ...entry, enabled: new Map(Object.entries(enabled)).get(provider) },
+      ]),
+    );
+    writeFileSync(homeFile("providers.json"), JSON.stringify({ providers }));
+    const answer = JSON.parse((await call(["probe", "--json"])).out) as {
+      next: ReadonlyArray<{ argv: ReadonlyArray<string> }>;
+    };
+    expect(answer.next).toEqual(declaredSteps("agent probe", state));
+
+    // Following the step shows a change, and a probe with no step is one no setup would change.
+    const [argv = ["phax", "agent", "setup", "providers", "--prune", "--dry-run"]] =
+      answer.next.map((step) => step.argv);
+    const setup = JSON.parse((await call([...argv.slice(2), "--json"])).out) as {
+      enabled: string[];
+      disabled: string[];
+    };
+    expect(setup.enabled.concat(setup.disabled)).toHaveLength(answer.next.length);
   });
 
   it("probe prints today's text without --json", async () => {
