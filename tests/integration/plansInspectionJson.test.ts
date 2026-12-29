@@ -122,7 +122,7 @@ describe("the three plans commands under --json", () => {
     const overlap = JSON.parse(runCli(CALLS[1]!).stdout) as object;
     const estimate = JSON.parse(runCli(CALLS[2]!).stdout) as { verdict: string };
 
-    expect(Object.keys(status)).toEqual(["report", "orphanRecords"]);
+    expect(Object.keys(status)).toEqual(["report", "orphanRecords", "next"]);
     expect(Object.keys(overlap)).toEqual([
       "footprints",
       "edges",
@@ -158,7 +158,7 @@ describe("plans status --apply", () => {
       applied: Array<{ path: string }>;
       written: Array<{ path: string; format: string | null; digest: string }>;
     };
-    expect(Object.keys(value)).toEqual(["report", "orphanRecords", "applied", "written"]);
+    expect(Object.keys(value)).toEqual(["report", "orphanRecords", "applied", "written", "next"]);
     expect(value.applied.map((flip) => flip.path)).toEqual([STALE_PLAN_REL]);
     expect(value.written).toHaveLength(1);
     const [record] = value.written;

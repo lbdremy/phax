@@ -8,6 +8,7 @@
 import { Effect, Result } from "effect";
 import { join } from "node:path";
 import { classifyArtifactPath, validateArtifact } from "../domain/artifact/document.js";
+import type { ArtifactStatus } from "../domain/artifact/status.js";
 import {
   estimatePlan,
   type ComplianceInput,
@@ -95,14 +96,27 @@ export function readEstimatePlan(
   FsError | ArtifactValidationError | PlanUnparseableError,
   FileSystem
 > {
+  return readPlanWithStatus(opts).pipe(Effect.map(({ phases }) => phases));
+}
+
+/** `readEstimatePlan`'s phases, with the lifecycle status of a plan that is an artifact. */
+function readPlanWithStatus(
+  opts: EstimatePlanOptions,
+): Effect.Effect<
+  { readonly phases: readonly SizedPlanPhase[]; readonly status: ArtifactStatus | null },
+  FsError | ArtifactValidationError | PlanUnparseableError,
+  FileSystem
+> {
   const { planMdPath, repoRelPath, config } = opts;
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const planMd = yield* fs.readText(planMdPath);
 
+    let status: ArtifactStatus | null = null;
     if (classifyArtifactPath(repoRelPath) !== null) {
       const validated = validateArtifact(repoRelPath, planMd);
       if (Result.isFailure(validated)) return yield* Effect.fail(validated.failure);
+      status = validated.success.status;
     }
 
     const unparseable = (reason: string) => {
@@ -135,14 +149,17 @@ export function readEstimatePlan(
         createCount: phase.plannedFilesToCreate.length,
       });
     }
-    return phases;
+    return { phases, status };
   });
 }
 
-/** The report, and how many cost ledgers the estimate backfilled first. */
+/** The report, how many cost ledgers the estimate backfilled first and whether that backfill
+ *  failed, and the plan's lifecycle status (null for a plan that is no artifact). */
 export interface EstimatePlanResult {
   readonly report: EstimateReport;
   readonly backfilledLedgers: number;
+  readonly backfillFailed: boolean;
+  readonly planStatus: ArtifactStatus | null;
 }
 
 /**
@@ -164,7 +181,7 @@ export function estimatePlanCost(
 ): Effect.Effect<EstimatePlanResult, EstimatePlanError, FileSystem | Git | Backend | Lock> {
   const { config, nowIso, home } = opts;
   return Effect.gen(function* () {
-    const planned = yield* readEstimatePlan(opts);
+    const { phases: planned, status: planStatus } = yield* readPlanWithStatus(opts);
 
     const routing = yield* loadModelRouting(home);
     const providerConfig = yield* loadProviderConfig(home);
@@ -252,12 +269,15 @@ export function estimatePlanCost(
     const warnings = [
       ...refusedWarnings,
       ...report.warnings,
-      ...(backfill.failure === null
-        ? []
-        : [`the cost backfill failed (${backfill.failure}); run \`phax cost backfill\``]),
+      ...(backfill.failure === null ? [] : [`the cost backfill failed (${backfill.failure})`]),
       ...skippedWarnings(history.skipped),
     ];
-    return { report: { ...report, warnings }, backfilledLedgers: backfill.written };
+    return {
+      report: { ...report, warnings },
+      backfilledLedgers: backfill.written,
+      backfillFailed: backfill.failure !== null,
+      planStatus,
+    };
   });
 }
 

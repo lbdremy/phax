@@ -28,7 +28,12 @@ Subscription (probe):
 P50: fits — agent time ends ≈ 12:04
 P90: five-hour exhausted in phase-03 ≈ 12:22, resumes 14:50
 Verdict: risky — fits at P50, a pause is possible at P90
+
+  • Run the approved plan.
+    phax run --plan docs/plans/2610201000-greet-plan.md
 ```
+
+The report ends with what to do next, which `--json` gives as `next`. For an Approved plan that is the run. For a Draft it is the lint, the overview and the approval. When the verdict is `wait`, the plan has no next step, since waiting is not a command. When kept runs still lack a cost ledger, or the estimate could not write them, `phax cost backfill` comes last.
 
 ## Where the history comes from
 

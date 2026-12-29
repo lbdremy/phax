@@ -13,7 +13,17 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
 import { planLintStep } from "../../domain/nextSteps/artifactSteps.js";
-import { noSteps, reject, strip } from "../commandLibrary/contract/index.js";
+import {
+  estimatedApprovedPlanSteps,
+  estimatedDraftPlanSteps,
+  estimateStatesOf,
+  expectedPauseSteps,
+  failedBackfillSteps,
+  missingLedgersSteps,
+} from "../../domain/nextSteps/planSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import { noSteps, reject, strip, withSteps } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
@@ -100,6 +110,8 @@ const Uncalibrated = Schema.Array(Schema.Literals(["five-hour", "seven-day", "bu
 
 const Run = Schema.Struct({ p10: Usd, p50: Usd, p90: Usd, runLevel: Usd });
 
+const Next = Schema.Array(NextStep);
+
 // The key order of each variant is the order the estimate builds it in, so that encoding
 // yields today's bytes: the thin-history report puts its verdict before its phases.
 const common = {
@@ -109,8 +121,8 @@ const common = {
   warnings: Schema.Array(Schema.String),
 };
 
-/** The output contract of `phax plans estimate`: the estimate report of today, one variant per
- *  verdict. */
+/** The output contract of `phax plans estimate`: the estimate report, one variant per verdict,
+ *  then what follows it. */
 export const PlansEstimateOutput = Schema.Union([
   Schema.Struct({
     ...common,
@@ -121,6 +133,7 @@ export const PlansEstimateOutput = Schema.Union([
     windowsUnavailable: Schema.Null,
     uncalibrated: Uncalibrated,
     scenarios: Schema.Null,
+    next: Next,
   }),
   Schema.Struct({
     ...common,
@@ -131,6 +144,7 @@ export const PlansEstimateOutput = Schema.Union([
     windowsUnavailable: Schema.Null,
     uncalibrated: Uncalibrated,
     scenarios: Schema.Null,
+    next: Next,
   }),
   Schema.Struct({
     ...common,
@@ -141,6 +155,7 @@ export const PlansEstimateOutput = Schema.Union([
     windowsUnavailable: Schema.String,
     uncalibrated: Uncalibrated,
     scenarios: Schema.Null,
+    next: Next,
   }),
   Schema.Struct({
     ...common,
@@ -151,6 +166,7 @@ export const PlansEstimateOutput = Schema.Union([
     windowsUnavailable: Schema.Null,
     uncalibrated: Uncalibrated,
     scenarios: Schema.Null,
+    next: Next,
   }),
   Schema.Struct({
     ...common,
@@ -161,7 +177,16 @@ export const PlansEstimateOutput = Schema.Union([
     windowsUnavailable: Schema.Null,
     uncalibrated: Uncalibrated,
     scenarios: Scenarios,
+    next: Next,
   }),
+]);
+
+const plansEstimateAnswers = withSteps([
+  ["go/approved", estimatedApprovedPlanSteps],
+  ["go/draft", estimatedDraftPlanSteps],
+  ["wait", expectedPauseSteps],
+  ["ledgers-missing", missingLedgersSteps],
+  ["backfill-failed", failedBackfillSteps],
 ]);
 
 const PlansEstimateFlags = Schema.Struct({
@@ -211,14 +236,15 @@ export const plansEstimateCommand = defineHomeCommand({
     env: strip(ProviderVariables),
   },
   output: reject(PlansEstimateOutput),
-  run: ({ input, progress, preflight }) =>
+  answers: plansEstimateAnswers,
+  run: ({ input, nextFor, progress, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "plans estimate");
       const config = yield* configured(home).pipe(Effect.mapError(estimateConfigRefused));
       // Absolutized and made repo-relative exactly as `plans lint` does.
       const { absolute, repoRelPath } = repoPaths(input.args[0], config.repoRoot);
       // The Backend is here only for the probe, which never receives the plan.
-      const { report, backfilledLedgers } = yield* estimatePlanCost({
+      const { report, backfilledLedgers, backfillFailed, planStatus } = yield* estimatePlanCost({
         planMdPath: absolute,
         repoRelPath,
         config,
@@ -241,7 +267,14 @@ export const plansEstimateCommand = defineHomeCommand({
         );
       }
       // A report exits 0 whatever its verdict.
-      return report;
+      const states = estimateStatesOf({
+        path: input.args[0],
+        status: planStatus,
+        verdict: report.verdict,
+        unledgeredRuns: report.history.unledgeredRuns,
+        backfillFailed,
+      });
+      return { ...report, next: plansEstimateAnswers.steps(states, nextFor) };
     }).pipe(Effect.mapError(exposeMessage)),
   exits: {
     EstimateConfigError: 1,
@@ -279,10 +312,12 @@ export const plansEstimateCommand = defineHomeCommand({
   },
   // The contract is looser than the domain's variants (a literal count, an empty array), and the
   // run answers the domain's report: the render reads it as that.
-  render: (report) =>
-    renderEstimate(report as EstimateReport, {
+  render: ({ next, ...report }) => {
+    const text = renderEstimate(report as EstimateReport, {
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       nowMs: Date.now(),
-    }),
+    });
+    return next.length === 0 ? text : `${text}\n\n${stepList(next)}`;
+  },
   notes: (report) => report.warnings.map((warning) => `Warning: ${warning}`).join("\n"),
 });
