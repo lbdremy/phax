@@ -869,12 +869,6 @@
     {
       "file": "src/domain/artifact/status.ts",
       "type": "exports",
-      "name": "parsePlanStatus",
-      "reason": "debt"
-    },
-    {
-      "file": "src/domain/artifact/status.ts",
-      "type": "exports",
       "name": "parseSpecStatus",
       "reason": "debt"
     },
