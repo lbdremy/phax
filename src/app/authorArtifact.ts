@@ -24,6 +24,7 @@ import {
 import { serializeSidecar, sidecarPathFor } from "../domain/artifact/sidecar.js";
 import type { ArtifactKind } from "../domain/artifact/status.js";
 import { formatStamp } from "../domain/artifact/name.js";
+import { openQuestionIds } from "../domain/revise/revision.js";
 import { AUTHORING_PROMPT_FILENAME, buildAuthoringPrompt } from "../domain/authoring/prompt.js";
 import {
   type BundledInstructions,
@@ -156,6 +157,8 @@ export interface AuthorArtifactResult {
   /** Repo-relative path of the JSON sidecar beside it. */
   readonly sidecarPath: string;
   readonly commit: { readonly hash: string; readonly subject: string };
+  /** The ids of the open questions the authored document holds, in order. */
+  readonly openQuestions: readonly string[];
   /** `<stamp>-<slug>`: the session folder's name and the `Authoring-Id` trailer. */
   readonly authoringId: string;
   /** Absolute path of `<stateRoot>/authoring/<authoringId>/`. */
@@ -459,6 +462,11 @@ function runAuthoringSession(
       path: target.path,
       sidecarPath,
       commit: { hash, subject },
+      openQuestions: openQuestionIds(
+        authored.kind === "spec"
+          ? { kind: "spec", document: authored.doc }
+          : { kind: "plan", document: authored.doc },
+      ),
       authoringId: session.authoringId,
       sessionFolder: session.folder,
     };

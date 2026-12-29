@@ -89,6 +89,9 @@ function transition(path: string, target: keyof typeof VERB, flags: { readonly b
   ]);
 }
 
+/** The lines of an answer without its steps, which are a list indented under it. */
+const withoutSteps = (lines: readonly string[]) => lines.filter((line) => !line.startsWith("  "));
+
 /** `phax artifact new spec|plan <slug>` (not headless) through the runner. */
 function createArtifactCall(
   kind: "spec" | "plan",
@@ -451,7 +454,7 @@ describe("phax artifact <transition>", () => {
       "Draft",
       expect.objectContaining({ by: "machine:roadmap-loop" }),
     );
-    expect(lines).toEqual([
+    expect(withoutSteps(lines)).toEqual([
       "Status: Draft (was Approved; docs/specs/approvals/2609251400-plan-prune.json deleted)",
       "Reopened-By: machine (roadmap-loop)",
       "Bound:  docs/plans/2609261000-plan-prune-store-plan.md (Approved) — left as is",
@@ -605,7 +608,7 @@ describe("phax artifact new (not headless)", () => {
     );
 
     expect(code).toBe(0);
-    expect(lines).toEqual(["created docs/specs/2609091412-plan-prune.md (Draft)"]);
+    expect(withoutSteps(lines)).toEqual(["created docs/specs/2609091412-plan-prune.md (Draft)"]);
   });
 
   it.each([
@@ -632,7 +635,7 @@ describe("phax artifact new (not headless)", () => {
 
       expect(code).toBe(0);
       expect(createArtifact).toHaveBeenCalledWith(expect.objectContaining({ completion }));
-      expect(lines).toEqual([
+      expect(withoutSteps(lines)).toEqual([
         `created docs/plans/2609101030-plan-prune-plan.md (Draft, source-spec docs/specs/2609091412-plan-prune.md, completes-spec ${String(completesSpec)})`,
       ]);
     },
@@ -688,7 +691,7 @@ describe("phax artifact new (not headless)", () => {
     );
 
     expect(code).toBe(0);
-    expect(lines).toEqual([
+    expect(withoutSteps(lines)).toEqual([
       "created docs/plans/2609101031-catalog-refresh-plan.md (Draft, source-spec null)",
     ]);
   });
@@ -857,6 +860,7 @@ function authoredResult(
     path: "docs/specs/2609230835-plan-prune.md",
     sidecarPath: "docs/specs/2609230835-plan-prune.json",
     commit: { hash: "a1b2c3d4e5f6", subject: "docs(specs): draft plan-prune" },
+    openQuestions: [],
     authoringId: "2609230835-plan-prune",
     sessionFolder: "/fake-state/authoring/2609230835-plan-prune",
     record,
@@ -973,7 +977,7 @@ describe("artifact new --headless", () => {
     );
 
     expect(code).toBe(0);
-    expect(lines).toEqual([
+    expect(withoutSteps(lines)).toEqual([
       "authoring spec plan-prune — config-spec-model / medium",
       "created docs/specs/2609230835-plan-prune.md (Draft, headless)",
       "sidecar docs/specs/2609230835-plan-prune.json",
@@ -1018,7 +1022,7 @@ describe("artifact new --headless", () => {
     const { code, lines } = await headless("spec", ["plan-prune", "--headless", "--brief", "-"]);
 
     expect(code).toBe(0);
-    expect(lines.at(-1)).toBe("record off");
+    expect(withoutSteps(lines).at(-1)).toBe("record off");
   });
 
   it("a refused records destination is a warning naming the remedy, never a failure", async () => {
@@ -1039,7 +1043,7 @@ describe("artifact new --headless", () => {
     const { code, lines } = await headless("spec", ["plan-prune", "--headless", "--brief", "-"]);
 
     expect(code).toBe(0);
-    expect(lines.at(-1)).toBe(
+    expect(withoutSteps(lines).at(-1)).toBe(
       "WARN: authoring record refused: the source repo is public (remedy: turn transcripts off)",
     );
   });
@@ -1065,7 +1069,7 @@ describe("artifact new --headless", () => {
     expect(authorArtifact).toHaveBeenCalledWith(
       expect.objectContaining({ publishRemote: "origin" }),
     );
-    expect(lines.slice(-2)).toEqual([
+    expect(withoutSteps(lines).slice(-2)).toEqual([
       "record authoring/2609230835-plan-prune",
       "WARN: authoring record not pushed to origin (remote rejected) — it stays pending (`phax records status` lists it); share it with `git -C /fake-repo push origin phax/records/v1`",
     ]);

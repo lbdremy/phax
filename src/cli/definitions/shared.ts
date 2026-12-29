@@ -71,7 +71,9 @@ export const routingFileSteps = (error: ConfigValidationError): ReadonlyArray<Ne
  *  invocation directory names it. */
 export function callerPath(repoRelPath: string): string {
   const cwd = process.cwd();
-  return relative(cwd, resolve(findGitRoot(cwd), repoRelPath));
+  const path = relative(cwd, resolve(findGitRoot(cwd), repoRelPath));
+  // A word that starts with `-` would read as a flag.
+  return path.startsWith("-") ? `./${path}` : path;
 }
 
 // ── A confirming command's refusal ──────────────────────────────────────────────

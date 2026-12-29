@@ -9,23 +9,42 @@ import * as Schema from "effect/Schema";
 import { transitionArtifactBy } from "../../app/artifactStatus.js";
 import { resolveApprovalCodeLink } from "../../app/codeLink.js";
 import { describeArbiter } from "../../domain/artifact/arbiter.js";
+import { classifyArtifactPath } from "../../domain/artifact/document.js";
+import { sidecarPathFor } from "../../domain/artifact/sidecar.js";
 import type { ArtifactStatus } from "../../domain/artifact/status.js";
 import type { ArtifactArbiterRefusedError, SpecNotApprovedError } from "../../domain/errors.js";
 import {
+  approvedPlanSteps,
+  approvedSpecSteps,
   approveSteps,
   callArbiter,
   decideSteps,
   MIGRATE_APPROVALS_STEP,
   MIGRATE_DOCUMENTS_STEP,
   planLintStep,
+  reopenedHandPlanSteps,
+  reopenedHandSpecSteps,
+  reopenedHeadlessPlanSteps,
+  reopenedHeadlessSpecSteps,
+  reopenedStatesOf,
   reopenSteps,
+  staledPlanSteps,
 } from "../../domain/nextSteps/artifactSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeTerminalLayer } from "../../infra/terminal.js";
+import { FileSystem } from "../../ports/fs.js";
 import { ApprovedBySchema } from "../../schemas/approvedBy.js";
-import type { NextStep } from "../../schemas/nextStep.js";
-import { defineCommand, noSteps, reject, Written } from "../commandLibrary/contract/index.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import {
+  defineCommand,
+  type NextFor,
+  noSteps,
+  reject,
+  withSteps,
+  Written,
+} from "../commandLibrary/contract/index.js";
 import {
   callerPath,
   CommitFailedError,
@@ -74,6 +93,67 @@ const TransitionOutput = Schema.Struct({
 });
 
 type TransitionOutput = typeof TransitionOutput.Type;
+
+/** What approve, stale and reopen answer: the transition, then what follows it. abandon and
+ *  complete suggest nothing and answer `TransitionOutput`. */
+const FollowedTransitionOutput = Schema.Struct({
+  ...TransitionOutput.fields,
+  next: Schema.Array(NextStep),
+});
+
+type FollowedTransitionOutput = typeof FollowedTransitionOutput.Type;
+
+const approveAnswers = withSteps([
+  ["spec", approvedSpecSteps],
+  ["plan", approvedPlanSteps],
+]);
+
+const staleAnswers = withSteps([["stale", staledPlanSteps]]);
+
+const reopenAnswers = withSteps([
+  ["headless/spec", reopenedHeadlessSpecSteps],
+  ["headless/plan", reopenedHeadlessPlanSteps],
+  ["hand-authored/spec", reopenedHandSpecSteps],
+  ["hand-authored/plan", reopenedHandPlanSteps],
+]);
+
+/** The kind of the artifact at `repoRelPath`, which a transition has just classified. */
+const kindOf = (repoRelPath: string) => classifyArtifactPath(repoRelPath)?.kind ?? "plan";
+
+/** Whether the artifact at `repoRelPath` was authored headless: its sidecar sits beside it. */
+function authoredHeadless(repoRelPath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    return yield* fs.exists(sidecarPathFor(repoRelPath));
+  }).pipe(Effect.provide(makeRootedNodeFileSystemLayer(findGitRoot(process.cwd()))));
+}
+
+function approve(pathArg: string, by: string | undefined, nextFor: NextFor) {
+  return Effect.map(transition(pathArg, "Approved", by), (value): FollowedTransitionOutput => {
+    const calls = kindOf(value.path) === "spec" ? { spec: pathArg } : { plan: pathArg };
+    return { ...value, next: approveAnswers.steps(calls, nextFor) };
+  });
+}
+
+function stale(pathArg: string, nextFor: NextFor) {
+  return Effect.map(transition(pathArg, "Stale", undefined), (value): FollowedTransitionOutput => ({
+    ...value,
+    next: staleAnswers.steps({ stale: { path: pathArg, by: null } }, nextFor),
+  }));
+}
+
+function reopen(pathArg: string, by: string | undefined, nextFor: NextFor) {
+  return Effect.gen(function* () {
+    const value = yield* transition(pathArg, "Draft", by);
+    const headless = yield* authoredHeadless(value.path).pipe(Effect.mapError(exposeMessage));
+    const states = reopenedStatesOf(kindOf(value.path), headless, pathArg, callArbiter(by));
+    const followed: FollowedTransitionOutput = {
+      ...value,
+      next: reopenAnswers.steps(states, nextFor),
+    };
+    return followed;
+  });
+}
 
 /** The transition to `target` of the artifact at `pathArg`, with the files it wrote read back. */
 function transition(pathArg: string, target: ArtifactStatus, by: string | undefined) {
@@ -154,6 +234,10 @@ function transitionLines(value: TransitionOutput): string[] {
 
 function renderTransition(value: TransitionOutput): string {
   return transitionLines(value).join("\n");
+}
+
+function renderFollowedTransition(value: FollowedTransitionOutput): string {
+  return [renderTransition(value), stepList(value.next)].join("\n");
 }
 
 // The exit codes of exitCodeForError: the lifecycle refusals are 12, a read or git failure and a
@@ -310,16 +394,17 @@ export const artifactApproveCommand = defineCommand({
     "phax artifact approve docs/specs/2609030749-spec-approval-ground.md --by machine:roadmap-loop",
   ],
   input: { args: PathArg, flags: ByFlag },
-  output: reject(TransitionOutput),
+  output: reject(FollowedTransitionOutput),
+  answers: approveAnswers,
   // Without `--by` a terminal stands for the operator: a person's gesture, not a program's.
   prompts: (input) => input.flags.by === undefined,
   unprompted: "pass --by",
-  run: ({ input }) => transition(input.args[0], "Approved", input.flags.by),
+  run: ({ input, nextFor }) => approve(input.args[0], input.flags.by, nextFor),
   exits,
   errors,
   texts,
   next: { ...next, ArtifactArbiterRefusedError: withArbiter(approveSteps) },
-  render: renderTransition,
+  render: renderFollowedTransition,
 });
 
 export const artifactStaleCommand = defineCommand({
@@ -328,13 +413,14 @@ export const artifactStaleCommand = defineCommand({
   help: "phax artifact stale marks a plan Stale by hand, by rewriting its frontmatter status key in place. The transition is legal from Approved only. Stale has no automatic trigger, because that belongs to a future lineage spec.\n\nThe command writes the plan file and commits the write-set in a single commit. It refuses with exit code 12 when the plan file already has uncommitted changes.",
   examples: ["phax artifact stale docs/plans/2607101056-typescript-7-migration-plan.md"],
   input: { args: PathArg },
-  output: reject(TransitionOutput),
-  run: ({ input }) => transition(input.args[0], "Stale", undefined),
+  output: reject(FollowedTransitionOutput),
+  answers: staleAnswers,
+  run: ({ input, nextFor }) => stale(input.args[0], nextFor),
   exits,
   errors,
   texts,
   next,
-  render: renderTransition,
+  render: renderFollowedTransition,
 });
 
 export const artifactAbandonCommand = defineCommand({
@@ -391,13 +477,14 @@ export const artifactReopenCommand = defineCommand({
     "phax artifact reopen docs/specs/2609030749-spec-approval-ground.md --by machine:roadmap-loop",
   ],
   input: { args: PathArg, flags: ByFlag },
-  output: reject(TransitionOutput),
+  output: reject(FollowedTransitionOutput),
+  answers: reopenAnswers,
   prompts: (input) => input.flags.by === undefined,
   unprompted: "pass --by",
-  run: ({ input }) => transition(input.args[0], "Draft", input.flags.by),
+  run: ({ input, nextFor }) => reopen(input.args[0], input.flags.by, nextFor),
   exits,
   errors,
   texts,
   next: { ...next, ArtifactArbiterRefusedError: withArbiter(reopenSteps) },
-  render: renderTransition,
+  render: renderFollowedTransition,
 });

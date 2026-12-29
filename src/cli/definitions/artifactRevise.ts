@@ -14,7 +14,18 @@ import { recordsClonePath } from "../../app/recordsSync.js";
 import { reviseArtifact } from "../../app/reviseArtifact.js";
 import { revisionRecordPushWarning, revisionRecordWarning } from "../../app/writeRevisionRecord.js";
 import { DoctrineRefusedError } from "../../domain/errors.js";
-import { callArbiter, rerunStep, type SessionCall } from "../../domain/nextSteps/artifactSteps.js";
+import { classifyArtifactPath } from "../../domain/artifact/document.js";
+import {
+  callArbiter,
+  decidedStatesOf,
+  decideSteps,
+  rerunStep,
+  type SessionCall,
+  settledPlanSteps,
+  settledSpecSteps,
+} from "../../domain/nextSteps/artifactSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import type { TemplateWord } from "../../domain/nextSteps/step.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
@@ -28,7 +39,14 @@ import type { GitHub } from "../../ports/github.js";
 import type { Session } from "../../ports/session.js";
 import type { Terminal } from "../../ports/terminal.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import { reject, type StdinDocument, strip, Written } from "../commandLibrary/contract/index.js";
+import {
+  type NextFor,
+  reject,
+  type StdinDocument,
+  strip,
+  withSteps,
+  Written,
+} from "../commandLibrary/contract/index.js";
 import { readAuthoringInstructions } from "../commands/bundledInstructions.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { sessionCauseReport } from "../commands/sessionFailureOutput.js";
@@ -127,7 +145,15 @@ const ReviseOutput = Schema.Struct({
   revisionId: Schema.String,
   written: Schema.Array(Written),
   record: RecordOutcome,
+  next: Schema.Array(NextStep),
 });
+
+/** The states a revision leaves the artifact in, each with the function that builds its steps. */
+const reviseAnswers = withSteps([
+  ["open-questions", decideSteps],
+  ["no-open-question/spec", settledSpecSteps],
+  ["no-open-question/plan", settledPlanSteps],
+]);
 
 /** What the report is: the `--json` object, which the text report renders. */
 export type ReviseReport = typeof ReviseOutput.Type;
@@ -137,6 +163,15 @@ function recordLine(record: RecordOutcome | null): ReadonlyArray<string> {
   if (record?.kind === "written") return [`record     ${record.key}`];
   if (record?.kind === "off") return ["record     off"];
   return [];
+}
+
+/** The questions open after the revision, the ones it appended first. */
+function openAfter(answer: {
+  readonly newQuestions: ReadonlyArray<{ readonly id: string }>;
+  readonly openQuestions: ReadonlyArray<string>;
+}): ReadonlyArray<string> {
+  const added = answer.newQuestions.map((q) => q.id);
+  return [...added, ...answer.openQuestions.filter((id) => !added.includes(id))];
 }
 
 /** The report a revise prints, as lines, record line included. */
@@ -162,15 +197,12 @@ export function renderReviseReport(answer: ReviseReport): readonly string[] {
   }
   // Every question open after the revision is named, the ones it appended first: approve
   // refuses while any is open.
-  const added = answer.newQuestions.map((q) => q.id);
-  const open = [...added, ...answer.openQuestions.filter((id) => !added.includes(id))];
-  const decide =
-    open.length > 0
-      ? `\`phax artifact decide ${answer.artifact}\` (${open.join(", ")} open), then `
-      : "";
-  const read = answer.commit === null ? "unchanged; " : "read the diff above, then ";
-  lines.push(`status     Draft — ${read}${decide}\`phax artifact approve ${answer.artifact}\``);
+  const open = openAfter(answer);
+  const read = answer.commit === null ? "unchanged" : "read the diff above";
+  const questions = open.length > 0 ? `; ${open.join(", ")} open` : "";
+  lines.push(`status     Draft — ${read}${questions}`);
   lines.push(...recordLine(answer.record));
+  if (answer.next.length > 0) lines.push(stepList(answer.next));
   return lines;
 }
 
@@ -235,6 +267,8 @@ interface ReviseCall {
   readonly home: UsableHome;
   /** The provider variables the command decoded, for the backend's store roots. */
   readonly providerVariables: ProviderVariablesValue;
+  /** The steps as the caller can run them. */
+  readonly nextFor: NextFor;
 }
 
 /** A contract skill whose layout markers are malformed, or a refused doctrine: before any session. */
@@ -326,6 +360,8 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
       return yield* Effect.fail(yield* sessionFailure(revised.failure, reportOf, repoRoot));
     }
     const result = revised.success;
+    const kind = classifyArtifactPath(result.path)?.kind ?? "plan";
+    const states = decidedStatesOf(kind, pathArg, openAfter(result), callArbiter(flags.by));
     const answer: ReviseReport = {
       artifact: result.path,
       status: result.status,
@@ -344,6 +380,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
       revisionId: result.revisionId,
       written: yield* writtenRecords(result.paths, repoRoot),
       record: recordOutcome(result.record, result.recordPush, revisionRecordSentences),
+      next: reviseAnswers.steps(states, call.nextFor),
     };
     return answer;
   }).pipe(Effect.mapError(exposeMessage));
@@ -359,7 +396,7 @@ const REVISE_TOPICS = [
   },
   {
     name: "checks-and-writes",
-    text: "phax checks the answer: the document carries its kind's current `$schema` and decodes, every existing question stays unchanged and in place (an arbitrated question, its verdict and history included, and every open question as it was), and new open questions are only appended, with ids new to the artifact. It asks once more, resuming the same session, when the check fails. The frontmatter is kept byte for byte. When the revised body renders the same as the current one, nothing is written and no commit is made (exit 0, the report says the amendment changed nothing). Otherwise phax writes the .md and its sidecar, re-seeds a plan's extraction cache, and commits both in one commit without asking. The artifact stays Draft: read the body diff, decide every question still open (`phax artifact decide`; the report's status line names them), then approve. The commit body carries the amendment verbatim, followed by the trailers Artifact, Revised-By and Revision-Id.",
+    text: "phax checks the answer: the document carries its kind's current `$schema` and decodes, every existing question stays unchanged and in place (an arbitrated question, its verdict and history included, and every open question as it was), and new open questions are only appended, with ids new to the artifact. It asks once more, resuming the same session, when the check fails. The frontmatter is kept byte for byte. When the revised body renders the same as the current one, nothing is written and no commit is made (exit 0, the report says the amendment changed nothing). Otherwise phax writes the .md and its sidecar, re-seeds a plan's extraction cache, and commits both in one commit without asking. The artifact stays Draft: read the body diff, decide every question still open (`phax artifact decide`; the report's status line names them), then approve. The report ends with those steps. The commit body carries the amendment verbatim, followed by the trailers Artifact, Revised-By and Revision-Id.",
   },
   {
     name: "arbiter",
@@ -375,7 +412,7 @@ const REVISE_TOPICS = [
   },
   {
     name: "json-output",
-    text: "With --json it prints the report as one indented JSON object on stdout (artifact, status, session, provider, model, requestedModel, effort, newQuestions, openQuestions, the ids of every question open after the revision, diff, commit, revisionId, written, the files its commit holds, and record, the revision record's outcome); progress and warnings are note lines on stderr. commit is null when nothing changed.",
+    text: "With --json it prints the report as one indented JSON object on stdout (artifact, status, session, provider, model, requestedModel, effort, newQuestions, openQuestions, the ids of every question open after the revision, diff, commit, revisionId, written, the files its commit holds, and record, the revision record's outcome); progress and warnings are note lines on stderr. commit is null when nothing changed. The object ends with next, the steps that follow.",
   },
   {
     name: "exit-codes",
@@ -405,7 +442,8 @@ export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
       env: strip(ProviderVariables),
     },
     output: reject(ReviseOutput),
-    run: ({ input, document, say, progress, preflight }) =>
+    answers: reviseAnswers,
+    run: ({ input, document, nextFor, say, progress, preflight }) =>
       document === undefined
         ? Effect.fail(missingAmendment(input.args[0], input.flags))
         : Effect.flatMap(usableHomeOf(preflight, "artifact revise"), (home) =>
@@ -418,6 +456,7 @@ export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
                 progress,
                 home,
                 providerVariables: input.env,
+                nextFor,
               },
               deps,
             ),

@@ -296,6 +296,7 @@ describe("authorArtifact — spec", () => {
     if (Result.isFailure(result)) return;
     expect(result.success).toEqual({
       path: SPEC_PATH,
+      openQuestions: ["Q1"],
       sidecarPath: SPEC_SIDECAR,
       commit: { hash: "a1b2c3d4".repeat(5), subject: "docs(specs): draft plan-prune" },
       authoringId: "2609230835-plan-prune",

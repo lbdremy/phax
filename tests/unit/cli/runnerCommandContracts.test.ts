@@ -179,8 +179,8 @@ describe("phax artifact new spec, in the whole group", () => {
       const called = await call(["artifact", "new", "spec", "plan-prune"]);
       expect(called.err).toBe("");
       expect(called.code).toBe(0);
-      expect(called.out).toMatch(/^created docs\/specs\/\d{10}-plan-prune\.md \(Draft\)\n$/);
-      const path = called.out.slice("created ".length, -" (Draft)\n".length);
+      expect(called.out).toMatch(/^created docs\/specs\/\d{10}-plan-prune\.md \(Draft\)\n/);
+      const path = called.out.slice("created ".length, called.out.indexOf(" (Draft)\n"));
       expect(readFileSync(join(repo, path), "utf8")).toContain("status: Draft");
     } finally {
       cwd.mockRestore();
