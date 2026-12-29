@@ -4,7 +4,7 @@
     "npm:@clack/prompts@^1.9.0": "1.9.0",
     "npm:@fontsource/ibm-plex-mono@^5.3.2": "5.3.2",
     "npm:@fontsource/ibm-plex-sans@^5.3.1": "5.3.1",
-    "npm:@lbdremy/holdline@0.2.0": "0.2.0",
+    "npm:@lbdremy/holdline@0.4.0": "0.4.0",
     "npm:@rspress/core@^2.2.0": "2.2.0_micromark@4.0.3",
     "npm:@types/mdast@^4.0.4": "4.0.4",
     "npm:@types/node@^26.6.12": "26.6.12",
@@ -461,10 +461,17 @@
         "@jridgewell/sourcemap-codec"
       ]
     },
-    "@lbdremy/holdline@0.2.0": {
-      "integrity": "sha512-T8uhYLqDNl5YMtH18B7zJcqDg9234jhhEnNQwVNEOMluuSKNYbcv+YH655/OcSzjztIjGjf3a0JjdMkMJPZQwA==",
+    "@lbdremy/command-contract@0.2.0_effect@4.2.2": {
+      "integrity": "sha512-2WTSta6psXmWlu6UfGgxO1nIUa7RyW59M+C/jpfrKZneoQJ5qdMJjsRnHOiBuyMjUK4ahyqzI6tNnJiQ8Al1fA==",
       "dependencies": [
         "commander",
+        "effect"
+      ]
+    },
+    "@lbdremy/holdline@0.4.0": {
+      "integrity": "sha512-1TlyZYeRjmJjn/8H7C170agf3YISlWD2w4zLFgdzWOAT+DxNYwRMdvIb5vb1ATnojfis+Z2ClXpQJPCyQHED5Q==",
+      "dependencies": [
+        "@lbdremy/command-contract",
         "effect",
         "jsonc-parser",
         "oxc-parser@0.161.0"
@@ -3796,7 +3803,7 @@
         "npm:@clack/prompts@^1.9.0",
         "npm:@fontsource/ibm-plex-mono@^5.3.2",
         "npm:@fontsource/ibm-plex-sans@^5.3.1",
-        "npm:@lbdremy/holdline@0.2.0",
+        "npm:@lbdremy/holdline@0.4.0",
         "npm:@rspress/core@^2.2.0",
         "npm:@types/mdast@^4.0.4",
         "npm:@types/node@^26.6.12",

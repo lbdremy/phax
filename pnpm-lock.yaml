@@ -192,8 +192,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@lbdremy/holdline':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.4.0
+        version: 0.4.0
       '@rspress/core':
         specifier: ^2.2.0
         version: 2.2.0(@rspack/core@2.3.7(@swc/helpers@0.5.24))(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@10.2.2))(supports-color@10.2.2)
@@ -688,8 +688,14 @@ packages:
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
-  '@lbdremy/holdline@0.2.0':
-    resolution: {integrity: sha512-T8uhYLqDNl5YMtH18B7zJcqDg9234jhhEnNQwVNEOMluuSKNYbcv+YH655/OcSzjztIjGjf3a0JjdMkMJPZQwA==}
+  '@lbdremy/command-contract@0.2.0':
+    resolution: {integrity: sha512-2WTSta6psXmWlu6UfGgxO1nIUa7RyW59M+C/jpfrKZneoQJ5qdMJjsRnHOiBuyMjUK4ahyqzI6tNnJiQ8Al1fA==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      effect: ^4.1.6
+
+  '@lbdremy/holdline@0.4.0':
+    resolution: {integrity: sha512-1TlyZYeRjmJjn/8H7C170agf3YISlWD2w4zLFgdzWOAT+DxNYwRMdvIb5vb1ATnojfis+Z2ClXpQJPCyQHED5Q==}
     engines: {node: '>=22.12.0'}
     hasBin: true
 
@@ -3377,9 +3383,14 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lbdremy/holdline@0.2.0':
+  '@lbdremy/command-contract@0.2.0(effect@4.2.2)':
     dependencies:
       commander: 15.1.0
+      effect: 4.2.2
+
+  '@lbdremy/holdline@0.4.0':
+    dependencies:
+      '@lbdremy/command-contract': 0.2.0(effect@4.2.2)
       effect: 4.2.2
       jsonc-parser: 3.3.1
       oxc-parser: 0.161.0
