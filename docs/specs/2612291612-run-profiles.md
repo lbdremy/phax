@@ -30,7 +30,7 @@ The lack of a per-call choice has also caused harm. With `publish.auto` on, a `p
 
 ## 3. Product goal
 
-A project can name run profiles in phax.json. Each profile holds only the post-gate settings it changes: whether each review runs, and whether the branch is pushed and the pull request opened. A `phax run` or `phax do` call that names a profile gets the project's settings with that profile's changes applied on top. A call that names none gets the project's settings unchanged. Whatever applied is visible before, during and after the run, together with its source. Any step that was left out is still offered as a next step.
+A project can name run profiles in phax.json. Each profile holds only the post-gate settings it changes: whether each review runs, and whether the branch is pushed and the pull request opened. A `phax run` or `phax do` call that names a profile gets the project's settings with that profile's changes applied on top. A call that names none gets the project's settings unchanged and behaves exactly as it does today. The record and the dry run show every applied value together with its source. Any step that a profile left out is announced, and it is still offered as a next step.
 
 > A run profile can only turn the optional post-gate steps on or off for one call. It never touches what protects the code, never drops what costs nothing, and never hides what it skipped.
 
@@ -40,6 +40,7 @@ A project can name run profiles in phax.json. Each profile holds only the post-g
 - **project settings** — The values of review.compliance.enabled, review.code.enabled and publish.* that phax resolves today from phax.json and its overlays. They are the base for every run.
 - **run profile** — A named entry under runProfiles in phax.json that holds one or more overrides of the optional post-gate steps. It is distinct from a gate profile, which names the checks of the gate, and from security.profile.
 - **applied settings** — The project settings with the named run profile's overrides applied on top, one value per optional step, each tagged with its source: project, or profile <id>.
+- **step left out by the profile** — An optional post-gate step that the project settings turn on and the named run profile turns off. A step that the project settings themselves turn off is not left out by the profile.
 - **publication level** — How far a run's publication goes: none (nothing leaves the machine), push (the final branch is pushed and no pull request is opened), or pull-request (the branch is pushed and a pull request is opened).
 
 ## 5. Functional requirements
@@ -82,27 +83,27 @@ The system shall take the gate, the protected paths, the security mode and the a
 
 ### 5.10 The applied settings are recorded
 
-WHEN a run starts THE system SHALL record in the run's folder the profile id, or none, and each applied setting together with its source.
+WHEN a run starts THE system SHALL record in the run's folder the profile id, or none, and each applied setting together with its source, whatever that source is.
 
 ### 5.11 The dry run shows the applied settings
 
-WHEN `phax run` or `phax do` is called with `--dry-run` THE system SHALL print the profile id, or none, and each applied setting together with its source.
+WHEN `phax run` or `phax do` is called with `--dry-run` THE system SHALL print the profile id, or none, and each applied setting together with its source, whatever that source is.
 
 ### 5.12 The run's first lines name the profile
 
-WHEN a run starts THE system SHALL print in its first lines the run profile that applies, or that none applies, and the optional steps that will not run.
+WHEN a run starts under a run profile THE system SHALL print in its first lines the run profile and each step left out by the profile, leaving the first lines of a run without a profile as they are today.
 
-### 5.13 The final report names what did not run
+### 5.13 The final report names what the profile left out
 
-WHEN a run reaches review THE system SHALL name in its final report the run profile that applied and each optional post-gate step that did not run, together with the source of the setting that turned it off.
+WHEN a run under a run profile reaches review THE system SHALL name in its final report the run profile and each step left out by the profile.
 
-### 5.14 A step left out is still offered
+### 5.14 A step the profile left out is still offered
 
-WHEN a run reaches review with a review that did not run or a pull request that was not opened THE system SHALL list among the run's next steps the command that runs each such review and the command that opens the pull request.
+WHEN a run reaches review with a step left out by the profile THE system SHALL list among the run's next steps the command that runs that step, adding nothing for a step that the project settings turn off.
 
-### 5.15 An unreviewed pull request says so
+### 5.15 A pull request says which review the profile left out
 
-WHEN a run opens a pull request and a review did not run THE system SHALL state in the pull request description each review that did not run and the source that turned it off.
+WHEN a run opens a pull request and a review was left out by the profile THE system SHALL state in the pull request description that review and the run profile that left it out, adding nothing for a review that the project settings turn off.
 
 ### 5.16 A resumed run keeps its profile
 
@@ -190,12 +191,12 @@ after:
 
 ### cli: run start and final report — indicative
 
-Summary: A run says at its start, and again in its final report, which run profile applied and which steps it left out, and offers the commands that still run them.
+Summary: A run under a run profile says at its start, and again in its final report, which steps the profile left out, and offers the commands that still run them.
 
     run profile: small-task — skipping the compliance review, publishing nothing
     ...
     In review: export-invoices-as-csv (run profile small-task)
-      not run: compliance review (profile small-task) · pull request (profile small-task)
+      left out by the profile: compliance review · pull request
     next:
       phax review-compliance export-invoices-as-csv
       phax publish-pr export-invoices-as-csv
@@ -213,9 +214,9 @@ Summary: The run's folder records the run profile and each applied post-gate set
 
 ### file: pull request description — indicative
 
-Summary: A pull request that a run opens without a review says which review did not run and why.
+Summary: A pull request opened by a run whose profile left out a review says which review it left out.
 
-    > Not reviewed: compliance review (run profile `draft` turned it off). Run `phax review-compliance totals` to review it.
+    > Not reviewed: code review (run profile `draft` turned it off). Run `phax review-code totals --headless` to review it.
 
 ## 7. Non-goals
 
@@ -225,6 +226,7 @@ Summary: A pull request that a run opens without a review says which review did 
 - Reviews by several models, or a new kind of review.
 - `--hold` and interactive phases, which stop a run before the post-gate steps.
 - Changing the meaning or location of review.*.enabled and publish.*: they stay the project settings.
+- Changing what a run without a run profile prints, suggests or writes in its pull request when the project settings turn a review or the publication off.
 
 ## 8. Acceptance criteria
 
@@ -250,7 +252,7 @@ Given the profile small-task, which sets the compliance review off and publish t
 
 ### The push level pushes without a pull request
 
-Given a profile whose publication level is push, when `phax run --plan <plan> --profile draft` reaches review, then the final branch is on the project's remote, no pull request exists, the publication record shows the pull request as not attempted, and the next steps include `phax publish-pr <run>`. (refs §5.7, §5.14)
+Given a profile draft whose publication level is push, over a project whose settings open a pull request, when `phax run --plan <plan> --profile draft` reaches review, then the final branch is on the project's remote, no pull request exists, the publication record shows the pull request as not attempted, and the next steps include `phax publish-pr <run>`. (refs §5.7, §5.14)
 
 ### The gate and security do not move
 
@@ -260,17 +262,21 @@ Given the same plan run once without a profile and once with `--profile small-ta
 
 Given runProfiles defines small-task and draft, when `phax do --task task.json --profile tiny --by operator` runs, then it exits 2, names tiny and the defined profiles small-task and draft, and no run folder, branch or worktree exists. (refs §5.6)
 
-### Skipped steps are visible at start and end
+### Steps the profile left out are visible at start and end
 
-Given a run under the profile small-task, when it reaches review, then its first lines name small-task and the skipped compliance review and publication, and its final report names the profile and each step not run, with its source. (refs §5.12, §5.13)
+Given a run under the profile small-task, over a project whose settings turn both reviews on and open a pull request, when it reaches review, then its first lines name small-task and the compliance review and publication it leaves out, and its final report names the profile and each step it left out. (refs §5.12, §5.13)
 
-### Skipped steps are offered as next steps
+### Steps the profile left out are offered as next steps
 
-Given a run that reached review without its compliance review and without a pull request, when its answer and its text output are read, then the next steps include `phax review-compliance <run>` and `phax publish-pr <run>`. (refs §5.14)
+Given a run under small-task that reached review without its compliance review and without a pull request, over a project whose settings turn both on, when its answer and its text output are read, then the next steps include `phax review-compliance <run>` and `phax publish-pr <run>`. (refs §5.14)
 
-### The pull request says what was not reviewed
+### The pull request says which review the profile left out
 
-Given a profile that sets the code review off and keeps the publication at pull-request, when the run opens its pull request, then the pull request description names the code review as not run, and names the profile as the source. (refs §5.15)
+Given a profile that sets the code review off and keeps the publication at pull-request, over a project whose settings turn the code review on, when the run opens its pull request, then the pull request description names the code review as not run, and names the profile as the one that left it out. (refs §5.15)
+
+### A step the project turns off is not announced
+
+Given a project whose settings turn the code review off and publish pull requests, when a run without `--profile` reaches review, then its first lines, its next steps and its pull request description are the ones it has today, and none of them names the code review as not run. (refs §5.12, §5.14, §5.15, §5.4)
 
 ### Resume applies the recorded profile
 
@@ -346,6 +352,7 @@ Settled:
 - A run profile cannot hold the gate, the protected paths, the security mode or the agent's allowed commands. The reconciliation, the handoff and the records run under every profile.
 - runProfiles is accepted in phax.json only, and the overlays refuse it.
 - A run records its profile and applied settings at its start, and `--reload-config` re-applies the recorded profile over the reloaded settings.
+- Only a step left out by the profile, meaning one that the project settings turn on and the profile turns off, is announced in the first lines and the final report, offered as a next step, and named in the pull request description. What a run suggests or writes for a step that the project settings turn off stays as it is today. The record and the dry run still give every value with its source.
 
 Left open:
 
@@ -356,7 +363,7 @@ Constraints:
 
 - runProfiles needs a new phax-config stamp. A phax.json with the older stamp that carries runProfiles is refused with exit 2, and the refusal names `phax schema upgrade`. There is no back-compat shim.
 - A profile that turns a step on where the project has no settings for it (for example, a pull-request level when phax.json has no publish block, or the code review when review.code is absent) uses the existing defaults of the missing keys. When those defaults cannot publish or review, the step fails non-fatally as it does today and is offered as a next step.
-- The machine answers (`--json`) of the dry run and of review_open carry the profile and the applied settings, as the text output does, and the skipped steps appear in `next`.
+- The machine answers (`--json`) of the dry run and of review_open carry the profile and the applied settings, as the text output does, and the steps left out by the profile appear in `next`.
 - `phax records explain` prints the run profile beside the gate profile.
 
 ## 11. Docs page
@@ -365,4 +372,4 @@ Page: docs/run-profiles.md (new), linked from docs/phax-do.md and docs/gate-prof
 
 Reader: An operator or an orchestrating agent who wants small tasks to skip a costly review or not publish, without changing what the project's runs do by default.
 
-Example: A phax.json with both reviews on and publish.auto on, and a small-task profile that sets complianceReview to false and publish to none. The page shows `phax do --task task.json --profile small-task --by operator --dry-run` and its run-profile lines, the final report's not-run list, and the next steps `phax review-compliance <run>` and `phax publish-pr <run>`.
+Example: A phax.json with both reviews on and publish.auto on, and a small-task profile that sets complianceReview to false and publish to none. The page shows `phax do --task task.json --profile small-task --by operator --dry-run` and its run-profile lines, then the final report's list of the steps the profile left out, then the next steps `phax review-compliance <run>` and `phax publish-pr <run>`. It also says that a step the project settings turn off is not announced or offered by a profile, and that a run without `--profile` behaves as it does today.
