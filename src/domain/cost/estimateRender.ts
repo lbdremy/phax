@@ -94,9 +94,7 @@ function historyLines(report: EstimateReport): string[] {
           `History: ${history.phases} phases, sized by planned-file bytes, recent runs weighted (half-life ${history.halfLifeDays}d)`,
         ];
   if (history.unledgeredRuns > 0) {
-    lines.push(
-      `  ${history.unledgeredRuns} kept runs have no cost ledger: run \`phax cost backfill\` to add them`,
-    );
+    lines.push(`  ${history.unledgeredRuns} kept runs have no cost ledger`);
   }
   return lines;
 }

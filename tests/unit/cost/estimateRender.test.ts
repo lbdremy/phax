@@ -96,9 +96,9 @@ describe("renderEstimate", () => {
     expect(text).not.toContain("run-level");
   });
 
-  it("suggests phax cost backfill for unledgered runs", () => {
+  it("counts the unledgered runs without naming a command", () => {
     const text = renderEstimate({ ...risky, history: { ...history, unledgeredRuns: 3 } }, opts);
-    expect(text.split("\n")[1]).toContain("phax cost backfill");
+    expect(text.split("\n")[1]).toBe("  3 kept runs have no cost ledger");
   });
 
   it("renders thin history with no table", () => {

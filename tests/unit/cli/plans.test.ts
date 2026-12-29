@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { Effect, Result } from "effect";
 import { argShapes, fullName } from "../../../src/cli/commandLibrary/contract/index.js";
 import { phaxProgram } from "../../../src/cli/definitions/program.js";
+import { declaredSteps } from "../../helpers/declaredSteps.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
 import type { PlanOverview } from "../../../src/domain/plan/overview.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
@@ -74,6 +75,11 @@ const FRESH_STALE_REPORT: StalenessReport = [
 ];
 
 const FRESH_STALE_RESULT: PlansStalenessResult = { report: FRESH_STALE_REPORT, orphanRecords: [] };
+
+/** What follows `FRESH_STALE_REPORT`. */
+const STALE_STEPS = declaredSteps("plans status", {
+  stale: { paths: ["docs/plans/2609101220-stale-plan.md"], applied: false },
+});
 
 const GONE_PLAN_ORPHAN = {
   recordFile: "docs/plans/approvals/2609300900-gone-plan.json",
@@ -179,7 +185,7 @@ describe("runPlansStatus", () => {
 
     expect(code).toBe(0);
     const parsed = JSON.parse(lines.join("\n")) as { report: StalenessReport };
-    expect(parsed).toEqual({ report: FRESH_STALE_REPORT, orphanRecords: [] });
+    expect(parsed).toEqual({ report: FRESH_STALE_REPORT, orphanRecords: [], next: STALE_STEPS });
   });
 
   it("warns about an orphan record on stderr, keeping stdout and the exit code", async () => {
@@ -216,6 +222,7 @@ describe("runPlansStatus", () => {
     expect(JSON.parse(lines.join("\n"))).toEqual({
       report: FRESH_STALE_REPORT,
       orphanRecords: [GONE_PLAN_ORPHAN],
+      next: STALE_STEPS,
     });
     // Under --json a note is a JSON line on stderr carrying the same text.
     expect(warnings.map((w) => (JSON.parse(w) as { text: string }).text)).toEqual([

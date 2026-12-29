@@ -170,7 +170,7 @@ export const approvedPlanSteps = (path: string): readonly NextStep[] => [
 ];
 
 /** Approving again an artifact whose approval no longer stands, `once` naming what comes first. */
-function approveAgainSteps(
+export function approveAgainSteps(
   path: string,
   by: ArbiterDeclaration | null,
   once: string,

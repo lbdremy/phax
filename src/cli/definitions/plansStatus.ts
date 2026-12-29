@@ -12,12 +12,26 @@ import {
   renderStalenessReport,
 } from "../../domain/artifact/render.js";
 import { approveSteps, MIGRATE_APPROVALS_STEP } from "../../domain/nextSteps/artifactSteps.js";
+import {
+  freshReportSteps,
+  staleReportSteps,
+  statusStatesOf,
+} from "../../domain/nextSteps/planSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { FileSystem } from "../../ports/fs.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { noSteps, reject, strip, Written, written } from "../commandLibrary/contract/index.js";
+import {
+  noSteps,
+  reject,
+  strip,
+  withSteps,
+  Written,
+  written,
+} from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
@@ -68,19 +82,26 @@ const OrphanRecord = Schema.Struct({ recordFile: Schema.String, artifact: Schema
 
 const Flip = Schema.Struct({ path: Schema.String, verdict: Verdict });
 
-/** The answer of `phax plans status`, as `--json` prints it: the unversioned object of today,
- *  carrying `applied` and `written` after the report only under `--apply`. */
+/** The answer of `phax plans status`, as `--json` prints it: an unversioned object, carrying
+ *  `applied` and `written` after the report only under `--apply`, then what follows. */
 const PlansStatusOutput = Schema.Union([
   Schema.Struct({
     report: Schema.Array(ReportEntry),
     orphanRecords: Schema.Array(OrphanRecord),
     applied: Schema.Array(Flip),
     written: Schema.Array(Written),
+    next: Schema.Array(NextStep),
   }),
   Schema.Struct({
     report: Schema.Array(ReportEntry),
     orphanRecords: Schema.Array(OrphanRecord),
+    next: Schema.Array(NextStep),
   }),
+]);
+
+const plansStatusAnswers = withSteps([
+  ["stale", staleReportSteps],
+  ["fresh", freshReportSteps],
 ]);
 
 const PlansStatusFlags = Schema.Struct({
@@ -104,7 +125,8 @@ export const plansStatusCommand = defineHomeCommand({
   examples: ["phax plans status", "phax plans status --apply", "phax plans status --json"],
   input: { flags: reject(PlansStatusFlags), env: strip(ProviderVariables) },
   output: reject(PlansStatusOutput),
-  run: ({ input, preflight }) =>
+  answers: plansStatusAnswers,
+  run: ({ input, nextFor, preflight }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "plans status"));
       const layer = Layer.mergeAll(
@@ -122,7 +144,15 @@ export const plansStatusCommand = defineHomeCommand({
         effort: config.extractPlanEffort,
         nowIso,
       }).pipe(Effect.provide(layer));
-      if (input.flags.apply !== true) return { report, orphanRecords };
+      // A missing record renders as stale, and --apply flips it as one.
+      const stale = report
+        .filter(({ result }) => result.kind === "stale" || result.kind === "missing-record")
+        .map(({ path }) => callerPath(path));
+      const next = plansStatusAnswers.steps(
+        statusStatesOf(stale, input.flags.apply === true),
+        nextFor,
+      );
+      if (input.flags.apply !== true) return { report, orphanRecords, next };
 
       const applied = yield* applyStalenessReport(report, {
         repoRoot: config.repoRoot,
@@ -137,7 +167,7 @@ export const plansStatusCommand = defineHomeCommand({
           return yield* written(flip.path, yield* fs.readBytes(flip.path));
         }),
       ).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config)));
-      return { report, orphanRecords, applied, written: writtenFiles };
+      return { report, orphanRecords, applied, written: writtenFiles, next };
     }).pipe(Effect.mapError(exposeOlderConfig)),
   exits: {
     ...olderConfigExits,
@@ -213,8 +243,10 @@ export const plansStatusCommand = defineHomeCommand({
     ArtifactDirtyWriteSetError: message,
   },
   render: (value) =>
-    "applied" in value
-      ? `${renderStalenessReport(value.report)}\n\n${renderStalenessApply(value.applied)}`
-      : renderStalenessReport(value.report),
+    [
+      renderStalenessReport(value.report),
+      ...("applied" in value ? [renderStalenessApply(value.applied)] : []),
+      ...(value.next.length > 0 ? [stepList(value.next)] : []),
+    ].join("\n\n"),
   notes: (value) => value.orphanRecords.map(renderOrphanRecordWarning).join("\n"),
 });

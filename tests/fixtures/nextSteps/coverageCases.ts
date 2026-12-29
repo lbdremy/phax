@@ -140,6 +140,15 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
   settled("artifact migrate-documents", "nothing-to-migrate", true),
   settled("adjust-plan", "session-ended", PATH),
 
+  // ── Reading plans ────────────────────────────────────────────────────────
+  settled("plans status", "stale", { paths: [PATH], applied: false }),
+  settled("plans status", "fresh", true),
+  settled("plans estimate", "go/approved", PATH),
+  settled("plans estimate", "go/draft", PATH),
+  settled("plans estimate", "wait", true),
+  settled("plans estimate", "ledgers-missing", true),
+  settled("plans estimate", "backfill-failed", true),
+
   // ── Deciding an artifact ─────────────────────────────────────────────────
   { command: "artifact decide", state: "open-questions", input: PATH, values: { path: PATH } },
   {

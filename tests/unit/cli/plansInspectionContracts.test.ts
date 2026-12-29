@@ -58,12 +58,12 @@ const ORPHANS = [
 
 describe("plans status output contract", () => {
   it("encodes a report with orphan records to today's bytes", () => {
-    const value = { report: REPORT, orphanRecords: ORPHANS };
+    const value = { report: REPORT, orphanRecords: ORPHANS, next: [] };
     expect(printed(plansStatusCommand, value)).toBe(before(value));
   });
 
   it("encodes a report with no orphan record to today's bytes", () => {
-    const value = { report: [], orphanRecords: [] };
+    const value = { report: [], orphanRecords: [], next: [] };
     expect(printed(plansStatusCommand, value)).toBe(before(value));
   });
 
@@ -88,6 +88,7 @@ describe("plans status output contract", () => {
           digest: `sha256:${"a".repeat(64)}`,
         },
       ],
+      next: [],
     };
     const text = printed(plansStatusCommand, value);
     expect(text).toBe(before(value));
@@ -96,6 +97,7 @@ describe("plans status output contract", () => {
       "orphanRecords",
       "applied",
       "written",
+      "next",
     ]);
   });
 });
@@ -332,7 +334,8 @@ const ESTIMATES: ReadonlyArray<readonly [string, EstimateReport]> = [
 ];
 
 describe("plans estimate output contract", () => {
-  it.each(ESTIMATES)("encodes a %s report to today's bytes", (_verdict, report) => {
-    expect(printed(plansEstimateCommand, report)).toBe(before(report));
+  it.each(ESTIMATES)("encodes a %s report to today's bytes, then next", (_verdict, report) => {
+    const value = { ...report, next: [] };
+    expect(printed(plansEstimateCommand, value)).toBe(before(value));
   });
 });
