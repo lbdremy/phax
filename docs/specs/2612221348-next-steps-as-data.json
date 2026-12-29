@@ -139,13 +139,7 @@
       "id": "step-runnable",
       "title": "A step runs where it was given",
       "pattern": "ubiquitous",
-      "statement": "The system shall write every non-null `argv` so that it runs as is, with no shell, from the directory where the command that emitted it ran."
-    },
-    {
-      "id": "step-elsewhere",
-      "title": "A step that runs elsewhere says where",
-      "pattern": "unwanted",
-      "statement": "IF a step's command cannot run from the directory where the command that emitted it ran (a command that phax refuses inside the phase worktree the call was made in, or a step about the plan of a linked run, which lives in its process repository) THEN the system SHALL emit that step with `argv` null and a `why` that gives the command and where to run it: the main checkout, or the process repository's path."
+      "statement": "The system shall write every non-null `argv` so that it runs as is, with no shell, from the directory where the command that emitted it ran; a step that cannot run there has a null `argv`, as the last requirement of this section says."
     },
     {
       "id": "no-placeholder",
@@ -292,12 +286,6 @@
       "statement": "WHEN the system suggests `phax artifact approve` or `phax artifact reopen` THE system SHALL give the two variants, the operator's first, unless the call was itself given `--by machine:<grant>`, in which case the grant fills the machine's variant, which comes first and carries a runnable `argv` when no other value is missing."
     },
     {
-      "id": "decide-ways",
-      "title": "Both ways to decide are the operator's",
-      "pattern": "event",
-      "statement": "WHEN the system suggests `phax artifact decide` THE system SHALL give the two ways to decide, whoever made the call, and SHALL NOT suggest a decide by a machine."
-    },
-    {
       "id": "no-force",
       "title": "No step loses work",
       "pattern": "unwanted",
@@ -356,6 +344,18 @@
       "title": "Published answers gain next in their format",
       "pattern": "ubiquitous",
       "statement": "The system shall carry `next` in the published `artifact-status`, `finding-list`, `plan-lint` and `plan-overview` documents as a change of their published format, under a `$schema` that names the release that ships it."
+    },
+    {
+      "id": "decide-ways",
+      "title": "Both ways to decide are the operator's",
+      "pattern": "event",
+      "statement": "WHEN the system suggests `phax artifact decide` THE system SHALL give the two ways to decide, whoever made the call, and SHALL NOT suggest a decide by a machine."
+    },
+    {
+      "id": "step-elsewhere",
+      "title": "A step that runs elsewhere says where",
+      "pattern": "unwanted",
+      "statement": "IF a step's command cannot run from the directory where the command that emitted it ran (a command that phax refuses inside the phase worktree the call was made in, or a step about the plan of a linked run, which lives in its process repository) THEN the system SHALL emit that step with `argv` null and a `why` that gives the command and where to run it: the main checkout, or the process repository's path."
     }
   ],
   "surface": [
