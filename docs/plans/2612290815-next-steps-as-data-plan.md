@@ -40,7 +40,7 @@ Every required command is already in `security.agentCommands` of phax.json: `pnp
 - Steps that a caller cannot run where it is, and how a step names a run. An answer's steps go through the same caller rule as an error line's (`forCaller` of src/domain/nextSteps/caller.ts, applied by the program's `nextFor`): inside a phase worktree, a step phax refuses there has `argv` null and names the main checkout. A step names a run of the current project by its short name, even when the call gave its qualified name, as resume-instructions.md does, and a run of another project by its qualified name. That is the rule of `stepRef` in src/cli/definitions/resume.ts, which phase-06 moves to src/domain/nextSteps/runRef.ts so that every command of this plan shares it, and two spellings of the same run give the same steps. The commands that already echo the call's own spelling (`finding fix`, `dismiss`, `defer` and the error lines) stay as they are. A path phax found itself (an artifact listed by migrate-documents, a stale plan) is written relative to the caller's directory, and gets a leading `./` when it would start with `-`. A step never carries a value from a provider's answer or from a repository file that phax has not decoded through its schema. Loss accepted: none beyond the first plan's.
 - The records status answer's `remedy` key, a shell string, is removed in favour of `next`, under the schema policy: no back-compat shim. docs/upgrading.md names the removal. Loss accepted: a script that read `remedy` must read `next`.
 
-## Open questions
+## Arbitrated questions
 
 ### q-cut — This plan takes 13 phases in one run, with three acceptance pairs. Is it run as one plan, or cut in two?
 
@@ -48,6 +48,13 @@ Every required command is already in `security.agentCommands` of phax.json: `pnp
 - two-runs — Cut after phase-08: this plan ends with the corrections, the declaration and every family's answers, and a plan 2b takes the published documents, the list with the required declaration, and the docs. — abandons: One approval and one release state: main would carry answers with `next` while the four published documents and the catalogue still lack theirs, and a third plan needs its own approval before the spec completes.
 
 Recommendation: one-run — The first plan ran 13 phases with three acceptance pairs in one run, and each phase here is one coherent commit that the gate judges. A pause resumes without losing the phases already done. Cutting in two leaves the spec open across a third approval, for no gain in what a phase can verify.
+
+Decision: one-run — by operator (Rémy Loubradou), 2026-12-29
+Why: The first plan ran 13 phases with three acceptance pairs in one run, and each phase here is one coherent commit that the gate judges. A pause resumes without losing the phases already done. Cutting in two leaves the spec open across a third approval, for no gain in what a phase can verify. Advocate: The strongest case for two-runs: a cut after phase-08 gives a shorter first run whose family answers are useful on their own, so a frozen acceptance test found wrong on the documents or the catalogue costs a restart of a short second plan instead of a long run. Principles: C1, P2. Reversibility: cheap. Revised: none. Phase: phase-08.
+
+## Decision log
+
+- 2026-12-29 q-cut decided one-run — operator (Rémy Loubradou)
 
 ---
 
