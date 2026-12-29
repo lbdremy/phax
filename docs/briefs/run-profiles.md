@@ -1,5 +1,6 @@
-Write the phax spec `run-profiles`: phax.json names profiles that say what phax does once a run's gate is green, such as
-its reviews and its pull request. `phax run` and `phax do` each have a default profile, and a call can name another one.
+Write the phax spec `run-profiles`: phax.json can name profiles that override what phax does once a run's gate is green,
+such as its reviews and its pull request. The project's settings stay the base for `phax run` and `phax do` alike, and a
+call that names a profile changes only what that profile says.
 
 ## Why
 
@@ -30,27 +31,31 @@ The operator, 2026-12-29, after ten `phax do` runs in one day on another project
 
 ## The direction (the operator's, 2026-12-29)
 
-1. **A profile says what runs after the gate.** It covers the compliance review, the code review, the push of the branch
-   and the opening of the pull request.
-2. **`phax run` and `phax do` each have their default.** A plan and a small task do not need the same thing, so the
-   common call needs no flag. A `phax do` that fixes findings can have its own default too
-   (`docs/briefs/finding-fix-runs.md`).
-3. **A call can name another profile**, and what it chose is recorded with the run.
-4. **A step left out is still offered.** The next steps of a run in review name the reviews that did not run and the
+1. **The project's settings are the base, for every run.** `review.*.enabled` and `publish.*` stay where they are and
+   keep their meaning. `phax do` follows them exactly as `phax run` does. It has no default of its own, so whoever reads
+   phax.json knows what a run does.
+2. **A profile is an override with a name.** It holds only the settings that it changes, and the others come from the
+   project's settings. It can change whether the compliance review runs, whether the code review runs, whether the
+   branch is pushed and whether the pull request is opened.
+3. **A profile applies only when a call names it**, on `phax run` or on `phax do`. No command picks one by itself.
+4. **What applied is recorded with the run**, with the source of each value: the project's settings or the profile.
+5. **A step left out is still offered.** The next steps of a run in review name the reviews that did not run and the
    pull request that was not opened.
 
-For example (the spelling is the spec's to settle):
+For example (the spelling is the spec's to settle), a project whose runs are reviewed twice and published, and a profile
+for small tasks that keeps the code review alone:
 
 ```json
+"review": { "compliance": { "enabled": true }, "code": { "enabled": true } },
+"publish": { "auto": true },
 "runProfiles": {
-  "full":  { "complianceReview": true,  "codeReview": true,  "push": true,  "pullRequest": true },
-  "quick": { "complianceReview": false, "codeReview": true,  "push": false, "pullRequest": false }
-},
-"defaultRunProfile": { "run": "full", "do": "quick" }
+  "small-task": { "complianceReview": false, "publish": false }
+}
 ```
 
 ```text
-phax do --task task.json --profile full --by operator
+phax do --task task.json --by operator                        # both reviews, then the pull request
+phax do --task task.json --profile small-task --by operator   # the code review, and nothing is pushed
 ```
 
 ## What a profile must never do
@@ -66,19 +71,22 @@ phax do --task task.json --profile full --by operator
 
 Bring only the ones that the code and the direction leave open, with a recommendation.
 
-- **What becomes of today's keys.** `review.*.enabled` and `publish.auto` say the same thing for every run. Two places for
-  one fact would drift. Say whether the profiles replace them, with `phax schema upgrade` writing a profile that keeps
-  today's behaviour. phax keeps no compatibility shim.
-- **A project that declares no profile.** Say what `run` and `do` do then.
+- **The spelling of a profile's keys.** They override keys that exist, so say whether a profile repeats the shape of
+  `review` and `publish` or has short names of its own.
+- **Push and pull request.** `publish` has `auto`, `pushBranch` and `createPullRequest` today. Say which of them a profile
+  can change, and what a profile that pushes without opening a pull request gives.
 - **Whether a call can also change one step alone**, such as `--no-pull-request`, or only name a profile.
 - **Who may choose a lighter profile.** An agent that starts a run could leave out the review that judges it. The
   record shows it. Say whether that is enough.
-- **Whether a plan can name its profile**, as it names its gate profile, or whether the call alone decides.
+- **Whether a do-task document or a plan can name a profile**, as each names its gate profile, or whether the call alone
+  decides.
 - **What `phax resume` does with it.** The run keeps the profile it started with, or the resume can name another.
 - **Whether the reviews' model and effort belong to a profile.** A cheaper review may suit a small task better than none.
 
 ## Out of scope
 
+- A default profile for a command, and a default of `phax do` that differs from the project's settings (operator,
+  2026-12-29).
 - The checks of the gate, which are the gate profiles' subject.
 - Reviews by several models, or a new kind of review.
 - `--hold` and the interactive phases, which stop a run before its end.
