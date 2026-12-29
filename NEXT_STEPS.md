@@ -387,11 +387,11 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         that a migration leaves with open questions, and a plan that it leaves stale.
       - The first run skipped phase-04's acceptance step, because its frozen test compared the paths
         of two temporary repositories and could never pass. The corrected test passes.
-- [ ] **`run-profiles`** — `docs/briefs/run-profiles.md`, spec to author, first (operator,
-      2026-12-29). The project's settings stay the base for `phax run` and `phax do` alike. A named
-      profile in phax.json overrides what follows a green gate (the two reviews, the push and the
-      pull request), and it applies only when a call names it. The gate, the protected paths and
-      the security mode stay out of it.
+- [ ] **`run-profiles`** — spec `2612291612-run-profiles`, first (operator, 2026-12-29). The
+      project's settings stay the base for `phax run` and `phax do` alike. A named `finish` in
+      phax.json overrides what follows a green gate (the two reviews, the push and the pull
+      request), and it applies only when a call names it with `--finish`. The gate, the protected
+      paths and the security mode stay out of it.
 - [ ] **`finding-fix-runs`** — `docs/briefs/finding-fix-runs.md`, spec to author, after
       `run-profiles` and before `inbox`. `phax do` is given one or more findings of a run in review,
       and everything else follows from them: the task starts from that run's final branch, lands on

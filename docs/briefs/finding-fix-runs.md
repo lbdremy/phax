@@ -59,7 +59,7 @@ What naming the findings decides by default:
 | Which gate judges it | the reviewed run's gate profile |
 | How it proceeds | one phase; two when the caller asks for the test first |
 | Where it works | a worktree of its own, so several tasks can run at once |
-| What runs after the gate | the reviews that the project's settings ask for, as for any run, or what the profile named by the call says (`docs/briefs/run-profiles.md`) |
+| What runs after the gate | the reviews that the project's settings ask for, as for any run, or what the finish named by the call says (`docs/briefs/run-profiles.md`) |
 | What is recorded | each named finding as fixed, with its comment on the pull request, once the gate is green |
 
 1. **The fix run writes the regression test, not the review.** The review stays a judge that changes no code. If it

@@ -1,3 +1,7 @@
+**Named `finish` since 2026-12-29 (operator).** phax already has gate profiles and a security profile, so the entries are
+`finishes` in phax.json and a call names one with `--finish`. The spec `2612291612-run-profiles` says so. The text below
+keeps the first name.
+
 Write the phax spec `run-profiles`: phax.json can name profiles that override what phax does once a run's gate is green,
 such as its reviews and its pull request. The project's settings stay the base for `phax run` and `phax do` alike, and a
 call that names a profile changes only what that profile says.
