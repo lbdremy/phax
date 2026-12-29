@@ -5,7 +5,9 @@ import {
 } from "../../src/app/resumeInstructions.js";
 import { stopPhaxCommands } from "../../src/domain/interactive/reviewStop.js";
 import { commandLine } from "../../src/domain/nextSteps/render.js";
-import { buildWhatsNext, type WhatsNextScenario } from "../../src/domain/whatsNext.js";
+import { buildWhatsNext } from "../../src/domain/whatsNext.js";
+
+type WhatsNextScenario = Parameters<typeof buildWhatsNext>[0];
 
 /** The phax commands of the document's bash blocks, in order. */
 const phaxCommandsIn = (md: string): ReadonlyArray<string> =>

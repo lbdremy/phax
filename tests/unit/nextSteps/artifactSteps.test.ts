@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest";
 import {
   approveSteps,
   callArbiter,
-  decidedSteps,
+  decidedStatesOf,
   decideSteps,
   reopenSteps,
 } from "../../../src/domain/nextSteps/artifactSteps.js";
 import type { NextStep } from "../../../src/schemas/nextStep.js";
+import { declaredSteps } from "../../helpers/declaredSteps.js";
 
 const PATH = "docs/specs/2609091412-plan-prune.md";
 
@@ -89,6 +90,7 @@ describe("the steps after a decide", () => {
       ],
     },
   ] as const)("$name", ({ kind, open, expected }) => {
-    expect(decidedSteps(kind, PATH, open, null).map(row)).toEqual(expected);
+    const states = decidedStatesOf(kind, PATH, open, null);
+    expect(declaredSteps("artifact decide", states).map(row)).toEqual(expected);
   });
 });

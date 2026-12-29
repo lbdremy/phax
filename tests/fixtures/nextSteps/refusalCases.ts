@@ -145,6 +145,7 @@ import {
 } from "../../../src/domain/resetPhaseRefusal.js";
 import { decodeBranchName, decodePhaseId, decodeRunId } from "../../../src/domain/branded.js";
 import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
+import type { NextStep } from "../../../src/schemas/nextStep.js";
 import type { PhaxPlanPhase } from "../../../src/schemas/phaxPlan.js";
 import type { PhaseStatus } from "../../../src/schemas/status.js";
 import { phaseStatus } from "../../helpers/phaseStatusFixture.js";
@@ -278,6 +279,7 @@ const call = {
   say: () => Effect.void,
   program: {},
   programEnv: {},
+  nextFor: (steps: readonly NextStep[]) => steps,
   preflight: testHome("/home/ada/.phax"),
 };
 

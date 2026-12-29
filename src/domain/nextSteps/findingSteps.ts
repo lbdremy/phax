@@ -47,19 +47,29 @@ function sessionStep(run: string, session: ReviewSession): NextStep {
     : phaxStep(["review-code", run], `${IN_THE_SESSION}.`, "none");
 }
 
-/** One step per finding in the review's order, then its session when one is recorded; none without
- *  a finding. */
+/** A review that reported findings: one step per finding in the review's order, then its session
+ *  when one is recorded. */
+export const reviewedWithFindingsSteps = ({
+  run,
+  ids,
+  session,
+}: ReviewFindings & { readonly run: string }): readonly NextStep[] => [
+  ...ids.map((id) => findingStep(run, id)),
+  ...(session === null ? [] : [sessionStep(run, session)]),
+];
+
+/** A review that reported no finding: the run's own steps already cover a run in review. */
+export const reviewedWithoutFindingSteps = (_run: string): readonly NextStep[] => [];
+
+/** What follows a review of the run, by whether it has open findings. */
 export const reviewFindingSteps = (
   run: string,
   openIds: readonly string[],
   session: ReviewSession | null,
 ): readonly NextStep[] =>
   openIds.length === 0
-    ? []
-    : [
-        ...openIds.map((id) => findingStep(run, id)),
-        ...(session === null ? [] : [sessionStep(run, session)]),
-      ];
+    ? reviewedWithoutFindingSteps(run)
+    : reviewedWithFindingsSteps({ run, ids: openIds, session });
 
 // ── After a recorded fate ──────────────────────────────────────────────────
 
@@ -101,16 +111,46 @@ export interface FateFollowUps {
   readonly inReview: boolean;
 }
 
-/** What follows `finding fix`, `dismiss` and `defer`. */
-export function fixFollowUps(run: string, state: FateFollowUps): readonly NextStep[] {
-  const steps: NextStep[] = [];
-  if (state.untrailered.length > 0) steps.push(recordRebasedStep(run, state.untrailered));
-  if (state.openCodeReviewFindings) {
-    steps.push(findingListStep(run, "See the findings that are still open."));
-  } else if (state.inReview && !state.pullRequest) {
-    steps.push(publishPrStep(run));
-  }
-  return steps;
+/** The recorded commit could be lost by a rebase: `ids` are the findings it lacks the trailers of. */
+export const trailersMissingSteps = ({
+  run,
+  ids,
+}: {
+  readonly run: string;
+  readonly ids: readonly string[];
+}): readonly NextStep[] => [recordRebasedStep(run, ids)];
+
+export const findingsOpenSteps = (run: string): readonly NextStep[] => [
+  findingListStep(run, "See the findings that are still open."),
+];
+
+export const settledUnpublishedSteps = (run: string): readonly NextStep[] => [publishPrStep(run)];
+
+/** The pull request already shows the fates, and merging it happens on GitHub. */
+export const settledPublishedSteps = (_run: string): readonly NextStep[] => [];
+
+/** `publish-pr` refuses a run that is not in review. */
+export const settledNoLongerInReviewSteps = (_run: string): readonly NextStep[] => [];
+
+/** The states a recorded fate leaves the run in, by their id, each with the input of its builder.
+ *  The ids are those `finding fix`, `dismiss` and `defer` declare (`answers`). */
+export interface FateStates {
+  readonly "trailers-missing"?: Parameters<typeof trailersMissingSteps>[0];
+  readonly "findings-open"?: string;
+  readonly "all-settled/no-pull-request"?: string;
+  readonly "all-settled/pull-request"?: string;
+  readonly "all-settled/no-longer-in-review"?: string;
+}
+
+/** Which builders give what follows `finding fix`, `dismiss` and `defer` on the run. */
+export function fateStatesOf(run: string, state: FateFollowUps): FateStates {
+  const { untrailered } = state;
+  const lost = untrailered.length === 0 ? {} : { "trailers-missing": { run, ids: untrailered } };
+  if (state.openCodeReviewFindings) return { ...lost, "findings-open": run };
+  if (state.pullRequest) return { ...lost, "all-settled/pull-request": run };
+  return state.inReview
+    ? { ...lost, "all-settled/no-pull-request": run }
+    : { ...lost, "all-settled/no-longer-in-review": run };
 }
 
 // ── A refused or failed finding or review command ──────────────────────────

@@ -42,11 +42,27 @@ import { commandLine } from "../../domain/nextSteps/render.js";
 import { namingRunAs } from "../../domain/nextSteps/runRef.js";
 import { type RunnableStep, stepRunFrom } from "../../domain/nextSteps/step.js";
 import {
+  acceptanceExhaustedSteps,
+  type AnsweredScenario,
+  beforeGateRefusedSteps,
   buildWhatsNext,
+  gateRefusedSteps,
+  gatesExhaustedSteps,
+  handoffRefusedSteps,
+  handoffTurnSteps,
+  limitSteps,
+  networkSteps,
+  noChangesSteps,
+  noPullRequestSteps,
+  openFindingsSteps,
   type ProcessPlan,
+  protectedPathsSteps,
+  pullRequestSteps,
   renderWhatsNext,
+  type RunStates,
+  runStatesOf,
   toKeepAwakePlatform,
-  type WhatsNextScenario,
+  type WhatsNext,
 } from "../../domain/whatsNext.js";
 import type { OutputPort } from "../../ports/output.js";
 import { DoRequestFileSchema } from "../../schemas/doRequest.js";
@@ -61,10 +77,10 @@ import {
 } from "../../schemas/reviewStop.js";
 import { exitCodeForError, renderAgentInvocationError } from "../commands/runLayers.js";
 import {
-  handoffRefusedPause,
-  handoffTurnPause,
+  handoffRefusedLines,
+  handoffTurnPauseLines,
   isSessionFailureError,
-  networkPause,
+  networkPauseLines,
   pausedHandoffFailure,
   pausedHandoffRefusal,
   pausedNetworkFailure,
@@ -76,7 +92,7 @@ import {
   configErrorText,
   configProblemText,
 } from "../commands/reportConfigError.js";
-import { renderStop, renderStopCloseRefusal, stopSteps } from "../commands/stopOutput.js";
+import { renderStop, renderStopCloseRefusal } from "../commands/stopOutput.js";
 import { noSteps, type RunContext } from "../commandLibrary/contract/index.js";
 import { exposeMessage, problemText } from "./shared.js";
 
@@ -410,16 +426,41 @@ export type RunAnswer = typeof RunAnswer.Type;
 type Outcome = RunAnswer["outcome"];
 export type PausedOutcome = Extract<Outcome, { readonly kind: "paused" }>;
 
-/** The stop as the answer carries it, its steps naming the run `runRef`. */
-export function stoppedOutcome(err: AwaitingReviewStopError, runRef: string): Outcome {
-  return {
-    kind: "stopped",
-    report: err.report as typeof StopReportSchema.Type,
-    next: stopSteps(err.report, runRef),
-  };
+// ── The states of the answers ───────────────────────────────────────────────────
+
+/** The pauses run, resume and do all answer, as each declares them, in the coverage file's order. */
+export const pausedStates = [
+  ["paused:limit", limitSteps],
+  ["paused:network", networkSteps],
+  ["paused:handoff-turn", handoffTurnSteps],
+  ["paused:handoff-refused", handoffRefusedSteps],
+  ["paused:gates-exhausted/configured", gatesExhaustedSteps],
+  ["paused:gates-exhausted/acceptance", acceptanceExhaustedSteps],
+  ["paused:gates-exhausted/protected-paths", protectedPathsSteps],
+  ["paused:gate-refused/configured", gateRefusedSteps],
+  ["paused:gate-refused/before-gate", beforeGateRefusedSteps],
+  ["paused:no-changes", noChangesSteps],
+] as const;
+
+/** The run in review that run, resume and do all answer, as each declares it. */
+export const reviewStates = [
+  ["review_open/findings", openFindingsSteps],
+  ["review_open/no-pull-request", noPullRequestSteps],
+  ["review_open/pull-request", pullRequestSteps],
+] as const;
+
+/** The steps of the states an answer reports, built through the command's own `answers`. */
+type StepsOf<States> = (states: States) => ReadonlyArray<NextStep>;
+
+/** The stop as the answer carries it, with its steps. */
+export function stoppedOutcome(
+  err: AwaitingReviewStopError,
+  next: ReadonlyArray<NextStep>,
+): Outcome {
+  return { kind: "stopped", report: err.report as typeof StopReportSchema.Type, next };
 }
 
-/** A run in review as every surface reads it: its headline and its steps. */
+/** A run in review as every surface reads it. */
 const inReview = (run: {
   readonly shortName: string;
   readonly phaseCount: number;
@@ -427,17 +468,14 @@ const inReview = (run: {
   readonly processPlan?: ProcessPlan | undefined;
   readonly findings?: ReviewFindings | undefined;
 }) =>
-  buildWhatsNext(
-    {
-      kind: "review_open",
-      shortName: run.shortName,
-      phaseCount: run.phaseCount,
-      findings: run.findings,
-      prUrl: run.pullRequest ?? undefined,
-      processPlan: run.processPlan,
-    },
-    new Date(),
-  );
+  ({
+    kind: "review_open",
+    shortName: run.shortName,
+    phaseCount: run.phaseCount,
+    findings: run.findings,
+    prUrl: run.pullRequest ?? undefined,
+    processPlan: run.processPlan,
+  }) satisfies AnsweredScenario;
 
 type ReviewOutcome = Extract<Outcome, { readonly kind: "review_open" }>;
 type AlreadyInReviewOutcome = Extract<Outcome, { readonly kind: "already-in-review" }>;
@@ -459,11 +497,20 @@ export const reviewOutcome = (
   runRef: string,
   fields: Omit<ReviewOutcome, "kind" | "next" | "processPlanPath">,
   waits: ReviewWaits,
+  steps: StepsOf<RunStates>,
 ): ReviewOutcome => ({
   kind: "review_open",
   ...fields,
   ...(waits.processPlan === undefined ? {} : { processPlanPath: waits.processPlan.path }),
-  next: inReview({ shortName: runRef, ...fields, ...waits }).steps,
+  next: steps(runStatesOf(inReview({ shortName: runRef, ...fields, ...waits }))),
+});
+
+/** The states of a run in review under the ids of a resume that finds it already there. */
+const alreadyInReview = (states: RunStates) => ({
+  "already-in-review/findings": states["review_open/findings"],
+  "already-in-review/no-pull-request": states["review_open/no-pull-request"],
+  "already-in-review/pull-request": states["review_open/pull-request"],
+  "already-in-review/process-plan": states["review_open/process-plan"],
 });
 
 /** The outcome of a resume of the run `runRef` when it is already in review, with its steps. */
@@ -471,10 +518,11 @@ export const alreadyInReviewOutcome = (
   runRef: string,
   fields: Omit<AlreadyInReviewOutcome, "kind" | "next">,
   waits: ReviewWaits,
+  steps: StepsOf<ReturnType<typeof alreadyInReview>>,
 ): AlreadyInReviewOutcome => ({
   kind: "already-in-review",
   ...fields,
-  next: inReview({ shortName: runRef, ...fields, ...waits }).steps,
+  next: steps(alreadyInReview(runStatesOf(inReview({ shortName: runRef, ...fields, ...waits })))),
 });
 
 // ── Render, notes, verdicts ─────────────────────────────────────────────────────
@@ -588,7 +636,10 @@ export function renderOutcome(headline: boolean): (value: RunAnswer) => string {
 /** The what's-next text of a run in review, its steps those the outcome carries. */
 const reviewText = (value: RunAnswer, outcome: ReviewOutcome | AlreadyInReviewOutcome): string =>
   renderWhatsNext({
-    ...inReview({ shortName: shortNameOf(value.qualifiedName), ...outcome }),
+    ...buildWhatsNext(
+      inReview({ shortName: shortNameOf(value.qualifiedName), ...outcome }),
+      new Date(),
+    ),
     steps: outcome.next,
   });
 
@@ -640,7 +691,15 @@ interface PauseContext {
   readonly runFolder: string;
   /** `paused again` on resume, `paused` on run. */
   readonly limitVerb: string;
+  /** Builds the steps through the command's own `answers`. */
+  readonly steps: StepsOf<RunStates>;
 }
+
+/** What follows a pause, its steps built through the command's own `answers`. */
+const pauseNext = (ctx: PauseContext, scenario: AnsweredScenario): WhatsNext => ({
+  ...buildWhatsNext(scenario, new Date()),
+  steps: ctx.steps(runStatesOf(scenario)),
+});
 
 const instructionsPath = (ctx: Pick<PauseContext, "runFolder">): string =>
   join(ctx.runFolder, "resume-instructions.md");
@@ -677,13 +736,13 @@ function pausedWithInstructions(
     readonly reason: PausedOutcome["reason"];
     readonly phase: string | undefined;
     readonly resetAt?: string | null | undefined;
-    readonly scenario: WhatsNextScenario;
+    readonly scenario: AnsweredScenario;
     readonly lines: ReadonlyArray<string>;
     readonly more?: ReadonlyArray<string>;
   },
 ): PausedOutcome {
   const instructions = instructionsPath(ctx);
-  const whatsNext = buildWhatsNext(pause.scenario, new Date());
+  const whatsNext = pauseNext(ctx, pause.scenario);
   return paused(err, {
     reason: pause.reason,
     phase: pause.phase,
@@ -722,32 +781,41 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
   const offline = pausedNetworkFailure(err);
   if (offline !== null) {
     const instructions = instructionsPath(ctx);
+    const { phaseId } = offline;
+    const whatsNext = pauseNext(ctx, { kind: "network", shortName: runRef, phaseId });
     return paused(err, {
       reason: "network",
-      phase: offline.phaseId,
+      phase: phaseId,
+      next: whatsNext.steps,
       resetAt: null,
       resumeInstructions: instructions,
-      ...networkPause(offline, runRef, instructions),
+      lines: networkPauseLines(offline, whatsNext, instructions),
     });
   }
   const handoffTurn = pausedHandoffFailure(err);
   if (handoffTurn !== null) {
+    const { phaseId } = handoffTurn;
+    const whatsNext = pauseNext(ctx, { kind: "handoff_turn", shortName: runRef, phaseId });
     return paused(err, {
       reason: "handoff-turn",
-      phase: handoffTurn.phaseId,
+      phase: phaseId,
+      next: whatsNext.steps,
       resetAt: null,
       resumeInstructions: null,
-      ...handoffTurnPause(handoffTurn, runRef),
+      lines: handoffTurnPauseLines(handoffTurn, whatsNext),
     });
   }
   const handoffRefusal = pausedHandoffRefusal(err);
   if (handoffRefusal !== null) {
+    const { phaseId } = handoffRefusal;
+    const whatsNext = pauseNext(ctx, { kind: "handoff_refused", shortName: runRef, phaseId });
     return paused(err, {
       reason: "handoff-refused",
-      phase: handoffRefusal.phaseId,
+      phase: phaseId,
+      next: whatsNext.steps,
       resetAt: null,
       resumeInstructions: null,
-      ...handoffRefusedPause(handoffRefusal, runRef),
+      lines: handoffRefusedLines(handoffRefusal, whatsNext),
     });
   }
   if (err instanceof GateAttemptsExhaustedError) {

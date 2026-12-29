@@ -60,7 +60,15 @@ import type { ResumeRecorded } from "../../domain/resumeRecorded.js";
 import type { ProviderId } from "../../domain/routing/types.js";
 import type { ReviewFindings } from "../../domain/nextSteps/findingSteps.js";
 import { runKey } from "../../domain/runRef.js";
-import type { ProcessPlan } from "../../domain/whatsNext.js";
+import {
+  closeRefusedSteps,
+  noPullRequestSteps,
+  openFindingsSteps,
+  type ProcessPlan,
+  processPlanSteps,
+  pullRequestSteps,
+  stoppedSteps,
+} from "../../domain/whatsNext.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import type { Backend } from "../../ports/backend.js";
@@ -70,7 +78,14 @@ import type { Shell } from "../../ports/shell.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
-import { AliasAnnotationId, noSteps, reject, strip } from "../commandLibrary/contract/index.js";
+import {
+  AliasAnnotationId,
+  type NextFor,
+  noSteps,
+  reject,
+  strip,
+  withSteps,
+} from "../commandLibrary/contract/index.js";
 import { readReviewInstructionsForRun } from "../commands/bundledInstructions.js";
 import {
   buildSystemTelemetryLayer,
@@ -90,11 +105,13 @@ import {
   configRefusal,
   outcomeNotes,
   outputPortOf,
+  pausedStates,
   pauseOf,
   plannedNoChangeFailure,
   processPlanOf,
   renderOutcome,
   reviewOutcome,
+  reviewStates,
   routingRefusal,
   RunAnswer,
   type RunCommandError,
@@ -164,7 +181,22 @@ const ResumeFlags = reject(
   }),
 );
 
+/** The states a resume's answer ends in, each with the function that builds its steps. */
+const resumeAnswers = withSteps([
+  ["already-in-review/findings", openFindingsSteps],
+  ["already-in-review/no-pull-request", noPullRequestSteps],
+  ["already-in-review/pull-request", pullRequestSteps],
+  ["already-in-review/process-plan", processPlanSteps],
+  ...pausedStates,
+  ["paused:close-refused", closeRefusedSteps],
+  ["stopped", stoppedSteps],
+  ...reviewStates,
+  ["review_open/process-plan", processPlanSteps],
+]);
+
 interface ResumeCall {
+  /** The steps as the caller can run them. */
+  readonly nextFor: NextFor;
   readonly runRefArg: string;
   /** What the call does once the run is resumable: preview, resume, or refuse (exit 15). */
   readonly confirmation: Confirmation;
@@ -433,6 +465,8 @@ function runResumeCommand(
       );
     }
     const checked = checkedResult.success;
+    const steps = (states: Parameters<typeof resumeAnswers.steps>[0]) =>
+      resumeAnswers.steps(states, call.nextFor);
 
     if (checked.kind === "in-review") {
       const { located, runStatus } = checked;
@@ -450,6 +484,7 @@ function runResumeCommand(
             findings: yield* openFindingsOfRun(call, main.config, located.runPath),
             processPlan: yield* processPlanOfRun(call, config, runStatus.planRepoRelPath),
           },
+          steps,
         ),
       };
       return answer;
@@ -617,7 +652,10 @@ function runResumeCommand(
         const answer: RunAnswer = {
           qualifiedName,
           crossProject,
-          outcome: stoppedOutcome(err, runRef),
+          outcome: stoppedOutcome(
+            err,
+            steps({ stopped: { commands: err.report.reviewStop.commands, runRef } }),
+          ),
         };
         return answer;
       }
@@ -626,6 +664,7 @@ function runResumeCommand(
         runRef,
         runFolder: runPath,
         limitVerb: "paused again",
+        steps,
       };
       if (err instanceof StopCloseRefusedError) {
         const answer: RunAnswer = {
@@ -671,6 +710,7 @@ function runResumeCommand(
             : { handoff: handoff.handoff, handoffGaps: handoff.handoffGaps }),
         },
         { findings: execResult.endReviewFindings, processPlan },
+        steps,
       ),
     };
     return answer;
@@ -721,10 +761,12 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
     },
     output: reject(RunAnswer),
     retiredOptions: { "skip-oracle": SKIP_ORACLE_RETIRED },
-    run: ({ input, program, say, progress, preflight }) =>
+    answers: resumeAnswers,
+    run: ({ input, program, nextFor, say, progress, preflight }) =>
       Effect.flatMap(usableHomeOf(preflight, "resume"), (home) =>
         runResumeCommand(
           {
+            nextFor,
             runRefArg: input.args[0],
             confirmation: confirmationOf({
               dryRun: input.flags.dryRun === true,

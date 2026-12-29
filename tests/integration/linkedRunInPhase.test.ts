@@ -15,13 +15,24 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
+import { Schema } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import {
+  boundedOutput,
+  boundedSpawn,
+  CLI_BOUND_MS,
+  CLI_LAUNCHER,
+  cliArgs,
+  GIT_BOUND_MS,
+} from "../helpers/boundedSpawn.js";
+import { makeFakeProviderCli } from "../helpers/fakeProviderCli.js";
+import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
+import { expectTextNamesSteps } from "../helpers/nextStepsText.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { createLinkedProject, type LinkedProject } from "../fixtures/codeLink/linkedProject.js";
 import { exportPlanMd, PLAN_REL, runInCode } from "../fixtures/codeLink/linkedRun.js";
-import { renderOutcome, type RunAnswer } from "../../src/cli/definitions/runOutcome.js";
+import { renderOutcome, RunAnswer } from "../../src/cli/definitions/runOutcome.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 
 vi.mock("../../src/app/loadTelemetryConfig.js", async (importOriginal) => {
@@ -171,6 +182,78 @@ describe("a run of a plan of a process repository", { timeout: 120_000 }, () => 
       expect(value, `trailer ${key}`).not.toContain("../");
       expect(value.startsWith("/"), `trailer ${key}`).toBe(false);
     }
+  });
+});
+
+// ac-linked-plan-complete: the real CLI, spawned, so none of the mocks above reaches it.
+describe("the next steps of a linked run in review", { timeout: 180_000 }, () => {
+  const SESSION = "7d3e9b10-aaaa-4bbb-8ccc-0123456789ab";
+  let world: LinkedProject | undefined;
+  let cliRoot: string | undefined;
+
+  afterEach(() => {
+    world?.dispose();
+    world = undefined;
+    removeTempDir(cliRoot);
+    cliRoot = undefined;
+  });
+
+  /** `phax run --plan <plan>` from a new code repository whose process repository holds the plan,
+   *  approved, with a fake `claude` that writes the phase's file, then its handoff. */
+  async function runToReview(...flags: readonly string[]) {
+    world?.dispose();
+    removeTempDir(cliRoot);
+    const w = createLinkedProject();
+    world = w;
+    w.commitInCode(".gitignore", ".phax-context/\n");
+    w.commitInProcess(PLAN_REL, exportPlanMd());
+    await w.approve(PLAN_REL);
+
+    cliRoot = realpathSync(mkdtempSync(join(tmpdir(), "phax-linked-run-cli-")));
+    const cli = makeFakeProviderCli(cliRoot);
+    // No test reaches GitHub: a `gh` found first on PATH finds no pull request.
+    writeFileSync(join(cli.binDir, "gh"), `#!${process.execPath}\nprocess.exitCode = 1;\n`, {
+      mode: 0o755,
+    });
+    cli.setScripts([
+      {
+        sessionId: SESSION,
+        finalText: "",
+        writeFile: { path: "src/export/csv.ts", content: "export const csv = 2;\n" },
+      },
+      {
+        sessionId: SESSION,
+        finalText: "",
+        writeFile: { path: ".phax-context/phase-handoff.md", content: "- The csv export.\n" },
+      },
+    ]);
+    const own = phaxHomeEnv();
+    const call = boundedSpawn(CLI_LAUNCHER, cliArgs("run", "--plan", `../${PLAN_REL}`, ...flags), {
+      boundMs: CLI_BOUND_MS,
+      cwd: w.codeRepo,
+      env: { ...own, ...cli.env, HOME: own["HOME"] },
+    });
+    expect(call.status, call.stderr).toBe(0);
+    return { call, processRepo: w.processRepo };
+  }
+
+  it("end with completing the plan in its own repository, in --json and in the text", async () => {
+    const { call, processRepo } = await runToReview("--json");
+
+    const { outcome } = Schema.decodeUnknownSync(RunAnswer)(JSON.parse(call.stdout));
+    if (outcome.kind !== "review_open") throw new Error(`the run ended ${outcome.kind}`);
+    const last = outcome.next.at(-1);
+    expect(last).toEqual({ argv: null, why: expect.any(String), approval: "none" });
+    expect(last?.why).toContain(processRepo);
+    expect(last?.why).toContain(`\`phax artifact complete ${PLAN_REL}\``);
+    // The steps of the run in review come first.
+    expect(outcome.next[0]?.argv).toEqual(["phax", "publish-pr", "csv-export"]);
+
+    const printed = await runToReview();
+
+    // Without --json, the steps of a run in review are written on stderr.
+    expectTextNamesSteps(printed.call.stderr, outcome.next);
+    expect(printed.call.stderr).toContain(last?.why.replace(processRepo, printed.processRepo));
   });
 });
 

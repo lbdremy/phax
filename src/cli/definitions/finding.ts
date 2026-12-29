@@ -24,7 +24,16 @@ import {
 import { PATH_CLASSES, PathClassSchema } from "../../schemas/pathClass.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
 import { RunStateSchema } from "../../schemas/status.js";
-import { type FateFollowUps, fixFollowUps } from "../../domain/nextSteps/findingSteps.js";
+import {
+  type FateFollowUps,
+  type FateStates,
+  fateStatesOf,
+  findingsOpenSteps,
+  settledNoLongerInReviewSteps,
+  settledPublishedSteps,
+  settledUnpublishedSteps,
+  trailersMissingSteps,
+} from "../../domain/nextSteps/findingSteps.js";
 import { helpLines } from "../../domain/nextSteps/render.js";
 import { NextStep } from "../../schemas/nextStep.js";
 import {
@@ -32,6 +41,8 @@ import {
   defineGroup,
   noSteps,
   reject,
+  withoutSteps,
+  withSteps,
 } from "../commandLibrary/contract/index.js";
 import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
@@ -350,11 +361,25 @@ export const FindingFixOutput = Schema.Struct({
 });
 export type FindingFixOutput = typeof FindingFixOutput.Type;
 
-/** A fate command's answer: the use case's, with the steps that follow it on the run `ref`. */
+/** The states every fate command leaves the run in, each with the function that builds its steps. */
+const fateStates = [
+  ["findings-open", findingsOpenSteps],
+  ["all-settled/no-pull-request", settledUnpublishedSteps],
+  ["all-settled/pull-request", settledPublishedSteps],
+  ["all-settled/no-longer-in-review", settledNoLongerInReviewSteps],
+] as const;
+
+/** A dismissal's and a deferral's: they record no commit, so none can be lost by a rebase. */
+const settleAnswers = withSteps(fateStates);
+const fixAnswers = withSteps([["trailers-missing", trailersMissingSteps], ...fateStates]);
+
+/** A fate command's answer: the use case's, with the steps that follow it on the run `ref`, built
+ *  through the command's own `answers`. */
 const withFollowUps = <A extends { readonly followUps: FateFollowUps }>(
   ref: string,
   { followUps, ...answer }: A,
-) => ({ ...answer, next: fixFollowUps(ref, followUps) });
+  steps: (states: FateStates) => ReadonlyArray<NextStep>,
+) => ({ ...answer, next: steps(fateStatesOf(ref, followUps)) });
 
 /** The warning on a recorded commit that a rebase could make phax lose. */
 const untraileredWarning = (sha: string, ids: readonly string[]): string =>
@@ -476,7 +501,8 @@ const fixCommand = defineHomeCommand({
   // Without `--by` a terminal stands for the operator: a person's gesture, not a program's.
   prompts: (input) => input.flags.by === undefined,
   unprompted: "pass --by",
-  run: ({ input, progress, preflight }) =>
+  answers: fixAnswers,
+  run: ({ input, nextFor, progress, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "finding fix");
       const config = yield* configured(home);
@@ -504,7 +530,7 @@ const fixCommand = defineHomeCommand({
           ),
         ),
       );
-      return withFollowUps(ref, answer);
+      return withFollowUps(ref, answer, (states) => fixAnswers.steps(states, nextFor));
     }).pipe(Effect.mapError(exposeMessage)),
   exits: {
     FindingFixRefusedError: 1,
@@ -700,7 +726,8 @@ const dismissCommand = defineHomeCommand({
   output: reject(FindingFixOutput),
   prompts: (input) => input.flags.by === undefined,
   unprompted: "pass --by",
-  run: ({ input, preflight }) =>
+  answers: settleAnswers,
+  run: ({ input, nextFor, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "finding dismiss");
       const config = yield* configured(home);
@@ -714,7 +741,7 @@ const dismissCommand = defineHomeCommand({
         config,
         home,
       }).pipe(Effect.provide(settleLayer(config)));
-      return withFollowUps(ref, answer);
+      return withFollowUps(ref, answer, (states) => settleAnswers.steps(states, nextFor));
     }).pipe(Effect.mapError(exposeMessage)),
   exits: settleExits,
   errors: settleErrors,
@@ -735,7 +762,8 @@ const deferCommand = defineHomeCommand({
   output: reject(FindingFixOutput),
   prompts: (input) => input.flags.by === undefined,
   unprompted: "pass --by",
-  run: ({ input, preflight }) =>
+  answers: settleAnswers,
+  run: ({ input, nextFor, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "finding defer");
       const config = yield* configured(home);
@@ -751,7 +779,7 @@ const deferCommand = defineHomeCommand({
         config,
         home,
       }).pipe(Effect.provide(settleLayer(config)));
-      return withFollowUps(ref, answer);
+      return withFollowUps(ref, answer, (states) => settleAnswers.steps(states, nextFor));
     }).pipe(Effect.mapError(exposeMessage)),
   exits: settleExits,
   errors: settleErrors,
@@ -830,6 +858,7 @@ const postCommand = defineHomeCommand({
   examples: ["phax finding post gate-retry F2", "phax finding post gate-retry F3 F5"],
   input: { args: SettleArgs },
   output: reject(FindingPostOutput),
+  answers: withoutSteps("The comments are posted."),
   run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "finding post");

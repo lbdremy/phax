@@ -14,8 +14,7 @@ import type {
 import { displayStepCommand } from "../../domain/gate/stepCommand.js";
 import { renderCommandLine } from "../../domain/interactive/commandLine.js";
 import { stepList } from "../../domain/nextSteps/render.js";
-import { namingRunAs } from "../../domain/nextSteps/runRef.js";
-import { buildWhatsNext } from "../../domain/whatsNext.js";
+import { stoppedSteps } from "../../domain/whatsNext.js";
 import type { NextStep } from "../../schemas/nextStep.js";
 import type { ReviewStopCommand } from "../../schemas/reviewStop.js";
 import { renderSessionFailure } from "./sessionFailureOutput.js";
@@ -34,9 +33,7 @@ const commandLine = (command: ReviewStopCommand): string => renderCommandLine(co
 /** The steps of a stop, from its review-stop document's commands, naming the run `runRef` as the
  *  call did: the document's commands carry the run's own directory, and a step carries none. */
 export function stopSteps(report: StopReport, runRef: string): readonly NextStep[] {
-  const scenario = { kind: "stopped", commands: report.reviewStop.commands } as const;
-  const { steps } = buildWhatsNext(scenario, new Date());
-  return namingRunAs(runRef, { message: "", steps }).steps;
+  return stoppedSteps({ commands: report.reviewStop.commands, runRef });
 }
 
 const isCodex = (command: ReviewStopCommand): boolean => command.argv[0] === "codex";

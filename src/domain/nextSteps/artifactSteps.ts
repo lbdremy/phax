@@ -101,25 +101,47 @@ export function planLintStep(path: string, why: string): RunnableStep {
   return phaxStep(["plans", "lint", path], why, "none");
 }
 
-/** What follows a decide that left the artifact at `path` a Draft: deciding again while a question
- *  is open, else reading a plan, then approving. */
-export function decidedSteps(
+/** An artifact with no question left, and who the call named with `--by`. */
+interface SettledArtifact {
+  readonly path: string;
+  readonly by: ArbiterDeclaration | null;
+}
+
+/** A Draft spec with no question left: approving it. */
+export const settledSpecSteps = ({ path, by }: SettledArtifact): readonly NextStep[] =>
+  approveSteps(path, by);
+
+/** A Draft plan with no question left: checking it, reading it, then approving it. */
+export const settledPlanSteps = ({ path, by }: SettledArtifact): readonly NextStep[] => [
+  planLintStep(path, "Check the plan before its approval."),
+  phaxStep(
+    ["plans", "overview", path],
+    "Read it phase by phase, with its tests and the criteria they cover, before it is approved.",
+    "none",
+  ),
+  ...approveSteps(path, by),
+];
+
+/** The states a decide leaves an artifact in, by their id, each with the input of its builder. The
+ *  ids are those `artifact decide` declares (`answers`). */
+interface DecidedStates {
+  readonly "open-questions"?: string;
+  readonly "no-open-question/spec"?: SettledArtifact;
+  readonly "no-open-question/plan"?: SettledArtifact;
+}
+
+/** Which builder gives what follows a decide that left the artifact at `path` a Draft: `open` are
+ *  the questions still open. */
+export function decidedStatesOf(
   kind: ArtifactKind,
   path: string,
   open: readonly string[],
   by: ArbiterDeclaration | null,
-): readonly NextStep[] {
-  if (open.length > 0) return decideSteps(path);
-  if (kind === "spec") return approveSteps(path, by);
-  return [
-    planLintStep(path, "Check the plan before its approval."),
-    phaxStep(
-      ["plans", "overview", path],
-      "Read it phase by phase, with its tests and the criteria they cover, before it is approved.",
-      "none",
-    ),
-    ...approveSteps(path, by),
-  ];
+): DecidedStates {
+  if (open.length > 0) return { "open-questions": path };
+  return kind === "spec"
+    ? { "no-open-question/spec": { path, by } }
+    : { "no-open-question/plan": { path, by } };
 }
 
 /** Splitting the approval ledgers an older phax wrote. */

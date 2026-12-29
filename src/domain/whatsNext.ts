@@ -8,6 +8,7 @@ import {
   reviewFindingSteps,
 } from "./nextSteps/findingSteps.js";
 import { commandLine, shellWord, stepList } from "./nextSteps/render.js";
+import { namingRunAs } from "./nextSteps/runRef.js";
 import { phaxStep, type RunnableStep, stepRunFrom, unwrittenStep } from "./nextSteps/step.js";
 import { describeProtectedChange, type ProtectedChange } from "./security/protectedPaths.js";
 
@@ -59,7 +60,7 @@ export type OwedWork =
   | "stop"
   | "record";
 
-export type WhatsNextScenario =
+type WhatsNextScenario =
   | (RunPhase & {
       readonly kind: "limit";
       readonly resetAt?: string | undefined;
@@ -203,28 +204,261 @@ const START_A_NEW_RUN: NextStep = {
   approval: "none",
 };
 
-/**
- * The ways on from a protected change at the gate, then what the step that failed beside it adds.
- * The protected steps already resume the run and enter the phase, so a configured step adds none
- * and the acceptance step adds only its skip. A phase reset is never offered.
- */
+// ── One builder per state of a run ─────────────────────────────────────────
+
+/** A command's words after `phax`. */
+const words = ({ argv }: { readonly argv: readonly string[] }): readonly string[] => argv.slice(1);
+
+const resumeAfterLimitStep = ({ shortName }: RunPhase): RunnableStep =>
+  resumeStep(shortName, "Resume once the limit has cleared.");
+
+export const limitSteps = (phase: RunPhase): readonly NextStep[] => [
+  resumeAfterLimitStep(phase),
+  enterPhaseStep(phase, "Or look at the phase in the meantime"),
+];
+
+export const networkSteps = ({ shortName }: RunPhase): readonly NextStep[] => [
+  resumeStep(shortName, "Resume once the network is back."),
+];
+
+export const handoffTurnSteps = ({ shortName }: RunPhase): readonly NextStep[] => [
+  resumeStep(shortName, "Run the handoff turn again."),
+];
+
+export const handoffRefusedSteps = (phase: RunPhase): readonly NextStep[] => [
+  resumeStep(phase.shortName, "Validate the handoff again, once it is corrected."),
+  enterPhaseStep(phase, "Correct the handoff in the phase worktree"),
+];
+
+export const gatesExhaustedSteps = (phase: RunPhase): readonly NextStep[] => [
+  resumeStep(phase.shortName, "Run the gate again, once it is fixed."),
+  enterPhaseStep(phase, "Fix the gate in the phase worktree"),
+  resetPhaseStep(phase, LOST_SESSION),
+];
+
+export const acceptanceExhaustedSteps = (phase: RunPhase): readonly NextStep[] => [
+  resumeStep(phase.shortName, "Let the fix loop try again."),
+  enterPhaseStep(phase, "Or correct the acceptance test when the test itself is wrong"),
+  skipAcceptanceStep(phase.shortName),
+];
+
+/** A phase whose gate failed or refused, and whether its acceptance step is what did. */
+interface GatedPhase extends RunPhase {
+  readonly acceptance: boolean;
+}
+
+/** The ways on from a protected change at the gate, whatever else failed beside it. They already
+ *  resume the run and enter the phase, so a configured step adds none and the acceptance step adds
+ *  only its skip. A phase reset is never offered. */
+export const protectedPathsSteps = (phase: GatedPhase): readonly NextStep[] => [
+  resumeStep(phase.shortName, "Run the gate again, once each protected file is back."),
+  enterPhaseStep(phase, PUT_BACK),
+  START_A_NEW_RUN,
+  ...(phase.acceptance ? [skipAcceptanceStep(phase.shortName)] : []),
+];
+
+/** A gate step that refused to run; the acceptance step can also be skipped. */
+export const gateRefusedSteps = (phase: GatedPhase): readonly NextStep[] => [
+  resumeStep(phase.shortName, "Run the gate again, once its cause is fixed."),
+  enterPhaseStep(phase, "Apply the remedy in the phase worktree"),
+  ...(phase.acceptance ? [skipAcceptanceStep(phase.shortName)] : []),
+];
+
+export const beforeGateRefusedSteps = ({ shortName }: RunPhase): readonly NextStep[] => [
+  phaxStep(
+    ["resume", shortName, "--yes", "--reload-config"],
+    "Run the step again with the corrected phax.json.",
+    "none",
+  ),
+];
+
+export const noChangesSteps = (phase: RunPhase): readonly NextStep[] => [
+  resumeStep(phase.shortName, "Continue with the next phase."),
+  enterPhaseStep(phase, "Or look at why the phase changed nothing"),
+];
+
+export const closeRefusedSteps = (phase: RunPhase): readonly NextStep[] => [
+  phaxStep(
+    ["resume", phase.shortName, "--yes"],
+    "Close the stop again, once its cause is fixed.",
+    "operator",
+  ),
+  enterPhaseStep(phase, "Correct the phase in its worktree"),
+];
+
+/** A stop's steps, from its review-stop document's commands, naming the run `runRef` when the call
+ *  named it so. The document's reset has no `--yes`: the step adds it, so that it runs as is once a
+ *  person has agreed. */
+export function stoppedSteps({
+  commands,
+  runRef,
+}: {
+  readonly commands: StopCommands;
+  readonly runRef?: string;
+}): readonly NextStep[] {
+  const steps = [
+    phaxStep(
+      words(commands.close),
+      "Close the stop: the gate runs, then the run goes on.",
+      "operator",
+    ),
+    phaxStep(words(commands.enterPhase), "Open the stopped phase.", "none"),
+    phaxStep([...words(commands.reset), "--yes"], "Or start the phase over.", "operator"),
+  ];
+  return runRef === undefined ? steps : namingRunAs(runRef, { message: "", steps }).steps;
+}
+
+/** Looking at the run in review `run`, then archiving it: what every run in review has. */
+export const pullRequestSteps = (run: string): readonly NextStep[] => [
+  phaxStep(["open", run], "Open the review worktree in your editor.", "none"),
+  phaxStep(["shell", run], "Open a shell in the review worktree.", "none"),
+  phaxStep(["enter", run], "Resume the agent's session on the last phase.", "none"),
+  phaxStep(["archive", run], "Archive the run once its work is merged.", "none"),
+];
+
+export const noPullRequestSteps = (run: string): readonly NextStep[] => [
+  publishPrStep(run),
+  ...pullRequestSteps(run),
+];
+
+/** A run in review with open findings: fixing them, then what its pull request leaves to do. */
+export const openFindingsSteps = ({
+  run,
+  findings,
+  pullRequest,
+}: {
+  readonly run: string;
+  readonly findings: ReviewFindings;
+  /** Whether the run has a pull request. */
+  readonly pullRequest: boolean;
+}): readonly NextStep[] => [
+  ...reviewFindingSteps(run, findings.ids, findings.session),
+  ...(pullRequest ? pullRequestSteps(run) : noPullRequestSteps(run)),
+];
+
+/** Completing the plan of a linked run: `artifact complete` runs only in the plan's repository. */
+export const processPlanSteps = ({ root, path }: ProcessPlan): readonly NextStep[] => [
+  stepRunFrom(
+    phaxStep(
+      ["artifact", "complete", path],
+      "Complete the plan in its own repository, once the work is merged.",
+      "none",
+    ),
+    root,
+  ),
+];
+
+/** The states an answer about a run reports, by their id, each with the input of its builder. The
+ *  ids are those a command declares (`answers`). */
+export interface RunStates {
+  readonly "paused:limit"?: RunPhase;
+  readonly "paused:network"?: RunPhase;
+  readonly "paused:handoff-turn"?: RunPhase;
+  readonly "paused:handoff-refused"?: RunPhase;
+  readonly "paused:gates-exhausted/configured"?: RunPhase;
+  readonly "paused:gates-exhausted/acceptance"?: RunPhase;
+  readonly "paused:gates-exhausted/protected-paths"?: GatedPhase;
+  readonly "paused:gate-refused/configured"?: GatedPhase;
+  readonly "paused:gate-refused/before-gate"?: RunPhase;
+  readonly "paused:no-changes"?: RunPhase;
+  readonly "paused:close-refused"?: RunPhase;
+  readonly "review_open/findings"?: Parameters<typeof openFindingsSteps>[0];
+  readonly "review_open/no-pull-request"?: string;
+  readonly "review_open/pull-request"?: string;
+  readonly "review_open/process-plan"?: ProcessPlan;
+}
+
+/** A pause or a run in review, as an answer reports it. The other scenarios are a stop, whose
+ *  answer has its own document, and those that no answer reports: only an error or
+ *  resume-instructions.md does. */
+export type AnsweredScenario = Exclude<
+  WhatsNextScenario,
+  {
+    readonly kind:
+      | "stopped"
+      | "phase_planned_no_changes"
+      | "protected_paths_changed"
+      | "interrupted";
+  }
+>;
+
+const reviewStatesOf = ({
+  shortName,
+  prUrl,
+  findings,
+  processPlan,
+}: ScenarioOf<"review_open">): RunStates => {
+  const pullRequest = prUrl !== undefined;
+  const plan = processPlan === undefined ? {} : { "review_open/process-plan": processPlan };
+  if (findings !== undefined && findings.ids.length > 0) {
+    return { "review_open/findings": { run: shortName, findings, pullRequest }, ...plan };
+  }
+  return pullRequest
+    ? { "review_open/pull-request": shortName, ...plan }
+    : { "review_open/no-pull-request": shortName, ...plan };
+};
+
+/** Whether protected paths changed at the gate: they decide the steps, whatever else failed. */
+const changedProtected = ({
+  failedStep,
+  protectedChanges,
+}: Pick<ScenarioOf<"gates_exhausted" | "gate_refused">, "failedStep" | "protectedChanges">) =>
+  failedStep === "protected-paths" || (failedStep !== "before-gate" && protectedChanges.length > 0);
+
+/** The states of a pause or of a run in review: which builders give its steps. */
+export function runStatesOf(scenario: AnsweredScenario): RunStates {
+  if (scenario.kind === "review_open") return reviewStatesOf(scenario);
+  const { shortName, phaseId } = scenario;
+  const phase: RunPhase = { shortName, phaseId };
+  switch (scenario.kind) {
+    case "limit":
+      return { "paused:limit": phase };
+    case "network":
+      return { "paused:network": phase };
+    case "handoff_turn":
+      return { "paused:handoff-turn": phase };
+    case "handoff_refused":
+      return { "paused:handoff-refused": phase };
+    case "phase_no_changes":
+      return { "paused:no-changes": phase };
+    case "close_refused":
+      return { "paused:close-refused": phase };
+    case "gates_exhausted":
+    case "gate_refused":
+      break;
+  }
+  // The gate failed after every fix attempt, or a step of it refused to run.
+  const acceptance = scenario.failedStep === "acceptance";
+  if (changedProtected(scenario)) {
+    return { "paused:gates-exhausted/protected-paths": { ...phase, acceptance } };
+  }
+  if (scenario.kind === "gates_exhausted") {
+    return acceptance
+      ? { "paused:gates-exhausted/acceptance": phase }
+      : { "paused:gates-exhausted/configured": phase };
+  }
+  return scenario.failedStep === "before-gate"
+    ? { "paused:gate-refused/before-gate": phase }
+    : { "paused:gate-refused/configured": { ...phase, acceptance } };
+}
+
+// ── What each scenario says ────────────────────────────────────────────────
+
+/** The notes and steps of a protected change at the gate, by the step that failed beside it. */
 function protectedWaysOn(
   phase: RunPhase,
   failedStep: "configured" | "acceptance" | "protected-paths",
 ): Pick<WhatsNext, "notes" | "steps"> {
-  const steps = [
-    resumeStep(phase.shortName, "Run the gate again, once each protected file is back."),
-    enterPhaseStep(phase, PUT_BACK),
-    START_A_NEW_RUN,
-  ];
-  if (failedStep === "acceptance") {
+  const acceptance = failedStep === "acceptance";
+  const steps = protectedPathsSteps({ ...phase, acceptance });
+  if (acceptance) {
     return {
       notes: [
         WRONG_TEST_NOTE,
         SKIP_ACCEPTANCE_NOTE,
         "The protected-path check still runs without the acceptance step.",
       ],
-      steps: [...steps, skipAcceptanceStep(phase.shortName)],
+      steps,
     };
   }
   return {
@@ -237,8 +471,7 @@ function protectedWaysOn(
 }
 
 function limit(scenario: ScenarioOf<"limit">, now: Date): WhatsNext {
-  const { shortName, resetAt, platform } = scenario;
-  const resume = resumeStep(shortName, "Resume once the limit has cleared.");
+  const { resetAt, platform } = scenario;
   return {
     headline: "The run is paused — a provider limit was reached.",
     notes: [
@@ -246,8 +479,8 @@ function limit(scenario: ScenarioOf<"limit">, now: Date): WhatsNext {
         ? "Reset time was not reported — retry later."
         : `Limit resets at ${resetAt}.`,
     ],
-    wait: resumeWhenClearCommand(resume, resetAt, now, platform) ?? null,
-    steps: [resume, enterPhaseStep(scenario, "Or look at the phase in the meantime")],
+    wait: resumeWhenClearCommand(resumeAfterLimitStep(scenario), resetAt, now, platform) ?? null,
+    steps: limitSteps(scenario),
   };
 }
 
@@ -258,8 +491,8 @@ const EXHAUSTED_WITH_PROTECTED = {
 } as const;
 
 function gatesExhausted(scenario: ScenarioOf<"gates_exhausted">): WhatsNext {
-  const { shortName, failedStep, protectedChanges, lastFixTranscript } = scenario;
-  if (protectedChanges.length > 0 || failedStep === "protected-paths") {
+  const { failedStep, protectedChanges, lastFixTranscript } = scenario;
+  if (changedProtected(scenario)) {
     return {
       headline: [
         EXHAUSTED_WITH_PROTECTED[failedStep],
@@ -277,27 +510,19 @@ function gatesExhausted(scenario: ScenarioOf<"gates_exhausted">): WhatsNext {
       headline: "The acceptance step failed after all fix attempts.",
       notes: [SKIP_ACCEPTANCE_NOTE],
       wait: null,
-      steps: [
-        resumeStep(shortName, "Let the fix loop try again."),
-        enterPhaseStep(scenario, "Or correct the acceptance test when the test itself is wrong"),
-        skipAcceptanceStep(shortName),
-      ],
+      steps: acceptanceExhaustedSteps(scenario),
     };
   }
   return {
     headline: "Gates failed after all fix attempts.",
     notes: ["A resume runs the gate first: if it passes, the phase commits."],
     wait: null,
-    steps: [
-      resumeStep(shortName, "Run the gate again, once it is fixed."),
-      enterPhaseStep(scenario, "Fix the gate in the phase worktree"),
-      resetPhaseStep(scenario, LOST_SESSION),
-    ],
+    steps: gatesExhaustedSteps(scenario),
   };
 }
 
 function gateRefused(scenario: ScenarioOf<"gate_refused">): WhatsNext {
-  const { shortName, failedStep, protectedChanges } = scenario;
+  const { failedStep, protectedChanges } = scenario;
   const phase = scenario.phaseId ?? "the phase";
   if (failedStep === "before-gate") {
     return {
@@ -312,13 +537,7 @@ function gateRefused(scenario: ScenarioOf<"gate_refused">): WhatsNext {
         "A fix to the step's own script (a runsFrom path) must reach the run's base, or be followed by a reset of the phase: made in the phase worktree, the next agent check takes it for a protected change.",
       ],
       wait: null,
-      steps: [
-        phaxStep(
-          ["resume", shortName, "--yes", "--reload-config"],
-          "Run the step again with the corrected phax.json.",
-          "none",
-        ),
-      ],
+      steps: beforeGateRefusedSteps(scenario),
     };
   }
   const refused = [
@@ -326,7 +545,7 @@ function gateRefused(scenario: ScenarioOf<"gate_refused">): WhatsNext {
     `  remedy: ${scenario.remedy}`,
     "  No fix attempt was made. A resume runs the gate first, with the full fix budget.",
   ];
-  if (protectedChanges.length > 0) {
+  if (changedProtected(scenario)) {
     return {
       headline: [
         ...refused,
@@ -342,11 +561,7 @@ function gateRefused(scenario: ScenarioOf<"gate_refused">): WhatsNext {
     headline: refused.join("\n"),
     notes: acceptance ? [WRONG_TEST_NOTE, SKIP_ACCEPTANCE_NOTE] : [],
     wait: null,
-    steps: [
-      resumeStep(shortName, "Run the gate again, once its cause is fixed."),
-      enterPhaseStep(scenario, "Apply the remedy in the phase worktree"),
-      ...(acceptance ? [skipAcceptanceStep(shortName)] : []),
-    ],
+    steps: gateRefusedSteps({ ...scenario, acceptance }),
   };
 }
 
@@ -378,56 +593,24 @@ function interrupted(scenario: ScenarioOf<"interrupted">): WhatsNext {
   };
 }
 
-/** A command's words after `phax`. */
-const words = ({ argv }: { readonly argv: readonly string[] }): readonly string[] => argv.slice(1);
-
-/** A stop's steps, from its review-stop document's commands. The document's reset has no `--yes`:
- *  the step adds it, so that it runs as is once a person has agreed. */
-function stopped({ commands }: ScenarioOf<"stopped">): WhatsNext {
-  return {
-    headline: "The run waits for a person.",
-    notes: [],
-    wait: null,
-    steps: [
-      phaxStep(
-        words(commands.close),
-        "Close the stop: the gate runs, then the run goes on.",
-        "operator",
-      ),
-      phaxStep(words(commands.enterPhase), "Open the stopped phase.", "none"),
-      phaxStep([...words(commands.reset), "--yes"], "Or start the phase over.", "operator"),
-    ],
-  };
-}
-
-/** Completing the plan of a linked run: `artifact complete` runs only in the plan's repository. */
-const completeProcessPlanStep = ({ root, path }: ProcessPlan): NextStep =>
-  stepRunFrom(
-    phaxStep(
-      ["artifact", "complete", path],
-      "Complete the plan in its own repository, once the work is merged.",
-      "none",
-    ),
-    root,
-  );
-
 function reviewOpen(scenario: ScenarioOf<"review_open">): WhatsNext {
-  const { shortName, prUrl, processPlan, findings } = scenario;
+  const { shortName, prUrl } = scenario;
+  const {
+    "review_open/findings": found,
+    "review_open/no-pull-request": unpublished,
+    "review_open/process-plan": plan,
+  } = reviewStatesOf(scenario);
+  const steps =
+    found !== undefined
+      ? openFindingsSteps(found)
+      : unpublished !== undefined
+        ? noPullRequestSteps(unpublished)
+        : pullRequestSteps(shortName);
   return {
     headline: `The run reached review — ${scenario.phaseCount} phase(s) complete.`,
     notes: prUrl === undefined ? [] : [`Pull request: ${prUrl}`],
     wait: null,
-    steps: [
-      ...(findings === undefined
-        ? []
-        : reviewFindingSteps(shortName, findings.ids, findings.session)),
-      ...(prUrl === undefined ? [publishPrStep(shortName)] : []),
-      phaxStep(["open", shortName], "Open the review worktree in your editor.", "none"),
-      phaxStep(["shell", shortName], "Open a shell in the review worktree.", "none"),
-      phaxStep(["enter", shortName], "Resume the agent's session on the last phase.", "none"),
-      phaxStep(["archive", shortName], "Archive the run once its work is merged.", "none"),
-      ...(processPlan === undefined ? [] : [completeProcessPlanStep(processPlan)]),
-    ],
+    steps: [...steps, ...(plan === undefined ? [] : processPlanSteps(plan))],
   };
 }
 
@@ -442,24 +625,21 @@ export function buildWhatsNext(scenario: WhatsNextScenario, now: Date): WhatsNex
         }.`,
         notes: ["There is no reset time to wait for."],
         wait: null,
-        steps: [resumeStep(scenario.shortName, "Resume once the network is back.")],
+        steps: networkSteps(scenario),
       };
     case "handoff_turn":
       return {
         headline: "The phase committed, but its handoff turn did not finish.",
         notes: ["A resume runs only the handoff turn of this phase, then goes on."],
         wait: null,
-        steps: [resumeStep(scenario.shortName, "Run the handoff turn again.")],
+        steps: handoffTurnSteps(scenario),
       };
     case "handoff_refused":
       return {
         headline: "The phase committed, but its handoff was refused.",
         notes: ["A resume runs the handoff turn again, and keeps a draft that validates."],
         wait: null,
-        steps: [
-          resumeStep(scenario.shortName, "Validate the handoff again, once it is corrected."),
-          enterPhaseStep(scenario, "Correct the handoff in the phase worktree"),
-        ],
+        steps: handoffRefusedSteps(scenario),
       };
     case "gates_exhausted":
       return gatesExhausted(scenario);
@@ -470,10 +650,7 @@ export function buildWhatsNext(scenario: WhatsNextScenario, now: Date): WhatsNex
         headline: "The phase produced no changes.",
         notes: [],
         wait: null,
-        steps: [
-          resumeStep(scenario.shortName, "Continue with the next phase."),
-          enterPhaseStep(scenario, "Or look at why the phase changed nothing"),
-        ],
+        steps: noChangesSteps(scenario),
       };
     // The run failed, so it never offers to continue with the next phase: the
     // phase is reset, then the run resumed at it.
@@ -507,20 +684,18 @@ export function buildWhatsNext(scenario: WhatsNextScenario, now: Date): WhatsNex
         ],
       };
     case "stopped":
-      return stopped(scenario);
+      return {
+        headline: "The run waits for a person.",
+        notes: [],
+        wait: null,
+        steps: stoppedSteps({ commands: scenario.commands }),
+      };
     case "close_refused":
       return {
         headline: "The stop is still open: the run waits for a person.",
         notes: [],
         wait: null,
-        steps: [
-          phaxStep(
-            ["resume", scenario.shortName, "--yes"],
-            "Close the stop again, once its cause is fixed.",
-            "operator",
-          ),
-          enterPhaseStep(scenario, "Correct the phase in its worktree"),
-        ],
+        steps: closeRefusedSteps(scenario),
       };
     case "interrupted":
       return interrupted(scenario);

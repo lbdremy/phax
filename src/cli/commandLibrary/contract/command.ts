@@ -140,6 +140,43 @@ export interface StdinDocument {
   readonly text: string;
 }
 
+/** Gain carried for upstream (next steps): the steps as the caller of the command can run them, by
+ *  the program's `nextFor`. */
+export type NextFor = (steps: ReadonlyArray<NextStep>) => ReadonlyArray<NextStep>;
+
+/** Gain carried for upstream (answer states): a state an answer can end in, its id and the one
+ *  function that builds its steps from what the state holds. */
+export type AnswerState = readonly [id: string, build: (input: any) => ReadonlyArray<NextStep>];
+
+/** Gain carried for upstream (answer states): what a command whose answers carry steps declares,
+ *  as `withSteps` makes it. It has at least one state: a command with none is `withoutSteps`. */
+export interface AnswersWithSteps<S extends readonly [AnswerState, ...AnswerState[]] = any> {
+  readonly kind: "with-steps";
+  /** The ids of the states, in the order declared. */
+  readonly ids: ReadonlyArray<string>;
+  /** The builder of a state, or `undefined` for a state the command does not declare. */
+  readonly builderOf: (id: string) => AnswerState[1] | undefined;
+  /** The `next` of an answer: the steps of the states that apply, in the order declared whatever
+   *  the order of `calls`, as the caller can run them (`RunContext.nextFor`). `calls` gives each
+   *  state that applies the input of its own builder. A state the command does not declare is a
+   *  defect. */
+  readonly steps: (
+    calls: {
+      readonly [Id in S[number][0]]?:
+        | Parameters<Extract<S[number], readonly [Id, AnswerState[1]]>[1]>[0]
+        | undefined;
+    },
+    nextFor: NextFor,
+  ) => ReadonlyArray<NextStep>;
+}
+
+/** Gain carried for upstream (answer states): what a command whose answers suggest nothing
+ *  declares, as `withoutSteps` makes it: the reason, one sentence. */
+export interface AnswersWithoutSteps {
+  readonly kind: "without-steps";
+  readonly reason: string;
+}
+
 /** What `run` is handed beside its input. `P` is the value the command expects of the program's
  *  preflight (gain, see `preflight`); `unknown` for a command that reads none. */
 export interface RunContext<I extends Inputs, P = unknown> {
@@ -165,6 +202,9 @@ export interface RunContext<I extends Inputs, P = unknown> {
    *  preflight and the notice are handed; `{}` for a free command and for a program that declares
    *  none. */
   readonly programEnv: Readonly<Record<string, unknown>>;
+  /** Gain carried for upstream (next steps): the program's `nextFor`, the rule an error's steps
+   *  follow, for the steps of an answer. It leaves them as they are when the program has none. */
+  readonly nextFor: NextFor;
   /** Gain carried for upstream (the preflight's value): the value the program's preflight
    *  succeeded with for this call, as it answered it; the runner never reads it. The key is
    *  present only when the program's preflight ran for this call, so it is absent for a free
@@ -227,6 +267,10 @@ export interface CommandDef<
       input: Parsed<I>,
     ) => ReadonlyArray<NextStep>;
   };
+  /** Gain carried for upstream (answer states): the states the command's answers can end in, each
+   *  with the builder of its steps (`withSteps`), or why its answers suggest nothing
+   *  (`withoutSteps`). `run` builds its answer's `next` through the same declaration. */
+  readonly answers?: AnswersWithSteps | AnswersWithoutSteps;
   /** Gain carried for upstream (a declared error's text form): the sentence a person reads for an
    *  error, by its tag, written on stderr without `--json` in place of the runner's own. Under
    *  `--json` the `error` line alone is written. The errors are inferred from `run`, in the
@@ -439,9 +483,10 @@ export interface Program<R, P = any> {
   /** Gain carried for upstream (the message format): the URL of the format the message lines of
    *  `--json` are written in, each line's `$schema`. */
   readonly messageFormat: string;
-  /** Gain carried for upstream (next steps): an error's steps as the caller can run them, asked for
-   *  every error that has steps, in both modes. As they are without it. */
-  readonly nextFor?: (steps: ReadonlyArray<NextStep>) => ReadonlyArray<NextStep>;
+  /** Gain carried for upstream (next steps): the steps of an error or an answer as the caller can
+   *  run them, asked for every error that has steps, in both modes, and handed to every `run` for
+   *  its answer's (`RunContext.nextFor`). As they are without it. */
+  readonly nextFor?: NextFor;
   /** Gain carried for upstream (next steps): an error's steps as text, written on stderr after the
    *  error's own without `--json`. Without it, a person reads no step. */
   readonly renderNext?: (steps: ReadonlyArray<NextStep>) => string;

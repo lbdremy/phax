@@ -85,6 +85,7 @@ describe("phax records init answers the file it configured", () => {
         input: { flags: {} },
         program: {},
         programEnv: {},
+        nextFor: (steps) => steps,
         preflight: checkedHome(phaxHomeOf({})),
         progress: () => Effect.void,
         say: () => Effect.void,
