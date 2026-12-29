@@ -29,10 +29,11 @@ describe.each(DECODERS)("the %s format", (id, decode, requiredKey) => {
     expect(Result.isSuccess(decode(document))).toBe(true);
   });
 
-  // Born at 0.34.0; plan-lint moved to 0.43.0 when it gained the gate-profile check.
-  it("starts with $schema and is stamped with its current release", () => {
+  // Born at 0.34.0; each moved to 0.53.0 when it gained its next steps.
+  it("starts with $schema, stamped with its current release, and ends with next", () => {
     expect(Object.keys(document)[0]).toBe("$schema");
-    expect(document["$schema"]).toBe(schemaUrl(id, id === "plan-lint" ? "0.43.0" : "0.34.0"));
+    expect(Object.keys(document).at(-1)).toBe("next");
+    expect(document["$schema"]).toBe(schemaUrl(id, "0.53.0"));
   });
 
   it("refuses a key it does not name", () => {

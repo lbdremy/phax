@@ -9,9 +9,12 @@ import {
   type FindingFixOutput,
 } from "../../src/cli/definitions/finding.js";
 import { renderFateComment } from "../../src/domain/findings/fateComment.js";
+import { findingListStatesOf } from "../../src/domain/nextSteps/findingSteps.js";
+import { textWithSteps } from "../../src/domain/nextSteps/render.js";
 import { renderPrFindingsSection } from "../../src/domain/publish/prFindings.js";
 import type { FindingListFile } from "../../src/schemas/findingList.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import { declaredSteps } from "../helpers/declaredSteps.js";
 
 // The terminal and pull-request examples of docs/findings.md are rendered here from phax's own
 // renderers, over the page's example run `gate-retry`: an example that drifts from the real
@@ -165,15 +168,22 @@ const settled = (finding: Finding): FindingFixOutput => ({
   next: [],
 });
 
+/** What `phax finding list` prints of the findings, its next steps included. */
+function listText(findings: readonly Finding[]): string {
+  const next = declaredSteps("finding list", findingListStatesOf(run.shortName, findings));
+  const list: FindingListFile = {
+    $schema: currentSchemaUrl("finding-list"),
+    run,
+    records: "read",
+    findings,
+    next,
+  };
+  return textWithSteps(renderFindingList(list), next);
+}
+
 describe("docs/findings.md examples", () => {
   it("shows phax finding list as it renders", () => {
-    const list: FindingListFile = {
-      $schema: currentSchemaUrl("finding-list"),
-      run,
-      records: "read",
-      findings: [F1, F2, F3, F4, C1],
-    };
-    expect(PAGE).toContain(textBlock(renderFindingList(list)));
+    expect(PAGE).toContain(textBlock(listText([F1, F2, F3, F4, C1])));
   });
 
   it("shows phax finding fix as it renders, with and without the pull request", () => {
@@ -218,13 +228,7 @@ describe("docs/findings.md examples", () => {
   });
 
   it("shows where rewritten fixes landed in the list", () => {
-    const list: FindingListFile = {
-      $schema: currentSchemaUrl("finding-list"),
-      run,
-      records: "read",
-      findings: [F1, F2_REWRITTEN, F3, F4_LOST, C1],
-    };
-    expect(PAGE).toContain(textBlock(renderFindingList(list)));
+    expect(PAGE).toContain(textBlock(listText([F1, F2_REWRITTEN, F3, F4_LOST, C1])));
   });
 
   it("shows a followed --commit as it renders", () => {

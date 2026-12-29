@@ -38,8 +38,8 @@ vi.mock("../../../src/app/resolveRunInfo.js", () => ({
   readPullRequestUrl: vi.fn(() => undefined),
 }));
 
-vi.mock("../../../src/app/lintPlan.js", () => ({
-  lintPlan: vi.fn(),
+vi.mock("../../../src/app/lintPlanWithState.js", () => ({
+  lintPlanWithState: vi.fn(),
 }));
 
 vi.mock("../../../src/app/planOverview.js", () => ({
@@ -138,12 +138,13 @@ function status(overrides: Partial<ArtifactStatusFile> = {}): ArtifactStatusFile
     approval: { kind: "none" },
     authoring: { kind: "interactive" },
     questions: { kind: "none" },
+    next: [],
     ...overrides,
   };
 }
 
 describe("renderArtifactStatus", () => {
-  it("writes today's lines for a headless spec with an open question", () => {
+  it("writes the lines of a headless spec with an open question, then its steps", () => {
     const text = renderArtifactStatus(
       status({
         authoring: {
@@ -152,6 +153,13 @@ describe("renderArtifactStatus", () => {
           agreement: "in-sync",
         },
         questions: { kind: "parsed", open: ["q-cadence"], arbitrated: ["q-store"], lifted: [] },
+        next: [
+          {
+            argv: ["phax", "artifact", "decide", "docs/specs/2611011200-garden-sync.md"],
+            why: "Answer the open questions with the operator.",
+            approval: "operator",
+          },
+        ],
       }),
     );
     expect(text.split("\n")).toEqual([
@@ -160,8 +168,10 @@ describe("renderArtifactStatus", () => {
       "Status:            Draft",
       "Authored:          headless — sidecar docs/specs/2611011200-garden-sync.json (in sync)",
       "Questions:         2 — open 1 (q-cadence) · arbitrated 1 (0 lifted)",
-      "  decide with `phax artifact decide docs/specs/2611011200-garden-sync.md`",
       "Legal transitions: Approved (once no question is open), Abandoned",
+      "",
+      "  • Answer the open questions with the operator. A person must agree first.",
+      "    phax artifact decide docs/specs/2611011200-garden-sync.md",
     ]);
   });
 
@@ -197,14 +207,12 @@ describe("renderArtifactStatus", () => {
       }),
     );
     expect(lines).toContain(
-      "Authored:          headless — sidecar docs/specs/x.json (spec-document written before $schema — migrate with `phax artifact migrate-documents`)",
+      "Authored:          headless — sidecar docs/specs/x.json (spec-document written before $schema)",
     );
     expect(lines).toContain(
       "Questions:         does not parse — line 12 departs from the §9 format: **Q1**",
     );
-    expect(lines).toContain(
-      "Approved:          (unrecorded — run phax artifact approve to record)",
-    );
+    expect(lines).toContain("Approved:          (unrecorded)");
     expect(lines).toContain(
       "Legal transitions: Approved (once §9 parses and no question is open), Abandoned",
     );
@@ -338,16 +346,23 @@ describe("a declared failure", () => {
 describe("plans lint's verdict", () => {
   it("exits 1 when a finding is an error, in both modes, and 0 on warnings alone", async () => {
     await configIs(Result.succeed(CONFIG));
-    const { lintPlan } = vi.mocked(await import("../../../src/app/lintPlan.js"));
+    const { lintPlanWithState } = vi.mocked(await import("../../../src/app/lintPlanWithState.js"));
     const finding = { check: "models", phase: "phase-01", message: "nope" } as const;
-    lintPlan.mockReturnValue(
-      Effect.succeed({ plan: "plan.md", findings: [{ severity: "error", ...finding }] }),
+    const linted = { status: null, tracked: false, headless: false };
+    lintPlanWithState.mockReturnValue(
+      Effect.succeed({
+        report: { plan: "plan.md", findings: [{ severity: "error", ...finding }] },
+        linted,
+      }),
     );
     expect((await call(["plans", "lint", "plan.md"])).code).toBe(1);
     expect((await call(["plans", "lint", "plan.md", "--json"])).code).toBe(1);
 
-    lintPlan.mockReturnValue(
-      Effect.succeed({ plan: "plan.md", findings: [{ severity: "warning", ...finding }] }),
+    lintPlanWithState.mockReturnValue(
+      Effect.succeed({
+        report: { plan: "plan.md", findings: [{ severity: "warning", ...finding }] },
+        linted,
+      }),
     );
     expect((await call(["plans", "lint", "plan.md"])).code).toBe(0);
   });
@@ -388,6 +403,7 @@ describe("the notes", () => {
         approval: { kind: "none" },
         authoring: { kind: "interactive" },
         questions: { kind: "none" },
+        planned: false,
         orphanRecords: [
           {
             recordFile: "docs/specs/approvals/2601010000-gone.json",

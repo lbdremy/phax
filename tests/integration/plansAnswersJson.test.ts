@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Result } from "effect";
+import { lintedDraftPlanSteps, readDraftPlanSteps } from "../../src/domain/nextSteps/planSteps.js";
+import type { NextStep } from "../../src/schemas/nextStep.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { decodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile } from "../../src/schemas/planOverview.js";
@@ -20,6 +22,7 @@ import {
 } from "../fixtures/commandAnswers/before.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
+import { expectTextNamesSteps } from "../helpers/nextStepsText.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import {
   type BoundedExit,
@@ -114,15 +117,25 @@ afterAll(() => {
   removeTempDir(base);
 });
 
+/** A captured document as phax prints it now: its `$schema` first and `next` last. */
+function published(url: string, before: string, next: readonly NextStep[]): string {
+  const document = JSON.parse(before) as Record<string, unknown>;
+  return `${JSON.stringify({ $schema: url, ...document, next }, null, 2)}\n`;
+}
+
 describe("phax plans overview --json", () => {
   // ac-overview
-  it("starts with the plan-overview 0.34.0 $schema and is today's output after it", () => {
+  it("is the captured output with the plan-overview 0.53.0 $schema first and next last", () => {
     const result = runCli(["plans", "overview", WIDGET_PLAN_REL, "--json"]);
 
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.startsWith("{\n")).toBe(true);
-    const stamp = `  "$schema": "${schemaUrl("plan-overview", "0.34.0")}",\n`;
-    expect(result.stdout.slice(2)).toBe(stamp + PLANS_OVERVIEW_JSON_BEFORE.slice(2));
+    expect(result.stdout).toBe(
+      published(
+        schemaUrl("plan-overview", "0.53.0"),
+        PLANS_OVERVIEW_JSON_BEFORE,
+        readDraftPlanSteps(WIDGET_PLAN_REL),
+      ),
+    );
     expect(Result.isSuccess(decodePlanOverviewFile(JSON.parse(result.stdout)))).toBe(true);
   });
 });
@@ -136,24 +149,25 @@ describe("phax plans lint", () => {
     expect(json.status, json.stderr).toBe(1);
     expect(text.status, text.stderr).toBe(1);
     expect(text.stdout).toBe(PLANS_LINT_TEXT_BEFORE);
-    const document = JSON.parse(json.stdout) as Record<string, unknown>;
-    expect(Object.keys(document)[0]).toBe("$schema");
-    expect(document["$schema"]).toBe(schemaUrl("plan-lint", "0.43.0"));
-    expect(Result.isSuccess(decodePlanLintFile(document))).toBe(true);
-    const stamp = `  "$schema": "${schemaUrl("plan-lint", "0.43.0")}",\n`;
-    expect(json.stdout.slice(2)).toBe(stamp + PLANS_LINT_JSON_BEFORE.slice(2));
+    expect(Result.isSuccess(decodePlanLintFile(JSON.parse(json.stdout)))).toBe(true);
+    expect(json.stdout).toBe(
+      published(schemaUrl("plan-lint", "0.53.0"), PLANS_LINT_JSON_BEFORE, []),
+    );
   });
 
   // ac-lint-verdict
-  it("exits 0 on a clean plan, with today's text and a stamped document", () => {
+  it("exits 0 on a clean plan, with today's text then its steps, and a stamped document", () => {
     const json = runCli(["plans", "lint", WIDGET_PLAN_REL, "--json"]);
     const text = runCli(["plans", "lint", WIDGET_PLAN_REL]);
 
     expect(json.status, json.stderr).toBe(0);
     expect(text.status, text.stderr).toBe(0);
-    expect(text.stdout).toBe(PLANS_LINT_CLEAN_TEXT_BEFORE);
-    const stamp = `  "$schema": "${schemaUrl("plan-lint", "0.43.0")}",\n`;
-    expect(json.stdout.slice(2)).toBe(stamp + PLANS_LINT_CLEAN_JSON_BEFORE.slice(2));
+    const next = lintedDraftPlanSteps(WIDGET_PLAN_REL);
+    expect(text.stdout.startsWith(`${PLANS_LINT_CLEAN_TEXT_BEFORE}\n`)).toBe(true);
+    expectTextNamesSteps(text.stdout, next);
+    expect(json.stdout).toBe(
+      published(schemaUrl("plan-lint", "0.53.0"), PLANS_LINT_CLEAN_JSON_BEFORE, next),
+    );
   });
 
   // ac-json-schema-command
@@ -167,7 +181,7 @@ describe("phax plans lint", () => {
     expect(entry.name).toEqual(["plans", "lint"]);
     expect(entry.input).toBeTypeOf("object");
     expect(entry.stdin).toBeNull();
-    expect(entry.output).toEqual({ $ref: schemaUrl("plan-lint", "0.43.0") });
+    expect(entry.output).toEqual({ $ref: schemaUrl("plan-lint", "0.53.0") });
     expect(Array.isArray(entry.errors)).toBe(true);
     const inCatalogue = catalogue().commands.find(({ name }) => name.join(" ") === "plans lint");
     expect(entry).toEqual(inCatalogue);

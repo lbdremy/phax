@@ -4,14 +4,22 @@
 import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
-import { lintPlan } from "../../app/lintPlan.js";
+import { lintPlanWithState } from "../../app/lintPlanWithState.js";
+import {
+  lintedApprovedPlanSteps,
+  lintedDraftPlanSteps,
+  lintStatesOf,
+  refusedHandPlanSteps,
+  refusedHeadlessPlanSteps,
+} from "../../domain/nextSteps/planSteps.js";
+import { textWithSteps } from "../../domain/nextSteps/render.js";
 import { hasLintErrors } from "../../domain/plan/lint.js";
 import { renderLintReport } from "../../domain/plan/lintRender.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
 import { PlanLintFileSchema } from "../../schemas/planLint.js";
-import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, withSteps } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
@@ -29,6 +37,14 @@ export const PlanArgs = reject(
     Schema.String.annotate({ identifier: "plan", description: "Path to the plan.md" }),
   ]),
 );
+
+/** The states a lint finds a plan in, each with the function that builds its steps. */
+const plansLintAnswers = withSteps([
+  ["clean/draft", lintedDraftPlanSteps],
+  ["clean/approved", lintedApprovedPlanSteps],
+  ["errors/headless", refusedHeadlessPlanSteps],
+  ["errors/hand-authored", refusedHandPlanSteps],
+]);
 
 export const plansLintCommand = defineHomeCommand({
   name: "lint",
@@ -54,13 +70,14 @@ export const plansLintCommand = defineHomeCommand({
   ],
   input: { args: PlanArgs },
   output: reject(PlanLintFileSchema.annotate(publishedFormat("plan-lint"))),
-  run: ({ input, preflight }) =>
+  answers: plansLintAnswers,
+  run: ({ input, nextFor, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "plans lint");
       const config = yield* configured(home);
       const [plan] = input.args;
       const { absolute, repoRelPath } = repoPaths(plan, config.repoRoot);
-      const report = yield* lintPlan({
+      const { report, linted } = yield* lintPlanWithState({
         planMdPath: absolute,
         reportPath: plan,
         repoRelPath,
@@ -71,7 +88,15 @@ export const plansLintCommand = defineHomeCommand({
           Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeShellLayer, makeNodeGitLayer()),
         ),
       );
-      return withSchemaUrl("plan-lint", report);
+      const states = lintStatesOf({
+        path: plan,
+        ...linted,
+        errors: hasLintErrors(report.findings),
+      });
+      return withSchemaUrl("plan-lint", {
+        ...report,
+        next: plansLintAnswers.steps(states, nextFor),
+      });
     }).pipe(Effect.mapError(exposeMessage)),
   // An invalid config exits 2, as everywhere: exit 1 means the plan has an error.
   exits: { ConfigValidationError: 2, FsError: 1, GitError: 1, ArtifactValidationError: 12 },
@@ -94,5 +119,5 @@ export const plansLintCommand = defineHomeCommand({
     ArtifactValidationError: (error) => error.message,
   },
   verdicts: { 1: (report) => hasLintErrors(report.findings) },
-  render: (report) => renderLintReport(report),
+  render: (report) => textWithSteps(renderLintReport(report), report.next),
 });

@@ -8,7 +8,8 @@ A spec or a plan can carry questions that it could not settle, and `phax artifac
 phax artifact new spec plan-prune --headless --brief brief.md
 phax artifact status docs/specs/2609251400-plan-prune.md
 #   Questions:         3 — open 3 (Q1, Q2, Q3) · arbitrated 0 (0 lifted)
-#     decide with `phax artifact decide docs/specs/2609251400-plan-prune.md`
+#     • Answer the open questions with the operator. A person must agree first.
+#       phax artifact decide docs/specs/2609251400-plan-prune.md
 phax artifact decide docs/specs/2609251400-plan-prune.md          # framing F1–F5, then decide; accept the body diff
 phax artifact approve docs/specs/2609251400-plan-prune.md --by operator
 phax artifact reopen docs/specs/2609251400-plan-prune.md --by operator     # back to Draft to reconsider

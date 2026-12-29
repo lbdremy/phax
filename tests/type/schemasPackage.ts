@@ -2,27 +2,31 @@ import type {
   AnyDocument,
   ArtifactStatus,
   ArtifactStatusShape,
+  ArtifactStatusV0_34_0,
   LatestArtifactStatus,
+  LiftedArtifactStatus,
   FindingList,
   FindingListShape,
   FindingListV0_40_0,
+  FindingListV0_44_0,
   LatestFindingList,
   LiftedFindingList,
   LatestPlanLint,
+  LiftedPlanLint,
   LatestPlanOverview,
+  LiftedPlanOverview,
   PlanLint,
   PlanLintShape,
   PlanLintV0_34_0,
+  PlanLintV0_43_0,
   PlanOverview,
   PlanOverviewShape,
+  PlanOverviewV0_34_0,
   RunListV0_30_0,
   parseArtifactStatus,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
-  toLatestArtifactStatus,
-  toLatestPlanLint,
-  toLatestPlanOverview,
   ArchitectureReport,
   ArchitectureReportShape,
   ArchitectureRequest,
@@ -395,7 +399,10 @@ import {
   toLatestReviewRecordManifest,
   toLatestRevisionRecordManifest,
   toLatestFindingFateRecordManifest,
+  toLatestArtifactStatus,
   toLatestFindingList,
+  toLatestPlanLint,
+  toLatestPlanOverview,
   toLatestGateAttribution,
   toLatestGateReport,
   toLatestGateRequest,
@@ -482,7 +489,11 @@ import type { PlanOverview as PhaxPlanOverview } from "../../src/domain/plan/ove
 import type { LintReport as PhaxLintReport } from "../../src/app/lintPlan.js";
 import type { RunListV0_30_0 as FrozenRunListV0_30_0 } from "../../src/schemas/history/run-list/0.30.0.js";
 import type { PlanLintV0_34_0 as FrozenPlanLintV0_34_0 } from "../../src/schemas/history/plan-lint/0.34.0.js";
+import type { PlanLintV0_43_0 as FrozenPlanLintV0_43_0 } from "../../src/schemas/history/plan-lint/0.43.0.js";
 import type { FindingListV0_40_0 as FrozenFindingListV0_40_0 } from "../../src/schemas/history/finding-list/0.40.0.js";
+import type { FindingListV0_44_0 as FrozenFindingListV0_44_0 } from "../../src/schemas/history/finding-list/0.44.0.js";
+import type { ArtifactStatusV0_34_0 as FrozenArtifactStatusV0_34_0 } from "../../src/schemas/history/artifact-status/0.34.0.js";
+import type { PlanOverviewV0_34_0 as FrozenPlanOverviewV0_34_0 } from "../../src/schemas/history/plan-overview/0.34.0.js";
 import type {
   RunList as PhaxRunList,
   RunListFile as PhaxRunListFile,
@@ -972,7 +983,14 @@ if (document.ok) {
   const format: DocumentFormatId = document.format;
   const shape: Equals<
     typeof document.shape,
-    "pre-schema" | "0.19.0" | "0.23.0" | "0.27.0" | "0.31.0" | "0.45.0" | Current<FormatId>
+    | "pre-schema"
+    | "0.19.0"
+    | "0.23.0"
+    | "0.27.0"
+    | "0.31.0"
+    | "0.44.0"
+    | "0.45.0"
+    | Current<FormatId>
   > = true;
   void format;
   void shape;
@@ -1077,7 +1095,7 @@ const shapeIds: Equals<
   | PhaxPlanExtractionShape
   | PhaxConfigShape
   | ModelResolutionShape,
-  "pre-schema" | "0.19.0" | "0.23.0" | "0.27.0" | "0.31.0" | "0.45.0" | Current<FormatId>
+  "pre-schema" | "0.19.0" | "0.23.0" | "0.27.0" | "0.31.0" | "0.44.0" | "0.45.0" | Current<FormatId>
 > = true;
 void shapeIds;
 const eachShapeId: [
@@ -2426,41 +2444,63 @@ const interactiveTypes: [
 ];
 void interactiveTypes;
 // The artifact status, plan overview and plan lint are born with $schema at
-// 0.34.0: phax's own file types, one current shape each, and an in-memory
-// value without $schema. The plan lint also reads its frozen 0.34.0 shape,
-// before the gate-profile check, and lifts it unchanged. The finding list
-// also reads its frozen 0.40.0 shape, before `landed`, and lifts it under a
-// type of its own. The overview and the lint report are the types the use
-// cases build, held equal to the published documents.
+// 0.34.0, and the finding list at 0.40.0: phax's own file types, and an
+// in-memory value without $schema. Each also reads its frozen releases, none
+// of which carries `next`, and lifts them under a type of its own. The
+// overview and the lint report are the types the use cases build, held equal
+// to the published documents without the next steps the command adds.
 const commandAnswerTypes: [
   Equals<ArtifactStatus, PhaxArtifactStatusFile>,
-  Equals<ArtifactStatusShape, Current<"artifact-status">>,
-  Equals<Value<typeof parseArtifactStatus>, PhaxArtifactStatusFile>,
+  Equals<ArtifactStatusShape, "0.34.0" | Current<"artifact-status">>,
+  Equals<Value<typeof parseArtifactStatus>, FrozenArtifactStatusV0_34_0 | PhaxArtifactStatusFile>,
   Equals<LatestArtifactStatus, PhaxArtifactStatusDocument>,
-  Equals<Parameters<typeof toLatestArtifactStatus>, [value: PhaxArtifactStatusFile]>,
+  Equals<
+    Parameters<typeof toLatestArtifactStatus>,
+    [value: PhaxArtifactStatusFile | FrozenArtifactStatusV0_34_0]
+  >,
+  Equals<ArtifactStatusV0_34_0, FrozenArtifactStatusV0_34_0>,
   Equals<PlanOverview, PhaxPlanOverviewFile>,
-  Equals<PlanOverviewShape, Current<"plan-overview">>,
-  Equals<Value<typeof parsePlanOverview>, PhaxPlanOverviewFile>,
+  Equals<PlanOverviewShape, "0.34.0" | Current<"plan-overview">>,
+  Equals<Value<typeof parsePlanOverview>, FrozenPlanOverviewV0_34_0 | PhaxPlanOverviewFile>,
   Equals<LatestPlanOverview, PhaxPlanOverviewDocument>,
-  Equals<Parameters<typeof toLatestPlanOverview>, [value: PhaxPlanOverviewFile]>,
-  Equals<PhaxPlanOverviewDocument, PhaxPlanOverview>,
+  Equals<
+    Parameters<typeof toLatestPlanOverview>,
+    [value: PhaxPlanOverviewFile | FrozenPlanOverviewV0_34_0]
+  >,
+  Equals<PlanOverviewV0_34_0, FrozenPlanOverviewV0_34_0>,
+  Equals<Omit<PhaxPlanOverviewDocument, "next">, PhaxPlanOverview>,
   Equals<PlanLint, PhaxPlanLintFile>,
-  Equals<PlanLintShape, "0.34.0" | Current<"plan-lint">>,
-  Equals<Value<typeof parsePlanLint>, FrozenPlanLintV0_34_0 | PhaxPlanLintFile>,
+  Equals<PlanLintShape, "0.34.0" | "0.43.0" | Current<"plan-lint">>,
+  Equals<
+    Value<typeof parsePlanLint>,
+    FrozenPlanLintV0_34_0 | FrozenPlanLintV0_43_0 | PhaxPlanLintFile
+  >,
   Equals<LatestPlanLint, PhaxPlanLintDocument>,
-  Equals<Parameters<typeof toLatestPlanLint>, [value: PhaxPlanLintFile | FrozenPlanLintV0_34_0]>,
+  Equals<
+    Parameters<typeof toLatestPlanLint>,
+    [value: PhaxPlanLintFile | FrozenPlanLintV0_34_0 | FrozenPlanLintV0_43_0]
+  >,
   Equals<PlanLintV0_34_0, FrozenPlanLintV0_34_0>,
-  Equals<PhaxPlanLintDocument, PhaxLintReport>,
+  Equals<PlanLintV0_43_0, FrozenPlanLintV0_43_0>,
+  Equals<Omit<PhaxPlanLintDocument, "next">, PhaxLintReport>,
   Equals<FindingList, PhaxFindingListFile>,
-  Equals<FindingListShape, "0.40.0" | Current<"finding-list">>,
-  Equals<Value<typeof parseFindingList>, FrozenFindingListV0_40_0 | PhaxFindingListFile>,
+  Equals<FindingListShape, "0.40.0" | "0.44.0" | Current<"finding-list">>,
+  Equals<
+    Value<typeof parseFindingList>,
+    FrozenFindingListV0_40_0 | FrozenFindingListV0_44_0 | PhaxFindingListFile
+  >,
   Equals<LatestFindingList, PhaxFindingListDocument>,
   Equals<
     Parameters<typeof toLatestFindingList>,
-    [value: PhaxFindingListFile | FrozenFindingListV0_40_0]
+    [value: PhaxFindingListFile | FrozenFindingListV0_40_0 | FrozenFindingListV0_44_0]
   >,
   Equals<FindingListV0_40_0, FrozenFindingListV0_40_0>,
+  Equals<FindingListV0_44_0, FrozenFindingListV0_44_0>,
 ] = [
+  true,
+  true,
+  true,
+  true,
   true,
   true,
   true,
@@ -2788,20 +2828,51 @@ const phaxPlanGateProfileNeverInvented: [
 ] = [true, true, true, true, true, true];
 void phaxPlanGateProfileNeverInvented;
 // The current finding list upgrades to the latest, whose findings say where a
-// fix landed; a 0.40.0 one recorded none, and lifts under a type of its own,
-// its resolutions and its base branch Unknown or null, never invented.
+// fix landed; an older one lifts under a type of its own. A 0.40.0 one
+// recorded neither its resolutions nor its base branch, which a 0.44.0 one
+// did: each is the recorded value or Unknown, never invented.
 declare const findingListCurrent: PhaxFindingListFile;
 declare const findingListV0_40_0: FrozenFindingListV0_40_0;
 const upgradedFindingListCurrent = toLatestFindingList(findingListCurrent);
 const liftedFindingListV0_40_0 = toLatestFindingList(findingListV0_40_0);
+const liftFindingListV0_44_0 = (value: FrozenFindingListV0_44_0) => toLatestFindingList(value);
 const findingListLandedNeverInvented: [
   Equals<typeof upgradedFindingListCurrent, LatestFindingList>,
   Equals<typeof liftedFindingListV0_40_0, LiftedFindingList>,
-  Equals<LiftedFindingList["findings"][number]["landed"], Unknown | null>,
-  Equals<LiftedFindingList["run"]["baseBranch"], Unknown>,
+  Equals<ReturnType<typeof liftFindingListV0_44_0>, LiftedFindingList>,
+  Equals<
+    LiftedFindingList["findings"][number]["landed"],
+    LatestFindingList["findings"][number]["landed"] | Unknown
+  >,
+  Equals<LiftedFindingList["run"]["baseBranch"], string | Unknown>,
   Equals<"$schema" extends keyof typeof upgradedFindingListCurrent ? true : false, false>,
-] = [true, true, true, true, true];
+] = [true, true, true, true, true, true];
 void findingListLandedNeverInvented;
+// No older command answer says what follows: its lifted `next` is Unknown, and
+// only a current one upgrades to the latest type.
+const upgradeArtifactStatusCurrent = (value: PhaxArtifactStatusFile) =>
+  toLatestArtifactStatus(value);
+const liftArtifactStatusV0_34_0 = (value: FrozenArtifactStatusV0_34_0) =>
+  toLatestArtifactStatus(value);
+const upgradePlanOverviewCurrent = (value: PhaxPlanOverviewFile) => toLatestPlanOverview(value);
+const liftPlanOverviewV0_34_0 = (value: FrozenPlanOverviewV0_34_0) => toLatestPlanOverview(value);
+const upgradePlanLintCurrent = (value: PhaxPlanLintFile) => toLatestPlanLint(value);
+const liftPlanLintV0_34_0 = (value: FrozenPlanLintV0_34_0) => toLatestPlanLint(value);
+const liftPlanLintV0_43_0 = (value: FrozenPlanLintV0_43_0) => toLatestPlanLint(value);
+const nextNeverInvented: [
+  Equals<ReturnType<typeof upgradeArtifactStatusCurrent>, LatestArtifactStatus>,
+  Equals<ReturnType<typeof liftArtifactStatusV0_34_0>, LiftedArtifactStatus>,
+  Equals<LiftedArtifactStatus["next"], Unknown>,
+  Equals<ReturnType<typeof upgradePlanOverviewCurrent>, LatestPlanOverview>,
+  Equals<ReturnType<typeof liftPlanOverviewV0_34_0>, LiftedPlanOverview>,
+  Equals<LiftedPlanOverview["next"], Unknown>,
+  Equals<ReturnType<typeof upgradePlanLintCurrent>, LatestPlanLint>,
+  Equals<ReturnType<typeof liftPlanLintV0_34_0>, LiftedPlanLint>,
+  Equals<ReturnType<typeof liftPlanLintV0_43_0>, LiftedPlanLint>,
+  Equals<LiftedPlanLint["next"], Unknown>,
+  Equals<LiftedFindingList["next"], Unknown>,
+] = [true, true, true, true, true, true, true, true, true, true, true];
+void nextNeverInvented;
 void complianceReviewIsPhax;
 
 // ── repository formats

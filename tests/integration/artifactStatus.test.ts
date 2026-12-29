@@ -142,6 +142,7 @@ describe("inspectArtifact", () => {
         approval: { kind: "unrecorded" },
         authoring: { kind: "interactive" },
         questions: { kind: "none" },
+        planned: false,
         orphanRecords: [],
       });
     }

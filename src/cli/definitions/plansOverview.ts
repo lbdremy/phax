@@ -5,12 +5,21 @@ import { configErrorSteps, configProblemText } from "../commands/reportConfigErr
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { planOverview } from "../../app/planOverview.js";
-import { planLintStep } from "../../domain/nextSteps/artifactSteps.js";
+import { classifyArtifactPath } from "../../domain/artifact/document.js";
+import { parsePlanStatus } from "../../domain/artifact/status.js";
+import { planLintStep, staledPlanSteps } from "../../domain/nextSteps/artifactSteps.js";
+import {
+  overviewStatesOf,
+  readApprovedPlanSteps,
+  readDraftPlanSteps,
+  readOtherPlanSteps,
+} from "../../domain/nextSteps/planSteps.js";
+import { textWithSteps } from "../../domain/nextSteps/render.js";
 import { renderOverview } from "../../domain/plan/overviewRender.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
 import { PlanOverviewFileSchema } from "../../schemas/planOverview.js";
-import { reject } from "../commandLibrary/contract/index.js";
+import { reject, withSteps } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { PlanArgs } from "./plansLint.js";
 import { overviewFailed, overviewText } from "./setupErrors.js";
@@ -24,10 +33,18 @@ import {
   defineHomeCommand,
 } from "./shared.js";
 
+/** The states an overview finds a plan in, each with the function that builds its steps. */
+const plansOverviewAnswers = withSteps([
+  ["draft", readDraftPlanSteps],
+  ["approved", readApprovedPlanSteps],
+  ["stale", staledPlanSteps],
+  ["other", readOtherPlanSteps],
+]);
+
 export const plansOverviewCommand = defineHomeCommand({
   name: "overview",
   summary: "Lay a plan out phase by phase, with its planned files by part and its test lines",
-  help: "phax plans overview lays a plan out before it runs. For each phase in plan order, it shows the model, effort and mode, and the acceptance role, which is an acceptance phase, the phase that passes one, or none. It then shows the planned files to create and edit, grouped by architecture part, and the test lines. The overview ends with the coverage of the source spec's acceptance criteria. Each criterion comes with the phases and loops whose test lines name it, as `phase-02 in-phase ×2` when two lines of one phase and loop name it, and then come the criteria that no line names. Cost is not shown, because `phax plans estimate` keeps it.\n\nThe plan is read by the deterministic parser that `phax plans lint` uses, so no model reads it and no model session starts. The command runs in any plan status. It reads the plan and the source spec's JSON sidecar, from docs/specs/archive/ when the spec has moved there, and writes nothing. A plan under docs/plans/ is first validated like any artifact.\n\nThe command changes nothing of its own, but it spawns the architecture provider once when one is configured.",
+  help: "phax plans overview lays a plan out before it runs. For each phase in plan order, it shows the model, effort and mode, and the acceptance role, which is an acceptance phase, the phase that passes one, or none. It then shows the planned files to create and edit, grouped by architecture part, and the test lines. After the phases comes the coverage of the source spec's acceptance criteria. Each criterion comes with the phases and loops whose test lines name it, as `phase-02 in-phase ×2` when two lines of one phase and loop name it, and then come the criteria that no line names. The overview ends with the next steps, if any. Cost is not shown, because `phax plans estimate` keeps it.\n\nThe plan is read by the deterministic parser that `phax plans lint` uses, so no model reads it and no model session starts. The command runs in any plan status. It reads the plan and the source spec's JSON sidecar, from docs/specs/archive/ when the spec has moved there, and writes nothing. A plan under docs/plans/ is first validated like any artifact.\n\nThe command changes nothing of its own, but it spawns the architecture provider once when one is configured.",
   topics: [
     {
       name: "parts",
@@ -56,7 +73,8 @@ export const plansOverviewCommand = defineHomeCommand({
   ],
   input: { args: PlanArgs },
   output: reject(PlanOverviewFileSchema.annotate(publishedFormat("plan-overview"))),
-  run: ({ input, preflight }) =>
+  answers: plansOverviewAnswers,
+  run: ({ input, nextFor, preflight }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "plans overview"));
       const [plan] = input.args;
@@ -70,7 +88,16 @@ export const plansOverviewCommand = defineHomeCommand({
         Effect.mapError(overviewFailed),
         Effect.provide(Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeShellLayer)),
       );
-      return withSchemaUrl("plan-overview", overview);
+      const { frontmatter } = overview;
+      const states = overviewStatesOf({
+        path: plan,
+        status: frontmatter.kind === "decoded" ? parsePlanStatus(frontmatter.status) : null,
+        tracked: classifyArtifactPath(repoRelPath) !== null,
+      });
+      return withSchemaUrl("plan-overview", {
+        ...overview,
+        next: plansOverviewAnswers.steps(states, nextFor),
+      });
     }).pipe(Effect.mapError(exposeMessage)),
   // An invalid config exits 2, as everywhere: exit 1 means the plan could not be shown.
   exits: { ConfigValidationError: 2, PlanOverviewFailedError: 1 },
@@ -91,7 +118,7 @@ export const plansOverviewCommand = defineHomeCommand({
     ConfigValidationError: configProblemText,
     PlanOverviewFailedError: overviewText,
   },
-  render: (overview) => renderOverview(overview),
+  render: (overview) => textWithSteps(renderOverview(overview), overview.next),
   notes: (overview) =>
     overview.architecture.kind === "failed"
       ? `Warning: architecture provider failed: ${overview.architecture.message}`

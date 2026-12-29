@@ -780,7 +780,7 @@ A fixed finding's latest fix is looked for on the base branch (publish.baseBranc
 
 ### json
 
-With --json it prints the finding-list document: a $schema, the run with the base branch it searched, whether its records were read, and the findings, F before C, each by number.
+With --json it prints the finding-list document: a $schema, the run with the base branch it searched, whether its records were read, the findings, F before C, each by number, and in next the steps that the text ends with.
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
@@ -2448,7 +2448,7 @@ phax plans lint docs/plans/2609101200-foo-plan.md --json
 
 - **Usage:** `phax plans overview [--json] <plan>`
 
-phax plans overview lays a plan out before it runs. For each phase in plan order, it shows the model, effort and mode, and the acceptance role, which is an acceptance phase, the phase that passes one, or none. It then shows the planned files to create and edit, grouped by architecture part, and the test lines. The overview ends with the coverage of the source spec's acceptance criteria. Each criterion comes with the phases and loops whose test lines name it, as `phase-02 in-phase ×2` when two lines of one phase and loop name it, and then come the criteria that no line names. Cost is not shown, because `phax plans estimate` keeps it.
+phax plans overview lays a plan out before it runs. For each phase in plan order, it shows the model, effort and mode, and the acceptance role, which is an acceptance phase, the phase that passes one, or none. It then shows the planned files to create and edit, grouped by architecture part, and the test lines. After the phases comes the coverage of the source spec's acceptance criteria. Each criterion comes with the phases and loops whose test lines name it, as `phase-02 in-phase ×2` when two lines of one phase and loop name it, and then come the criteria that no line names. The overview ends with the next steps, if any. Cost is not shown, because `phax plans estimate` keeps it.
 
 The plan is read by the deterministic parser that `phax plans lint` uses, so no model reads it and no model session starts. The command runs in any plan status. It reads the plan and the source spec's JSON sidecar, from docs/specs/archive/ when the spec has moved there, and writes nothing. A plan under docs/plans/ is first validated like any artifact.
 

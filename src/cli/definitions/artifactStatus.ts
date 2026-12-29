@@ -1,5 +1,5 @@
 // `phax artifact status <path>` as the runner reads it: the artifact-status document, built from
-// inspectArtifact's report, and today's lines as its text, rendered from the document alone. An
+// inspectArtifact's report, and its lines then its steps as text, from the document alone. An
 // orphan approval record is a progress note: the document does not carry it.
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -17,8 +17,22 @@ import {
   ArtifactStatusFileSchema,
 } from "../../schemas/artifactStatusDocument.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
-import { MIGRATE_APPROVALS_STEP } from "../../domain/nextSteps/artifactSteps.js";
-import { defineCommand, noSteps, reject } from "../commandLibrary/contract/index.js";
+import {
+  approvedPlanSteps,
+  approvedSpecSteps,
+  decideSteps,
+  editedPlanSteps,
+  editedSpecSteps,
+  finishedArtifactSteps,
+  MIGRATE_APPROVALS_STEP,
+  olderShapeSteps,
+  settledPlanSteps,
+  settledSpecSteps,
+  staledPlanSteps,
+  standingStatesOf,
+} from "../../domain/nextSteps/artifactSteps.js";
+import { textWithSteps } from "../../domain/nextSteps/render.js";
+import { defineCommand, noSteps, reject, withSteps } from "../commandLibrary/contract/index.js";
 import {
   exposeMessage,
   findGitRoot,
@@ -59,8 +73,50 @@ function questionsOf(questions: ArtifactReport["questions"]): Questions {
   };
 }
 
+/** The states an artifact stands in, each with the function that builds its steps. */
+const artifactStatusAnswers = withSteps([
+  ["draft/open-questions", decideSteps],
+  ["draft/spec", settledSpecSteps],
+  ["draft/plan", settledPlanSteps],
+  ["approved/spec", approvedSpecSteps],
+  ["approved/plan", approvedPlanSteps],
+  ["stale", staledPlanSteps],
+  ["edited/spec", editedSpecSteps],
+  ["edited/plan", editedPlanSteps],
+  ["older-shape", olderShapeSteps],
+  ["finished", finishedArtifactSteps],
+]);
+
+function sidecarStateOf(authoring: ArtifactReport["authoring"]) {
+  if (authoring.kind === "interactive") return "none";
+  const { agreement } = authoring;
+  if (agreement === "in-sync") return "in-sync";
+  return typeof agreement === "object" && agreement.kind === "unmigrated" ? "older" : "broken";
+}
+
+function questionStateOf(questions: ArtifactReport["questions"]) {
+  if (questions.kind === "departs") return "unreadable";
+  return questions.kind === "summary" && questions.summary.open.length > 0 ? "open" : "settled";
+}
+
+/** Which builder gives what follows the report, `path` being the one the call gave. */
+const statesOf = (path: string, report: ArtifactReport) =>
+  standingStatesOf({
+    path,
+    kind: report.kind,
+    status: report.status,
+    approvalStands: report.approval.kind === "recorded" && !report.approval.editedSinceApproval,
+    sidecar: sidecarStateOf(report.authoring),
+    questions: questionStateOf(report.questions),
+    planned: report.planned,
+  });
+
 /** The artifact-status document of the artifact at `path`, from inspectArtifact's report. */
-function artifactStatusDocument(path: string, report: ArtifactReport): ArtifactStatusDocument {
+function artifactStatusDocument(
+  path: string,
+  report: ArtifactReport,
+  next: ArtifactStatusDocument["next"],
+): ArtifactStatusDocument {
   const { approval } = report;
   return {
     path,
@@ -79,6 +135,7 @@ function artifactStatusDocument(path: string, report: ArtifactReport): ArtifactS
         : { kind: approval.kind },
     authoring: authoringOf(report.authoring),
     questions: questionsOf(report.questions),
+    next,
   };
 }
 
@@ -92,7 +149,7 @@ function authoringText(authoring: Authoring): string {
         ? "diverged — body differs from the sidecar's rendering"
         : agreement.kind === "invalid"
           ? `invalid sidecar — ${agreement.message}`
-          : `${describeStampedShape(agreement.format, agreement.shape)} — migrate with \`phax artifact migrate-documents\``;
+          : describeStampedShape(agreement.format, agreement.shape);
   return `headless — sidecar ${sidecar} (${state})`;
 }
 
@@ -116,9 +173,9 @@ function approverText(approver: ApprovedBy): string {
   return approver.kind === "unattributed" ? described : `by ${described}`;
 }
 
-/** Today's `phax artifact status` text, from the document alone. */
+/** The `phax artifact status` text, its next steps included, from the document alone. */
 export function renderArtifactStatus(document: ArtifactStatusFile): string {
-  const { path, kind, status, approval, authoring, questions, legalTransitions } = document;
+  const { path, kind, status, approval, authoring, questions, legalTransitions, next } = document;
   const lines = [
     `Path:              ${path}`,
     `Kind:              ${kind}`,
@@ -128,14 +185,13 @@ export function renderArtifactStatus(document: ArtifactStatusFile): string {
   const questionsLine = questionsText(questions);
   if (questionsLine !== null) lines.push(`Questions:         ${questionsLine}`);
   const anyOpen = questions.kind === "parsed" && questions.open.length > 0;
-  if (anyOpen) lines.push(`  decide with \`phax artifact decide ${path}\``);
   if (approval.kind === "recorded") {
     lines.push(
       `Approved:          ${approval.date} @ ${approval.baseline} ${approverText(approval.approver)}`,
       `Edited since:      ${approval.editedSinceApproval ? "yes" : "no"}`,
     );
   } else if (approval.kind === "unrecorded") {
-    lines.push(`Approved:          (unrecorded — run phax artifact approve to record)`);
+    lines.push("Approved:          (unrecorded)");
   }
   // Approval waits for a §9 that parses with no open question: the lock in transitionArtifact.
   const approvalCondition =
@@ -146,7 +202,7 @@ export function renderArtifactStatus(document: ArtifactStatusFile): string {
         : "";
   const targets = legalTransitions.map((t) => (t === "Approved" ? `${t}${approvalCondition}` : t));
   lines.push(`Legal transitions: ${targets.length > 0 ? targets.join(", ") : "(none — terminal)"}`);
-  return lines.join("\n");
+  return textWithSteps(lines.join("\n"), next);
 }
 
 const STATUS_HELP =
@@ -187,7 +243,8 @@ export const artifactStatusCommand = defineCommand({
     ),
   },
   output: reject(ArtifactStatusFileSchema.annotate(publishedFormat("artifact-status"))),
-  run: ({ input, progress }) =>
+  answers: artifactStatusAnswers,
+  run: ({ input, nextFor, progress }) =>
     Effect.gen(function* () {
       const repoRoot = findGitRoot(process.cwd());
       const { repoRelPath } = repoPaths(input.args[0], repoRoot);
@@ -203,7 +260,8 @@ export const artifactStatusCommand = defineCommand({
       for (const orphan of report.orphanRecords) {
         yield* progress(renderOrphanRecordWarning(orphan));
       }
-      return withSchemaUrl("artifact-status", artifactStatusDocument(repoRelPath, report));
+      const next = artifactStatusAnswers.steps(statesOf(input.args[0], report), nextFor);
+      return withSchemaUrl("artifact-status", artifactStatusDocument(repoRelPath, report, next));
     }).pipe(Effect.mapError(exposeMessage)),
   exits: {
     FsError: 1,

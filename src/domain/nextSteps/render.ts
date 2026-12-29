@@ -37,6 +37,11 @@ export function helpLines(steps: readonly NextStep[]): string {
     .join("\n");
 }
 
+/** An answer's text, then its steps as a bulleted list after an empty line; the text alone when no
+ *  step follows. */
+export const textWithSteps = (text: string, next: readonly NextStep[]): string =>
+  next.length === 0 ? text : `${text}\n\n${stepList(next)}`;
+
 /** The steps as a bulleted list, joined by newlines: a step's why, with the operator's mark, then
  *  its command on the next line when it has one. */
 export function stepList(steps: readonly NextStep[]): string {

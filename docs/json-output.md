@@ -194,7 +194,7 @@ $ phax plans lint --json-schema
   "input": { "type": "object", "properties": { "plan": { "type": "string" } } },
   "stdin": null,
   "env": { "type": "object", "properties": { "PHAX_HOME": { "type": "string" } } },
-  "output": { "$ref": "https://docs.phax.run/schemas/plan-lint/0.43.0.json" },
+  "output": { "$ref": "https://docs.phax.run/schemas/plan-lint/0.53.0.json" },
   "errors": [ { "tag": "ConfigValidationError", "exit": 2, "fields": { "type": "object" } }, … ],
   "verdicts": [1],
   "terminal": false

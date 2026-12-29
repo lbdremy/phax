@@ -200,11 +200,14 @@ The `remote` must be an `https://`, `ssh://` or `git@host:path` URL. phax then c
 
 ## plans lint
 
-When you run `phax plans lint` in the process repository, it checks the files that a plan creates and edits against `code/`, not against the process repository. When all of a plan's files exist in `code/`, it reports nothing for them:
+When you run `phax plans lint` in the process repository, it checks the files that a plan creates and edits against `code/`, not against the process repository. When all of a plan's files exist in `code/`, it reports nothing for them. The plan below is Approved, so the lint then suggests running it:
 
 ```text
 $ phax plans lint docs/plans/2611201030-billing-export-plan.md
 docs/plans/2611201030-billing-export-plan.md: no findings
+
+  • Run the approved plan.
+    phax run --plan docs/plans/2611201030-billing-export-plan.md
 ```
 
 A planned file that is missing from `code/` is an error, which lint finds in the code repository's tree:

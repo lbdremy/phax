@@ -156,7 +156,8 @@
             "phase": "phase-02",
             "message": "phase-02 has no gate"
           }
-        ]
+        ],
+        "next": []
       },
       "expected": {
         "ok": false,
@@ -179,7 +180,8 @@
             "phase": "phase-02",
             "message": "phase-02 has no gate"
           }
-        ]
+        ],
+        "next": []
       },
       "expected": {
         "ok": false,
@@ -508,6 +510,502 @@
       "expected": {
         "ok": false,
         "refusal": "findings.0.check: Expected \"structure\" | \"files\" | \"commands\" | \"gate-profile\" | \"models\" | \"interactive\" | \"acceptance\" | \"tests\" | \"advisory\", actual \"gate-profiles\""
+      }
+    },
+    {
+      "name": "accepts a report with a gate-profile error, and its next steps",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "run",
+              "--plan",
+              "docs/plans/2611011300-garden-sync-plan.md"
+            ],
+            "why": "Run the approved plan.",
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "gate-profile",
+              "phase": null,
+              "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+            }
+          ],
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "run",
+                "--plan",
+                "docs/plans/2611011300-garden-sync-plan.md"
+              ],
+              "why": "Run the approved plan.",
+              "approval": "none"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a typical document, and its next steps",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "structure",
+            "phase": "phase-02",
+            "message": "phase-02 has no gate"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "run",
+              "--plan",
+              "docs/plans/2611011300-garden-sync-plan.md"
+            ],
+            "why": "Run the approved plan.",
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ],
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "run",
+                "--plan",
+                "docs/plans/2611011300-garden-sync-plan.md"
+              ],
+              "why": "Run the approved plan.",
+              "approval": "none"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a document setting every field, and its next steps",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "structure",
+            "phase": "phase-02",
+            "message": "phase-02 has no gate"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "run",
+              "--plan",
+              "docs/plans/2611011300-garden-sync-plan.md"
+            ],
+            "why": "Run the approved plan.",
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ],
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "run",
+                "--plan",
+                "docs/plans/2611011300-garden-sync-plan.md"
+              ],
+              "why": "Run the approved plan.",
+              "approval": "none"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a document with only its required fields, and its next steps",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "structure",
+            "phase": "phase-02",
+            "message": "phase-02 has no gate"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "run",
+              "--plan",
+              "docs/plans/2611011300-garden-sync-plan.md"
+            ],
+            "why": "Run the approved plan.",
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ],
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "run",
+                "--plan",
+                "docs/plans/2611011300-garden-sync-plan.md"
+              ],
+              "why": "Run the approved plan.",
+              "approval": "none"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a document that nothing follows",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": []
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "gate-profile",
+              "phase": null,
+              "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+            }
+          ],
+          "next": []
+        }
+      }
+    },
+    {
+      "name": "constraint next required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next: is missing"
+      }
+    },
+    {
+      "name": "constraint next[].approval enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "validate"
+            ],
+            "why": "Check the configuration.",
+            "approval": "maybe"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.approval: Expected \"operator\" | \"none\", actual \"maybe\""
+      }
+    },
+    {
+      "name": "constraint next[].approval required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "validate"
+            ],
+            "why": "Check the configuration."
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.approval: is missing"
+      }
+    },
+    {
+      "name": "constraint next[].argv minItems",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": [
+          {
+            "argv": [],
+            "why": "Check the configuration.",
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.argv.0: is missing"
+      }
+    },
+    {
+      "name": "constraint next[].argv required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": [
+          {
+            "why": "Check the configuration.",
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.argv: is missing"
+      }
+    },
+    {
+      "name": "constraint next[].argv[] enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "git",
+              "push"
+            ],
+            "why": "Check the configuration.",
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.argv.0: Expected \"phax\", actual \"git\""
+      }
+    },
+    {
+      "name": "constraint next[].why pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "validate"
+            ],
+            "why": " Check it.",
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.why: Expected a non-empty string with no leading or trailing whitespace"
+      }
+    },
+    {
+      "name": "constraint next[].why required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "validate"
+            ],
+            "approval": "none"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.why: is missing"
+      }
+    },
+    {
+      "name": "refuses an unexpected key in a next step",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-lint/0.53.0.json",
+        "plan": "docs/plans/2611011300-garden-sync-plan.md",
+        "findings": [
+          {
+            "severity": "error",
+            "check": "gate-profile",
+            "phase": null,
+            "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+          }
+        ],
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "validate"
+            ],
+            "why": "Check the configuration.",
+            "approval": "none",
+            "extra": 1
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "next.0.extra: is unexpected, expected: \"argv\" | \"why\" | \"approval\""
       }
     }
   ],
@@ -841,6 +1339,399 @@
         "name": "constraint plan required",
         "input": {
           "$schema": "https://docs.phax.run/schemas/plan-lint/0.34.0.json",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "plan: is missing"
+        }
+      }
+    ],
+    "0.43.0": [
+      {
+        "name": "accepts a report with a gate-profile error",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "gate-profile",
+              "phase": null,
+              "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+            }
+          ]
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+            "plan": "docs/plans/2611011300-garden-sync-plan.md",
+            "findings": [
+              {
+                "severity": "error",
+                "check": "gate-profile",
+                "phase": null,
+                "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "refuses a check name outside its values",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "gate-profiles",
+              "phase": null,
+              "message": "gate profile \"light\" is not defined in phax.json (defined: standard)"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "findings.0.check: Expected \"structure\" | \"files\" | \"commands\" | \"gate-profile\" | \"models\" | \"interactive\" | \"acceptance\" | \"tests\" | \"advisory\", actual \"gate-profiles\""
+        }
+      },
+      {
+        "name": "accepts a typical document",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+            "plan": "docs/plans/2611011300-garden-sync-plan.md",
+            "findings": [
+              {
+                "severity": "error",
+                "check": "structure",
+                "phase": "phase-02",
+                "message": "phase-02 has no gate"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "accepts a document setting every field",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+            "plan": "docs/plans/2611011300-garden-sync-plan.md",
+            "findings": [
+              {
+                "severity": "error",
+                "check": "structure",
+                "phase": "phase-02",
+                "message": "phase-02 has no gate"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "accepts a document with only its required fields",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+            "plan": "docs/plans/2611011300-garden-sync-plan.md",
+            "findings": [
+              {
+                "severity": "error",
+                "check": "structure",
+                "phase": "phase-02",
+                "message": "phase-02 has no gate"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "refuses a document missing plan",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "plan: is missing"
+        }
+      },
+      {
+        "name": "refuses an unexpected key",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ],
+          "unexpectedKey": 1
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "unexpectedKey: is unexpected, expected: \"$schema\" | \"plan\" | \"findings\""
+        }
+      },
+      {
+        "name": "refuses plan of the wrong type",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": 42,
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "plan: Expected string, actual 42"
+        }
+      },
+      {
+        "name": "refuses findings[0].severity outside its values",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "bogus-value",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "findings.0.severity: Expected \"error\" | \"warning\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint $schema pattern",
+        "input": {
+          "$schema": "",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: Expected a string matching the pattern ^https:\\/\\/docs\\.phax\\.run\\/schemas\\/plan-lint\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$, actual \"\""
+        }
+      },
+      {
+        "name": "constraint $schema required",
+        "input": {
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: is missing"
+        }
+      },
+      {
+        "name": "constraint findings required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "findings: is missing"
+        }
+      },
+      {
+        "name": "constraint findings[].check enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "bogus-value",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "findings.0.check: Expected \"structure\" | \"files\" | \"commands\" | \"gate-profile\" | \"models\" | \"interactive\" | \"acceptance\" | \"tests\" | \"advisory\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint findings[].check required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "findings.0.check: is missing"
+        }
+      },
+      {
+        "name": "constraint findings[].message required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "phase": "phase-02"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "findings.0.message: is missing"
+        }
+      },
+      {
+        "name": "constraint findings[].phase required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "error",
+              "check": "structure",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "findings.0.phase: is missing"
+        }
+      },
+      {
+        "name": "constraint findings[].severity enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "severity": "bogus-value",
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "findings.0.severity: Expected \"error\" | \"warning\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint findings[].severity required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "findings": [
+            {
+              "check": "structure",
+              "phase": "phase-02",
+              "message": "phase-02 has no gate"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "findings.0.severity: is missing"
+        }
+      },
+      {
+        "name": "constraint plan required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/plan-lint/0.43.0.json",
           "findings": [
             {
               "severity": "error",

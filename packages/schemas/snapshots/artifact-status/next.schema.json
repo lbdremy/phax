@@ -1,0 +1,432 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax artifact status",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/artifact-status\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+      "description": "The artifact-status format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/artifact-status/<X.Y.Z>.json"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The artifact's repo-relative path."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "spec",
+        "plan"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Draft",
+        "Approved",
+        "Stale",
+        "Abandoned",
+        "Completed"
+      ]
+    },
+    "legalTransitions": {
+      "type": "array",
+      "description": "The statuses the artifact may move to, in the order phax lists them.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "Draft",
+          "Approved",
+          "Stale",
+          "Abandoned",
+          "Completed"
+        ]
+      }
+    },
+    "approval": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "none"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "unrecorded"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "The artifact is approved but no approval record backs it: run `phax artifact approve` to record one."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "recorded"
+              ]
+            },
+            "date": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The approval's date."
+            },
+            "baseline": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The baseline the approval stamped."
+            },
+            "approver": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "machine"
+                      ]
+                    },
+                    "grant": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                      "description": "The grant the machine declared with `--by machine:<grant>`."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "grant"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "operator"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The operator's git user.name when they approved."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "unattributed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "description": "The arbiter as the approval record stores it."
+            },
+            "editedSinceApproval": {
+              "type": "boolean",
+              "description": "Whether the artifact's text differs from the one the approval recorded."
+            }
+          },
+          "required": [
+            "kind",
+            "date",
+            "baseline",
+            "approver",
+            "editedSinceApproval"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "authoring": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "interactive"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "headless"
+              ]
+            },
+            "sidecar": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The sidecar's repo-relative path."
+            },
+            "agreement": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "in-sync",
+                    "diverged"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "invalid"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "stamped"
+                      ]
+                    },
+                    "format": {
+                      "type": "string",
+                      "enum": [
+                        "spec-document",
+                        "plan-document"
+                      ]
+                    },
+                    "shape": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The shape the sidecar is stamped at: a release, or `pre-schema`. It is below the format's current shape, so it is not compared."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "format",
+                    "shape"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "description": "Whether the artifact's body is still the rendering of its sidecar."
+            }
+          },
+          "required": [
+            "kind",
+            "sidecar",
+            "agreement"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "questions": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "none"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "departs"
+              ]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "The 1-based line of the hand-authored §9 that departs from the format."
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "line",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "parsed"
+              ]
+            },
+            "open": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "arbitrated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "lifted": {
+              "type": "array",
+              "description": "The arbitrated questions whose verdict was lifted.",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "open",
+            "arbitrated",
+            "lifted"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "next": {
+      "type": "array",
+      "description": "The steps that follow from where the artifact stands; empty when none does.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "argv": {
+            "anyOf": [
+              {
+                "type": "array",
+                "minItems": 1,
+                "items": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "phax"
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "additionalItems": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The command to run, one argument per element, unquoted, starting with `phax`; null when it cannot be run as is, and `why` says what to do."
+          },
+          "why": {
+            "type": "string",
+            "pattern": "^\\S(?:[\\s\\S]*\\S)?$",
+            "description": "One sentence that says what the step is for."
+          },
+          "approval": {
+            "type": "string",
+            "enum": [
+              "operator",
+              "none"
+            ],
+            "description": "Whether a person must agree before the step is run: `operator`, or `none`."
+          }
+        },
+        "required": [
+          "argv",
+          "why",
+          "approval"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "$schema",
+    "path",
+    "kind",
+    "status",
+    "legalTransitions",
+    "approval",
+    "authoring",
+    "questions",
+    "next"
+  ],
+  "additionalProperties": false
+}

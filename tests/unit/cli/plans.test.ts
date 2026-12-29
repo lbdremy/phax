@@ -7,6 +7,7 @@ import { argShapes, fullName } from "../../../src/cli/commandLibrary/contract/in
 import { phaxProgram } from "../../../src/cli/definitions/program.js";
 import { declaredSteps } from "../../helpers/declaredSteps.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
+import { stepList } from "../../../src/domain/nextSteps/render.js";
 import type { PlanOverview } from "../../../src/domain/plan/overview.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import {
@@ -30,8 +31,8 @@ vi.mock("../../../src/app/planStaleness.js", () => ({
   applyStalenessReport: vi.fn(),
 }));
 
-vi.mock("../../../src/app/lintPlan.js", () => ({
-  lintPlan: vi.fn(),
+vi.mock("../../../src/app/lintPlanWithState.js", () => ({
+  lintPlanWithState: vi.fn(),
 }));
 
 vi.mock("../../../src/app/planOverview.js", () => ({
@@ -95,10 +96,13 @@ async function setupConfig(repoRoot?: string) {
   );
 }
 
+/** The lint answers `report` about a Draft plan written by hand under docs/plans/. */
 async function mockLint(report: LintReport) {
-  const { lintPlan } = vi.mocked(await import("../../../src/app/lintPlan.js"));
-  lintPlan.mockReturnValue(Effect.succeed(report));
-  return lintPlan;
+  const { lintPlanWithState } = vi.mocked(await import("../../../src/app/lintPlanWithState.js"));
+  lintPlanWithState.mockReturnValue(
+    Effect.succeed({ report, linted: { status: "Draft", tracked: true, headless: false } }),
+  );
+  return lintPlanWithState;
 }
 
 describe("runPlansStatus", () => {
@@ -246,13 +250,13 @@ describe("runPlansLint", () => {
         }),
       ),
     );
-    const { lintPlan } = vi.mocked(await import("../../../src/app/lintPlan.js"));
+    const { lintPlanWithState } = vi.mocked(await import("../../../src/app/lintPlanWithState.js"));
 
     const { code, errLines: errors } = await phaxCall(["plans", "lint", "plan.md"]);
 
     expect(code).toBe(2);
     expect(errors.join("\n")).toContain('error: "assignments" is accepted only in phax.json');
-    expect(lintPlan).not.toHaveBeenCalled();
+    expect(lintPlanWithState).not.toHaveBeenCalled();
   });
 
   it("reads the absolutized path but reports the argument as typed", async () => {
@@ -272,8 +276,13 @@ describe("runPlansLint", () => {
         reportPath: "docs/plans/2609101260-foo-plan.md",
       }),
     );
-    // The header names the path the user typed, not the resolved one.
-    expect(lines.join("\n")).toBe("docs/plans/2609101260-foo-plan.md: no findings");
+    // The header and the steps name the path the user typed, not the resolved one.
+    const next = declaredSteps("plans lint", {
+      "clean/draft": "docs/plans/2609101260-foo-plan.md",
+    });
+    expect(lines.join("\n")).toBe(
+      `docs/plans/2609101260-foo-plan.md: no findings\n\n${stepList(next)}`,
+    );
   });
 
   it("exits 0 and renders the report when only warnings are found", async () => {
@@ -343,7 +352,7 @@ describe("runPlansLint", () => {
     // The whole of stdout is the one document (pretty-printed over several lines).
     const document = JSON.parse(stdout) as Record<string, unknown>;
     expect(Object.keys(document)[0]).toBe("$schema");
-    expect(document).toEqual({ $schema: currentSchemaUrl("plan-lint"), ...report });
+    expect(document).toEqual({ $schema: currentSchemaUrl("plan-lint"), ...report, next: [] });
   });
 
   it("passes the plan's path relative to the repo root as repoRelPath", async () => {
@@ -360,9 +369,9 @@ describe("runPlansLint", () => {
 
   it("an off-grammar repo-tracked plan exits 12 with the validation message", async () => {
     await setupConfig();
-    const { lintPlan } = vi.mocked(await import("../../../src/app/lintPlan.js"));
+    const { lintPlanWithState } = vi.mocked(await import("../../../src/app/lintPlanWithState.js"));
     const message = "docs/plans/foo-plan.md: name does not match <YYMMDDHHMM>-<slug>-plan.md";
-    lintPlan.mockReturnValue(
+    lintPlanWithState.mockReturnValue(
       Effect.fail(new ArtifactValidationError({ path: "docs/plans/foo-plan.md", message })),
     );
 
@@ -379,8 +388,8 @@ describe("runPlansLint", () => {
 
   it("a use-case failure reports the message and exits non-zero", async () => {
     await setupConfig();
-    const { lintPlan } = vi.mocked(await import("../../../src/app/lintPlan.js"));
-    lintPlan.mockReturnValue(
+    const { lintPlanWithState } = vi.mocked(await import("../../../src/app/lintPlanWithState.js"));
+    lintPlanWithState.mockReturnValue(
       Effect.fail({ _tag: "FsError", message: "ENOENT: plan.md" } as never) as never,
     );
 
@@ -470,7 +479,12 @@ describe("runPlansOverview", () => {
     // The whole of stdout is the one document (pretty-printed over several lines).
     const document = JSON.parse(stdout) as Record<string, unknown>;
     expect(Object.keys(document)[0]).toBe("$schema");
-    expect(document).toEqual({ $schema: currentSchemaUrl("plan-overview"), ...OVERVIEW });
+    // phax approves no plan outside docs/plans/, so nothing follows a loose Draft.
+    expect(document).toEqual({
+      $schema: currentSchemaUrl("plan-overview"),
+      ...OVERVIEW,
+      next: [],
+    });
     expect(warnings).toEqual([]);
   });
 

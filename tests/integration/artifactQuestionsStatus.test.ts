@@ -306,7 +306,7 @@ describe("phax artifact status — questions by state and arbiter", () => {
     expect(lineOf(draft, "Questions")).toBe(
       "Questions:         4 — open 2 (Q3, Q4) · arbitrated 2 (1 lifted)",
     );
-    expect(draft).toContain(`  decide with \`phax artifact decide ${SPEC}\``);
+    expect(draft).toContain(`    phax artifact decide ${SPEC}`);
     expect(lineOf(draft, "Legal transitions")).toBe(
       "Legal transitions: Approved (once no question is open), Abandoned",
     );
@@ -352,7 +352,7 @@ describe("phax artifact status — questions by state and arbiter", () => {
     expect(lineOf(draft, "Questions")).toBe(
       "Questions:         4 — open 2 (Q3, Q4) · arbitrated 2 (1 lifted)",
     );
-    expect(draft).toContain(`  decide with \`phax artifact decide ${PLAN}\``);
+    expect(draft).toContain(`    phax artifact decide ${PLAN}`);
     expect(lineOf(draft, "Legal transitions")).toMatch(
       /^Legal transitions: Approved \(once no question is open\)/,
     );
@@ -403,6 +403,25 @@ describe("phax artifact status — questions by state and arbiter", () => {
   });
 });
 
+describe("phax artifact status — the plan of an Approved spec", () => {
+  const WRITE_ITS_PLAN = "phax artifact new plan";
+
+  it("names writing the plan until a live plan implements the spec", async () => {
+    writeHeadlessSpec({ ...SPEC_BASE, openQuestions: [], arbitratedQuestions: [LIFTED_Q1] });
+    commitAll();
+    await approveByMachine(SPEC);
+
+    expect((await statusLines(SPEC)).join("\n")).toContain(WRITE_ITS_PLAN);
+
+    writeRepoFile(
+      PLAN,
+      `---\nstatus: Draft\nsource-spec: ${SPEC}\ncompletes-spec: true\n---\n${renderPlanBody(planBase())}`,
+    );
+
+    expect((await statusLines(SPEC)).join("\n")).not.toContain(WRITE_ITS_PLAN);
+  });
+});
+
 describe("phax artifact status — unmigrated sidecars", () => {
   it("a Draft spec stamped 0.17.0 names its shape and the migrate command, with its questions lifted by the marker", async () => {
     const older: SpecDocumentV0_17_0Value = {
@@ -435,8 +454,9 @@ describe("phax artifact status — unmigrated sidecars", () => {
 
     const lines = await statusLines(SPEC);
     expect(lineOf(lines, "Authored")).toBe(
-      `Authored:          headless — sidecar ${SPEC_SIDECAR} (spec-document 0.17.0 — migrate with \`phax artifact migrate-documents\`)`,
+      `Authored:          headless — sidecar ${SPEC_SIDECAR} (spec-document 0.17.0)`,
     );
+    expect(lines).toContain("    phax artifact migrate-documents");
     expect(lineOf(lines, "Questions")).toBe(
       "Questions:         4 — open 2 (Q2, Q3) · arbitrated 2 (2 lifted)",
     );
@@ -467,8 +487,9 @@ describe("phax artifact status — unmigrated sidecars", () => {
 
     const lines = await statusLines(PLAN);
     expect(lineOf(lines, "Authored")).toBe(
-      `Authored:          headless — sidecar ${PLAN_SIDECAR} (plan-document 0.20.0 — migrate with \`phax artifact migrate-documents\`)`,
+      `Authored:          headless — sidecar ${PLAN_SIDECAR} (plan-document 0.20.0)`,
     );
+    expect(lines).toContain("    phax artifact migrate-documents");
     expect(lineOf(lines, "Questions")).toBeUndefined();
   });
 
@@ -494,8 +515,9 @@ describe("phax artifact status — unmigrated sidecars", () => {
 
     const lines = await statusLines(PLAN);
     expect(lineOf(lines, "Authored")).toBe(
-      `Authored:          headless — sidecar ${PLAN_SIDECAR} (plan-document 0.26.0 — migrate with \`phax artifact migrate-documents\`)`,
+      `Authored:          headless — sidecar ${PLAN_SIDECAR} (plan-document 0.26.0)`,
     );
+    expect(lines).toContain("    phax artifact migrate-documents");
     expect(lineOf(lines, "Questions")).toBe(
       "Questions:         2 — open 2 (Q3, Q4) · arbitrated 0 (0 lifted)",
     );
@@ -519,8 +541,9 @@ describe("phax artifact status — unmigrated sidecars", () => {
 
     const lines = await statusLines(PLAN);
     expect(lineOf(lines, "Authored")).toBe(
-      `Authored:          headless — sidecar ${PLAN_SIDECAR} (plan-document 0.33.0 — migrate with \`phax artifact migrate-documents\`)`,
+      `Authored:          headless — sidecar ${PLAN_SIDECAR} (plan-document 0.33.0)`,
     );
+    expect(lines).toContain("    phax artifact migrate-documents");
     expect(lineOf(lines, "Questions")).toBe(
       "Questions:         2 — open 2 (Q3, Q4) · arbitrated 0 (0 lifted)",
     );

@@ -4,7 +4,7 @@
     {
       "name": "accepts a typical document",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/plan-overview/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/plan-overview/0.53.0.json",
         "plan": "docs/plans/2611011300-garden-sync-plan.md",
         "name": "garden-sync",
         "title": "Garden sync",
@@ -48,63 +48,87 @@
         ],
         "coverage": {
           "kind": "no-source-spec"
-        }
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "run",
+              "--plan",
+              "docs/plans/2611011300-garden-sync-plan.md"
+            ],
+            "why": "Run the approved plan.",
+            "approval": "none"
+          }
+        ]
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/plan-overview/0.34.0.json",
-          "architecture": {
-            "kind": "none"
-          },
-          "coverage": {
-            "kind": "no-source-spec"
-          },
+          "$schema": "https://docs.phax.run/schemas/plan-overview/0.53.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "name": "garden-sync",
+          "title": "Garden sync",
           "frontmatter": {
             "kind": "decoded",
             "status": "Draft"
           },
-          "name": "garden-sync",
+          "sourceSpec": null,
+          "architecture": {
+            "kind": "none"
+          },
           "phases": [
             {
+              "id": "phase-01",
+              "title": "Sync the garden",
+              "model": "claude-sonnet-5-5",
+              "effort": "medium",
+              "mode": "headless",
               "acceptanceRole": {
                 "kind": "none"
               },
-              "effort": "medium",
-              "id": "phase-01",
-              "mode": "headless",
-              "model": "claude-sonnet-5-5",
               "placement": [
                 {
+                  "part": null,
                   "files": [
                     "src/garden.ts"
-                  ],
-                  "part": null
+                  ]
                 }
               ],
               "testLines": [
                 {
-                  "criterion": null,
                   "guarantee": "the garden is synced",
-                  "loop": "in-phase",
-                  "oracle": "the synced rows",
                   "size": "small",
-                  "technique": "example"
+                  "technique": "example",
+                  "oracle": "the synced rows",
+                  "loop": "in-phase",
+                  "criterion": null
                 }
-              ],
-              "title": "Sync the garden"
+              ]
             }
           ],
-          "plan": "docs/plans/2611011300-garden-sync-plan.md",
-          "sourceSpec": null,
-          "title": "Garden sync"
+          "coverage": {
+            "kind": "no-source-spec"
+          },
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "run",
+                "--plan",
+                "docs/plans/2611011300-garden-sync-plan.md"
+              ],
+              "why": "Run the approved plan.",
+              "approval": "none"
+            }
+          ]
         }
       }
     },
     {
       "name": "accepts a document setting every field",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/plan-overview/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/plan-overview/0.53.0.json",
         "plan": "docs/plans/2611011300-garden-sync-plan.md",
         "name": "garden-sync",
         "title": "Garden sync",
@@ -169,84 +193,108 @@
           "uncovered": [
             "text-20"
           ]
-        }
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "run",
+              "--plan",
+              "docs/plans/2611011300-garden-sync-plan.md"
+            ],
+            "why": "Run the approved plan.",
+            "approval": "none"
+          }
+        ]
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/plan-overview/0.34.0.json",
+          "$schema": "https://docs.phax.run/schemas/plan-overview/0.53.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "name": "garden-sync",
+          "title": "Garden sync",
+          "frontmatter": {
+            "kind": "undecodable",
+            "problem": "text-4"
+          },
+          "sourceSpec": {
+            "path": "text-5",
+            "slug": "text-6"
+          },
           "architecture": {
             "kind": "failed",
             "message": "text-7"
           },
+          "phases": [
+            {
+              "id": "phase-01",
+              "title": "Sync the garden",
+              "model": "claude-sonnet-5-5",
+              "effort": "medium",
+              "mode": "headless",
+              "acceptanceRole": {
+                "kind": "acceptance",
+                "passedBy": "text-12"
+              },
+              "placement": [
+                {
+                  "part": null,
+                  "files": [
+                    "src/garden.ts"
+                  ]
+                }
+              ],
+              "testLines": [
+                {
+                  "guarantee": "the garden is synced",
+                  "size": "small",
+                  "technique": "example",
+                  "oracle": "the synced rows",
+                  "loop": "in-phase",
+                  "criterion": null
+                }
+              ]
+            }
+          ],
           "coverage": {
+            "kind": "criteria",
+            "spec": "text-16",
+            "slug": "text-17",
             "criteria": [
               {
                 "id": "text-18",
                 "lines": [
                   {
-                    "loop": "acceptance",
-                    "phase": "text-19"
+                    "phase": "text-19",
+                    "loop": "acceptance"
                   }
                 ]
               }
             ],
-            "kind": "criteria",
-            "slug": "text-17",
-            "spec": "text-16",
             "uncovered": [
               "text-20"
             ]
           },
-          "frontmatter": {
-            "kind": "undecodable",
-            "problem": "text-4"
-          },
-          "name": "garden-sync",
-          "phases": [
+          "next": [
             {
-              "acceptanceRole": {
-                "kind": "acceptance",
-                "passedBy": "text-12"
-              },
-              "effort": "medium",
-              "id": "phase-01",
-              "mode": "headless",
-              "model": "claude-sonnet-5-5",
-              "placement": [
-                {
-                  "files": [
-                    "src/garden.ts"
-                  ],
-                  "part": null
-                }
+              "argv": [
+                "phax",
+                "run",
+                "--plan",
+                "docs/plans/2611011300-garden-sync-plan.md"
               ],
-              "testLines": [
-                {
-                  "criterion": null,
-                  "guarantee": "the garden is synced",
-                  "loop": "in-phase",
-                  "oracle": "the synced rows",
-                  "size": "small",
-                  "technique": "example"
-                }
-              ],
-              "title": "Sync the garden"
+              "why": "Run the approved plan.",
+              "approval": "none"
             }
-          ],
-          "plan": "docs/plans/2611011300-garden-sync-plan.md",
-          "sourceSpec": {
-            "path": "text-5",
-            "slug": "text-6"
-          },
-          "title": "Garden sync"
+          ]
         }
       }
     },
     {
       "name": "accepts a document setting every field, variant 2",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/plan-overview/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/plan-overview/0.53.0.json",
         "plan": "docs/plans/2611011300-garden-sync-plan.md",
         "name": "garden-sync",
         "title": "Garden sync",
@@ -294,67 +342,91 @@
           "spec": "text-13",
           "reason": "not-a-spec-path",
           "message": "text-14"
-        }
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "run",
+              "--plan",
+              "docs/plans/2611011300-garden-sync-plan.md"
+            ],
+            "why": "Run the approved plan.",
+            "approval": "none"
+          }
+        ]
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/plan-overview/0.34.0.json",
-          "architecture": {
-            "kind": "none"
-          },
-          "coverage": {
-            "kind": "no-criterion-ids",
-            "message": "text-14",
-            "reason": "not-a-spec-path",
-            "spec": "text-13"
-          },
+          "$schema": "https://docs.phax.run/schemas/plan-overview/0.53.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "name": "garden-sync",
+          "title": "Garden sync",
           "frontmatter": {
             "kind": "decoded",
             "status": "Draft"
           },
-          "name": "garden-sync",
+          "sourceSpec": null,
+          "architecture": {
+            "kind": "none"
+          },
           "phases": [
             {
-              "acceptanceRole": {
-                "acceptancePhase": "text-9",
-                "kind": "passing"
-              },
-              "effort": "medium",
               "id": "phase-01",
-              "mode": "headless",
+              "title": "Sync the garden",
               "model": "claude-sonnet-5-5",
+              "effort": "medium",
+              "mode": "headless",
+              "acceptanceRole": {
+                "kind": "passing",
+                "acceptancePhase": "text-9"
+              },
               "placement": [
                 {
+                  "part": null,
                   "files": [
                     "src/garden.ts"
-                  ],
-                  "part": null
+                  ]
                 }
               ],
               "testLines": [
                 {
-                  "criterion": null,
                   "guarantee": "the garden is synced",
-                  "loop": "in-phase",
-                  "oracle": "the synced rows",
                   "size": "small",
-                  "technique": "example"
+                  "technique": "example",
+                  "oracle": "the synced rows",
+                  "loop": "in-phase",
+                  "criterion": null
                 }
-              ],
-              "title": "Sync the garden"
+              ]
             }
           ],
-          "plan": "docs/plans/2611011300-garden-sync-plan.md",
-          "sourceSpec": null,
-          "title": "Garden sync"
+          "coverage": {
+            "kind": "no-criterion-ids",
+            "spec": "text-13",
+            "reason": "not-a-spec-path",
+            "message": "text-14"
+          },
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "run",
+                "--plan",
+                "docs/plans/2611011300-garden-sync-plan.md"
+              ],
+              "why": "Run the approved plan.",
+              "approval": "none"
+            }
+          ]
         }
       }
     },
     {
       "name": "accepts a document with only its required fields",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/plan-overview/0.34.0.json",
+        "$schema": "https://docs.phax.run/schemas/plan-overview/0.53.0.json",
         "plan": "docs/plans/2611011300-garden-sync-plan.md",
         "name": "garden-sync",
         "title": "Garden sync",
@@ -419,77 +491,101 @@
           "uncovered": [
             "text-20"
           ]
-        }
+        },
+        "next": [
+          {
+            "argv": [
+              "phax",
+              "run",
+              "--plan",
+              "docs/plans/2611011300-garden-sync-plan.md"
+            ],
+            "why": "Run the approved plan.",
+            "approval": "none"
+          }
+        ]
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/plan-overview/0.34.0.json",
+          "$schema": "https://docs.phax.run/schemas/plan-overview/0.53.0.json",
+          "plan": "docs/plans/2611011300-garden-sync-plan.md",
+          "name": "garden-sync",
+          "title": "Garden sync",
+          "frontmatter": {
+            "kind": "decoded",
+            "status": "Draft"
+          },
+          "sourceSpec": {
+            "path": "text-5",
+            "slug": "text-6"
+          },
           "architecture": {
             "kind": "failed",
             "message": "text-7"
           },
+          "phases": [
+            {
+              "id": "phase-01",
+              "title": "Sync the garden",
+              "model": "claude-sonnet-5-5",
+              "effort": "medium",
+              "mode": "headless",
+              "acceptanceRole": {
+                "kind": "acceptance",
+                "passedBy": "text-12"
+              },
+              "placement": [
+                {
+                  "part": null,
+                  "files": [
+                    "src/garden.ts"
+                  ]
+                }
+              ],
+              "testLines": [
+                {
+                  "guarantee": "the garden is synced",
+                  "size": "small",
+                  "technique": "example",
+                  "oracle": "the synced rows",
+                  "loop": "in-phase",
+                  "criterion": null
+                }
+              ]
+            }
+          ],
           "coverage": {
+            "kind": "criteria",
+            "spec": "text-16",
+            "slug": "text-17",
             "criteria": [
               {
                 "id": "text-18",
                 "lines": [
                   {
-                    "loop": "acceptance",
-                    "phase": "text-19"
+                    "phase": "text-19",
+                    "loop": "acceptance"
                   }
                 ]
               }
             ],
-            "kind": "criteria",
-            "slug": "text-17",
-            "spec": "text-16",
             "uncovered": [
               "text-20"
             ]
           },
-          "frontmatter": {
-            "kind": "decoded",
-            "status": "Draft"
-          },
-          "name": "garden-sync",
-          "phases": [
+          "next": [
             {
-              "acceptanceRole": {
-                "kind": "acceptance",
-                "passedBy": "text-12"
-              },
-              "effort": "medium",
-              "id": "phase-01",
-              "mode": "headless",
-              "model": "claude-sonnet-5-5",
-              "placement": [
-                {
-                  "files": [
-                    "src/garden.ts"
-                  ],
-                  "part": null
-                }
+              "argv": [
+                "phax",
+                "run",
+                "--plan",
+                "docs/plans/2611011300-garden-sync-plan.md"
               ],
-              "testLines": [
-                {
-                  "criterion": null,
-                  "guarantee": "the garden is synced",
-                  "loop": "in-phase",
-                  "oracle": "the synced rows",
-                  "size": "small",
-                  "technique": "example"
-                }
-              ],
-              "title": "Sync the garden"
+              "why": "Run the approved plan.",
+              "approval": "none"
             }
-          ],
-          "plan": "docs/plans/2611011300-garden-sync-plan.md",
-          "sourceSpec": {
-            "path": "text-5",
-            "slug": "text-6"
-          },
-          "title": "Garden sync"
+          ]
         }
       }
     }

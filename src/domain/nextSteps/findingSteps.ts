@@ -71,6 +71,84 @@ export const reviewFindingSteps = (
     ? reviewedWithoutFindingSteps(run)
     : reviewedWithFindingsSteps({ run, ids: openIds, session });
 
+// ── A run's list of findings ───────────────────────────────────────────────
+
+/** Findings of a run, in the list's order. */
+interface RunFindings {
+  readonly run: string;
+  readonly ids: readonly string[];
+}
+
+/** Open code review findings: one step to fix each. */
+export const openCodeReviewSteps = ({ run, ids }: RunFindings): readonly NextStep[] =>
+  ids.map((id) => findingStep(run, id));
+
+const COMPLIANCE_FINDINGS = { missing: "findings", named: "the ids of the findings" } as const;
+
+/** Open compliance findings: dismissing some, deferring others. phax does not know which. */
+export const openComplianceSteps = (run: string): readonly NextStep[] => [
+  unwrittenStep(
+    "Dismiss the compliance findings that need nothing",
+    [
+      "finding",
+      "dismiss",
+      run,
+      [COMPLIANCE_FINDINGS],
+      "--by",
+      "operator",
+      "--why",
+      [{ missing: "reason" }],
+    ],
+    "operator",
+  ),
+  unwrittenStep(
+    "Or defer the ones to take up later",
+    [
+      "finding",
+      "defer",
+      run,
+      [COMPLIANCE_FINDINGS],
+      "--by",
+      "operator",
+      "--to",
+      [{ missing: "file", named: "the file that takes them over" }],
+      "--why",
+      [{ missing: "reason" }],
+    ],
+    "operator",
+  ),
+];
+
+/** Fixes found on no branch, or found twice: naming the commit of each. */
+export const lostFixSteps = ({ run, ids }: RunFindings): readonly NextStep[] =>
+  ids.map((id) => fixCommitStep(run, [id], `Name the commit that carries the fix of ${id}`));
+
+export const noFindingWaitsSteps = (_settled: true): readonly NextStep[] => [];
+
+/** What of a listed finding its next steps depend on. */
+interface ListedFinding {
+  readonly id: string;
+  readonly source: "code-review" | "compliance-review";
+  readonly fate: string;
+  readonly landed: { readonly status: "found" | "ambiguous" | "not-found" } | null;
+}
+
+/** Which builders give what follows the list of the run's findings. */
+export function findingListStatesOf(run: string, findings: readonly ListedFinding[]) {
+  const open = findings.filter(({ fate }) => fate === "open");
+  const toFix = open.filter(({ source }) => source === "code-review").map(({ id }) => id);
+  const toSettle = open.some(({ source }) => source === "compliance-review");
+  const lost = findings
+    .filter(({ landed }) => landed !== null && landed.status !== "found")
+    .map(({ id }) => id);
+  if (toFix.length === 0 && !toSettle && lost.length === 0) return { "all-settled": true as const };
+  return {
+    ...(toFix.length > 0 ? { "open/code-review": { run, ids: toFix } } : {}),
+    ...(toSettle ? { "open/compliance": run } : {}),
+    ...(lost.length > 0 ? { "fix-lost": { run, ids: lost } } : {}),
+  };
+}
+
 // ── After a recorded fate ──────────────────────────────────────────────────
 
 export const publishPrStep = (run: string): RunnableStep =>
@@ -112,13 +190,9 @@ export interface FateFollowUps {
 }
 
 /** The recorded commit could be lost by a rebase: `ids` are the findings it lacks the trailers of. */
-export const trailersMissingSteps = ({
-  run,
-  ids,
-}: {
-  readonly run: string;
-  readonly ids: readonly string[];
-}): readonly NextStep[] => [recordRebasedStep(run, ids)];
+export const trailersMissingSteps = ({ run, ids }: RunFindings): readonly NextStep[] => [
+  recordRebasedStep(run, ids),
+];
 
 export const findingsOpenSteps = (run: string): readonly NextStep[] => [
   findingListStep(run, "See the findings that are still open."),

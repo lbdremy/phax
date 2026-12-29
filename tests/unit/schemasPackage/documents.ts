@@ -1606,6 +1606,18 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
         agreement: "in-sync",
       },
       questions: { kind: "parsed", open: ["q-cadence"], arbitrated: ["q-store"], lifted: [] },
+      next: [
+        {
+          argv: ["phax", "artifact", "decide", "docs/specs/2611011200-garden-sync.md"],
+          why: "Answer the open questions with the operator.",
+          approval: "operator",
+        },
+        {
+          argv: null,
+          why: "Or, once the operator has answered, record their answers with `phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts <verdicts> --by operator`: the verdicts.",
+          approval: "operator",
+        },
+      ],
     }),
   ),
   "plan-overview": encoded(
@@ -1639,6 +1651,20 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
         },
       ],
       coverage: { kind: "no-source-spec" },
+      next: [
+        {
+          argv: [
+            "phax",
+            "artifact",
+            "approve",
+            "docs/plans/2611011300-garden-sync-plan.md",
+            "--by",
+            "operator",
+          ],
+          why: "Approve it, once the operator has read it and agrees.",
+          approval: "operator",
+        },
+      ],
     }),
   ),
   "plan-lint": encoded(
@@ -1651,6 +1677,13 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
           check: "structure",
           phase: "phase-02",
           message: "phase-02 has no gate",
+        },
+      ],
+      next: [
+        {
+          argv: null,
+          why: "Revise it from an amendment with `phax artifact revise docs/plans/2611011300-garden-sync-plan.md --amendment <amendment>`: the amendment.",
+          approval: "none",
         },
       ],
     }),
@@ -1705,6 +1738,13 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
           fate: "unrecorded",
           history: [],
           landed: null,
+        },
+      ],
+      next: [
+        {
+          argv: null,
+          why: "Fix F1, then commit and record it with `phax finding fix garden-sync F1 --by <who> -- <paths>`: who fixes it and the paths.",
+          approval: "none",
         },
       ],
     }),
