@@ -217,6 +217,13 @@ describe("an undecodable handoff pauses the run", { timeout: 180_000 }, () => {
     ]);
     expect(sessions).not.toContain("run phase-02");
     expect(existsSync(join(phaseFolder("phase-01"), "phase-handoff.json"))).toBe(false);
+    // The run's files tell the refusal, so session-info answers the steps of the pause.
+    const info = await call(["session-info", "foo", "--json"]);
+    expect(info.code, info.err).toBe(0);
+    expect(JSON.parse(info.out)).toMatchObject({
+      stoppedReason: "handoff_refused",
+      next: answer.outcome.next,
+    });
 
     // The agent now fills its draft: resume runs only the handoff turn of phase-01, then goes on.
     refusing.clear();

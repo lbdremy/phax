@@ -176,7 +176,7 @@ describe("the handoff turn", { timeout: 60_000 }, () => {
     // A failed handoff, not a done phase.
     expect(readPhaseStatus(run, "phase-01")["state"]).toBe("handoff_failed");
     expect(runStatus(run)).toMatchObject({ state: "interrupted" });
-    expect(runStatus(run)).not.toHaveProperty("stoppedReason");
+    expect(runStatus(run)["stoppedReason"]).toBe("protected_paths_changed");
     expect(String(runStatus(run)["lastError"])).toBe(
       `Protected paths changed after the commit: ${BASELINE}`,
     );

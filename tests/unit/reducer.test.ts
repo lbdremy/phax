@@ -886,6 +886,17 @@ describe("interpret — handoff events over (phase state, event)", () => {
         run: missingRun(state),
         phase: { state: "handoff_failed", missing: findings },
       });
+      expect(d.effects).toEqual([
+        {
+          type: "PersistState",
+          patch: {
+            run: {
+              stoppedReason: "handoff_refused",
+              lastError: "The handoff draft was refused: delivered: expected at least 1 entry",
+            },
+          },
+        },
+      ]);
     },
   );
 
@@ -1125,6 +1136,7 @@ describe("interpret — protected paths changed after the commit", () => {
       type: "PersistState",
       patch: {
         run: {
+          stoppedReason: "protected_paths_changed",
           lastError: "Protected paths changed after the commit: a/steme.baseline.json",
         },
       },
@@ -1161,15 +1173,6 @@ describe("interpret — protected paths changed after the commit", () => {
       expect(missing.kind === "Handled" ? missing.nextState.run : null).toBe(run);
     },
   );
-
-  it("persists no stoppedReason, so run-status.json keeps its shape", () => {
-    const state: PhaxState = { run: "running", phase: { state: "committed", hash: "abc" } };
-    const d = interpret(state, sampleEvents.HandoffProtectedPathsChanged);
-    const persist = d.kind === "Handled" ? d.effects.find((e) => e.type === "PersistState") : null;
-    expect(persist?.type === "PersistState" ? persist.patch.run : null).not.toHaveProperty(
-      "stoppedReason",
-    );
-  });
 
   it("takes HandoffMissing's disposition in every run state and phase state", () => {
     const states: readonly PhaxState[] = [

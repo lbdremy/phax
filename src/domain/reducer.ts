@@ -753,28 +753,41 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
           return assertNever(state);
       }
 
-    case "HandoffMissing":
+    // The pause persists a reason of its own, over the one an earlier pause may have left: a reader
+    // of run-status.json tells a refused draft from a turn that failed or never started.
+    case "HandoffMissing": {
+      const persistReason: readonly PhaxCommand[] = [
+        {
+          type: "PersistState",
+          patch: {
+            run:
+              event.findings.length > 0
+                ? {
+                    stoppedReason: "handoff_refused",
+                    lastError: `The handoff draft was refused: ${event.findings.join("; ")}`,
+                  }
+                : {
+                    stoppedReason: "handoff_turn_not_started",
+                    lastError: "The agent of the handoff turn could not start",
+                  },
+          },
+        },
+      ];
       switch (state.run) {
         case "running": {
           const ps = state.phase.state;
           if (ps === "passed") {
-            return handled({
-              run: "running",
-              phase: { state: "handoff_failed", missing: event.findings },
-            });
+            return handled(
+              { run: "running", phase: { state: "handoff_failed", missing: event.findings } },
+              persistReason,
+            );
           }
-          if (ps === "committed") {
-            return handled({
-              run: "interrupted",
-              phase: { state: "handoff_failed", missing: event.findings },
-            });
-          }
-          // A second handoff failure during resume-from-handoff: pause again.
-          if (ps === "handoff_failed") {
-            return handled({
-              run: "interrupted",
-              phase: { state: "handoff_failed", missing: event.findings },
-            });
+          // After the commit, or again on a resume out of a failed handoff: pause.
+          if (ps === "committed" || ps === "handoff_failed") {
+            return handled(
+              { run: "interrupted", phase: { state: "handoff_failed", missing: event.findings } },
+              persistReason,
+            );
           }
           return unexpected(`handoff missing while phase is ${ps}`);
         }
@@ -795,6 +808,7 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
         default:
           return assertNever(state);
       }
+    }
 
     // HandoffMissing's transitions with no missing section: the handoff turn
     // failed rather than the handoff coming back incomplete, so the failure
@@ -847,13 +861,14 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
 
     // HandoffMissing's transitions with no missing section: a protected path
     // differs from the phase commit, so the handoff is neither validated nor
-    // copied. The paths are persisted as `lastError`, with no new stoppedReason.
+    // copied. The paths are persisted as `lastError`, under a stoppedReason of their own.
     case "HandoffProtectedPathsChanged": {
       const persistAndExplain: readonly PhaxCommand[] = [
         {
           type: "PersistState",
           patch: {
             run: {
+              stoppedReason: "protected_paths_changed",
               lastError: `Protected paths changed after the commit: ${event.changes.map((change) => change.path).join(", ")}`,
             },
           },

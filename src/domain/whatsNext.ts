@@ -545,7 +545,7 @@ export interface RecordedRun {
   /** The run as its steps name it. */
   readonly runRef: string;
   readonly state: string;
-  /** The last reason a pause recorded. No later event clears it, so it says why the run waits only
+  /** The last reason a pause recorded. No resume clears it, so it says why the run waits only
    *  beside the states it was recorded with. */
   readonly stoppedReason: string | undefined;
   /** The last phase the run started; null before it started one. */
@@ -591,8 +591,8 @@ function gateStatesOf(phase: RunPhase, refused: boolean, gate: GateAttribution):
     : { "paused:gates-exhausted/configured": phase };
 }
 
-/** A pause that a resume takes up. One whose cause its files do not tell is an interrupted run: a
- *  refused handoff among them, which records no reason. */
+/** A pause that a resume takes up. One whose cause has no steps of its own, or that its files do
+ *  not tell, is an interrupted run. */
 function interruptedStatesOf(run: RecordedRun, phase: RunPhase): RecordedStates {
   const { stoppedReason, lastPhase, gate } = run;
   switch (lastPhase?.state) {
@@ -600,8 +600,9 @@ function interruptedStatesOf(run: RecordedRun, phase: RunPhase): RecordedStates 
       if (gate === undefined) break;
       return gateStatesOf(phase, stoppedReason === "gate_refused", gate);
     case "handoff_failed":
-      if (stoppedReason !== "handoff_turn_failed") break;
-      return { "paused:handoff-turn": phase };
+      if (stoppedReason === "handoff_turn_failed") return { "paused:handoff-turn": phase };
+      if (stoppedReason === "handoff_refused") return { "paused:handoff-refused": phase };
+      break;
     case "skipped":
       if (stoppedReason !== "no_changes") break;
       return { "paused:no-changes": phase };

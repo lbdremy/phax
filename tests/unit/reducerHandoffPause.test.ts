@@ -1,9 +1,11 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import { decodePhaseId, decodeRunId } from "../../src/domain/branded.js";
+import { decodePhaseId, decodeRunId, decodeWorktreePath } from "../../src/domain/branded.js";
 import { interpret } from "../../src/domain/reducer.js";
-import type { HandoffMissing } from "../../src/domain/events.js";
+import type { HandoffMissing, PhaxEvent } from "../../src/domain/events.js";
 import type { PhaxState } from "../../src/domain/state.js";
+import { recordedStatesOf } from "../../src/domain/whatsNext.js";
+import { AgentSessionFailedError } from "../../src/domain/errors.js";
 
 function unwrap<T>(e: Result.Result<T, unknown>): T {
   if (Result.isFailure(e)) throw new Error("decode failed");
@@ -106,5 +108,68 @@ describe("HandoffMissing reducer — post-commit handoff pause", () => {
     };
     const result = interpret(state, handoffMissingEmpty);
     expect(result.kind).toBe("Stale");
+  });
+});
+
+describe("the reason of a handoff pause that follows a failed handoff turn", () => {
+  const turnFailed: PhaxEvent = {
+    ...base,
+    type: "HandoffTurnFailed",
+    cause: new AgentSessionFailedError({
+      message: "claude-code session failed (network): API Error",
+      failure: {
+        provider: "claude-code",
+        kind: "network",
+        message: "API Error",
+        sessionId: null,
+        resetAt: null,
+      },
+      agentErrorLog: null,
+      transcript: null,
+      phaseId,
+    }),
+  };
+  const protectedPathsChanged: PhaxEvent = {
+    ...base,
+    type: "HandoffProtectedPathsChanged",
+    changes: [
+      { path: "a/steme.baseline.json", kind: "edited", entry: "protectedPaths[0]", glob: "**/x" },
+    ],
+    worktreePath: unwrap(decodeWorktreePath("/tmp/wt")),
+  };
+
+  /** What a run's files say after the events, each reaching the phase again as a resume does. */
+  function recordedAfter(...events: readonly PhaxEvent[]) {
+    let stoppedReason: string | undefined;
+    let state: PhaxState = { run: "running", phase: { state: "committed", hash: "abc123" } };
+    for (const event of events) {
+      const from: PhaxState = "phase" in state ? { run: "running", phase: state.phase } : state;
+      const result = interpret(from, event);
+      if (result.kind !== "Handled") throw new Error(`${event.type} was not handled`);
+      state = result.nextState;
+      for (const effect of result.effects) {
+        if (effect.type === "PersistState") {
+          stoppedReason = effect.patch.run?.stoppedReason ?? stoppedReason;
+        }
+      }
+    }
+    return recordedStatesOf({
+      runRef: "gate-retry",
+      state: state.run,
+      stoppedReason,
+      lastPhase: { id: phaseId, state: "phase" in state ? state.phase.state : "" },
+      gate: undefined,
+      stop: null,
+      review: null,
+    });
+  }
+
+  it.each<readonly [string, PhaxEvent, string]>([
+    ["a refused draft", handoffMissingWithFindings, "paused:handoff-refused"],
+    ["an agent that could not start", handoffMissingEmpty, "interrupted"],
+    ["protected paths changed after the commit", protectedPathsChanged, "interrupted"],
+    ["a turn that fails again", turnFailed, "paused:handoff-turn"],
+  ])("is its own: %s", (_name, event, state) => {
+    expect(Object.keys(recordedAfter(turnFailed, event))).toEqual([state]);
   });
 });

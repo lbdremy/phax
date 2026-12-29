@@ -29,6 +29,7 @@ import {
   finishedSteps,
   gateRefusedSteps,
   gatesExhaustedSteps,
+  handoffRefusedSteps,
   handoffTurnSteps,
   interruptedSteps,
   limitSteps,
@@ -118,14 +119,13 @@ const SessionInfoOutput = Schema.Struct({
 });
 
 /** The states a run is reported in, each with the function that builds its steps: those `phax run`
- *  and `phax resume` answer with, then the run's own. A refused handoff is not among them: the
- *  run's files do not tell it from a handoff turn whose agent could not start or from protected
- *  paths changed after the commit, so such a run is reported as interrupted. */
+ *  and `phax resume` answer with, then the run's own. */
 const sessionInfoAnswers = withSteps([
   ["running", runningSteps],
   ["paused:limit", limitSteps],
   ["paused:network", networkSteps],
   ["paused:handoff-turn", handoffTurnSteps],
+  ["paused:handoff-refused", handoffRefusedSteps],
   ["paused:gates-exhausted/configured", gatesExhaustedSteps],
   ["paused:gates-exhausted/acceptance", acceptanceExhaustedSteps],
   ["paused:gates-exhausted/protected-paths", protectedPathsSteps],
