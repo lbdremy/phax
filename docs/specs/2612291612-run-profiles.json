@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
   "kind": "spec",
-  "title": "Run profiles: named overrides for what follows a green gate",
+  "title": "Finishes: named overrides for what follows a green gate",
   "ground": [
     {
       "path": "src/schemas/phaxConfigFormat.ts",
@@ -35,8 +35,8 @@
   "context": "phax.json decides, for the whole project, what happens once a run's last gate is green. Three model-free steps always follow: the reconciliation of what was touched against what was stated, the phase handoff, and the run's records. Then three optional steps follow, in this order: the compliance review (`review.compliance.enabled`), the headless code review (`review.code.enabled`) and the publication (`publish.auto`, which pushes the final branch when `publish.pushBranch` is on and opens a pull request when `publish.createPullRequest` is on). phax.local.json and ~/.phax/config.json can override `publish.pushBranch` and `publish.createPullRequest`. Each optional step can also be run by hand afterwards: `phax review-compliance <run>`, `phax review-code <run> --headless` and `phax publish-pr <run>`.\n\n`phax run` and `phax do` both read these settings, and nothing in a call can change them. For the checks of the gate, phax already has named variants: `gateProfiles` maps an id to a set of steps, a plan or a do-task names one, an undefined id is refused with exit 2 before any worktree exists, the dry run names the profile, and a resumed run keeps the profile and the configuration snapshot it started with unless `--reload-config` is given.",
   "problem": "The optional steps cost very different amounts relative to the run they follow. On phax's own ledgers, the code review took $0.94 of a $2.00 one-phase run, and $5.54 of a $59.00 run of thirteen phases. That is half the price of a small task, but a tenth of the price of a large one. Yet one project-wide setting serves every run, so a one-phase task gets exactly what a thirteen-phase plan gets.\n\nThe lack of a per-call choice has also caused harm. With `publish.auto` on, a `phax do` opened a pull request that held ten commits of another run, and the pull request had to be closed. The call had no way to say \"do not publish\". Adding one flag per step to `run`, `do` and `resume` would make each call repeat the same choices. It would also leave nothing in phax.json that tells a reader which combinations the project expects.",
   "productGoal": {
-    "statement": "A project can name run profiles in phax.json. Each profile holds only the post-gate settings it changes: whether each review runs, and whether the branch is pushed and the pull request opened. A `phax run` or `phax do` call that names a profile gets the project's settings with that profile's changes applied on top. A call that names none gets the project's settings unchanged and behaves exactly as it does today. The record and the dry run show every applied value together with its source. Any step that a profile left out is announced, and it is still offered as a next step.",
-    "guidingRule": "A run profile can only turn the optional post-gate steps on or off for one call. It never touches what protects the code, never drops what costs nothing, and never hides what it skipped."
+    "statement": "A project can name finishes in phax.json. Each finish holds only the post-gate settings it changes: whether each review runs, and whether the branch is pushed and the pull request opened. A `phax run` or `phax do` call that names a finish gets the project's settings with that finish's changes applied on top. A call that names none gets the project's settings unchanged and behaves exactly as it does today. The record and the dry run show every applied value together with its source. Any step that a finish left out is announced, and it is still offered as a next step.",
+    "guidingRule": "A finish can only turn the optional post-gate steps on or off for one call. It never touches what protects the code, never drops what costs nothing, and never hides what it skipped."
   },
   "terminology": [
     {
@@ -48,16 +48,16 @@
       "definition": "The values of review.compliance.enabled, review.code.enabled and publish.* that phax resolves today from phax.json and its overlays. They are the base for every run."
     },
     {
-      "term": "run profile",
-      "definition": "A named entry under runProfiles in phax.json that holds one or more overrides of the optional post-gate steps. It is distinct from a gate profile, which names the checks of the gate, and from security.profile."
+      "term": "finish",
+      "definition": "A named entry under finishes in phax.json that holds one or more overrides of the optional post-gate steps. A gate profile answers \"what must be green?\", and a finish answers \"what does phax do once it is green?\". A finish is also distinct from security.profile. The open questions were written before the rename: where they say run profile, profile or --profile, read finish or --finish."
     },
     {
       "term": "applied settings",
-      "definition": "The project settings with the named run profile's overrides applied on top, one value per optional step, each tagged with its source: project, or profile <id>."
+      "definition": "The project settings with the named finish's overrides applied on top, one value per optional step, each tagged with its source: project, or finish <id>."
     },
     {
-      "term": "step left out by the profile",
-      "definition": "An optional post-gate step that the project settings turn on and the named run profile turns off. A step that the project settings themselves turn off is not left out by the profile."
+      "term": "step left out by the finish",
+      "definition": "An optional post-gate step that the project settings turn on and the named finish turns off. A step that the project settings themselves turn off is not left out by the finish."
     },
     {
       "term": "publication level",
@@ -67,39 +67,39 @@
   "requirements": [
     {
       "id": "define",
-      "title": "Profiles are defined in phax.json",
+      "title": "Finishes are defined in phax.json",
       "pattern": "ubiquitous",
-      "statement": "The system shall accept in phax.json a runProfiles map from a profile id to an object that may set the compliance review on or off, set the code review on or off, and set the publication level."
+      "statement": "The system shall accept in phax.json a finishes map from a finish id to an object that may set the compliance review on or off, set the code review on or off, and set the publication level."
     },
     {
       "id": "closed-keys",
-      "title": "A profile holds nothing else",
+      "title": "A finish holds nothing else",
       "pattern": "unwanted",
-      "statement": "IF a run profile holds a key other than the compliance review, the code review and the publication level, or holds none of them, THEN the system SHALL refuse the configuration with exit 2 and name the profile and the key."
+      "statement": "IF a finish holds a key other than the compliance review, the code review and the publication level, or holds none of them, THEN the system SHALL refuse the configuration with exit 2 and name the finish and the key."
     },
     {
       "id": "overlay-refused",
-      "title": "Profiles live in the committed file only",
+      "title": "Finishes live in the committed file only",
       "pattern": "unwanted",
-      "statement": "IF phax.local.json or ~/.phax/config.json declares runProfiles THEN the system SHALL refuse the configuration with exit 2 and name the file."
+      "statement": "IF phax.local.json or ~/.phax/config.json declares finishes THEN the system SHALL refuse the configuration with exit 2 and name the file."
     },
     {
       "id": "base",
       "title": "The project settings are the base",
       "pattern": "event",
-      "statement": "WHEN `phax run` or `phax do` is called without `--profile` THE system SHALL apply the project settings to the optional post-gate steps, unchanged."
+      "statement": "WHEN `phax run` or `phax do` is called without `--finish` THE system SHALL apply the project settings to the optional post-gate steps, unchanged."
     },
     {
       "id": "override",
-      "title": "A named profile overrides only what it says",
+      "title": "A named finish overrides only what it says",
       "pattern": "event",
-      "statement": "WHEN `phax run` or `phax do` is called with `--profile <id>` THE system SHALL take each optional post-gate step from the profile where the profile sets it and from the project settings otherwise."
+      "statement": "WHEN `phax run` or `phax do` is called with `--finish <id>` THE system SHALL take each optional post-gate step from the finish where the finish sets it and from the project settings otherwise."
     },
     {
       "id": "unknown-profile",
-      "title": "An undefined profile is refused early",
+      "title": "An undefined finish is refused early",
       "pattern": "unwanted",
-      "statement": "IF `--profile` names an id that runProfiles does not define THEN the system SHALL exit 2 before any run folder, branch or worktree exists, naming the id and the profiles that are defined."
+      "statement": "IF `--finish` names an id that finishes does not define THEN the system SHALL exit 2 before any run folder, branch or worktree exists, naming the id and the finishes that are defined."
     },
     {
       "id": "publication-level",
@@ -111,137 +111,137 @@
       "id": "fixed-steps",
       "title": "What costs nothing is always made",
       "pattern": "ubiquitous",
-      "statement": "The system shall run the reconciliation, write the handoff and write the run's records under every run profile exactly as it does without one."
+      "statement": "The system shall run the reconciliation, write the handoff and write the run's records under every finish exactly as it does without one."
     },
     {
       "id": "no-protection-change",
-      "title": "A profile never touches what protects the code",
+      "title": "A finish never touches what protects the code",
       "pattern": "ubiquitous",
-      "statement": "The system shall take the gate, the protected paths, the security mode and the agent's allowed commands from the same sources whether or not a run profile applies."
+      "statement": "The system shall take the gate, the protected paths, the security mode and the agent's allowed commands from the same sources whether or not a finish applies."
     },
     {
       "id": "record",
       "title": "The applied settings are recorded",
       "pattern": "event",
-      "statement": "WHEN a run starts THE system SHALL record in the run's folder the profile id, or none, and each applied setting together with its source, whatever that source is."
+      "statement": "WHEN a run starts THE system SHALL record in the run's folder the finish id, or none, and each applied setting together with its source, whatever that source is."
     },
     {
       "id": "dry-run",
       "title": "The dry run shows the applied settings",
       "pattern": "event",
-      "statement": "WHEN `phax run` or `phax do` is called with `--dry-run` THE system SHALL print the profile id, or none, and each applied setting together with its source, whatever that source is."
+      "statement": "WHEN `phax run` or `phax do` is called with `--dry-run` THE system SHALL print the finish id, or none, and each applied setting together with its source, whatever that source is."
     },
     {
       "id": "first-lines",
-      "title": "The run's first lines name the profile",
+      "title": "The run's first lines name the finish",
       "pattern": "event",
-      "statement": "WHEN a run starts under a run profile THE system SHALL print in its first lines the run profile and each step left out by the profile, leaving the first lines of a run without a profile as they are today."
+      "statement": "WHEN a run starts under a finish THE system SHALL print in its first lines the finish and each step left out by the finish, leaving the first lines of a run without a finish as they are today."
     },
     {
       "id": "final-report",
-      "title": "The final report names what the profile left out",
+      "title": "The final report names what the finish left out",
       "pattern": "event",
-      "statement": "WHEN a run under a run profile reaches review THE system SHALL name in its final report the run profile and each step left out by the profile."
+      "statement": "WHEN a run under a finish reaches review THE system SHALL name in its final report the finish and each step left out by the finish."
     },
     {
       "id": "next-steps",
-      "title": "A step the profile left out is still offered",
+      "title": "A step the finish left out is still offered",
       "pattern": "event",
-      "statement": "WHEN a run reaches review with a step left out by the profile THE system SHALL list among the run's next steps the command that runs that step, adding nothing for a step that the project settings turn off."
+      "statement": "WHEN a run reaches review with a step left out by the finish THE system SHALL list among the run's next steps the command that runs that step, adding nothing for a step that the project settings turn off."
     },
     {
       "id": "unreviewed-pr",
-      "title": "A pull request says which review the profile left out",
+      "title": "A pull request says which review the finish left out",
       "pattern": "event",
-      "statement": "WHEN a run opens a pull request and a review was left out by the profile THE system SHALL state in the pull request description that review and the run profile that left it out, adding nothing for a review that the project settings turn off."
+      "statement": "WHEN a run opens a pull request and a review was left out by the finish THE system SHALL state in the pull request description that review and the finish that left it out, adding nothing for a review that the project settings turn off."
     },
     {
       "id": "resume-keeps",
-      "title": "A resumed run keeps its profile",
+      "title": "A resumed run keeps its finish",
       "pattern": "event",
-      "statement": "WHEN `phax resume` continues a run THE system SHALL apply the run profile that the run recorded at its start, re-applied over the reloaded project settings when `--reload-config` is given."
+      "statement": "WHEN `phax resume` continues a run THE system SHALL apply the finish that the run recorded at its start, re-applied over the reloaded project settings when `--reload-config` is given."
     },
     {
       "id": "resume-reload-undefined",
-      "title": "A reload that drops the profile is refused",
+      "title": "A reload that drops the finish is refused",
       "pattern": "unwanted",
-      "statement": "IF `phax resume --reload-config` reads a phax.json that no longer defines the run's recorded run profile THEN the system SHALL refuse with exit 2 and leave the run's snapshot unchanged."
+      "statement": "IF `phax resume --reload-config` reads a phax.json that no longer defines the run's recorded finish THEN the system SHALL refuse with exit 2 and leave the run's snapshot unchanged."
     }
   ],
   "surface": [
     {
-      "surface": "config: runProfiles",
-      "summary": "You can name run profiles in phax.json that turn each review and the publication on or off, keeping everything else from the project's settings.",
+      "surface": "config: finishes",
+      "summary": "You can name finishes in phax.json that turn each review and the publication on or off, keeping everything else from the project's settings.",
       "binding": "indicative",
       "before": "{\n  \"review\": { \"compliance\": { \"enabled\": true }, \"code\": { \"enabled\": true } },\n  \"publish\": { \"auto\": true, \"pushBranch\": true, \"createPullRequest\": true }\n}",
-      "after": "{\n  \"review\": { \"compliance\": { \"enabled\": true }, \"code\": { \"enabled\": true } },\n  \"publish\": { \"auto\": true, \"pushBranch\": true, \"createPullRequest\": true },\n  \"runProfiles\": {\n    \"small-task\": { \"complianceReview\": false, \"publish\": \"none\" },\n    \"draft\": { \"codeReview\": false, \"publish\": \"push\" }\n  }\n}"
+      "after": "{\n  \"review\": { \"compliance\": { \"enabled\": true }, \"code\": { \"enabled\": true } },\n  \"publish\": { \"auto\": true, \"pushBranch\": true, \"createPullRequest\": true },\n  \"finishes\": {\n    \"light\": { \"complianceReview\": false, \"publish\": \"none\" },\n    \"push-only\": { \"codeReview\": false, \"publish\": \"push\" }\n  }\n}"
     },
     {
-      "surface": "cli: phax do --profile <id>",
-      "summary": "You can run a task under a named run profile, and without one the task follows the project's settings exactly as `phax run` does.",
+      "surface": "cli: phax do --finish <id>",
+      "summary": "You can run a task under a named finish, and without one the task follows the project's settings exactly as `phax run` does.",
       "binding": "normative",
       "before": "phax do --task task.json --by operator\n# both reviews, then the pull request; no way to say otherwise",
-      "after": "phax do --task task.json --by operator                        # both reviews, then the pull request\nphax do --task task.json --profile small-task --by operator   # the code review, and nothing is pushed"
+      "after": "phax do --task task.json --by operator                   # both reviews, then the pull request\nphax do --task task.json --finish light --by operator    # the code review, and nothing is pushed"
     },
     {
-      "surface": "cli: phax run --profile <id>",
-      "summary": "You can run a plan under a named run profile, which changes only the post-gate steps the profile names.",
+      "surface": "cli: phax run --finish <id>",
+      "summary": "You can run a plan under a named finish, which changes only the post-gate steps the finish names.",
       "binding": "normative",
       "before": "phax run --plan docs/plans/totals/plan.md",
-      "after": "phax run --plan docs/plans/totals/plan.md --profile draft"
+      "after": "phax run --plan docs/plans/totals/plan.md --finish push-only"
     },
     {
-      "surface": "cli: refusal of an undefined run profile",
-      "summary": "A run profile that phax.json does not define is refused before anything is created, with the list of the profiles that are defined.",
+      "surface": "cli: refusal of an undefined finish",
+      "summary": "A finish that phax.json does not define is refused before anything is created, with the list of the finishes that are defined.",
       "binding": "indicative",
       "before": null,
-      "after": "$ phax do --task task.json --profile tiny --by operator\nrun profile \"tiny\" is not defined in phax.json (defined: small-task, draft)\n  no worktree was created\n$? = 2"
+      "after": "$ phax do --task task.json --finish tiny --by operator\nfinish \"tiny\" is not defined in phax.json (defined: light, push-only)\n  no worktree was created\n$? = 2"
     },
     {
       "surface": "cli: dry run lines",
-      "summary": "The dry run shows which run profile would apply and where each review and the publication setting comes from.",
+      "summary": "The dry run shows which finish would apply and where each review and the publication setting comes from.",
       "binding": "indicative",
       "before": "gate standard: typecheck, test, lint (every phase) · check:full (terminal)\nsecurity: secure (from phax.json security.profile)",
-      "after": "gate standard: typecheck, test, lint (every phase) · check:full (terminal)\nrun profile: small-task\n  compliance review: off (profile small-task) · code review: on (phax.json review.code.enabled)\n  publish: none (profile small-task)\nsecurity: secure (from phax.json security.profile)"
+      "after": "gate standard: typecheck, test, lint (every phase) · check:full (terminal)\nfinish: light\n  compliance review: off (finish light) · code review: on (phax.json review.code.enabled)\n  publish: none (finish light)\nsecurity: secure (from phax.json security.profile)"
     },
     {
       "surface": "cli: run start and final report",
-      "summary": "A run under a run profile says at its start, and again in its final report, which steps the profile left out, and offers the commands that still run them.",
+      "summary": "A run under a finish says at its start, and again in its final report, which steps the finish left out, and offers the commands that still run them.",
       "binding": "indicative",
       "before": null,
-      "after": "run profile: small-task — skipping the compliance review, publishing nothing\n...\nIn review: export-invoices-as-csv (run profile small-task)\n  left out by the profile: compliance review · pull request\nnext:\n  phax review-compliance export-invoices-as-csv\n  phax publish-pr export-invoices-as-csv"
+      "after": "finish: light — skipping the compliance review, publishing nothing\n...\nIn review: export-invoices-as-csv (finish light)\n  left out by the finish: compliance review · pull request\nnext:\n  phax review-compliance export-invoices-as-csv\n  phax publish-pr export-invoices-as-csv"
     },
     {
       "surface": "file: the run's applied settings record",
-      "summary": "The run's folder records the run profile and each applied post-gate setting together with its source, so `phax records explain` and tools can read what applied.",
+      "summary": "The run's folder records the finish and each applied post-gate setting together with its source, so `phax records explain` and tools can read what applied.",
       "binding": "indicative",
       "before": null,
-      "after": "\"runProfile\": {\n  \"id\": \"small-task\",\n  \"complianceReview\": { \"value\": false, \"source\": \"profile\" },\n  \"codeReview\": { \"value\": true, \"source\": \"project\" },\n  \"publish\": { \"value\": \"none\", \"source\": \"profile\" }\n}"
+      "after": "\"finish\": {\n  \"id\": \"light\",\n  \"complianceReview\": { \"value\": false, \"source\": \"finish\" },\n  \"codeReview\": { \"value\": true, \"source\": \"project\" },\n  \"publish\": { \"value\": \"none\", \"source\": \"finish\" }\n}"
     },
     {
       "surface": "file: pull request description",
-      "summary": "A pull request opened by a run whose profile left out a review says which review it left out.",
+      "summary": "A pull request opened by a run whose finish left out a review says which review it left out.",
       "binding": "indicative",
       "before": null,
-      "after": "> Not reviewed: code review (run profile `draft` turned it off). Run `phax review-code totals --headless` to review it."
+      "after": "> Not reviewed: code review (finish `push-only` turned it off). Run `phax review-code totals --headless` to review it."
     }
   ],
   "nonGoals": [
-    "A default run profile for any command, or a `phax do` default that differs from the project settings.",
-    "The checks of the gate, the protected paths, the security mode and the agent's allowed commands: a run profile cannot hold or change them.",
+    "A default finish for any command, or a `phax do` default that differs from the project settings.",
+    "The checks of the gate, the protected paths, the security mode and the agent's allowed commands: a finish cannot hold or change them.",
     "Skipping the reconciliation, the handoff or the records.",
     "Reviews by several models, or a new kind of review.",
     "`--hold` and interactive phases, which stop a run before the post-gate steps.",
     "Changing the meaning or location of review.*.enabled and publish.*: they stay the project settings.",
-    "Changing what a run without a run profile prints, suggests or writes in its pull request when the project settings turn a review or the publication off."
+    "Changing what a run without a finish prints, suggests or writes in its pull request when the project settings turn a review or the publication off."
   ],
   "acceptanceCriteria": [
     {
       "id": "profile-accepted",
-      "name": "A profile with one override loads",
-      "given": "a phax.json whose runProfiles defines small-task with only the compliance review turned off",
-      "when": "`phax do --task task.json --profile small-task --by operator --dry-run` runs",
-      "then": "it exits 0 and prints run profile: small-task, with the compliance review off from the profile, and the code review and publish taken from phax.json",
+      "name": "A finish with one override loads",
+      "given": "a phax.json whose finishes defines light with only the compliance review turned off",
+      "when": "`phax do --task task.json --finish light --by operator --dry-run` runs",
+      "then": "it exits 0 and prints finish: light, with the compliance review off from the finish, and the code review and publish taken from phax.json",
       "refs": [
         "define",
         "override",
@@ -250,10 +250,10 @@
     },
     {
       "id": "profile-foreign-key",
-      "name": "A profile holding a gate key is refused",
-      "given": "a run profile that holds a gate, protectedPaths, security or agentCommands key, or that holds no key at all",
+      "name": "A finish holding a gate key is refused",
+      "given": "a finish that holds a gate, protectedPaths, security or agentCommands key, or that holds no key at all",
       "when": "any phax command loads phax.json",
-      "then": "it exits 2 and the message names the profile and the offending key",
+      "then": "it exits 2 and the message names the finish and the offending key",
       "refs": [
         "closed-keys",
         "no-protection-change"
@@ -261,8 +261,8 @@
     },
     {
       "id": "profile-in-overlay",
-      "name": "An overlay cannot define profiles",
-      "given": "a phax.local.json that declares runProfiles",
+      "name": "An overlay cannot define finishes",
+      "given": "a phax.local.json that declares finishes",
       "when": "`phax run --plan <plan> --dry-run` runs",
       "then": "it exits 2, naming phax.local.json",
       "refs": [
@@ -271,10 +271,10 @@
     },
     {
       "id": "no-profile-is-base",
-      "name": "Without --profile, do follows phax.json like run",
+      "name": "Without --finish, do follows phax.json like run",
       "given": "a phax.json with both reviews enabled and publish.auto, pushBranch and createPullRequest on",
       "when": "`phax do --task task.json --by operator` reaches review against a fake remote",
-      "then": "both reviews ran, the branch was pushed and a pull request was opened, and the record shows every setting with source project and profile id none",
+      "then": "both reviews ran, the branch was pushed and a pull request was opened, and the record shows every setting with source project and finish id none",
       "refs": [
         "base",
         "record"
@@ -282,10 +282,10 @@
     },
     {
       "id": "profile-skips-and-keeps",
-      "name": "A profile changes only what it names",
-      "given": "the profile small-task, which sets the compliance review off and publish to none, over a project with both reviews on and publication at pull-request",
-      "when": "`phax do --task task.json --profile small-task --by operator` reaches review",
-      "then": "the code review ran, the compliance review did not, nothing was pushed, and the reconciliation, handoff and records are written as in a run without a profile",
+      "name": "A finish changes only what it names",
+      "given": "the finish light, which sets the compliance review off and publish to none, over a project with both reviews on and publication at pull-request",
+      "when": "`phax do --task task.json --finish light --by operator` reaches review",
+      "then": "the code review ran, the compliance review did not, nothing was pushed, and the reconciliation, handoff and records are written as in a run without a finish",
       "refs": [
         "override",
         "fixed-steps",
@@ -295,8 +295,8 @@
     {
       "id": "push-only",
       "name": "The push level pushes without a pull request",
-      "given": "a profile draft whose publication level is push, over a project whose settings open a pull request",
-      "when": "`phax run --plan <plan> --profile draft` reaches review",
+      "given": "a finish push-only whose publication level is push, over a project whose settings open a pull request",
+      "when": "`phax run --plan <plan> --finish push-only` reaches review",
       "then": "the final branch is on the project's remote, no pull request exists, the publication record shows the pull request as not attempted, and the next steps include `phax publish-pr <run>`",
       "refs": [
         "publication-level",
@@ -306,7 +306,7 @@
     {
       "id": "protection-unchanged",
       "name": "The gate and security do not move",
-      "given": "the same plan run once without a profile and once with `--profile small-task`",
+      "given": "the same plan run once without a finish and once with `--finish light`",
       "when": "the two dry runs are compared",
       "then": "the gate profile and its steps, the protected paths, the security mode and the allowed commands are identical",
       "refs": [
@@ -315,20 +315,20 @@
     },
     {
       "id": "undefined-profile",
-      "name": "An undefined profile creates nothing",
-      "given": "runProfiles defines small-task and draft",
-      "when": "`phax do --task task.json --profile tiny --by operator` runs",
-      "then": "it exits 2, names tiny and the defined profiles small-task and draft, and no run folder, branch or worktree exists",
+      "name": "An undefined finish creates nothing",
+      "given": "finishes defines light and push-only",
+      "when": "`phax do --task task.json --finish tiny --by operator` runs",
+      "then": "it exits 2, names tiny and the defined finishes light and push-only, and no run folder, branch or worktree exists",
       "refs": [
         "unknown-profile"
       ]
     },
     {
       "id": "visible-everywhere",
-      "name": "Steps the profile left out are visible at start and end",
-      "given": "a run under the profile small-task, over a project whose settings turn both reviews on and open a pull request",
+      "name": "Steps the finish left out are visible at start and end",
+      "given": "a run under the finish light, over a project whose settings turn both reviews on and open a pull request",
       "when": "it reaches review",
-      "then": "its first lines name small-task and the compliance review and publication it leaves out, and its final report names the profile and each step it left out",
+      "then": "its first lines name light and the compliance review and publication it leaves out, and its final report names the finish and each step it left out",
       "refs": [
         "first-lines",
         "final-report"
@@ -336,8 +336,8 @@
     },
     {
       "id": "skipped-offered",
-      "name": "Steps the profile left out are offered as next steps",
-      "given": "a run under small-task that reached review without its compliance review and without a pull request, over a project whose settings turn both on",
+      "name": "Steps the finish left out are offered as next steps",
+      "given": "a run under light that reached review without its compliance review and without a pull request, over a project whose settings turn both on",
       "when": "its answer and its text output are read",
       "then": "the next steps include `phax review-compliance <run>` and `phax publish-pr <run>`",
       "refs": [
@@ -346,10 +346,10 @@
     },
     {
       "id": "unreviewed-pr-body",
-      "name": "The pull request says which review the profile left out",
-      "given": "a profile that sets the code review off and keeps the publication at pull-request, over a project whose settings turn the code review on",
+      "name": "The pull request says which review the finish left out",
+      "given": "a finish that sets the code review off and keeps the publication at pull-request, over a project whose settings turn the code review on",
       "when": "the run opens its pull request",
-      "then": "the pull request description names the code review as not run, and names the profile as the one that left it out",
+      "then": "the pull request description names the code review as not run, and names the finish as the one that left it out",
       "refs": [
         "unreviewed-pr"
       ]
@@ -358,7 +358,7 @@
       "id": "project-off-unchanged",
       "name": "A step the project turns off is not announced",
       "given": "a project whose settings turn the code review off and publish pull requests",
-      "when": "a run without `--profile` reaches review",
+      "when": "a run without `--finish` reaches review",
       "then": "its first lines, its next steps and its pull request description are the ones it has today, and none of them names the code review as not run",
       "refs": [
         "first-lines",
@@ -369,18 +369,18 @@
     },
     {
       "id": "resume-keeps-profile",
-      "name": "Resume applies the recorded profile",
-      "given": "a run started with `--profile small-task` and paused in its phase",
+      "name": "Resume applies the recorded finish",
+      "given": "a run started with `--finish light` and paused in its phase",
       "when": "`phax resume <run> --yes` continues it to review",
-      "then": "the compliance review does not run and nothing is published, whatever phax.json now says about small-task",
+      "then": "the compliance review does not run and nothing is published, whatever phax.json now says about light",
       "refs": [
         "resume-keeps"
       ]
     },
     {
       "id": "resume-reload-dropped",
-      "name": "A reload without the profile is refused",
-      "given": "a paused run started under small-task, and a phax.json from which small-task has since been removed",
+      "name": "A reload without the finish is refused",
+      "given": "a paused run started under light, and a phax.json from which light has since been removed",
       "when": "`phax resume <run> --yes --reload-config` runs",
       "then": "it exits 2 and the run's configuration snapshot is unchanged",
       "refs": [
@@ -530,27 +530,28 @@
   "planningNote": {
     "settled": [
       "The project settings keep their keys and meaning, and they are the base for `phax run` and `phax do` alike. `phax do` has no default of its own.",
-      "A run profile applies only when a call names it with `--profile`. No command picks one by itself.",
-      "A run profile cannot hold the gate, the protected paths, the security mode or the agent's allowed commands. The reconciliation, the handoff and the records run under every profile.",
-      "runProfiles is accepted in phax.json only, and the overlays refuse it.",
-      "A run records its profile and applied settings at its start, and `--reload-config` re-applies the recorded profile over the reloaded settings.",
-      "Only a step left out by the profile, meaning one that the project settings turn on and the profile turns off, is announced in the first lines and the final report, offered as a next step, and named in the pull request description. What a run suggests or writes for a step that the project settings turn off stays as it is today. The record and the dry run still give every value with its source."
+      "A finish applies only when a call names it with `--finish`. No command picks one by itself.",
+      "The notion is named finish: the phax.json map is `finishes`, and the flag is `--finish <id>`. Gate profiles and the security profile keep their names (operator, 2026-12-29).",
+      "A finish cannot hold the gate, the protected paths, the security mode or the agent's allowed commands. The reconciliation, the handoff and the records run under every finish.",
+      "finishes is accepted in phax.json only, and the overlays refuse it.",
+      "A run records its finish and applied settings at its start, and `--reload-config` re-applies the recorded finish over the reloaded settings.",
+      "Only a step left out by the finish, meaning one that the project settings turn on and the finish turns off, is announced in the first lines and the final report, offered as a next step, and named in the pull request description. What a run suggests or writes for a step that the project settings turn off stays as it is today. The record and the dry run still give every value with its source."
     ],
     "open": [
-      "Every question in §9: the key spelling, the publication levels, per-step flags, machine requesters, document and plan keys, the resume behaviour, and the reviews' model and effort.",
-      "Where the applied-settings record lives in the run folder (run-status.json, do-request.json or a file of its own), and its field names."
+      "Every question in §9: the key spelling, the publication levels, per-step flags, machine requesters, document and plan keys, the resume behaviour, and the reviews' model and effort. These questions keep the wording they were written with: run profile, profile and --profile mean finish and --finish.",
+      "Where the applied-settings record lives in the run folder (run-status.json, do-request.json or a file of its own), and its field names other than `finish`."
     ],
     "constraints": [
-      "runProfiles needs a new phax-config stamp. A phax.json with the older stamp that carries runProfiles is refused with exit 2, and the refusal names `phax schema upgrade`. There is no back-compat shim.",
-      "A profile that turns a step on where the project has no settings for it (for example, a pull-request level when phax.json has no publish block, or the code review when review.code is absent) uses the existing defaults of the missing keys. When those defaults cannot publish or review, the step fails non-fatally as it does today and is offered as a next step.",
-      "The machine answers (`--json`) of the dry run and of review_open carry the profile and the applied settings, as the text output does, and the steps left out by the profile appear in `next`.",
-      "`phax records explain` prints the run profile beside the gate profile."
+      "finishes needs a new phax-config stamp. A phax.json with the older stamp that carries finishes is refused with exit 2, and the refusal names `phax schema upgrade`. There is no back-compat shim.",
+      "A finish that turns a step on where the project has no settings for it (for example, a pull-request level when phax.json has no publish block, or the code review when review.code is absent) uses the existing defaults of the missing keys. When those defaults cannot publish or review, the step fails non-fatally as it does today and is offered as a next step.",
+      "The machine answers (`--json`) of the dry run and of review_open carry the finish and the applied settings, as the text output does, and the steps left out by the finish appear in `next`.",
+      "`phax records explain` prints the finish beside the gate profile."
     ]
   },
   "docsPage": {
     "kind": "page",
-    "page": "docs/run-profiles.md (new), linked from docs/phax-do.md and docs/gate-profiles.md",
+    "page": "docs/finishes.md (new), linked from docs/phax-do.md and docs/gate-profiles.md",
     "reader": "An operator or an orchestrating agent who wants small tasks to skip a costly review or not publish, without changing what the project's runs do by default.",
-    "example": "A phax.json with both reviews on and publish.auto on, and a small-task profile that sets complianceReview to false and publish to none. The page shows `phax do --task task.json --profile small-task --by operator --dry-run` and its run-profile lines, then the final report's list of the steps the profile left out, then the next steps `phax review-compliance <run>` and `phax publish-pr <run>`. It also says that a step the project settings turn off is not announced or offered by a profile, and that a run without `--profile` behaves as it does today."
+    "example": "A phax.json with both reviews on and publish.auto on, and a light finish that sets complianceReview to false and publish to none. The page shows `phax do --task task.json --finish light --by operator --dry-run` and its finish lines, then the final report's list of the steps the finish left out, then the next steps `phax review-compliance <run>` and `phax publish-pr <run>`. It explains that the gate says what must be green and the finish says what phax does once it is green. It also says that a step the project settings turn off is not announced or offered by a finish, and that a run without `--finish` behaves as it does today."
   }
 }
