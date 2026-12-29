@@ -12,8 +12,6 @@ export interface CoverageCase {
   readonly input: unknown;
   /** The value of each slot phax knows, `runsFrom`'s included. */
   readonly values: Readonly<Record<string, string>>;
-  /** The names the code gives missing values where the file gives another. */
-  readonly missingAs?: Readonly<Record<string, string>>;
 }
 
 const RUN = "gate-retry";
@@ -168,13 +166,18 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
     input: { run: RUN, ids: ["F1"] },
     values: { run: RUN, finding: "F1" },
   },
+  {
+    command: "finding list",
+    state: "open/code-review-no-longer-in-review",
+    input: { run: RUN, ids: ["F1"] },
+    values: { run: RUN, finding: "F1" },
+  },
   { command: "finding list", state: "open/compliance", input: RUN, values: RUN_VALUES },
   {
     command: "finding list",
     state: "fix-lost",
     input: { run: RUN, ids: ["F1"] },
     values: { run: RUN, finding: "F1" },
-    missingAs: { commit: "sha" },
   },
   { command: "finding list", state: "all-settled", input: true, values: {} },
   {
@@ -182,8 +185,6 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
     state: "trailers-missing",
     input: { run: RUN, ids: ["F1"] },
     values: { run: RUN, findings: "F1" },
-    // The file names the value `commit`; the command's own help writes `<sha>`.
-    missingAs: { commit: "sha" },
   },
   { command: "finding fix", state: "findings-open", input: RUN, values: RUN_VALUES },
   { command: "finding fix", state: "all-settled/no-pull-request", input: RUN, values: RUN_VALUES },

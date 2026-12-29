@@ -99,9 +99,8 @@ function expectStep(built: NextStep | undefined, step: FileStep, found: Coverage
     if (value === undefined) throw new Error(`the case gives no value for {${slot}}`);
     return value;
   };
-  const nameOf = (slot: string): string => found.missingAs?.[slot] ?? slot;
   const valueOf = (slot: string): string =>
-    step.missing.includes(slot) ? `<${nameOf(slot)}>` : known(slot);
+    step.missing.includes(slot) ? `<${slot}>` : known(slot);
   const filled = (word: string): string => word.replace(SLOT, (_, slot: string) => valueOf(slot));
 
   expect(built?.approval).toBe(step.approval);
@@ -119,7 +118,7 @@ function expectStep(built: NextStep | undefined, step: FileStep, found: Coverage
     );
     const [, rendered, named] = /`([^`]+)`: ([^`]+)\.$/.exec(built?.why ?? "") ?? [];
     expect(rendered).toBe(command.join(" "));
-    for (const slot of step.missing) expect(named).toMatch(new RegExp(`\\b${nameOf(slot)}\\b`));
+    for (const slot of step.missing) expect(named).toMatch(new RegExp(`\\b${slot}\\b`));
     return;
   }
   const argv = step.argv.map(filled);

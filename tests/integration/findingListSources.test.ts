@@ -42,6 +42,7 @@ interface ListedDocument {
   run: { state: string; runId: string; shortName: string };
   records: string;
   findings: Array<{ id: string; fate: string; message: string }>;
+  next: Array<{ why: string }>;
 }
 
 describe("phax finding list: where the findings are read", () => {
@@ -283,5 +284,12 @@ describe("phax finding list: where the findings are read", () => {
       ["F2", "open", "second finding"],
       ["C1", "open", "No test."],
     ]);
+    // phax commits a fix only on a run in review, so the open findings name a commit instead.
+    const whys = document.next.map(({ why }) => why);
+    expect(whys.slice(0, 2)).toEqual([
+      expect.stringContaining(`phax finding fix ${repo.shortName} F1 --commit <sha> --by <who>`),
+      expect.stringContaining(`phax finding fix ${repo.shortName} F2 --commit <sha> --by <who>`),
+    ]);
+    expect(whys.join("\n")).not.toContain("<paths>");
   });
 });

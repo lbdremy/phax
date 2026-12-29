@@ -919,7 +919,7 @@
       "answers": [
         {
           "id": "open/code-review",
-          "when": "a code review finding is open",
+          "when": "a code review finding is open, and the run is in review",
           "next": [
             {
               "argv": [
@@ -936,6 +936,29 @@
               "missing": ["who", "paths"],
               "approval": "none",
               "why": "Fix this finding, then commit and record it. One step per open finding."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "open/code-review-no-longer-in-review",
+          "when": "a code review finding is open, and the run is no longer in review",
+          "next": [
+            {
+              "argv": [
+                "phax",
+                "finding",
+                "fix",
+                "{run}",
+                "{finding}",
+                "--commit",
+                "{sha}",
+                "--by",
+                "{who}"
+              ],
+              "missing": ["sha", "who"],
+              "approval": "none",
+              "why": "Record the commit that fixes this finding, once it is fixed: phax commits a fix only on a run in review. One step per open finding."
             }
           ],
           "because": null
@@ -993,11 +1016,11 @@
                 "{run}",
                 "{finding}",
                 "--commit",
-                "{commit}",
+                "{sha}",
                 "--by",
                 "{who}"
               ],
-              "missing": ["commit", "who"],
+              "missing": ["sha", "who"],
               "approval": "none",
               "why": "Name the commit that carries the fix."
             }
@@ -1028,11 +1051,11 @@
                 "{run}",
                 "{findings}",
                 "--commit",
-                "{commit}",
+                "{sha}",
                 "--by",
                 "{who}"
               ],
-              "missing": ["commit", "who"],
+              "missing": ["sha", "who"],
               "approval": "none",
               "why": "Record the new commit after such a rebase. Comes before the steps of the findings that are still open."
             }
