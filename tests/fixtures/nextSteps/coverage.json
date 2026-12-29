@@ -2502,8 +2502,33 @@
         },
         {
           "id": "errors/headless",
-          "when": "errors in a plan authored headless",
+          "when": "errors in a Draft authored headless",
           "next": [
+            {
+              "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{amendment}"],
+              "missing": ["amendment"],
+              "approval": "none",
+              "why": "Revise it from an amendment."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "errors/headless-settled",
+          "when": "errors in an Approved or Stale plan authored headless",
+          "next": [
+            {
+              "argv": ["phax", "artifact", "reopen", "{path}", "--by", "operator"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Reopen it to revise it."
+            },
+            {
+              "argv": ["phax", "artifact", "reopen", "{path}", "--by", "machine:{grant}"],
+              "missing": ["grant"],
+              "approval": "none",
+              "why": "Or reopen it as a machine that was granted it."
+            },
             {
               "argv": ["phax", "artifact", "revise", "{path}", "--amendment", "{amendment}"],
               "missing": ["amendment"],

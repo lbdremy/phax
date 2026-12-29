@@ -11,6 +11,7 @@ import {
   lintStatesOf,
   refusedHandPlanSteps,
   refusedHeadlessPlanSteps,
+  refusedSettledPlanSteps,
 } from "../../domain/nextSteps/planSteps.js";
 import { textWithSteps } from "../../domain/nextSteps/render.js";
 import { hasLintErrors } from "../../domain/plan/lint.js";
@@ -43,6 +44,7 @@ const plansLintAnswers = withSteps([
   ["clean/draft", lintedDraftPlanSteps],
   ["clean/approved", lintedApprovedPlanSteps],
   ["errors/headless", refusedHeadlessPlanSteps],
+  ["errors/headless-settled", refusedSettledPlanSteps],
   ["errors/hand-authored", refusedHandPlanSteps],
 ]);
 
