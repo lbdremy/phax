@@ -227,6 +227,7 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
   settled("plans lint", "clean/draft", PATH),
   settled("plans lint", "clean/approved", PATH),
   settled("plans lint", "errors/headless", PATH),
+  settled("plans lint", "errors/headless-settled", PATH),
   settled("plans lint", "errors/hand-authored", true),
   settled("plans overview", "draft", PATH),
   settled("plans overview", "approved", PATH),

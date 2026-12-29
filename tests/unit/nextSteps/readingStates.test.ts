@@ -72,7 +72,22 @@ describe("what a lint finds a plan to be", () => {
       { ...clean, status: "Approved", tracked: false },
       ["clean/approved"],
     ],
-    ["errors in a headless plan", { ...refused, headless: true }, ["errors/headless"]],
+    ["errors in a headless Draft", { ...refused, headless: true }, ["errors/headless"]],
+    [
+      "errors in a headless Approved plan",
+      { ...refused, status: "Approved", headless: true },
+      ["errors/headless-settled"],
+    ],
+    [
+      "errors in a headless Stale plan",
+      { ...refused, status: "Stale", headless: true },
+      ["errors/headless-settled"],
+    ],
+    [
+      "errors in a plan whose status does not read, a sidecar beside it",
+      { ...refused, status: null, headless: true },
+      ["errors/hand-authored"],
+    ],
     ["errors in a plan written by hand", refused, ["errors/hand-authored"]],
     [
       "errors in a plan outside docs/plans/, a sidecar beside it",

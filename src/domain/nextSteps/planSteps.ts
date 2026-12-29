@@ -9,6 +9,7 @@ import {
   approveSteps,
   overviewStep,
   planLintStep,
+  reopenSteps,
   reviseStep,
   settledPlanSteps,
 } from "./artifactSteps.js";
@@ -75,8 +76,15 @@ export const lintedApprovedPlanSteps = (path: string): readonly NextStep[] => [
   runApprovedStep(path),
 ];
 
-/** Errors in a plan authored headless: its writer revises it. */
+/** Errors in a Draft authored headless: its writer revises it. */
 export const refusedHeadlessPlanSteps = (path: string): readonly NextStep[] => [reviseStep(path)];
+
+/** Errors in an Approved or Stale plan authored headless: phax revises only a Draft, so the plan is
+ *  reopened first. */
+export const refusedSettledPlanSteps = (path: string): readonly NextStep[] => [
+  ...reopenSteps(path, null),
+  reviseStep(path),
+];
 
 /** Errors in a plan written by hand: the remedy is an edit, no command. */
 export const refusedHandPlanSteps = (_edit: true): readonly NextStep[] => [];
@@ -93,9 +101,8 @@ export function lintStatesOf({
 }: ReadPlan & { readonly headless: boolean; readonly errors: boolean }) {
   if (status !== null && isTerminalStatus(status)) return {};
   if (errors) {
-    return tracked && headless
-      ? { "errors/headless": path }
-      : { "errors/hand-authored": true as const };
+    if (!tracked || !headless || status === null) return { "errors/hand-authored": true as const };
+    return status === "Draft" ? { "errors/headless": path } : { "errors/headless-settled": path };
   }
   if (status === "Approved") return { "clean/approved": path };
   return tracked && status === "Draft" ? { "clean/draft": path } : {};
