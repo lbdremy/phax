@@ -12,14 +12,14 @@ phax plans lint --json-schema
 
 A successful command writes its answer on stdout as one JSON value. The value is indented by two spaces and ends with one trailing newline. The answer carries the facts, not the text that a person reads. There are two exceptions, where the text is the fact. The first is a `paused` outcome's `lines`, which are the lines that phax prints on stderr at that pause. The second is an `already-in-review` outcome's `message`.
 
-- Some answers are published documents: `artifact-status`, `plan-overview`, `plan-lint`, `run-list` and `finding-list`. In such an answer, `$schema` is the first key, and it names the format and the release that shapes it. `@lbdremy/phax-schemas` reads these documents. See [Read phax files from code](../README.md#read-phax-files-from-code).
+- Some answers are published documents: `artifact-status`, `plan-overview`, `plan-lint`, `run-list` and `finding-list`. In such an answer, `$schema` is the first key, and it names the format and the release that shapes it. `@lbdremy/phax-schemas` reads these documents. All of them except `run-list` carry [next steps](#next-steps) in `next`, their last key. See [Read phax files from code](../README.md#read-phax-files-from-code).
 - Any other answer is an object that the command's contract describes. See [Contracts](#contracts). The object has no `$schema`, and every key is required, so an absent value is `null`.
 
-`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`, which is one of `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped` or `paused`. A `paused` outcome carries its `reason` and its `phase`, and `resumeInstructions`, which is the path of the resume instructions or `null` when the pause writes none. It also carries `resetAt`, which is the time that the limit resets, or `null` when phax does not know it. The `paused`, `stopped`, `review_open` and `already-in-review` outcomes each carry `next`, which lists what to do from there. See [Next steps](#next-steps).
+`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`, which is one of `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped` or `paused`. A `paused` outcome carries its `reason` and its `phase`, and `resumeInstructions`, which is the path of the resume instructions or `null` when the pause writes none. It also carries `resetAt`, which is the time that the limit resets, or `null` when phax does not know it. Every outcome carries `next`, which lists what to do from there. See [Next steps](#next-steps).
 
 `phax do` answers the same shape, with two additions. The first is its own dry run: `phax do --dry-run` answers the outcome kind `do-dry-run`, whose `report` holds the run name in `qualifiedName`, how the task came in in `input`, and the task's `title`. It then holds the `gateProfile` with its steps, the `files` to create, to edit and optional, and `bound`, which is the file count against the bound and where the bound is set. Next come `model` and `effort`, and the source of each one, `task` or `catalog`, in `modelSource` and `effortSource`. The report ends with `security`, `providerPriority` and `requester`. Beside `report`, the outcome carries `next`, which holds the call that starts the task. The second addition is in a `review_open` outcome of a do run, and of `phax resume` on a do run. Beside `phaseCount`, `pullRequest`, `completions` and `finalReport`, that outcome carries `handoff`, which is the phase's accepted `phase-handoff` document, and `handoffGaps`, which lists its recorded gaps and is `[]` when there are none. A plan's run never carries either key. See [phax do: one task, no plan](phax-do.md).
 
-`phax reset-phase` answers `preview` or `reset` in the same way. `resume` and `reset-phase` answer `preview` only with `--dry-run`, while `run` answers `dry-run` to its own `--dry-run`. The `preview` outcome of `resume` carries three more fields:
+`phax reset-phase` answers `preview` or `reset` in the same way, and both outcomes carry `next`. `resume` and `reset-phase` answer `preview` only with `--dry-run`, while `run` answers `dry-run` to its own `--dry-run`. The `preview` outcome of `resume` carries three more fields:
 
 - `security` is `{ mode, source }`. `mode` is the mode that the run resumes with, and `source` says where it was recorded from, either `flag` or `config`.
 - `providerPriority` is `{ providers, source }`, where `source` is `flag` or `model-routing`.
@@ -58,7 +58,7 @@ In each answer, `next` holds the steps that follow: the `justify` call for the p
 
 A refused call exits 64, and a refusal outside a phase worktree exits 1. Both are `refused` or `error` lines, as described below.
 
-The other commands that run or review a run are `review-handoff`, `publish-pr`, `review-compliance` and `review-code --headless`. Each answers an object that starts with `qualifiedName` and `crossProject`. The answer of `review-code --headless` also carries `next`, which has one step for each finding and then a step for the review session. It is `[]` when the review has no finding.
+The other commands that run or review a run are `review-handoff`, `publish-pr`, `review-compliance` and `review-code --headless`. Each answers an object that starts with `qualifiedName` and `crossProject`. The answers of `publish-pr`, `review-compliance` and `review-code --headless` also carry `next`. For `review-code --headless`, it has one step for each finding and then a step for the review session, and it is `[]` when the review has no finding. `review-handoff` suggests nothing, so its answer has no `next`.
 
 ### The `phax ls` answer
 
@@ -119,14 +119,15 @@ Without `--json`, a failure is text on stderr, with the same code. When the fail
 
 A next step is one thing that phax suggests you do after an answer or a failure. phax gives the steps as data under the key `next`, so an agent does not have to read a command out of a sentence.
 
-Every `error` line has `next`. When it is `[]`, phax suggests no command. These answers have `next` too:
+Every `error` line has `next`. An answer has it too when its command suggests a step in at least one state, where a state is a situation that the command can report, such as a paused run or an Approved plan. Such an answer always has the key. When it is `[]`, phax suggests no command in the state that the answer reports.
 
-- the `paused`, `stopped`, `review_open` and `already-in-review` outcomes of `run`, `resume` and `do`;
-- the answer of `phax artifact decide`;
-- the answer of `phax review-code --headless`;
-- the answers of `phax finding fix`, `dismiss` and `defer`.
+Some commands suggest nothing in any state, and their answers have no `next`. `phax validate` and `phax artifact complete` are two of them. `phax --json-schema` lists all of them in `withoutNext`, each with the reason (see [Contracts](#contracts)).
 
-The other answers gain `next` in a later release. Until then, an answer without the key suggests nothing as data, which does not mean that nothing follows.
+A state gives the same steps whichever command reports it. For example, `phax resume` and `phax session-info` suggest the same steps for a run that a rate limit paused. There is one exception. The files of a run do not record that its handoff was refused, so `session-info` reports such a run as interrupted and gives the steps of an interrupted run.
+
+One answer can report several states at once. Its `next` then holds the steps of each state, one state after the other, and the order of the states is the same on every call. For example, `phax finding list` gives the steps for the open code-review findings before the steps for the open compliance findings. In the same way, `phax plans estimate` gives the steps for the plan before `phax cost backfill`.
+
+Four published documents, `artifact-status`, `plan-overview`, `plan-lint` and `finding-list`, carry `next` as a required last key from 0.53.0. An older document did not say what follows it. So when `@lbdremy/phax-schemas` lifts one to the latest shape, its `next` is `{ "kind": "unknown" }` and not `[]`.
 
 The steps are in order, and the one that phax recommends comes first. Each step has these three keys:
 
@@ -142,7 +143,7 @@ Run `argv` as it is, without a shell, from the directory where you made the call
 
 `approval` is `operator` when you should ask the person first. It is a request to the caller and it locks nothing, so phax does not check that anyone agreed. A command's `terminal` key in the [contracts](#contracts) is a separate matter, because it says whether the command can take the terminal.
 
-A call made inside a phase worktree can fail with a step whose command phax refuses there. Such a step has a `null` `argv`, and its `why` ends by saying to run the command from the main checkout. In the same way, a step about a plan that lives in a [process repository](code-repository.md) has a `null` `argv`, and its `why` gives the path of that repository and the command to run there.
+Some steps cannot run from the directory of your call, and each of them has a `null` `argv`. Inside a phase worktree, phax refuses some commands, so the `why` of such a step ends by saying to run the command from the main checkout. This applies to the steps of an answer and of a failure alike. In the same way, a step about a plan that lives in a [process repository](code-repository.md) has a `why` that gives the path of that repository and the command to run there.
 
 This call tries to approve a spec that still has an open question, and reads the recommended step from the failure:
 
@@ -155,6 +156,16 @@ phax artifact approve docs/specs/2611011200-garden-sync.md --by operator --json 
 ```
 
 The step is to decide the open question, and a person must agree to it first.
+
+An answer gives its steps in the same shape. This call lints an Approved plan and reads the steps from the answer:
+
+```bash
+phax plans lint docs/plans/2610240900-widget-plan.md --json | jq -c '.next'
+```
+
+```
+[{"argv":["phax","run","--plan","docs/plans/2610240900-widget-plan.md"],"why":"Run the approved plan.","approval":"none"}]
+```
 
 ## Exit codes
 
@@ -183,7 +194,14 @@ A command's documented codes stay the same in both modes. See [Exit codes](../RE
 
 `phax --json-schema` prints the contracts catalogue, and `phax <command> --json-schema` prints one command's entry. Nothing runs. Both are JSON Schema 2020-12. An agent or tool author learns a command's full contract here, including the environment variables that it reads, without reading phax's source or its help text.
 
-The catalogue holds `program`, `version`, `exits`, `commands`, `messages` and `$defs`. `exits` holds the `refused` and `defect` codes, and `messages` holds the shapes of the five lines above. In `messages.error`, `next` is an array whose items are `$defs.NextStep`, which is the shape of a next step.
+The catalogue holds `program`, `version`, `exits`, `commands`, `withoutNext`, `messages` and `$defs`. `exits` holds the `refused` and `defect` codes, and `messages` holds the shapes of the five lines above. In `messages.error`, `next` is an array whose items are `$defs.NextStep`, which is the shape of a next step.
+
+`withoutNext` lists the commands that suggest nothing, in the order of the catalogue. Each entry is `{ command, reason }`, where `command` is the words of the command's name and `reason` is a sentence. A command is in this list exactly when its answer has no `next`:
+
+```
+$ phax --json-schema | jq -c '.withoutNext[0]'
+{"command":["validate"],"reason":"The configuration is valid."}
+```
 
 A command's entry holds its name words, `input`, `stdin`, `env`, `output`, `errors` and `terminal`. `terminal` is `true` when some call of the command takes the terminal, so look it up before you run a command that you read from a next step. It is `true` for `enter`, `enter-phase`, `shell`, `open`, `adjust-plan`, `review-code` and `artifact decide`. Some of these commands also have calls that do not take the terminal, such as `review-code --headless` or `artifact decide --verdicts`. A command's entry is equal to its entry in the catalogue:
 
@@ -206,6 +224,7 @@ $ phax --json-schema
   "version": "0.53.0",
   "exits": { "refused": 64, "defect": 70 },
   "commands": [ … ],
+  "withoutNext": [ … ],
   "messages": { … },
   "$defs": { "NextStep": { … } }
 }

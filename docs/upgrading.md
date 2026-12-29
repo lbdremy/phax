@@ -28,7 +28,24 @@ A run is finished with the phax release that started it. Some releases change wh
 
 - **A `paused` outcome no longer answers `resumeCommand`.** A script that ran it must run the `argv` of a step in the outcome's `next`, where the recommended step comes first. See [Next steps](json-output.md#next-steps).
 - **`phax review-code --headless --json` no longer answers `fixHint`.** A script that read it must read the answer's `next`.
-- **Every `error` line has a new `next` key, and so do some answers.** The answers are the `paused`, `stopped`, `review_open` and `already-in-review` outcomes of `run`, `resume` and `do`, and the answers of `artifact decide`, `review-code --headless`, `finding fix`, `finding dismiss` and `finding defer`. A script that refuses unknown keys must accept `next`.
+- **Every `error` line has a new `next` key.** A script that refuses unknown keys must accept it.
+- **Many answers have a new `next` key.** A script that refuses unknown keys in one of these answers must accept it:
+  - `run`, `resume` and `do`, in every outcome, and `reset-phase` in both of its outcomes;
+  - `session-info`, `enter-phase`, `adjust-plan`, `unlock`, `archive` and `prune`;
+  - `publish-pr`, `review-compliance`, `review-code --headless`, `finding list`, `finding fix`, `finding dismiss` and `finding defer`;
+  - `handoff justify`, `handoff add`, `handoff check` and `handoff deviations`;
+  - `init`, `schema upgrade`, `agent probe` and `agent setup providers`;
+  - `artifact status`, `artifact approve`, `artifact stale`, `artifact reopen`, `artifact decide`, `artifact revise`, `artifact new spec`, `artifact new plan` and `artifact migrate-documents`;
+  - `plans status`, `plans lint`, `plans overview` and `plans estimate`;
+  - `records init`, `records sync`, `records status`, `records list` and `records explain`.
+
+  `enter-phase`, `adjust-plan` and `records init` do not take `--json`, so they print their steps as text, and only their `--json-schema` entry shows the key.
+- **Four published documents are stamped 0.53.0 and carry a required `next`.** They are `artifact-status`, `finding-list`, `plan-lint` and `plan-overview`. An `@lbdremy/phax-schemas` before 0.53.0 refuses the new documents, so upgrade the package. A script that validates them against an older JSON Schema, or that refuses unknown keys, must accept `next`. The new package still reads the older documents, and lifting one gives a `next` of `{ "kind": "unknown" }`, so a script that reads `next` from a lifted document must handle that value.
+- **The `phax --json-schema` catalogue has a new `withoutNext` key.** It lists the commands whose answers have no `next`, each with the reason. A script that refuses unknown keys in the catalogue must accept it.
+- **`artifact abandon` and `artifact complete` answer a different shape from `approve`, `stale` and `reopen`.** Their answers are unchanged and have no `next`, while the other three have it. A script that decodes all five with one schema must accept an answer with and without `next`.
+- **`phax records status` no longer names a phax command after the `Records branch:` line.** The command is now a step in `next`, and the text lists it below. A script that read the command from the text must read the `argv` of the step. The line still ends with the `git push` command when the local branch is ahead.
+- **`phax plans estimate` no longer names `phax cost backfill` in its sentences.** The warning is now `the cost backfill failed (<cause>)`, and the history line only counts the kept runs without a cost ledger. A script that searched `warnings` or the text for the command must look for it in `next`.
+- **The text of many commands now lists the next steps, in place of the sentences that named a command.** A script that reads that text must read `--json` and its `next` instead. See [Next steps](json-output.md#next-steps) for what `next` holds.
 - **Every message line starts with `$schema`.** It names the `message-line` format. A script that compares a whole line, or that refuses unknown keys, must accept it.
 - **Every command's `--json-schema` entry has a new `terminal` key, and the catalogue has a new `$defs` key.** A script that refuses unknown keys must accept them.
 - **`phax finding fix --commit` can now write a warning on stderr.** It does so when the recorded commit is not on the base branch and lacks the `Finding-Run` and `Finding` trailers of a named finding. It still records the finding and exits 0, so a script that treats any output on stderr as a failure must go by the exit code.
