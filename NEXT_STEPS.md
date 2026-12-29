@@ -380,7 +380,19 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       2026-12-28 with the operator, after a review whose fix commands nothing had suggested. A step
       gains `approval`, which says when a person must agree first, and what each command suggests is
       data, in `tests/fixtures/nextSteps/coverage.json`, the oracle of the acceptance test.
-      `next-steps-as-data` was approved again the same day. It probably takes two plans.
+      `next-steps-as-data` was approved again the same day, and it takes two plans.
+      - The first plan merged on 2026-12-29 (#370; brief archived; restore #371): the step, the
+        `$schema` of the message lines, the steps of every refusal, and the answers of the run,
+        decide, review and finding commands. It ships in 0.53.0.
+      - The second plan is to write: the other answers of the coverage file, the four published
+        documents that gain `next`, and the acceptance test that compares the whole file with the
+        code. It also settles `artifact new spec`, which the file says is never suggested while its
+        own refusals suggest the same call again.
+      - The spec is to revise first: phax refuses verdicts from a machine, so `artifact decide` has
+        no machine variant (operator, 2026-12-28).
+      - Left over: phase-04's acceptance step was skipped, because its frozen test compared the
+        paths of two temporary repositories and could never pass. The corrected test passes. The
+        session's agent could not run knip, so phase-12 paused on two unused exports.
 
 ### Wave B — the proof that sells
 
@@ -438,7 +450,8 @@ An orchestrator calls phax and reads documents, not text.
 - [ ] **`run-detach`** — `docs/briefs/run-detach.md`, spec to author. Start a run and get its
       id back at once, follow it as versioned events read from a log in the run folder, read
       its end as one outcome document.
-- [ ] **`next-steps-as-data`** — spec `2612221348-next-steps-as-data` (Approved), plans to write.
+- [ ] **`next-steps-as-data`** — spec `2612221348-next-steps-as-data`, first plan merged (#370),
+      second plan to write.
       Every refusal and every answer that leaves something to do carries it as `{ argv, why,
       approval }`, the text rendered from the same data. Cross-cutting: runs alone.
 - [ ] **`inbox`** — spec `2612221352-inbox`, after `next-steps-as-data`. One versioned document for the
@@ -788,6 +801,11 @@ desktop — none is promised by the announcement.
 
 ## Small follow-ups
 
+- [ ] **A resume from another project works on the wrong repository.** `phax resume other.run --yes`
+      finds the run, but it takes the repository and, for a run with no snapshot, the configuration
+      of the project it was called from. Reproduced on 2026-12-29 with a fake provider: git looks
+      for the run's branch in the wrong repository, and the run is left `failed`. The simplest
+      answer is to refuse the call before it changes anything and to name the run's repository.
 - [ ] **oxlint 1.98, oxlint-tsgolint 7.0.2009 and knip 6.56 are held back.** #356 took the rest
       of Dependabot's group of 2026-12-24 but left these three where they were, because they fail
       the gate. The new oxlint adds rules to the `correctness` and `suspicious` categories, and
