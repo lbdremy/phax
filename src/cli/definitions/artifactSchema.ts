@@ -7,7 +7,7 @@ import { Effect } from "effect";
 import * as Schema from "effect/Schema";
 import { answerJsonSchema } from "../../schemas/answerSchemas.js";
 import { getDecideVerdictsFileJsonSchema } from "../../schemas/decideVerdicts.js";
-import { defineCommand, document, reject } from "../commandLibrary/contract/index.js";
+import { defineCommand, document, reject, withoutSteps } from "../commandLibrary/contract/index.js";
 
 const DOCUMENT_JSON_SCHEMAS = {
   spec: () => answerJsonSchema("spec-document"),
@@ -40,6 +40,7 @@ export const artifactSchemaCommand = defineCommand({
     ),
   },
   output: reject(SchemaOutput),
+  answers: withoutSteps("It prints a schema."),
   run: ({ input }) =>
     Effect.sync(() => {
       const kind = input.args[0];

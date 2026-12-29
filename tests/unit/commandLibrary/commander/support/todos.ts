@@ -8,6 +8,7 @@ import {
   noSteps,
   reject,
   strip,
+  withoutSteps,
   type Command,
   type Program,
   type Source,
@@ -101,6 +102,7 @@ export function makeTodos(overrides: TodosOverrides = {}): Todos {
     output: overrides.output ?? strip(TodoView),
     exits: overrides.exits ?? { TodoNotFound: 3, TodoArchived: 4 },
     next: { TodoNotFound: noSteps, TodoArchived: noSteps },
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) => run(input),
     render: overrides.render ?? ((todo) => `${todo.id} ${todo.name}`),
   });
@@ -113,6 +115,7 @@ export function makeTodos(overrides: TodosOverrides = {}): Todos {
     input: {},
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => listRun(),
     render: overrides.listRender ?? ((names: ReadonlyArray<string>) => names.join("\n")),
   };

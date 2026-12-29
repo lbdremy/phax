@@ -11,7 +11,7 @@ import { renderPlanOverlap, renderReadjustmentImpact } from "../../domain/planOv
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { noSteps, reject, strip } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, strip, withoutSteps } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
@@ -127,6 +127,7 @@ export const plansOverlapCommand = defineHomeCommand({
     env: strip(ProviderVariables),
   },
   output: reject(PlansOverlapOutput),
+  answers: withoutSteps("It informs a choice of order that belongs to the caller."),
   run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "plans overlap"));

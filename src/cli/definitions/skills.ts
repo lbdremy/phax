@@ -24,6 +24,7 @@ import {
   defineGroup,
   noSteps,
   reject,
+  withoutSteps,
   Written,
   written,
 } from "../commandLibrary/contract/index.js";
@@ -116,6 +117,7 @@ export function makeSkillsInstallCommand(roots: () => SkillsInstallRoots) {
       ),
     },
     output: reject(SkillsInstallOutput),
+    answers: withoutSteps("The skills are there."),
     run: ({ input }) =>
       Effect.gen(function* () {
         const target = parseSkillTarget(input.flags.target);

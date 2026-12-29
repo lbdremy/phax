@@ -16,6 +16,7 @@ import {
   noSteps,
   reject,
   strip,
+  withoutSteps,
   type Command,
 } from "../../../src/cli/commandLibrary/contract/index.js";
 import { phaxProgram } from "../../../src/cli/definitions/program.js";
@@ -56,6 +57,7 @@ const stopping = (
     run: () => Effect.fail(new Stopped({ runId: "my run" })),
     texts: { Stopped: ({ runId }) => `The run ${runId} stopped.` },
     next: { Stopped: next ?? noSteps },
+    answers: withoutSteps("Nothing follows."),
   });
 
 /** A command that fails with an error holding its own `next` field, which its entry reads. */
@@ -68,6 +70,7 @@ const suggesting = (next: ReadonlyArray<NextStep>) =>
     exits: { Suggests: 4 },
     run: () => Effect.fail(new Suggests({ runId: "my run", next })),
     next: { Suggests: (error) => error.next },
+    answers: withoutSteps("Nothing follows."),
   });
 
 const noting = defineCommand({
@@ -77,6 +80,7 @@ const noting = defineCommand({
   output: strip(Schema.String),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: ({ progress }) => Effect.as(progress("Working."), "done"),
 });
 
@@ -87,6 +91,7 @@ const writing = defineCommand({
   output: strip(Schema.String),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: () => Effect.succeed("done"),
   document: () =>
     document("bytes\n", { written: [{ path: "beside.txt", format: null, digest: DIGEST }] }),
@@ -99,6 +104,7 @@ const dying = defineCommand({
   output: strip(Schema.String),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: () => Effect.die(new Error("a bug")),
 });
 

@@ -8,7 +8,7 @@ import { loadProviderConfig } from "../../app/loadRouting.js";
 import { formatSecurityStatusReport, getSecurityStatus } from "../../app/securityStatus.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { NodeShellLayer } from "../../infra/shell.js";
-import { defineGroup, reject } from "../commandLibrary/contract/index.js";
+import { defineGroup, reject, withoutSteps } from "../commandLibrary/contract/index.js";
 import {
   exposeMessage,
   MessageFields,
@@ -42,6 +42,7 @@ const securityStatusCommand = defineHomeCommand({
   summary: "Show provider security capabilities and availability",
   input: {},
   output: reject(SecurityStatusOutput),
+  answers: withoutSteps("It only informs."),
   run: ({ preflight }) =>
     Effect.gen(function* () {
       const providerConfig = yield* loadProviderConfig(

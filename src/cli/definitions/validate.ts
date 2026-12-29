@@ -16,7 +16,7 @@ import {
   protectedListsByProfile,
   skippedSubmodules,
 } from "../../domain/security/protectedPaths.js";
-import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, withoutSteps } from "../commandLibrary/contract/index.js";
 import { configProblemLines } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { exposeMessage, usableHomeOf, defineHomeCommand, ownNext, problemText } from "./shared.js";
@@ -120,6 +120,7 @@ export const validateCommand = defineHomeCommand({
   examples: ["phax validate", "phax validate --plan phax-plan.json"],
   input: { flags: reject(ValidateFlags) },
   output: reject(ValidateOutput),
+  answers: withoutSteps("The configuration is valid."),
   run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const cwd = process.cwd();

@@ -27,7 +27,7 @@ import { withSchemaUrl } from "../../schemas/persisted.js";
 import type { RegistryEntry } from "../../schemas/registry.js";
 import { type RunListFile, RunListFileSchema, type RunListRow } from "../../schemas/runList.js";
 import { RunStateSchema } from "../../schemas/status.js";
-import { document, noSteps, reject } from "../commandLibrary/contract/index.js";
+import { document, noSteps, reject, withoutSteps } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import {
@@ -384,6 +384,7 @@ export const lsCommand = defineHomeCommand({
   ],
   input: { flags: reject(LsFlags) },
   output: reject(RunListFileSchema.annotate(publishedFormat("run-list"))),
+  answers: withoutSteps("What waits across several runs is the inbox's job."),
   run: ({ input, preflight }) =>
     usableHomeOf(preflight, "ls").pipe(
       Effect.flatMap((home) => listRuns(input.flags, home)),

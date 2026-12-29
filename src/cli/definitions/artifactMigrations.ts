@@ -36,6 +36,7 @@ import {
   type NextFor,
   noSteps,
   reject,
+  withoutSteps,
   withSteps,
   Written,
 } from "../commandLibrary/contract/index.js";
@@ -157,6 +158,7 @@ export const artifactMigrateApprovalsCommand = defineCommand({
   examples: ["phax artifact migrate-approvals"],
   input: {},
   output: reject(ApprovalMigrationOutput),
+  answers: withoutSteps("The migration is done once, and nothing depends on a second step."),
   run: () =>
     Effect.gen(function* () {
       const repoRoot = findGitRoot(process.cwd());

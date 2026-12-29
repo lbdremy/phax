@@ -7,7 +7,7 @@ import { loadConfig } from "../../app/loadConfig.js";
 import { effectiveStateRoot } from "../../app/projectContext.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { runKey } from "../../domain/runRef.js";
-import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, withoutSteps } from "../commandLibrary/contract/index.js";
 import {
   exposeMessage,
   MessageFields,
@@ -39,6 +39,7 @@ export const pathCommand = defineHomeCommand({
   examples: ["phax path usage-cli", "cd $(phax path usage-cli)"],
   input: { args: reject(Schema.Tuple([ShortNameArg])) },
   output: reject(PathOutput),
+  answers: withoutSteps("It prints a path for a script."),
   run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "path");

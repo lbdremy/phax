@@ -1,8 +1,7 @@
-// Holds the answer states a command declares (`answers: withSteps([...])`) to
-// tests/fixtures/nextSteps/coverage.json: their ids and order, the states that are another's, and
-// the steps each builder gives. A `why` of the file is a description, so it is never compared. A
-// state of the file that no command declares yet is not checked here, and coverageFile.test.ts
-// holds the file to its own rules.
+// Holds the answer states every command declares (`answers`) to
+// tests/fixtures/nextSteps/coverage.json: which commands suggest steps, the ids and order of their
+// states, the states that are another's, and the steps each builder gives. A `why` of the file is a
+// description, so it is never compared, and coverageFile.test.ts holds the file to its own rules.
 import { readFileSync } from "node:fs";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -80,6 +79,11 @@ function ownerOf(state: State): State {
 
 // ── The code ───────────────────────────────────────────────────────────────
 
+/** The answers of the file their command cannot report, so does not declare. A run's files do not
+ *  tell a refused handoff from other causes, and `session-info` reports such a run as interrupted:
+ *  the file and the command disagree until the operator decides. */
+const UNREPORTED: ReadonlySet<string> = new Set(["session-info#paused:handoff-refused"]);
+
 const declared = [...declaredAnswers].flatMap(([command, { ids }]) =>
   ids.map((id): State => ({ command, id })),
 );
@@ -136,12 +140,34 @@ function expectStep(built: NextStep | undefined, step: FileStep, found: Coverage
 // ── The tests ──────────────────────────────────────────────────────────────
 
 describe("the answer states a command declares", () => {
-  it.each([...declaredAnswers.keys()])("of %s are answers of the file, in its order", (command) => {
-    const ids = declaredAnswers.get(command)?.ids ?? [];
-    expect(ids.length).toBeGreaterThan(0);
-    const listed = answersOf(command).map(({ id }) => id);
-    expect(ids).toEqual(listed.filter((id) => ids.includes(id)));
+  it("are declared by the commands of phax and by no other entry of the file", () => {
+    expect(coverage.commands.map(({ command }) => command.join(" ")).toSorted()).toEqual(
+      phaxProgram.commands.map((command) => fullName(command).join(" ")).toSorted(),
+    );
   });
+
+  it("are declared with steps by exactly the commands the file gives a step", () => {
+    const hasStep = (state: State): boolean => {
+      const owner = ownerOf(state);
+      const answer = answersOf(owner.command).find(({ id }) => id === owner.id);
+      return answer !== undefined && "next" in answer && answer.next.length > 0;
+    };
+    const given = coverage.commands.flatMap(({ command, answers }) => {
+      const name = command.join(" ");
+      return answers.some(({ id }) => hasStep({ command: name, id })) ? [name] : [];
+    });
+    expect(given.toSorted()).toEqual([...declaredAnswers.keys()].toSorted());
+  });
+
+  it.each([...declaredAnswers.keys()])(
+    "of %s are all the answers of the file, in its order",
+    (command) => {
+      const listed = answersOf(command)
+        .map(({ id }) => id)
+        .filter((id) => !UNREPORTED.has(keyOf({ command, id })));
+      expect(declaredAnswers.get(command)?.ids).toEqual(listed);
+    },
+  );
 
   it.each(shared.map((state) => ({ name: keyOf(state), state, owner: ownerOf(state) })))(
     "$name is built by the function of the state it is the same as",
@@ -174,18 +200,6 @@ describe("the answer states a command declares", () => {
       for (const step of built) expect(Schema.is(NextStep)(step)).toBe(true);
     },
   );
-
-  it("are none for a command that says its answers suggest nothing, which the file agrees with", () => {
-    const without = phaxProgram.commands
-      .filter(({ answers }) => answers?.kind === "without-steps")
-      .map((command) => fullName(command).join(" "));
-    expect(without.length).toBeGreaterThan(0);
-    expect(
-      without.filter((command) =>
-        answersOf(command).some((answer) => !("next" in answer) || answer.next.length > 0),
-      ),
-    ).toEqual([]);
-  });
 });
 
 describe("the next of an answer in several states", () => {

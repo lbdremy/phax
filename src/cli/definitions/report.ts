@@ -7,7 +7,7 @@ import { loadConfig } from "../../app/loadConfig.js";
 import { report } from "../../app/report.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitHubLayer } from "../../infra/github.js";
-import { noSteps, reject } from "../commandLibrary/contract/index.js";
+import { noSteps, reject, withoutSteps } from "../commandLibrary/contract/index.js";
 import { readPackageVersion } from "../commands/usage.js";
 import {
   exposeMessage,
@@ -45,6 +45,7 @@ export const reportCommand = defineHomeCommand({
     flags: reject(ReportFlags),
   },
   output: reject(ReportOutput),
+  answers: withoutSteps("The issue is open."),
   run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const shortName = input.args[0];

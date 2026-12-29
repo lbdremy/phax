@@ -42,6 +42,7 @@ import {
   type NextFor,
   noSteps,
   reject,
+  withoutSteps,
   withSteps,
   Written,
 } from "../commandLibrary/contract/index.js";
@@ -430,6 +431,7 @@ export const artifactAbandonCommand = defineCommand({
   examples: ["phax artifact abandon docs/plans/2607101056-typescript-7-migration-plan.md"],
   input: { args: PathArg },
   output: reject(TransitionOutput),
+  answers: withoutSteps("The artifact is finished."),
   run: ({ input }) => transition(input.args[0], "Abandoned", undefined),
   exits,
   errors,
@@ -445,6 +447,7 @@ export const artifactCompleteCommand = defineCommand({
   examples: ["phax artifact complete docs/specs/2608091526-artifact-lifecycle-status.md"],
   input: { args: PathArg },
   output: reject(TransitionOutput),
+  answers: withoutSteps("The artifact is finished."),
   run: ({ input }) => transition(input.args[0], "Completed", undefined),
   exits,
   errors,

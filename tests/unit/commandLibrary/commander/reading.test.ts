@@ -1,7 +1,12 @@
 import { Effect, Number as Num, Option, SchemaGetter, SchemaIssue } from "effect";
 import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vitest";
-import { defineCommand, reject, strip } from "../../../../src/cli/commandLibrary/contract/index.js";
+import {
+  defineCommand,
+  reject,
+  strip,
+  withoutSteps,
+} from "../../../../src/cli/commandLibrary/contract/index.js";
 import { call } from "./support/memoryIo.js";
 import { makeTodos, programOf } from "./support/todos.js";
 
@@ -34,6 +39,7 @@ function makeCounting() {
     },
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) => run(input),
     output: strip(Schema.String),
     render: (text) => text,

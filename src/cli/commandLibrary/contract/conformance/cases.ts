@@ -27,6 +27,7 @@ import {
   Refused,
   reject,
   strip,
+  withoutSteps,
 } from "../define.js";
 import { DIALECT } from "../messages.js";
 import { AliasAnnotationId, CompleterAnnotationId, OptionalValueAnnotationId } from "../shapes.js";
@@ -78,6 +79,7 @@ function recording(name: string, input: Inputs): Recording {
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: (context) =>
       Effect.sync(() => {
         seen.push(context.input);
@@ -155,6 +157,7 @@ const finding = (name: string): Command =>
     input: {},
     exits: { NotFound: MAPPED },
     next: { NotFound: noSteps },
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.fail(new NotFound({ id: "x" })),
     render: () => "",
   });
@@ -170,6 +173,7 @@ function showing(name: string, policy: typeof strip | typeof reject) {
     output: policy(Schema.Struct({ id: Str, name: Str })),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed(Full),
     render: (value, terminal) => {
       received.push({ value, terminal });
@@ -387,6 +391,7 @@ function defectKinds(): ReadonlyArray<DefectKind> {
         output: strip(Str),
         exits: { NotFound: MAPPED },
         next: { NotFound: noSteps },
+        answers: withoutSteps("Nothing follows."),
         run: () =>
           Effect.fail(new Unlisted({ id: "x" })) as unknown as Effect.Effect<string, NotFound>,
         render: (text) => text,
@@ -401,6 +406,7 @@ function defectKinds(): ReadonlyArray<DefectKind> {
         output: strip(Str),
         exits: {},
         next: {},
+        answers: withoutSteps("Nothing follows."),
         run: () => Effect.fail("boom") as unknown as Effect.Effect<string>,
         render: (text) => text,
       }),
@@ -413,6 +419,7 @@ function defectKinds(): ReadonlyArray<DefectKind> {
         input: {},
         exits: {},
         next: {},
+        answers: withoutSteps("Nothing follows."),
         run: () => Effect.die(new Error("boom")),
         render: () => "",
       }),
@@ -426,6 +433,7 @@ function defectKinds(): ReadonlyArray<DefectKind> {
         output: strip(Str),
         exits: {},
         next: {},
+        answers: withoutSteps("Nothing follows."),
         run: () => Effect.succeed("x"),
         render: (): string => {
           throw new Error("boom");
@@ -463,6 +471,7 @@ function collidingCommands(): {
       input: {},
       exits: { Gone: DEFECT },
       next: { Gone: noSteps },
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.fail(new Gone({ id: "x" })),
       render: () => "",
     }),
@@ -562,6 +571,7 @@ function itemized(name: string) {
     output: strip(Item),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed({ id: "t1", name: "one", $schema: ITEM_FORMAT, extra: 1 }),
     render: (value) => {
       renders.push(value);
@@ -592,6 +602,7 @@ function documenting(name: string) {
     output: strip(DocOut),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed({ $schema: DOC_FORMAT, k: 1 }),
     render: (value) => {
       renders.push(value);
@@ -611,6 +622,7 @@ function writing(name: string, flags: Inputs = {}) {
     output: strip(DocOut),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed({ $schema: DOC_FORMAT, k: 1 }),
     document: () => document(DOC_BYTES, { format: DOC_FORMAT }),
     writesDocument: true,
@@ -839,6 +851,7 @@ const jsonCases: ReadonlyArray<Case> = [
           output: strip(Item),
           exits: {},
           next: {},
+          answers: withoutSteps("Nothing follows."),
           run: () => Effect.succeed({ id: "t1", name: "one", $schema: ITEM_FORMAT }),
           notes: () => "first\nsecond\n",
         });
@@ -1012,6 +1025,7 @@ const jsonCases: ReadonlyArray<Case> = [
           input: {},
           exits: { Partial: MAPPED },
           next: { Partial: noSteps },
+          answers: withoutSteps("Nothing follows."),
           run: () =>
             Effect.fail(
               new Partial({
@@ -1063,6 +1077,7 @@ function debt() {
     output: strip(Schema.Struct({ id: Str, why: Str })),
     exits: { NoDebt: NO_DEBT },
     next: { NoDebt: noSteps },
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) =>
       Effect.gen(function* () {
         runs.push(input);
@@ -1079,6 +1094,7 @@ function debt() {
     output: strip(Schema.Struct({ id: Str })),
     exits: { NoEntry: NO_ENTRY },
     next: { NoEntry: noSteps },
+    answers: withoutSteps("Nothing follows."),
     run: ({ input }) =>
       Effect.gen(function* () {
         runs.push(input);
@@ -1299,6 +1315,7 @@ const groupCases: ReadonlyArray<Case> = [
           output: strip(Str),
           exits: {},
           next: {},
+          answers: withoutSteps("Nothing follows."),
           run: () => Effect.succeed("x"),
           render: (text) => text,
         });
@@ -1375,6 +1392,7 @@ const linting = () =>
     output: strip(Report),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     verdicts: { 1: (report) => report.errors > 0 },
     run: ({ input }) => Effect.succeed({ errors: input.args[0] === "bad" ? 1 : 0 }),
     render: (report) => `${report.errors} errors`,
@@ -1393,6 +1411,7 @@ function observed(name: string, input: Inputs) {
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: (context) =>
       Effect.sync(() => {
         seen.push({ input: context.input, program: context.program });
@@ -1575,6 +1594,7 @@ const gainCases: ReadonlyArray<Case> = [
             output: strip(Str),
             exits: {},
             next: {},
+            answers: withoutSteps("Nothing follows."),
             verdicts: { [code]: () => true },
             run: () =>
               Effect.sync(() => {
@@ -1727,6 +1747,7 @@ const gainCases: ReadonlyArray<Case> = [
             output: strip(Item),
             exits: {},
             next: {},
+            answers: withoutSteps("Nothing follows."),
             run: ({ progress }) =>
               Effect.gen(function* () {
                 yield* progress("step one");
@@ -1787,6 +1808,7 @@ const gainCases: ReadonlyArray<Case> = [
           input: {},
           exits: { NotFound: MAPPED },
           next: { NotFound: noSteps },
+          answers: withoutSteps("Nothing follows."),
           texts: { NotFound: (error) => `no todo named ${error.id}` },
           run: () => Effect.fail(new NotFound({ id: "x" })),
         });
@@ -1819,6 +1841,7 @@ const gainCases: ReadonlyArray<Case> = [
           input: {},
           exits: { NotFound: MAPPED },
           next: { NotFound: noSteps },
+          answers: withoutSteps("Nothing follows."),
           texts: {
             NotFound: (error) => ({ out: "looking", err: `no todo named ${error.id}` }),
           },
@@ -2029,6 +2052,7 @@ function prompting(unprompted?: string) {
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     prompts: (input) => input.flags.yes !== true,
     ...(unprompted === undefined ? {} : { unprompted }),
     run: (context) =>
@@ -2289,6 +2313,7 @@ function asRead(name: string, input: Inputs) {
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: (context) =>
       Effect.sync(() => {
         seen.push(context.document);
@@ -2311,6 +2336,7 @@ function checking() {
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     check: (context) =>
       Effect.suspend(() => {
         checked.push({ input: context.input, document: context.document });
@@ -2441,6 +2467,7 @@ const lifecycleGainCases: ReadonlyArray<Case> = [
             output: strip(Item),
             exits: {},
             next: {},
+            answers: withoutSteps("Nothing follows."),
             run: ({ say }) =>
               Effect.gen(function* () {
                 yield* say("authoring spec garden");
@@ -2723,6 +2750,7 @@ const quiet = () =>
     output: strip(Schema.Struct({ said: Str })),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: () => Effect.succeed({ said: "a note" }),
     render: () => "",
     notes: (value) => value.said,
@@ -2737,6 +2765,7 @@ const entering = (code: ExitCode) =>
     output: strip(Schema.Struct({ exit: Schema.Number })),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     prompts: () => true,
     run: () => Effect.succeed({ exit: code }),
     render: (value) => `exited ${value.exit}`,
@@ -3382,6 +3411,7 @@ function envCommand(name: string, input: Inputs, order: string[], checkRefuses =
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     check: () =>
       Effect.suspend(() => {
         order.push("check");
@@ -3424,6 +3454,7 @@ function shelling(
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: (context) =>
       Effect.sync(() => {
         flags.push(context.input.flags);
@@ -3536,6 +3567,7 @@ function valuing(cleared: Cleared | null) {
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: (context) =>
       Effect.sync(() => {
         order.push("run");
@@ -3552,6 +3584,7 @@ function valuing(cleared: Cleared | null) {
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: (context) =>
       Effect.sync(() => {
         order.push("run");
@@ -3568,6 +3601,7 @@ function valuing(cleared: Cleared | null) {
     output: strip(Str),
     exits: {},
     next: {},
+    answers: withoutSteps("Nothing follows."),
     run: (context) =>
       Effect.sync(() => {
         order.push("free");
@@ -4471,6 +4505,7 @@ export const cases: ReadonlyArray<Case> = [
           input: {},
           exits: {},
           next: {},
+          answers: withoutSteps("Nothing follows."),
           run: () => Effect.succeed(items),
           render: (value: ReadonlyArray<string>) => {
             received.push(value);
@@ -4519,6 +4554,7 @@ export const cases: ReadonlyArray<Case> = [
           input: {},
           exits: { NotFound: REFUSED },
           next: { NotFound: noSteps },
+          answers: withoutSteps("Nothing follows."),
           run: () => Effect.fail(new NotFound({ id: "x" })),
           render: () => "",
         });
@@ -4625,6 +4661,7 @@ export const cases: ReadonlyArray<Case> = [
           output: strip(Encoded),
           exits: {},
           next: {},
+          answers: withoutSteps("Nothing follows."),
           run: () => Effect.succeed({ id: "t1", count: 3, $schema: SCHEMA, extra: 1 }),
         });
         const called = yield* call(runner, [item], ["item"]);
@@ -4788,6 +4825,7 @@ export const cases: ReadonlyArray<Case> = [
           output: strip(Written),
           exits: {},
           next: {},
+          answers: withoutSteps("Nothing follows."),
           run: () => written(WRITTEN_FIXTURE.path, utf8Bytes(WRITTEN_FIXTURE.bytes)),
         });
         const called = yield* call(runner, [make], ["make"]);

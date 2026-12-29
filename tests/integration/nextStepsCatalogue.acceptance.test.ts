@@ -211,7 +211,7 @@ function commandsWithSteps(): ReadonlyMap<string, boolean> {
 
 describe("the commands that suggest nothing", { timeout: 180_000 }, () => {
   // ac-none
-  it.fails("validate answers no next, and the catalogue names it with its reason", () => {
+  it("validate answers no next, and the catalogue names it with its reason", () => {
     const answer = Schema.decodeUnknownSync(Dictionary)(
       JSON.parse(succeed(["validate", "--json"]).stdout),
     );
@@ -226,7 +226,7 @@ describe("the commands that suggest nothing", { timeout: 180_000 }, () => {
   });
 
   // ac-file-next-iff-steps
-  it.fails("a command publishes next when the coverage file gives it a step, else is listed", () => {
+  it("a command publishes next when the coverage file gives it a step, else is listed", () => {
     const catalogue = readCatalogue();
     const withSteps = commandsWithSteps();
     const listed = new Set(withoutNextOf(catalogue).map(({ name }) => name));
@@ -259,7 +259,7 @@ describe("the commands that suggest nothing", { timeout: 180_000 }, () => {
   });
 
   // ac-none
-  it.fails("withoutNext names catalogue commands, each once, in the catalogue's order", () => {
+  it("withoutNext names catalogue commands, each once, in the catalogue's order", () => {
     const catalogue = readCatalogue();
     const commands = namesOf(catalogue);
     const entries = withoutNextOf(catalogue);

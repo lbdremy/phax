@@ -1,15 +1,19 @@
 import { Effect } from "effect";
 import * as Schema from "effect/Schema";
+import * as SchemaAST from "effect/SchemaAST";
 import { describe, expect, it } from "vitest";
 import {
   catalogue,
   commandContract,
   defineCommand,
+  fullName,
   noSteps,
   reject,
   strip,
+  withoutSteps,
   Written,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
+import { phaxProgram } from "../../../../src/cli/definitions/program.js";
 import { NextStep } from "../../../../src/schemas/nextStep.js";
 import { MESSAGE_FORMAT } from "../../../helpers/messageLines.js";
 import { call } from "./support/memoryIo.js";
@@ -39,6 +43,7 @@ const full = defineCommand({
   output: strip(Item),
   exits: { Missing: 3 },
   next: { Missing: noSteps },
+  answers: withoutSteps("Nothing follows."),
   errors: { Missing: Schema.Struct({ id: Schema.String }) },
   run: () => Effect.succeed({ id: "x", count: 1 }),
 });
@@ -72,8 +77,13 @@ describe("the program's contracts", () => {
       "version",
       "exits",
       "commands",
+      "withoutNext",
       "messages",
       "$defs",
+    ]);
+    expect(Reflect.get(Object(value), "withoutNext")).toEqual([
+      { command: ["rename-todo"], reason: "Nothing follows." },
+      { command: ["list-todos"], reason: "Nothing follows." },
     ]);
     expect(value).toMatchObject({
       program: "todos",
@@ -210,6 +220,7 @@ describe("a command's contracts", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.succeed("x"),
     });
     const bare = defineCommand({
@@ -218,6 +229,7 @@ describe("a command's contracts", () => {
       input: {},
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.void,
     });
     const program = programOf([unbound, bare]);
@@ -246,6 +258,7 @@ describe("a command's contracts", () => {
       output: strip(Schema.String),
       exits: { Missing: 4 },
       next: { Missing: noSteps },
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.succeed("x"),
     });
     const program = programOf([full, undeclared]);
@@ -268,6 +281,7 @@ describe("a command's contracts", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.succeed("x"),
     };
     const program = programOf([
@@ -295,6 +309,7 @@ describe("a command's contracts", () => {
       output: strip(Schema.String),
       exits: { Stopped: 2 },
       next: { Stopped: noSteps },
+      answers: withoutSteps("Nothing follows."),
       errors: {
         Stopped: Schema.Struct({
           diagnostics: Schema.Array(Schema.String),
@@ -319,6 +334,7 @@ describe("a command's contracts", () => {
       output: strip(Schema.String),
       exits: {},
       next: {},
+      answers: withoutSteps("Nothing follows."),
       run: () => Effect.succeed("x"),
     });
     expect(commandContract(programOf([stripping]), "stripping")?.input).toMatchObject({
@@ -329,5 +345,44 @@ describe("a command's contracts", () => {
 
   it("is undefined for a command the program does not have", () => {
     expect(commandContract(programOf([full]), "nope")).toBeUndefined();
+  });
+});
+
+/** The object members of a schema's node, through its unions. */
+const objectsOf = (ast: SchemaAST.AST): ReadonlyArray<SchemaAST.Objects> => {
+  if (SchemaAST.isUnion(ast)) return ast.types.flatMap(objectsOf);
+  return SchemaAST.isObjects(ast) ? [ast] : [];
+};
+
+/** Whether an output lists `next` at its root, in a member of its root union, or in a member of
+ *  its `outcome` property's union. */
+const carriesNext = (contract: Schema.Top): boolean => {
+  const roots = objectsOf(SchemaAST.toEncoded(contract.ast));
+  const outcomes = roots.flatMap(({ propertySignatures }) =>
+    propertySignatures.flatMap(({ name, type }) => (name === "outcome" ? objectsOf(type) : [])),
+  );
+  return [...roots, ...outcomes].some(({ propertySignatures }) =>
+    propertySignatures.some(({ name }) => name === "next"),
+  );
+};
+
+describe("phax's commands that suggest nothing", () => {
+  const commands = phaxProgram.commands.map((command) => ({
+    name: fullName(command).join(" "),
+    kind: command.answers.kind,
+    next: command.output !== undefined && carriesNext(command.output.contract),
+  }));
+  const listed = catalogue(phaxProgram).withoutNext.map(({ command }) => command.join(" "));
+
+  it("declare withSteps exactly when the output carries next", () => {
+    expect(commands.filter(({ next }) => next).map(({ name }) => name)).toEqual(
+      commands.filter(({ kind }) => kind === "with-steps").map(({ name }) => name),
+    );
+  });
+
+  it("declare withoutSteps exactly when listed in withoutNext", () => {
+    expect(listed).toEqual(
+      commands.filter(({ kind }) => kind === "without-steps").map(({ name }) => name),
+    );
   });
 });

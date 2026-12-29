@@ -9,6 +9,7 @@ import {
   noSteps,
   reject,
   strip,
+  withoutSteps,
 } from "../../../../src/cli/commandLibrary/contract/index.js";
 
 export const RenameTodoArgs = Schema.Tuple([Schema.String]);
@@ -55,6 +56,7 @@ export const renameTodo = defineCommand({
   output: strip(TodoView),
   exits: { TodoNotFound: 3, TodoArchived: 4 },
   next: { TodoNotFound: noSteps, TodoArchived: noSteps },
+  answers: withoutSteps("Nothing follows."),
   run: ({ input }) => rename(input.args[0], input.flags.to, input.env.TODOS_DB),
   render: (todo) => `${todo.id} ${todo.name}`,
 });
@@ -66,6 +68,7 @@ export const listTodos = defineCommand({
   output: strip(Schema.Array(Schema.String)),
   exits: {},
   next: {},
+  answers: withoutSteps("Nothing follows."),
   run: () => Effect.succeed(["a", "b"]),
   render: (names) => names.join("\n"),
 });

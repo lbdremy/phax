@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { Data, Effect } from "effect";
 import * as Schema from "effect/Schema";
-import { defineCommand, noSteps, reject } from "../commandLibrary/contract/index.js";
+import { defineCommand, noSteps, reject, withoutSteps } from "../commandLibrary/contract/index.js";
 import { readUsageSpec } from "../commands/usageSpec.js";
 import { exposeMessage, MessageFields } from "./shared.js";
 
@@ -51,6 +51,7 @@ export const completionsCommand = defineCommand({
     ),
   },
   output: reject(CompletionsOutput),
+  answers: withoutSteps("It prints a script."),
   run: ({ input }) =>
     Effect.gen(function* () {
       const shell = input.args[0];

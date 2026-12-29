@@ -49,12 +49,21 @@ export interface CommandContract {
   readonly terminal: boolean;
 }
 
+/** A command whose answers suggest nothing: its words, and the reason it declares. */
+interface WithoutNext {
+  readonly command: ReadonlyArray<string>;
+  readonly reason: string;
+}
+
 /** What `<program> --json-schema` prints. */
 export interface Catalogue {
   readonly program: string;
   readonly version: string;
   readonly exits: { readonly refused: ExitCode; readonly defect: ExitCode };
   readonly commands: ReadonlyArray<CommandContract>;
+  /** Gain carried for upstream (answer states): the commands whose answers suggest nothing, each
+   *  with why, in the order of `commands`; empty when there is none. */
+  readonly withoutNext: ReadonlyArray<WithoutNext>;
   /** The shapes of the message lines `--json` writes on stderr, by kind. */
   readonly messages: Readonly<Record<string, JsonSchema>>;
   /** What the message lines' `$ref`s name: a next step. */
@@ -284,6 +293,11 @@ export function catalogue(program: Program<unknown>): Catalogue {
       defect: program.exits.defect,
     },
     commands: program.commands.map((command) => commandEntry(program, command)),
+    withoutNext: program.commands.flatMap((command) =>
+      command.answers.kind === "without-steps"
+        ? [{ command: fullName(command), reason: command.answers.reason }]
+        : [],
+    ),
     messages: messageSchemas(program.messageFormat),
     $defs: { NextStep: generated(NextStep, "reject").schema },
   };
