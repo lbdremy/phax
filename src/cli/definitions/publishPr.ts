@@ -1,20 +1,28 @@
 // `phax publish-pr <short-name>` as the runner reads it: push the final branch of a review_open run
 // and create (or reuse) its pull request. The answer names the run and the pull request's URL, null
-// when the branch was pushed without opening one. It reports no written file: publication.json is
+// when the branch was pushed without opening one, and the steps that follow. It reports no written file: publication.json is
 // phax's own state. Its failures are declared errors with exit 1, the `Target:` line of another
 // project's run first on stdout, as it was printed before the publication began.
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { publishRun } from "../../app/publishRun.js";
+import { readOpenFindings } from "../../app/reviewWaits.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
-import { publishAgainStep } from "../../domain/nextSteps/findingSteps.js";
+import {
+  publishAgainStep,
+  publishedSettledSteps,
+  publishedWithOpenFindingsSteps,
+} from "../../domain/nextSteps/findingSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { stepRef } from "../../domain/nextSteps/runRef.js";
 import { runKey } from "../../domain/runRef.js";
 import { NodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import type { Git } from "../../ports/git.js";
 import type { GitHub } from "../../ports/github.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
-import { reject } from "../commandLibrary/contract/index.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import { reject, withSteps } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { readPackageVersion } from "../commands/usage.js";
 import {
@@ -41,7 +49,14 @@ const PublishPrOutput = Schema.Struct({
   qualifiedName: Schema.String,
   crossProject: Schema.Boolean,
   pullRequest: Schema.NullOr(Schema.String),
+  next: Schema.Array(NextStep),
 });
+
+/** The states a publication ends in, each with the function that builds its steps. */
+const publishPrAnswers = withSteps([
+  ["findings-open", publishedWithOpenFindingsSteps],
+  ["no-open-finding", publishedSettledSteps],
+]);
 
 const PUBLISH_PR_HELP =
   "phax publish-pr pushes the final worktree branch to the GitHub remote and creates a pull request, or reuses an existing pull request for the same branch. It needs a GitHub remote and an authenticated gh CLI.\n\nIt runs git push to the remote, and calls the GitHub API to create or update the pull request.";
@@ -54,7 +69,8 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
     examples: ["phax publish-pr usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])) },
     output: reject(PublishPrOutput),
-    run: ({ input, program, say, progress, preflight }) =>
+    answers: publishPrAnswers,
+    run: ({ input, program, say, progress, preflight, nextFor }) =>
       Effect.gen(function* () {
         const home = yield* usableHomeOf(preflight, "publish-pr");
         const config = yield* reviewConfigured(home);
@@ -125,7 +141,29 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
             ),
           );
         }
-        return { qualifiedName, crossProject, pullRequest: publication.prUrl ?? null };
+        // Read after the publication. Findings that cannot be read are a warning, and no step is
+        // claimed to follow.
+        let unread = false;
+        const findings = yield* readOpenFindings(
+          { ref: input.args[0], runPath: info.runPath, config, home },
+          (text) => {
+            unread = true;
+            return progress(text);
+          },
+        ).pipe(
+          Effect.provide(
+            Layer.mergeAll(makeRepoRootedFileSystemLayer(config), deps.gitLayer ?? NodeGitLayer),
+          ),
+        );
+        const run = stepRef({ shortName, qualifiedName, crossProject });
+        const state =
+          findings === undefined ? { "no-open-finding": run } : { "findings-open": run };
+        return {
+          qualifiedName,
+          crossProject,
+          pullRequest: publication.prUrl ?? null,
+          next: publishPrAnswers.steps(unread ? {} : state, nextFor),
+        };
       }).pipe(Effect.mapError(exposeMessage)),
     exits: reviewBaseExits,
     errors: reviewBaseErrors,
@@ -137,6 +175,7 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
         value.pullRequest === null
           ? `Run "${value.qualifiedName}" published (branch pushed, no PR created).`
           : `Pull request: ${value.pullRequest}`,
+        ...(value.next.length === 0 ? [] : [stepList(value.next)]),
       ].join("\n"),
   });
 }

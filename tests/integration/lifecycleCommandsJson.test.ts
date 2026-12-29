@@ -207,9 +207,7 @@ describe("phax init --json", { timeout: 120_000 }, () => {
     const first = runCli(["init", "--yes"], scratch);
     expect(first.status, first.stderr).toBe(0);
     expect(first.stdout).toContain(`Created PHAX config: ${join(scratch, "phax.json")}`);
-    expect(first.stdout).toContain(
-      "Next: review phax.json, then run `phax validate` or `phax run`.",
-    );
+    expect(first.stdout).toContain("  • Check the configuration.\n    phax validate\n");
 
     const again = runCli(["init", "--yes"], scratch);
     expect(again.status).toBe(1);

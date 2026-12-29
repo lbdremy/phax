@@ -47,6 +47,16 @@ export interface RecordsSyncInput {
   readonly namespace: string;
 }
 
+/** What only a person can do about a refused sync of the clone at `path`. */
+export function recordsManualRemedy(
+  reason: "origin-mismatch" | "local-only-history",
+  path: string,
+): string {
+  return reason === "local-only-history"
+    ? `remove or relocate \`${path}\``
+    : `remove or relocate \`${path}\` if you intend to point records at a different remote`;
+}
+
 /**
  * Bring the local records clone in line with the configured destination
  * (spec §5.7): one function over every pairing of desired config and actual
@@ -78,7 +88,7 @@ export function reconcileRecordsSync(
 
     const originUrl = yield* git.remoteUrl(ORIGIN, path);
     if (originUrl === null) {
-      const manual = `remove or relocate \`${path}\``;
+      const manual = recordsManualRemedy("local-only-history", path);
       return {
         kind: "refused",
         reason: "local-only-history",
@@ -91,7 +101,7 @@ export function reconcileRecordsSync(
     }
 
     if (originUrl !== remote) {
-      const manual = `remove or relocate \`${path}\` if you intend to point records at a different remote`;
+      const manual = recordsManualRemedy("origin-mismatch", path);
       return {
         kind: "refused",
         reason: "origin-mismatch",

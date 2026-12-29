@@ -38,7 +38,7 @@ function noEntry(review: Record<string, unknown>) {
 
 const GENERATED = {
   kind: "generated",
-  review: { verdict: "conformant" },
+  review: { verdict: "conformant", perPhase: [] },
   mdArtifactPath: "/run/compliance-review.md",
   jsonArtifactPath: "/run/compliance-review.json",
 };

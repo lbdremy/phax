@@ -224,3 +224,20 @@ export const reviewAgainStep = (
 /** Publishing again after a failed publication. */
 export const publishAgainStep = (run: string): RunnableStep =>
   phaxStep(["publish-pr", run], "Publish it again, once the cause is fixed.", "operator");
+
+// ── After a publication or a compliance review ─────────────────────────────
+
+const archiveMergedStep = (run: string): RunnableStep =>
+  phaxStep(["archive", run], "Archive the run once its work is merged.", "none");
+
+/** A published run whose code review findings are still open: listing them, then archiving. */
+export const publishedWithOpenFindingsSteps = (run: string): readonly NextStep[] => [
+  ...findingsOpenSteps(run),
+  archiveMergedStep(run),
+];
+
+export const publishedSettledSteps = (run: string): readonly NextStep[] => [archiveMergedStep(run)];
+
+/** A compliance review that reported no finding: the run's own steps already cover a run in
+ *  review. */
+export const complianceWithoutFindingSteps = (_run: string): readonly NextStep[] => [];

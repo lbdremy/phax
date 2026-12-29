@@ -24,6 +24,7 @@ import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
 import { removeTempDir } from "../../helpers/tempGit.js";
+import { declaredSteps } from "../../helpers/declaredSteps.js";
 import { testHome } from "../../helpers/testHome.js";
 
 /** A phax.json in the 0.47 shape whose body is valid at the current stamp. */
@@ -362,6 +363,8 @@ describe("phax schema upgrade", () => {
     expect(first.code, first.err).toBe(0);
     expect(first.outLines).toEqual([
       `Upgraded ${join(repo, "phax.json")} to ${currentSchemaUrl("phax-config")}`,
+      "  • Check the upgraded configuration.",
+      "    phax validate",
     ]);
     expect(readdirSync(repo).toSorted()).toEqual([".git", "phax.json"]);
 
@@ -390,6 +393,7 @@ describe("phax schema upgrade", () => {
           format: currentSchemaUrl("phax-user-overlay"),
         }),
       ],
+      next: declaredSteps("schema upgrade", { upgraded: true }),
     });
   });
 

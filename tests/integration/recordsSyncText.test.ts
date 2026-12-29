@@ -99,6 +99,7 @@ describe("phax records sync prints what it did to the records branch", () => {
       `Fetched records into ${world.clonePath}`,
       `Replayed 3 record(s) onto origin's tip ${short(remoteTip)} → new tip ${short(newTip)} (previous tip ${short(localTip)})`,
       `Push them with the next record, or \`git -C ${world.clonePath} push origin phax/records/v1\``,
+      "  • Push the records branch with git: no phax command pushes it.",
     ]);
   });
 });

@@ -14,7 +14,11 @@ import {
   rerunStep,
 } from "../../../src/domain/nextSteps/artifactSteps.js";
 import {
+  configCreatedSteps,
+  configUpgradedSteps,
   INIT_STEP,
+  providersDifferSteps,
+  setupPreviewChangesSteps,
   SETUP_PROVIDERS_STEP,
   UPGRADE_CONFIG_STEP,
   VALIDATE_CONFIG_STEP,
@@ -25,6 +29,7 @@ import {
   findingPostStep,
   fixAgainStep,
   publishAgainStep,
+  publishedWithOpenFindingsSteps,
   reviewAgainStep,
   reviewFindingSteps,
   settleAgainStep,
@@ -40,6 +45,7 @@ import {
   unlockStep,
 } from "../../../src/domain/nextSteps/lifecycleSteps.js";
 import {
+  recordsDisabledSteps,
   RECORDS_REPLAY_STEP,
   RECORDS_STATUS_STEP,
   RECORDS_SYNC_STEP,
@@ -180,6 +186,13 @@ const built: readonly NextStep[] = [
   reviewAgainStep("code-review", "found"),
   reviewAgainStep("compliance-review", "found"),
   publishAgainStep("found"),
+  // What follows a publication, a setup answer and a records answer.
+  ...publishedWithOpenFindingsSteps("merged"),
+  ...configCreatedSteps(true),
+  ...configUpgradedSteps(true),
+  ...providersDifferSteps(true),
+  ...setupPreviewChangesSteps({ prune: false, withRouting: false }),
+  ...recordsDisabledSteps(true),
   // The refusals of the lifecycle and handoff commands.
   ...pruneSelectionSteps({ names: ["old"], delete: true }),
   ...pruneSelectionSteps({ names: [], delete: false }),
@@ -240,6 +253,10 @@ describe("the approval marks", () => {
         "phax artifact migrate-documents --gate-profile standard",
         `phax plans lint ${PATH}`,
         `phax plans overview ${PATH}`,
+        "phax agent setup providers --dry-run",
+        "phax archive merged",
+        "phax finding list merged",
+        "phax records init",
         "phax records status",
         "phax records sync",
         "phax records sync --replay",

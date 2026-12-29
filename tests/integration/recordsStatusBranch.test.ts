@@ -161,8 +161,10 @@ describe("phax records status reports the branch state", () => {
       expect(line).toContain(
         `(local ${short(prepared.localTip)}, origin ${short(prepared.remoteTip)})`,
       );
-      if (remedy === null) expect(line).not.toContain("— run");
-      else expect(line).toContain(`— run \`${remedy}`);
+      // Only git pushes, so its command stays on the line; a phax remedy is a step.
+      if (remedy?.startsWith("git") === true) expect(line).toContain(`— run \`${remedy}`);
+      else expect(line).not.toContain("— run");
+      if (remedy?.startsWith("phax") === true) expect(text).toContain(`\n    ${remedy}\n`);
     });
   }
 
@@ -171,9 +173,8 @@ describe("phax records status reports the branch state", () => {
 
     const text = runStatus(world, false);
 
-    expect(text).toContain(
-      "Records branch: none here and none fetched from origin — run `phax records sync`",
-    );
+    expect(text).toContain("Records branch: none here and none fetched from origin\n");
+    expect(text).toContain("\n    phax records sync\n");
     expect(text).toContain("No record written here yet.");
     expect(text).not.toContain("All records are pushed");
   });

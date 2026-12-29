@@ -259,7 +259,8 @@ describe("the four small-group commands under --json", () => {
     const first = runCli(["schema", "upgrade"], fresh);
     expect(first.status).toBe(0);
     expect(first.stdout).toBe(
-      `Upgraded ${join(fresh, "phax.json")} to ${currentSchemaUrl("phax-config")}\n`,
+      `Upgraded ${join(fresh, "phax.json")} to ${currentSchemaUrl("phax-config")}\n` +
+        "  • Check the upgraded configuration.\n    phax validate\n",
     );
     const second = runCli(["schema", "upgrade"], fresh);
     expect(second.stdout).toBe("Every configuration layer is current\n");

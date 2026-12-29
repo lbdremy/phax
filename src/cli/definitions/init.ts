@@ -1,11 +1,13 @@
 // `phax init` as the runner reads it: create phax.json, stamped with its published format, in the
 // invocation directory, through the init wizard on a terminal or with detected defaults with
 // `--yes`. Under `--json` it answers phax.json as a written-file record, or that the wizard was
-// cancelled. Without `--yes` the wizard may ask a person something, whether or not stdin is a
+// cancelled, and the steps that follow. Without `--yes` the wizard may ask a person something, whether or not stdin is a
 // terminal (the predicate reads only the call), so `--json` is refused without `--yes`.
 import { Data, Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { runInitWizard } from "../../app/initWizard.js";
+import { configCreatedSteps, initAbortedSteps } from "../../domain/nextSteps/configSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { NodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
@@ -14,7 +16,8 @@ import type { FileSystem } from "../../ports/fs.js";
 import type { Git } from "../../ports/git.js";
 import type { GitHub } from "../../ports/github.js";
 import { PromptCancelled, type Prompt } from "../../ports/prompt.js";
-import { noSteps, reject, Written } from "../commandLibrary/contract/index.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import { noSteps, reject, withSteps, Written } from "../commandLibrary/contract/index.js";
 import {
   exposeMessage,
   gitRoot,
@@ -59,8 +62,15 @@ const InitOutput = Schema.Union([
       note: Schema.NullOr(Schema.String),
     }),
     written: Schema.Array(Written),
+    next: Schema.Array(NextStep),
   }),
-  Schema.Struct({ kind: Schema.Literal("aborted") }),
+  Schema.Struct({ kind: Schema.Literal("aborted"), next: Schema.Array(NextStep) }),
+]);
+
+/** The states `init` ends in, each with the function that builds its steps. */
+const initAnswers = withSteps([
+  ["created", configCreatedSteps],
+  ["aborted", initAbortedSteps],
 ]);
 
 /** Whether stdin is a terminal: Node sets `isTTY` only on one, whatever its type says. */
@@ -89,10 +99,11 @@ function makeInitCommand(layers: InitLayers) {
       ),
     },
     output: reject(InitOutput),
+    answers: initAnswers,
     // Without --yes the wizard may ask a person, a terminal or not.
     prompts: (input) => input.flags.yes !== true,
     unprompted: "pass --yes",
-    run: ({ input, preflight }) =>
+    run: ({ input, preflight, nextFor }) =>
       Effect.gen(function* () {
         const cwd = process.cwd();
         const interactive = stdinIsTerminal(process.stdin) && input.flags.yes !== true;
@@ -110,7 +121,9 @@ function makeInitCommand(layers: InitLayers) {
           ),
           Effect.catch((error) => Effect.fail(new InitFailedError({ message: error.message }))),
         );
-        if (outcome.cancelled) return { kind: "aborted" as const };
+        if (outcome.cancelled) {
+          return { kind: "aborted" as const, next: initAnswers.steps({ aborted: true }, nextFor) };
+        }
         const result = outcome.result;
         if (result.kind === "already_initialized") {
           return yield* Effect.fail(
@@ -128,6 +141,7 @@ function makeInitCommand(layers: InitLayers) {
           interactive,
           packageManager: result.packageManager,
           written: yield* writtenRecords([recordedPath(result.configPath, root)], root),
+          next: initAnswers.steps({ created: true }, nextFor),
         };
       }).pipe(Effect.mapError(exposeMessage)),
     // Reconfiguring overwrites, so the flag that does it stays in the sentence.
@@ -152,10 +166,7 @@ function makeInitCommand(layers: InitLayers) {
         `Created PHAX config: ${value.configPath}`,
         `Schema: ${value.schemaReference}`,
       ];
-      if (!value.interactive) {
-        lines.push("Next: review phax.json, then run `phax validate` or `phax run`.");
-      }
-      return lines.join("\n");
+      return [...lines, stepList(value.next)].join("\n");
     },
   });
 }

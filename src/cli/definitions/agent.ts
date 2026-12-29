@@ -6,7 +6,7 @@
 // model-routing.json), each with an absolute path since they live outside any repository. `setup providers` also answers the retired ids it dropped (`retiredRemoved`), the
 // successor ids it listed in their place (`retiredReplaced`) and the fields phax no longer reads
 // that it dropped (`fieldsDropped`), and the catalog ids it added to an existing file
-// (`catalogAdded`). `setup providers` reports on --dry-run and writes on --yes; with neither, a
+// (`catalogAdded`). `probe` and `setup providers` also answer the steps that follow. `setup providers` reports on --dry-run and writes on --yes; with neither, a
 // call that would write is refused with exit 15 and a sentence naming both flags, and one with
 // nothing to write reports. The retired `--write` is refused by the runner with exit 64. A
 // configuration that does not load, an effort outside the thinking levels and a
@@ -18,6 +18,14 @@ import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
 import { probeProviders } from "../../app/providerProbe.js";
 import { applyProviderSetup, planProviderSetup } from "../../app/providerSetup.js";
 import { confirmationOf } from "../../domain/confirmation.js";
+import {
+  providersDifferSteps,
+  providersMatchSteps,
+  setupPreviewChangesSteps,
+  setupPreviewUnchangedSteps,
+  setupWrittenSteps,
+} from "../../domain/nextSteps/configSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
 import { routingRefusedError } from "../../domain/errors.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { securityFilterFor } from "../../domain/security/capabilities.js";
@@ -35,11 +43,13 @@ import {
   RelationshipSchema,
   ThinkingLevelSchema,
 } from "../../schemas/modelRouting.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import {
   AliasAnnotationId,
   defineGroup,
   noSteps,
   reject,
+  withSteps,
   Written,
   written,
 } from "../commandLibrary/contract/index.js";
@@ -385,7 +395,14 @@ const AgentProbeOutput = Schema.Struct({
       enabled: Schema.Boolean,
     }),
   ),
+  next: Schema.Array(NextStep),
 });
+
+/** The states a probe ends in, each with the function that builds its steps. */
+const agentProbeAnswers = withSteps([
+  ["differs", providersDifferSteps],
+  ["matches", providersMatchSteps],
+]);
 
 /** `agent probe` over the shell that runs each provider's `--version`. */
 function makeAgentProbeCommand(layers: AgentLayers) {
@@ -395,21 +412,25 @@ function makeAgentProbeCommand(layers: AgentLayers) {
     help: "phax agent probe checks which provider executables are available on PATH. It never throws on an unavailable provider.",
     input: {},
     output: reject(AgentProbeOutput),
-    run: ({ preflight }) =>
+    answers: agentProbeAnswers,
+    run: ({ preflight, nextFor }) =>
       Effect.gen(function* () {
         const { providerConfig } = yield* loadConfigs(
           layers,
           yield* usableHomeOf(preflight, "agent probe"),
         );
         const results = yield* probeProviders(providerConfig).pipe(Effect.provide(layers.shell));
+        const providers = results.map(({ provider, available }) => ({
+          provider,
+          available,
+          enabled:
+            providerConfig.providers[provider as keyof typeof providerConfig.providers]?.enabled ===
+            true,
+        }));
+        const differs = providers.some(({ available, enabled }) => available !== enabled);
         return {
-          providers: results.map(({ provider, available }) => ({
-            provider,
-            available,
-            enabled:
-              providerConfig.providers[provider as keyof typeof providerConfig.providers]
-                ?.enabled === true,
-          })),
+          providers,
+          next: agentProbeAnswers.steps(differs ? { differs: true } : { matches: true }, nextFor),
         };
       }),
     exits: configErrors,
@@ -417,12 +438,13 @@ function makeAgentProbeCommand(layers: AgentLayers) {
     next: configNext,
     texts: configTexts,
     render: (value) =>
-      value.providers
-        .map(
+      [
+        ...value.providers.map(
           ({ provider, available, enabled }) =>
             `  ${provider}: ${available ? "available" : "unavailable"}${enabled ? "" : " (disabled in config)"}`,
-        )
-        .join("\n"),
+        ),
+        ...(value.next.length === 0 ? [] : [stepList(value.next)]),
+      ].join("\n"),
   });
 }
 
@@ -443,7 +465,15 @@ const AgentSetupProvidersOutput = Schema.Struct({
   modelRoutingPath: Schema.String,
   routingScaffolded: Schema.Boolean,
   written: Schema.Array(Written),
+  next: Schema.Array(NextStep),
 });
+
+/** The states a provider setup ends in, each with the function that builds its steps. */
+const agentSetupProvidersAnswers = withSteps([
+  ["preview/changes", setupPreviewChangesSteps],
+  ["preview/unchanged", setupPreviewUnchangedSteps],
+  ["written", setupWrittenSteps],
+]);
 
 /** A setup step failed: today's sentence. */
 const setupFailed = (error: { readonly message: string }): AgentSetupError =>
@@ -481,8 +511,9 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
       ),
     },
     output: reject(AgentSetupProvidersOutput),
+    answers: agentSetupProvidersAnswers,
     retiredOptions: { write: WRITE_RETIRED },
-    run: ({ input, preflight }) =>
+    run: ({ input, preflight, nextFor }) =>
       Effect.gen(function* () {
         const confirmation = confirmationOf({
           dryRun: input.flags.dryRun === true,
@@ -518,6 +549,9 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
             };
         const { plan, backupPath, routingScaffolded, providerConfigPath, modelRoutingPath } =
           result;
+        const preview = planned.wouldWrite
+          ? { "preview/changes": { prune: input.flags.prune ?? false, withRouting } }
+          : { "preview/unchanged": true as const };
         return {
           write,
           withRouting,
@@ -539,6 +573,10 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
               ...(routingScaffolded ? [modelRoutingPath] : []),
             ],
             layers,
+          ),
+          next: agentSetupProvidersAnswers.steps(
+            write ? { written: true as const } : preview,
+            nextFor,
           ),
         };
       }).pipe(Effect.mapError(exposeMessage)),
@@ -583,6 +621,7 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
         if (value.unchanged.length > 0) {
           lines.push(`Unchanged (${value.unchanged.length}): ${value.unchanged.join(", ")}`);
         }
+        if (value.next.length > 0) lines.push(stepList(value.next));
         return lines.join("\n");
       }
       if (upToDate) {

@@ -2,18 +2,23 @@
 // home's config.json when they are still in the 0.47 shape, changing only `$schema` and `version`
 // (only config.json outside a project). Its answer says whether it upgraded layers or found them
 // current, lists each rewritten layer with its format, and the files it wrote as written-file
-// records (none when current). A layer it cannot stamp is refused with exit 2, and nothing is
+// records (none when current), and the steps that follow. A layer it cannot stamp is refused with exit 2, and nothing is
 // written. A failed write exits 1 naming the layers rewritten and those not.
 import { Effect } from "effect";
 import * as Schema from "effect/Schema";
+import { locatePhaxConfig } from "../../app/loadConfig.js";
 import { upgradeConfigLayers } from "../../app/upgradeConfigLayers.js";
+import { configCurrentSteps, configUpgradedSteps } from "../../domain/nextSteps/configSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { FileSystem } from "../../ports/fs.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import { currentSchemaUrl } from "../../schemas/persisted.js";
 import {
   defineGroup,
   noSteps,
   reject,
+  withSteps,
   Written,
   written,
 } from "../commandLibrary/contract/index.js";
@@ -28,7 +33,14 @@ const SchemaUpgradeOutput = Schema.Struct({
     }),
   ),
   written: Schema.Array(Written),
+  next: Schema.Array(NextStep),
 });
+
+/** The states an upgrade ends in, each with the function that builds its steps. */
+const schemaUpgradeAnswers = withSteps([
+  ["upgraded", configUpgradedSteps],
+  ["current", configCurrentSteps],
+]);
 
 const schemaUpgradeCommand = defineHomeCommand({
   name: "upgrade",
@@ -36,7 +48,8 @@ const schemaUpgradeCommand = defineHomeCommand({
   help: "phax schema upgrade stamps phax.json and its overlays with their published format when a release asks for it. It changes only $schema and version.",
   input: {},
   output: reject(SchemaUpgradeOutput),
-  run: ({ preflight }) =>
+  answers: schemaUpgradeAnswers,
+  run: ({ preflight, nextFor }) =>
     Effect.gen(function* () {
       const cwd = process.cwd();
       const home = yield* usableHomeOf(preflight, "schema upgrade");
@@ -49,7 +62,16 @@ const schemaUpgradeCommand = defineHomeCommand({
           return yield* written(recordedPath(file.path, root), yield* fs.readBytes(file.path));
         }),
       ).pipe(Effect.orDie);
-      return { kind: result.kind, files: result.files, written: records };
+      // Outside a project only config.json is stamped, and `phax validate` is refused there.
+      const inProject = locatePhaxConfig(cwd) !== undefined;
+      const state =
+        result.kind === "current" ? { current: true as const } : { upgraded: true as const };
+      return {
+        kind: result.kind,
+        files: result.files,
+        written: records,
+        next: schemaUpgradeAnswers.steps(inProject ? state : {}, nextFor),
+      };
     }).pipe(Effect.provide(NodeFileSystemLayer), Effect.mapError(exposeMessage)),
   // Each refusal is corrected in the file it names.
   next: { ConfigLayerUpgradeRefusedError: noSteps, ConfigLayerWriteFailedError: noSteps },
@@ -72,9 +94,10 @@ const schemaUpgradeCommand = defineHomeCommand({
   },
   render: (value) =>
     value.kind === "upgraded"
-      ? value.files
-          .map((file) => `Upgraded ${file.path} to ${currentSchemaUrl(file.format)}`)
-          .join("\n")
+      ? [
+          ...value.files.map((file) => `Upgraded ${file.path} to ${currentSchemaUrl(file.format)}`),
+          ...(value.next.length === 0 ? [] : [stepList(value.next)]),
+        ].join("\n")
       : "Every configuration layer is current",
 });
 

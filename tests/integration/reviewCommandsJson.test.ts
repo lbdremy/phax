@@ -18,6 +18,7 @@ import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { encodePhaseFileReconciliation } from "../../src/schemas/reconciliation.js";
 import type { ClaudeSessionId } from "../../src/domain/branded.js";
 import { stampedPhaxJson } from "../helpers/configLayers.js";
+import { declaredSteps } from "../helpers/declaredSteps.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaxPlanJson } from "../helpers/costHistory.js";
@@ -421,6 +422,7 @@ describe("review and publication commands", () => {
         qualifiedName: `test.${SHORT_NAME}`,
         crossProject: false,
         pullRequest: PR_URL,
+        next: declaredSteps("publish-pr", { "no-open-finding": SHORT_NAME }),
       });
       expect(result.out).toBe(`${JSON.stringify(value, null, 2)}\n`);
       expect([...t.git.impl.pushedBranches]).toEqual([`feature/${SHORT_NAME}--phase-01`]);
