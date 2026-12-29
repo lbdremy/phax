@@ -232,7 +232,7 @@ describe("renderDocumentMigrationReport", () => {
       "spec-document 0.17.0 → 0.25.0",
       `  ${DRAFT.padEnd(PLAN.length)}  Draft     open 1 (Q2) · arbitrated 3 (3 lifted)`,
       `  ${PRUNE.padEnd(PLAN.length)}  Approved  open 0 · arbitrated 2 (2 lifted)`,
-      `    now edited since approval — re-approve with \`phax artifact approve ${PRUNE}\``,
+      "    now edited since approval — re-approve it",
       `  ${CACHE.padEnd(PLAN.length)}  Approved  open 1 (Q3) · arbitrated 1 (1 lifted)`,
       "    now edited since approval, with open questions Q3 — reopen it and decide Q3 before re-approving",
       "plan-document written before $schema → 0.25.0",
@@ -268,7 +268,7 @@ describe("renderDocumentMigrationReport", () => {
     expect(lines).toEqual([
       "spec-document 0.25.0 → 0.27.0",
       "  a.md  Approved  open 0 · arbitrated 1 (1 lifted) · 3 summaries to write",
-      "    now edited since approval — write its summaries, then re-approve with `phax artifact approve a.md`",
+      "    now edited since approval — write its summaries, then re-approve it",
       "  b.md  Draft     open 0 · arbitrated 1 (1 lifted) · 1 summary to write",
       "  c.md  Draft     open 0 · arbitrated 1 (1 lifted)",
       "  d.md  Approved  open 1 (Q1) · arbitrated 1 (1 lifted) · 2 summaries to write",

@@ -199,7 +199,8 @@ describe("artifact new spec --headless (command)", () => {
     expect(lines.some((l) => l.startsWith("sidecar "))).toBe(true);
     expect(lines.some((l) => l.startsWith("commit "))).toBe(true);
     // No `records` block in phax.json: records are off.
-    expect(lines.at(-1)).toBe("record off");
+    // The steps follow as an indented list.
+    expect(lines.filter((l) => !l.startsWith("  ")).at(-1)).toBe("record off");
 
     const specFiles = headCommitPaths().filter((p) => p.startsWith("docs/specs/"));
     expect(specFiles).toHaveLength(2);
@@ -277,7 +278,7 @@ describe("artifact new spec --headless (command)", () => {
 
     expect(errors).toEqual([]);
     expect(code).toBe(0);
-    const recordLine = lines.at(-1) ?? "";
+    const recordLine = lines.filter((l) => !l.startsWith("  ")).at(-1) ?? "";
     expect(recordLine).toMatch(/^record authoring\/\d{10}-plan-prune$/);
     const key = recordLine.slice("record ".length);
 

@@ -1982,7 +1982,7 @@ One headless writer session returns the whole revised document, carrying the ame
 
 ### checks-and-writes
 
-phax checks the answer: the document carries its kind's current `$schema` and decodes, every existing question stays unchanged and in place (an arbitrated question, its verdict and history included, and every open question as it was), and new open questions are only appended, with ids new to the artifact. It asks once more, resuming the same session, when the check fails. The frontmatter is kept byte for byte. When the revised body renders the same as the current one, nothing is written and no commit is made (exit 0, the report says the amendment changed nothing). Otherwise phax writes the .md and its sidecar, re-seeds a plan's extraction cache, and commits both in one commit without asking. The artifact stays Draft: read the body diff, decide every question still open (`phax artifact decide`; the report's status line names them), then approve. The commit body carries the amendment verbatim, followed by the trailers Artifact, Revised-By and Revision-Id.
+phax checks the answer: the document carries its kind's current `$schema` and decodes, every existing question stays unchanged and in place (an arbitrated question, its verdict and history included, and every open question as it was), and new open questions are only appended, with ids new to the artifact. It asks once more, resuming the same session, when the check fails. The frontmatter is kept byte for byte. When the revised body renders the same as the current one, nothing is written and no commit is made (exit 0, the report says the amendment changed nothing). Otherwise phax writes the .md and its sidecar, re-seeds a plan's extraction cache, and commits both in one commit without asking. The artifact stays Draft: read the body diff, decide every question still open (`phax artifact decide`; the report's status line names them), then approve. The report ends with those steps. The commit body carries the amendment verbatim, followed by the trailers Artifact, Revised-By and Revision-Id.
 
 ### arbiter
 
@@ -1998,7 +1998,7 @@ The writer follows phax's contract of the artifact's kind (the phax-spec or phax
 
 ### json-output
 
-With --json it prints the report as one indented JSON object on stdout (artifact, status, session, provider, model, requestedModel, effort, newQuestions, openQuestions, the ids of every question open after the revision, diff, commit, revisionId, written, the files its commit holds, and record, the revision record's outcome); progress and warnings are note lines on stderr. commit is null when nothing changed.
+With --json it prints the report as one indented JSON object on stdout (artifact, status, session, provider, model, requestedModel, effort, newQuestions, openQuestions, the ids of every question open after the revision, diff, commit, revisionId, written, the files its commit holds, and record, the revision record's outcome); progress and warnings are note lines on stderr. commit is null when nothing changed. The object ends with next, the steps that follow.
 
 ### exit-codes
 
@@ -2260,7 +2260,7 @@ Before writing anything it decides everything, and exits 12, writing nothing, on
 
 ### report
 
-The report names each migrated artifact with its status and question counts (open, with their ids, and arbitrated, with how many are lifted), or `body unchanged`. It names every Approved artifact the re-rendering leaves edited since approval — with its open question ids and `phax artifact reopen <path>` when it has any, else `phax artifact approve <path>` — and every live plan it leaves stale with spec-changed evidence. With nothing to migrate it says so, writes nothing and exits 0.
+The report names each migrated artifact with its status and question counts (open, with their ids, and arbitrated, with how many are lifted), or `body unchanged`. It names every Approved artifact the re-rendering leaves edited since approval — with its open question ids and `phax artifact reopen <path>` when it has any, else `phax artifact approve <path>` — and every live plan it leaves stale with spec-changed evidence. The approvals are the report's last lines, as next steps: one pair for each artifact with no open question, since an artifact with open questions is reopened and decided first. With nothing to migrate it says so, writes nothing and exits 0.
 
 ### until-migrated
 

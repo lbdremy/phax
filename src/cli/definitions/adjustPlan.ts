@@ -13,13 +13,16 @@ import {
   prepareAdjustPlanSession,
 } from "../../app/adjustPlan.js";
 import { loadConfig } from "../../app/loadConfig.js";
+import { adjustedPlanSteps } from "../../domain/nextSteps/artifactSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import type { Backend } from "../../ports/backend.js";
 import { FileSystem } from "../../ports/fs.js";
 import type { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { reject, strip } from "../commandLibrary/contract/index.js";
+import { NextStep } from "../../schemas/nextStep.js";
+import { reject, strip, withSteps } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { exposeMessage, ownNext, usableHomeOf, defineHomeCommand } from "./shared.js";
 import {
@@ -60,6 +63,11 @@ const ADJUST_PLAN_HELP =
   "phax adjust-plan opens an interactive, pre-prompted session that helps you adjust a plan.md after a landed run has introduced drift. In the session, the agent establishes which of the plan's declared files, line references and decisions the landed run's actual changes invalidate, and asks clarifying questions where needed. It proposes concrete edits and waits for your explicit approval, and only then edits and commits the plan, all within the session. The command itself changes nothing.\n\nThe landed run must have a global-file-reconciliation.json, which means that it reached review, so a run in awaiting_review is refused until it lands. Running the command again without --new-session resumes the same session.\n\nIt starts a long-lived interactive provider session, which uses the network. After the developer approves, that session may edit and commit the plan.md.";
 
 const optional = <S extends Schema.Top>(schema: S) => Schema.optionalKey(schema);
+
+/** The handed-over session, then what follows it. */
+const AdjustPlanOutput = Schema.Struct({ ...HandedOver.fields, next: Schema.Array(NextStep) });
+
+const adjustPlanAnswers = withSteps([["session-ended", adjustedPlanSteps]]);
 
 export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
   return defineHomeCommand({
@@ -103,10 +111,11 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
       ),
       env: strip(ProviderVariables),
     },
-    output: reject(HandedOver),
+    output: reject(AdjustPlanOutput),
+    answers: adjustPlanAnswers,
     // The session is a person's terminal, and it has no flag that lifts that.
     prompts: () => true,
-    run: ({ input, say, preflight }) =>
+    run: ({ input, nextFor, say, preflight }) =>
       Effect.gen(function* () {
         const planPathArg = input.args[0];
         const flags = input.flags;
@@ -218,13 +227,14 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
           executable: invocation.executable,
           cwd: invocation.cwd,
           exit,
+          next: adjustPlanAnswers.steps({ "session-ended": planPathArg }, nextFor),
         };
       }).pipe(Effect.mapError(exposeMessage)),
     exits: handoverExits,
     errors: handoverErrors,
     next: { ...handoverNext, HandoverRefusedError: ownNext, HandoverFailedError: ownNext },
     texts: handoverTexts,
-    render: () => "",
+    render: (value) => stepList(value.next),
     handsOver: (value) => value.exit,
   });
 }

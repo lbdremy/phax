@@ -22,6 +22,18 @@ const PHASE = "phase-02";
 const PATH = "docs/plans/2609091413-plan prune-plan.md";
 const PROCESS = "/home/ada/billing process";
 
+// A spec's path, whose slug the step that writes its plan takes.
+const SPEC = "docs/specs/2609091412-plan-prune.md";
+const SETTLED = { path: PATH, by: null };
+const PATH_VALUES = { path: PATH };
+
+const settled = (command: string, state: string, input: unknown = SETTLED): CoverageCase => ({
+  command,
+  state,
+  input,
+  values: PATH_VALUES,
+});
+
 const RUN_VALUES = { run: RUN };
 const PHASE_VALUES = { run: RUN, phase: PHASE };
 const AT_PHASE = { shortName: RUN, phaseId: PHASE };
@@ -100,6 +112,33 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
   { command: "finding fix", state: "all-settled/no-pull-request", input: RUN, values: RUN_VALUES },
   { command: "finding fix", state: "all-settled/pull-request", input: RUN, values: {} },
   { command: "finding fix", state: "all-settled/no-longer-in-review", input: RUN, values: {} },
+
+  // ── The transitions and authoring of artifacts ───────────────────────────
+  {
+    command: "artifact approve",
+    state: "spec",
+    input: SPEC,
+    values: { path: SPEC, slug: "plan-prune" },
+  },
+  settled("artifact approve", "plan", PATH),
+  settled("artifact stale", "stale"),
+  settled("artifact reopen", "headless/spec"),
+  settled("artifact reopen", "headless/plan"),
+  settled("artifact reopen", "hand-authored/spec"),
+  settled("artifact reopen", "hand-authored/plan"),
+  settled("artifact revise", "open-questions", PATH),
+  settled("artifact revise", "no-open-question/spec"),
+  settled("artifact revise", "no-open-question/plan"),
+  settled("artifact new spec", "skeleton", PATH),
+  settled("artifact new spec", "open-questions", PATH),
+  settled("artifact new spec", "no-open-question"),
+  settled("artifact new plan", "skeleton", PATH),
+  settled("artifact new plan", "open-questions", PATH),
+  settled("artifact new plan", "no-open-question"),
+  settled("artifact migrate-documents", "approvals-outdated", [PATH]),
+  settled("artifact migrate-documents", "migrated", true),
+  settled("artifact migrate-documents", "nothing-to-migrate", true),
+  settled("adjust-plan", "session-ended", PATH),
 
   // ── Deciding an artifact ─────────────────────────────────────────────────
   { command: "artifact decide", state: "open-questions", input: PATH, values: { path: PATH } },

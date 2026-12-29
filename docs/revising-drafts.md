@@ -32,11 +32,14 @@ questions  1 new open: Q4 — Should purge be a soft or a hard delete?
 --- body diff ---
 @@ …
 commit     3f9c2ab — docs(plans): revise identity-store
-status     Draft — read the diff above, then `phax artifact decide docs/plans/2610271402-identity-store-plan.md` (Q4 open), then `phax artifact approve docs/plans/2610271402-identity-store-plan.md`
+status     Draft — read the diff above; Q4 open
 record     revision/2610271402-identity-store/01
+  • Answer the open questions with the operator. A person must agree first.
+    phax artifact decide docs/plans/2610271402-identity-store-plan.md
+  • Or, once the operator has answered, record their answers with `phax artifact decide docs/plans/2610271402-identity-store-plan.md --verdicts <verdicts> --by operator`: the verdicts. A person must agree first.
 ```
 
-Read the diff first. Then decide every question that is still open with `phax artifact decide`. The status line names those questions, with the new ones first. Then approve the artifact:
+Read the diff first. Then decide every question that is still open with `phax artifact decide`. The status line names those questions, with the new ones first, and the report ends with the next steps. Then approve the artifact:
 
 ```bash
 phax artifact approve docs/plans/2610271402-identity-store-plan.md --by operator

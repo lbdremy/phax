@@ -252,9 +252,12 @@ created docs/specs/2610041200-greet.md (Draft, headless)
 sidecar docs/specs/2610041200-greet.json
 commit a1b2c3d — docs(specs): draft greet
 record authoring/2610041200-greet
+  • Approve it, once the operator has read it and agrees. A person must agree first.
+    phax artifact approve docs/specs/2610041200-greet.md --by operator
+  • Or approve it as a machine that was granted approvals, with `phax artifact approve docs/specs/2610041200-greet.md --by machine:<grant>`: the grant.
 ```
 
-`--model` and `--effort` choose the model. They come before `authoring.spec|plan` in `phax.json`, which comes before the catalog's default. The output's last line names the session's [record](#records). The command exits 5 when the session's output is not a valid document, 8 on a provider rate or usage limit, and 12 when the slug, the brief or `--spec` is wrong.
+`--model` and `--effort` choose the model. They come before `authoring.spec|plan` in `phax.json`, which comes before the catalog's default. The `record` line names the session's [record](#records), and the list under it gives the next steps. The command exits 5 when the session's output is not a valid document, 8 on a provider rate or usage limit, and 12 when the slug, the brief or `--spec` is wrong.
 
 A document is refused when it is not JSON or when the document's schema refuses it. A refused document gets one retry, in which phax resumes the same session once, says what was refused, and asks for the whole document again. A warning names the refusal before the retry runs:
 

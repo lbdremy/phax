@@ -92,7 +92,7 @@ const shared = declared.filter((state) => !isOwn(state));
 
 // ── A step of the file against a step the code built ───────────────────────
 
-const SLOT = /\{([a-z]+)\}/g;
+const SLOT = /\{([a-z-]+)\}/g;
 
 function expectStep(built: NextStep | undefined, step: FileStep, found: CoverageCase): void {
   const known = (slot: string): string => {

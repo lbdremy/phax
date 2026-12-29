@@ -120,7 +120,7 @@ function migratedArtifactLines(artifact: MigratedArtifact, width: number): strin
   const write = n > 0 ? " — write its summaries," : " —";
   lines.push(
     ids === ""
-      ? `    now edited since approval${write} ${n > 0 ? "then re-approve" : "re-approve"} with \`phax artifact approve ${artifact.path}\``
+      ? `    now edited since approval${write} ${n > 0 ? "then re-approve" : "re-approve"} it`
       : `    now edited since approval, with open questions ${ids}${write} reopen it and decide ${ids} before re-approving`,
   );
   return lines;

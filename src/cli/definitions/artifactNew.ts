@@ -17,7 +17,17 @@ import { recordsClonePath } from "../../app/recordsSync.js";
 import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
 import { DoctrineRefusedError, routingRefusedError } from "../../domain/errors.js";
-import { rerunStep, type SessionRerun } from "../../domain/nextSteps/artifactSteps.js";
+import {
+  blankPlanSteps,
+  blankSpecSteps,
+  decideSteps,
+  rerunStep,
+  type SessionRerun,
+  settledPlanSteps,
+  settledSpecSteps,
+} from "../../domain/nextSteps/artifactSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import type { TemplateWord } from "../../domain/nextSteps/step.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { securityFilterFor } from "../../domain/security/capabilities.js";
@@ -32,16 +42,19 @@ import type { GitHub } from "../../ports/github.js";
 import { type Effort, resolveAuthoringSelection } from "../../schemas/phaxConfig.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import {
+  type NextFor,
   noSteps,
   reject,
   type StdinDocument,
   strip,
+  withSteps,
   Written,
 } from "../commandLibrary/contract/index.js";
 import { readAuthoringInstructions } from "../commands/bundledInstructions.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { sessionCauseReport } from "../commands/sessionFailureOutput.js";
 import {
+  callerPath,
   exposeMessage,
   findGitRoot,
   MessageFields,
@@ -157,6 +170,7 @@ const BlankOutput = Schema.Struct({
   sourceSpec: Schema.NullOr(Schema.String),
   completesSpec: Schema.NullOr(Schema.Boolean),
   written: Schema.Array(Written),
+  next: Schema.Array(NextStep),
 });
 
 const HeadlessOutput = Schema.Struct({
@@ -165,7 +179,22 @@ const HeadlessOutput = Schema.Struct({
   commit: Schema.Struct({ hash: Schema.String, subject: Schema.String }),
   record: RecordOutcome,
   written: Schema.Array(Written),
+  next: Schema.Array(NextStep),
 });
+
+/** The states of a new spec, each with the function that builds its steps. */
+const newSpecAnswers = withSteps([
+  ["skeleton", blankSpecSteps],
+  ["open-questions", decideSteps],
+  ["no-open-question", settledSpecSteps],
+]);
+
+/** The states of a new plan, each with the function that builds its steps. */
+const newPlanAnswers = withSteps([
+  ["skeleton", blankPlanSteps],
+  ["open-questions", decideSteps],
+  ["no-open-question", settledPlanSteps],
+]);
 
 /** What `artifact new` answers: a blank skeleton, or (with `--headless`) an authored artifact. */
 const NewOutput = Schema.Union([BlankOutput, HeadlessOutput]);
@@ -196,6 +225,33 @@ interface NewContext {
   readonly home: UsableHome;
   /** The provider variables the command decoded, for the backend's store roots. */
   readonly providerVariables: ProviderVariablesValue;
+  /** The steps as the caller can run them. */
+  readonly nextFor: NextFor;
+}
+
+/** What follows an artifact written by `artifact new <kind>` at `path`, repo-relative: deciding
+ *  its open questions, or the kind's steps when it has none. */
+function writtenSteps(
+  { kind, nextFor }: NewContext,
+  path: string,
+  written: { readonly kind: "skeleton" } | { readonly open: readonly string[] },
+): readonly NextStep[] {
+  const step = callerPath(path);
+  const state = "kind" in written ? "skeleton" : written.open.length > 0 ? "open" : "settled";
+  if (kind === "spec") {
+    const calls = {
+      skeleton: { skeleton: step },
+      open: { "open-questions": step },
+      settled: { "no-open-question": { path: step, by: null } },
+    } as const;
+    return newSpecAnswers.steps(calls[state], nextFor);
+  }
+  const calls = {
+    skeleton: { skeleton: step },
+    open: { "open-questions": step },
+    settled: { "no-open-question": { path: step, by: null } },
+  } as const;
+  return newPlanAnswers.steps(calls[state], nextFor);
 }
 
 /** The completion flags a plan passes raw: the pairing rule lives in the use case. */
@@ -225,6 +281,7 @@ function createBlank(context: NewContext) {
       sourceSpec: result.sourceSpec,
       completesSpec: result.completesSpec,
       written: yield* writtenRecords([result.path], repoRoot),
+      next: writtenSteps(context, result.path, { kind: "skeleton" }),
     };
     return output;
   });
@@ -391,7 +448,7 @@ function author(context: NewContext) {
       }
       return yield* Effect.fail(yield* sessionFailure(authored.failure, reportOf, repoRoot));
     }
-    const { path, sidecarPath, commit, record, recordPush } = authored.success;
+    const { path, sidecarPath, commit, openQuestions, record, recordPush } = authored.success;
     const output: NewOutput = {
       path,
       sidecarPath,
@@ -402,13 +459,18 @@ function author(context: NewContext) {
         fallback: "authoring record not written",
       }),
       written: yield* writtenRecords([path, sidecarPath], repoRoot),
+      next: writtenSteps(context, path, { open: openQuestions }),
     };
     return output;
   });
 }
 
+/** The answer's lines, then its steps. */
+const renderNew = (value: NewOutput): string =>
+  [createdLines(value), stepList(value.next)].join("\n");
+
 /** Today's lines, from the answer alone. */
-function renderNew(value: NewOutput): string {
+function createdLines(value: NewOutput): string {
   if ("sidecarPath" in value) {
     const lines = [
       `created ${value.path} (Draft, headless)`,
@@ -491,9 +553,11 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
     ],
     input: { args: SlugArg, flags: SpecFlags, stdin: BriefStdin, env: strip(ProviderVariables) },
     output: reject(NewOutput),
-    run: ({ input, document, say, progress, preflight }) =>
+    answers: newSpecAnswers,
+    run: ({ input, document, nextFor, say, progress, preflight }) =>
       Effect.flatMap(usableHomeOf(preflight, "artifact new spec"), (home) =>
         runNew({
+          nextFor,
           kind: "spec",
           slug: input.args[0],
           flags: input.flags,
@@ -540,9 +604,11 @@ export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
     ],
     input: { args: SlugArg, flags: PlanFlags, stdin: BriefStdin, env: strip(ProviderVariables) },
     output: reject(NewOutput),
-    run: ({ input, document, say, progress, preflight }) =>
+    answers: newPlanAnswers,
+    run: ({ input, document, nextFor, say, progress, preflight }) =>
       Effect.flatMap(usableHomeOf(preflight, "artifact new plan"), (home) =>
         runNew({
+          nextFor,
           kind: "plan",
           slug: input.args[0],
           flags: input.flags,

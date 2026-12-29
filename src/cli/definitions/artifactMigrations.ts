@@ -3,7 +3,14 @@
 // and prints today's lines from the report alone. An orphan approval record is a note beside the
 // report, one line each.
 import { configErrorSteps, configProblemText } from "../commands/reportConfigError.js";
-import { MIGRATE_APPROVALS_STEP, migrateAgainSteps } from "../../domain/nextSteps/artifactSteps.js";
+import {
+  MIGRATE_APPROVALS_STEP,
+  migrateAgainSteps,
+  noMigrationSteps,
+  outdatedApprovalSteps,
+} from "../../domain/nextSteps/artifactSteps.js";
+import { stepList } from "../../domain/nextSteps/render.js";
+import { NextStep } from "../../schemas/nextStep.js";
 import { Effect, Layer, Result } from "effect";
 import * as Schema from "effect/Schema";
 import { migrateApprovals } from "../../app/migrateApprovals.js";
@@ -24,8 +31,16 @@ import { sidecarPathFor } from "../../domain/artifact/sidecar.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { defineCommand, noSteps, reject, Written } from "../commandLibrary/contract/index.js";
 import {
+  defineCommand,
+  type NextFor,
+  noSteps,
+  reject,
+  withSteps,
+  Written,
+} from "../commandLibrary/contract/index.js";
+import {
+  callerPath,
   CommitFailedError,
   CommitFailedFields,
   configured,
@@ -71,6 +86,7 @@ const DocumentMigrationOutput = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("nothing-to-migrate"),
     written: Schema.Array(Written),
+    next: Schema.Array(NextStep),
   }),
   Schema.Struct({
     kind: Schema.Literal("migrated"),
@@ -94,8 +110,33 @@ const DocumentMigrationOutput = Schema.Union([
     stalePlans: Schema.Array(Schema.Struct({ path: Schema.String, specPath: Schema.String })),
     commit: Commit,
     written: Schema.Array(Written),
+    next: Schema.Array(NextStep),
   }),
 ]);
+
+/** The states of a migration of the sidecars, each with the function that builds its steps. */
+const migrateDocumentsAnswers = withSteps([
+  ["approvals-outdated", outdatedApprovalSteps],
+  ["migrated", noMigrationSteps],
+  ["nothing-to-migrate", noMigrationSteps],
+]);
+
+/** What follows a migration: approving again each Approved artifact whose rendering changed, but
+ *  one with open questions, which approve refuses until they are decided. */
+function migrationSteps(report: DocumentMigrationResult, nextFor: NextFor): readonly NextStep[] {
+  if (report.kind === "nothing-to-migrate") {
+    return migrateDocumentsAnswers.steps({ "nothing-to-migrate": true }, nextFor);
+  }
+  const outdated = report.groups.flatMap((group) =>
+    group.artifacts
+      .filter((each) => each.editedSinceApproval && each.questions.open.length === 0)
+      .map((each) => callerPath(each.path)),
+  );
+  return migrateDocumentsAnswers.steps(
+    outdated.length > 0 ? { "approvals-outdated": outdated } : { migrated: true },
+    nextFor,
+  );
+}
 
 const MigrateDocumentsFlags = reject(
   Schema.Struct({
@@ -196,7 +237,7 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
     },
     {
       name: "report",
-      text: "The report names each migrated artifact with its status and question counts (open, with their ids, and arbitrated, with how many are lifted), or `body unchanged`. It names every Approved artifact the re-rendering leaves edited since approval — with its open question ids and `phax artifact reopen <path>` when it has any, else `phax artifact approve <path>` — and every live plan it leaves stale with spec-changed evidence. With nothing to migrate it says so, writes nothing and exits 0.",
+      text: "The report names each migrated artifact with its status and question counts (open, with their ids, and arbitrated, with how many are lifted), or `body unchanged`. It names every Approved artifact the re-rendering leaves edited since approval — with its open question ids and `phax artifact reopen <path>` when it has any, else `phax artifact approve <path>` — and every live plan it leaves stale with spec-changed evidence. The approvals are the report's last lines, as next steps: one pair for each artifact with no open question, since an artifact with open questions is reopened and decided first. With nothing to migrate it says so, writes nothing and exits 0.",
     },
     {
       name: "until-migrated",
@@ -209,7 +250,8 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
   ],
   input: { flags: MigrateDocumentsFlags },
   output: reject(DocumentMigrationOutput),
-  run: ({ input, preflight }) =>
+  answers: migrateDocumentsAnswers,
+  run: ({ input, nextFor, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "artifact migrate-documents");
       const config = yield* configured(home);
@@ -253,7 +295,11 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
               ),
             )
           : [];
-      return { ...report, written: yield* writtenRecords(paths, config.repoRoot) };
+      return {
+        ...report,
+        written: yield* writtenRecords(paths, config.repoRoot),
+        next: migrationSteps(report, nextFor),
+      };
     }).pipe(Effect.mapError(exposeOlderConfig)),
   exits: {
     ...olderConfigExits,
@@ -309,5 +355,9 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
     ArtifactCommitFailedError: noSteps,
   },
   // `fromShape` is a release or `pre-schema` in the use case's report; the answer holds it as text.
-  render: (value) => renderDocumentMigrationReport(value as DocumentMigrationResult).join("\n"),
+  render: (value) =>
+    [
+      ...renderDocumentMigrationReport(value as DocumentMigrationResult),
+      ...(value.next.length > 0 ? [stepList(value.next)] : []),
+    ].join("\n"),
 });

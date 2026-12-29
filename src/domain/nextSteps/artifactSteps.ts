@@ -5,6 +5,7 @@
 import { Result } from "effect";
 import type { NextStep } from "../../schemas/nextStep.js";
 import { type ArbiterDeclaration, parseArbiterDeclaration } from "../artifact/arbiter.js";
+import { parseArtifactName } from "../artifact/name.js";
 import type { ArtifactKind } from "../artifact/status.js";
 import { commandLine } from "./render.js";
 import { phaxStep, type RunnableStep, type TemplateWord, unwrittenStep } from "./step.js";
@@ -111,15 +112,159 @@ interface SettledArtifact {
 export const settledSpecSteps = ({ path, by }: SettledArtifact): readonly NextStep[] =>
   approveSteps(path, by);
 
-/** A Draft plan with no question left: checking it, reading it, then approving it. */
-export const settledPlanSteps = ({ path, by }: SettledArtifact): readonly NextStep[] => [
+/** Reading a plan before its approval: its lint, then its overview. */
+const planReadingSteps = (path: string): readonly NextStep[] => [
   planLintStep(path, "Check the plan before its approval."),
+  overviewStep(path),
+];
+
+const overviewStep = (path: string): NextStep =>
   phaxStep(
     ["plans", "overview", path],
     "Read it phase by phase, with its tests and the criteria they cover, before it is approved.",
     "none",
-  ),
+  );
+
+/** A Draft plan with no question left: checking it, reading it, then approving it. */
+export const settledPlanSteps = ({ path, by }: SettledArtifact): readonly NextStep[] => [
+  ...planReadingSteps(path),
   ...approveSteps(path, by),
+];
+
+/** A spec just approved: writing its plan. The slug is the spec's. */
+export const approvedSpecSteps = (path: string): readonly NextStep[] => {
+  const name = parseArtifactName("spec", path.slice(path.lastIndexOf("/") + 1));
+  return [
+    unwrittenStep(
+      "Write the spec's plan, saying whether it is the last one,",
+      [
+        "artifact",
+        "new",
+        "plan",
+        name?.slug ?? [{ missing: "slug" }],
+        "--spec",
+        path,
+        "--headless",
+        "--brief",
+        [{ missing: "brief" }],
+        [{ missing: "last-or-not", named: "last-or-not (--last or --not-last)" }],
+      ],
+      "none",
+    ),
+  ];
+};
+
+/** A plan just approved: checking it against the code, running it, or reading it first. */
+export const approvedPlanSteps = (path: string): readonly NextStep[] => [
+  planLintStep(
+    path,
+    "Check the plan against the code and the configuration: approval checks only the plan itself.",
+  ),
+  phaxStep(["run", "--plan", path], "Run the approved plan.", "none"),
+  phaxStep(
+    ["plans", "overview", path],
+    "Or read first what the run will do, phase by phase.",
+    "none",
+  ),
+  phaxStep(["plans", "estimate", path], "Or see first what it would cost.", "none"),
+];
+
+/** Approving again an artifact whose approval no longer stands, `once` naming what comes first. */
+function approveAgainSteps(
+  path: string,
+  by: ArbiterDeclaration | null,
+  once: string,
+): ArbiterSteps {
+  return arbiterSteps(["artifact", "approve", path], by, {
+    operator: `Approve it again, ${once}`,
+    orMachine: "Or approve it as a machine that was granted approvals,",
+    machine: "Approve it again under the grant of this call.",
+    orOperator: `Or approve it again, ${once}`,
+  });
+}
+
+/** A plan marked stale by hand: reopening it, or checking it and approving it again. */
+export const staledPlanSteps = ({ path, by }: SettledArtifact): readonly NextStep[] => [
+  ...reopenSteps(path, by),
+  planLintStep(path, "Or, when it still holds, check it before it is approved again."),
+  ...approveAgainSteps(path, by, "once the operator agrees."),
+];
+
+const reviseStep = (path: string): NextStep =>
+  unwrittenStep(
+    "Revise it from an amendment",
+    ["artifact", "revise", path, "--amendment", [{ missing: "amendment" }]],
+    "none",
+  );
+
+const REVISED_AGAIN = "once it is revised and the operator agrees.";
+const EDITED_AGAIN = "once it is edited and the operator agrees.";
+
+/** A reopened spec that was authored headless: revising it, then approving it again. */
+export const reopenedHeadlessSpecSteps = ({ path, by }: SettledArtifact): readonly NextStep[] => [
+  reviseStep(path),
+  ...approveAgainSteps(path, by, REVISED_AGAIN),
+];
+
+/** A reopened plan that was authored headless: revising it, reading it, then approving it again. */
+export const reopenedHeadlessPlanSteps = ({ path, by }: SettledArtifact): readonly NextStep[] => [
+  reviseStep(path),
+  ...planReadingSteps(path),
+  ...approveAgainSteps(path, by, REVISED_AGAIN),
+];
+
+/** A reopened spec written by hand: approving it again once edited. */
+export const reopenedHandSpecSteps = ({ path, by }: SettledArtifact): readonly NextStep[] =>
+  approveAgainSteps(path, by, EDITED_AGAIN);
+
+/** A reopened plan written by hand: reading it, then approving it again once edited. */
+export const reopenedHandPlanSteps = ({ path, by }: SettledArtifact): readonly NextStep[] => [
+  ...planReadingSteps(path),
+  ...approveAgainSteps(path, by, EDITED_AGAIN),
+];
+
+/** Which builder gives what follows reopening the artifact at `path`: `headless` says whether a
+ *  sidecar sits beside it. */
+export function reopenedStatesOf(
+  kind: ArtifactKind,
+  headless: boolean,
+  path: string,
+  by: ArbiterDeclaration | null,
+) {
+  const input: SettledArtifact = { path, by };
+  if (kind === "spec") {
+    return headless ? { "headless/spec": input } : { "hand-authored/spec": input };
+  }
+  return headless ? { "headless/plan": input } : { "hand-authored/plan": input };
+}
+
+/** A blank spec: approving it once it is written. */
+export const blankSpecSteps = (path: string): readonly NextStep[] =>
+  arbiterSteps(["artifact", "approve", path], null, {
+    operator: "Approve it, once it is written and the operator agrees.",
+    orMachine: "Or approve it as a machine that was granted approvals,",
+    machine: "Approve it under the grant of this call.",
+    orOperator: "Or approve it, once it is written and the operator agrees.",
+  });
+
+/** A blank plan: checking it, then approving it once it is written. */
+export const blankPlanSteps = (path: string): readonly NextStep[] => [
+  planLintStep(path, "Check the plan before its approval."),
+  ...blankSpecSteps(path),
+];
+
+/** The artifacts a migration of the sidecars left needing approval, in the order it lists them. */
+export const outdatedApprovalSteps = (paths: readonly string[]): readonly NextStep[] =>
+  paths.flatMap((path) => approveAgainSteps(path, null, "once the operator agrees."));
+
+/** A migration state nothing follows. */
+export const noMigrationSteps = (_done: true): readonly NextStep[] => [];
+
+/** A plan an adjustment session ended on: checking it, reading it, then approving it again. */
+export const adjustedPlanSteps = (path: string): readonly NextStep[] => [
+  planLintStep(path, "Check the adjusted plan."),
+  overviewStep(path),
+  ...approveAgainSteps(path, null, "once the operator agrees."),
 ];
 
 /** The states a decide leaves an artifact in, by their id, each with the input of its builder. The

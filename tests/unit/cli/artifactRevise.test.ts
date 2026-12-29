@@ -21,6 +21,7 @@ const base: ReviseReport = {
   revisionId: "2610250930-log-rotation/01",
   written: [],
   record: { kind: "off" },
+  next: [],
 };
 
 describe("renderReviseReport", () => {
@@ -35,7 +36,7 @@ describe("renderReviseReport", () => {
       "--- body diff ---",
       "-old\n+new",
       "commit     abcdef1 — docs(plan): revise log-rotation",
-      `status     Draft — read the diff above, then \`phax artifact approve ${PATH}\``,
+      `status     Draft — read the diff above`,
       "record     off",
     ]);
   });
@@ -49,9 +50,7 @@ describe("renderReviseReport", () => {
       commit: { hash: "abcdef1234567", subject: "docs(plan): revise log-rotation" },
     });
     expect(lines[0]).toBe("questions  1 new open: Q9 — Keep rotated logs?");
-    expect(lines).toContain(
-      `status     Draft — read the diff above, then \`phax artifact decide ${PATH}\` (Q9 open), then \`phax artifact approve ${PATH}\``,
-    );
+    expect(lines).toContain(`status     Draft — read the diff above; Q9 open`);
   });
 
   it("committed with a question still open from before: decide names it, then approve", () => {
@@ -62,9 +61,7 @@ describe("renderReviseReport", () => {
       commit: { hash: "abcdef1234567", subject: "docs(plan): revise log-rotation" },
     });
     expect(lines[0]).toBe("questions  none new");
-    expect(lines).toContain(
-      `status     Draft — read the diff above, then \`phax artifact decide ${PATH}\` (Q2 open), then \`phax artifact approve ${PATH}\``,
-    );
+    expect(lines).toContain(`status     Draft — read the diff above; Q2 open`);
   });
 
   it("names the questions it appended first, then the ones open before", () => {
@@ -75,9 +72,7 @@ describe("renderReviseReport", () => {
       diff: "+new\n",
       commit: { hash: "abcdef1234567", subject: "docs(plan): revise log-rotation" },
     });
-    expect(lines).toContain(
-      `status     Draft — read the diff above, then \`phax artifact decide ${PATH}\` (Q9, Q1, Q2 open), then \`phax artifact approve ${PATH}\``,
-    );
+    expect(lines).toContain(`status     Draft — read the diff above; Q9, Q1, Q2 open`);
   });
 
   it("unchanged: says so, with no diff and no commit line", () => {
@@ -87,14 +82,12 @@ describe("renderReviseReport", () => {
     );
     expect(lines.some((l) => l.startsWith("commit "))).toBe(false);
     expect(lines).not.toContain("--- body diff ---");
-    expect(lines).toContain(`status     Draft — unchanged; \`phax artifact approve ${PATH}\``);
+    expect(lines).toContain(`status     Draft — unchanged`);
     expect(lines.some((l) => l.includes("read the diff above"))).toBe(false);
   });
 
   it("unchanged with a question still open: unchanged, then decide and approve", () => {
     const lines = renderReviseReport({ ...base, openQuestions: ["Q2"] });
-    expect(lines).toContain(
-      `status     Draft — unchanged; \`phax artifact decide ${PATH}\` (Q2 open), then \`phax artifact approve ${PATH}\``,
-    );
+    expect(lines).toContain(`status     Draft — unchanged; Q2 open`);
   });
 });

@@ -57,6 +57,8 @@ import type { OpenQuestion } from "../../src/schemas/questions.js";
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { SURFACE_SUMMARY_PLACEHOLDER, type SpecDocument } from "../../src/schemas/specDocument.js";
+import { declaredSteps } from "../helpers/declaredSteps.js";
+import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
@@ -948,7 +950,7 @@ describe(
       expect(porcelain()).toBe("");
 
       expect(report).toContain(
-        `    now edited since approval — write its summaries, then re-approve with \`phax artifact approve ${PLAN_PRUNE}\``,
+        "    now edited since approval — write its summaries, then re-approve it",
       );
       expect(report).toContain("stale (spec-changed)");
     });
@@ -1081,6 +1083,56 @@ describe("migrate-documents — never overwrites a hand edit", { timeout: 30_000
 });
 
 describe("migrate-documents — names what it unsettles", { timeout: 30_000 }, () => {
+  it("answers next with the approval of each Approved artifact left with no open question", async () => {
+    const pruneDoc = olderSpec("Plan prune", [marked("Q1", "2026-09-24")]);
+    const pruneMd = writeOlderSpec(
+      PLAN_PRUNE,
+      pruneDoc,
+      specFrontmatter("Approved", approvedStamp()),
+    );
+    // An open question left: approve would refuse it, so no step approves it.
+    const cacheDoc = olderSpec("Cache keys", [question("Q3")]);
+    const cacheMd = writeOlderSpec(
+      CACHE_KEYS,
+      cacheDoc,
+      specFrontmatter("Approved", approvedStamp()),
+    );
+    writeOlderSpecRecord(PLAN_PRUNE, pruneMd);
+    writeOlderSpecRecord(CACHE_KEYS, cacheMd);
+    writeRepoFile(
+      "phax.json",
+      JSON.stringify({
+        $schema: currentSchemaUrl("phax-config"),
+        name: "made-up",
+        state: { root: stateRoot },
+        beforeGate: [],
+        gateProfiles: {
+          standard: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
+      }),
+    );
+    commitAll("approve before migration");
+    process.chdir(repoDir);
+    const home = isolatePhaxHome();
+
+    const { code, outLines, errLines } = await phaxCall([
+      "artifact",
+      "migrate-documents",
+      "--json",
+    ]).finally(() => home.restore());
+
+    expect(code, errLines.join("\n")).toBe(0);
+    const value: unknown = JSON.parse(outLines.join("\n"));
+    expect(value).toHaveProperty(
+      "next",
+      declaredSteps("artifact migrate-documents", { "approvals-outdated": [PLAN_PRUNE] }),
+    );
+  });
+
   it("names Approved specs left edited since approval, their open questions, and the plan left stale", async () => {
     // Plan prune: Approved, every question marked, so none stays open.
     const pruneDoc = olderSpec("Plan prune", [
@@ -1120,17 +1172,13 @@ describe("migrate-documents — names what it unsettles", { timeout: 30_000 }, (
     const lines = renderDocumentMigrationReport(result);
     const report = lines.join("\n");
 
-    expect(report).toContain(
-      `    now edited since approval — re-approve with \`phax artifact approve ${PLAN_PRUNE}\``,
-    );
+    expect(report).toContain("    now edited since approval — re-approve it");
     expect(report).toContain(
       "    now edited since approval, with open questions Q3 — reopen it and decide Q3 before re-approving",
     );
     // The plan's body gains its Gate profile section, so it is approved again.
     expect(report).toMatch(/plan-document 0\.20\.0 → .*\n {2}\S+ +Approved {2}open 0/);
-    expect(report).toContain(
-      `    now edited since approval — re-approve with \`phax artifact approve ${PLAN}\``,
-    );
+    expect(report).toContain("    now edited since approval — re-approve it");
     expect(lines.slice(-3)).toEqual([
       "stale (spec-changed)",
       `  ${PLAN}  its spec ${PLAN_PRUNE} was re-rendered`,

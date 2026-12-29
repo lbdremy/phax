@@ -80,7 +80,7 @@ afterEach(() => {
 });
 
 describe("phax artifact revise", { timeout: 30_000 }, () => {
-  it("--json: stdout is one object with the fourteen report keys, progress on stderr", async () => {
+  it("--json: stdout is one object with the fifteen report keys, progress on stderr", async () => {
     seedPlan();
     vi.spyOn(process, "cwd").mockReturnValue(world.repoDir);
     const { backend, deps: d } = deps([PLAN_ANSWER_REVISED]);
@@ -105,6 +105,7 @@ describe("phax artifact revise", { timeout: 30_000 }, () => {
       "revisionId",
       "written",
       "record",
+      "next",
     ]);
     expect(report["artifact"]).toBe(REVISE_PLAN_PATH);
     expect(report["status"]).toBe("Draft");
@@ -152,9 +153,7 @@ describe("phax artifact revise", { timeout: 30_000 }, () => {
     expect(called.out).toContain(
       `nothing changed: the amendment changed nothing in ${REVISE_PLAN_PATH} — no commit`,
     );
-    expect(called.out).toContain(
-      `status     Draft — unchanged; \`phax artifact decide ${REVISE_PLAN_PATH}\` (Q1, Q2 open), then \`phax artifact approve ${REVISE_PLAN_PATH}\``,
-    );
+    expect(called.out).toContain(`status     Draft — unchanged; Q1, Q2 open`);
     expect(called.out).not.toContain("read the diff above");
     expect(world.headSha()).toBe(head);
   });
@@ -168,9 +167,7 @@ describe("phax artifact revise", { timeout: 30_000 }, () => {
 
     expect(called.code).toBe(0);
     expect(called.out).toContain("questions  none new");
-    expect(called.out).toContain(
-      `status     Draft — read the diff above, then \`phax artifact decide ${REVISE_PLAN_PATH}\` (Q1, Q2 open), then \`phax artifact approve ${REVISE_PLAN_PATH}\``,
-    );
+    expect(called.out).toContain(`status     Draft — read the diff above; Q1, Q2 open`);
   });
 
   it("ac-modes: writes the revision folder 0700 and its files 0600 under umask 022", async () => {
