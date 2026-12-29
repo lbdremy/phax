@@ -388,8 +388,9 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         documents that gain `next`, and the acceptance test that compares the whole file with the
         code. It also settles `artifact new spec`, which the file says is never suggested while its
         own refusals suggest the same call again.
-      - The spec is to revise first: phax refuses verdicts from a machine, so `artifact decide` has
-        no machine variant (operator, 2026-12-28).
+      - The spec was revised and approved again on 2026-12-29: phax refuses verdicts from a machine,
+        so `artifact decide` has no machine variant, and a step that runs from another directory
+        says which one.
       - Left over: phase-04's acceptance step was skipped, because its frozen test compared the
         paths of two temporary repositories and could never pass. The corrected test passes. The
         session's agent could not run knip, so phase-12 paused on two unused exports.
