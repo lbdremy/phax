@@ -19,6 +19,7 @@ import { resolvedModel } from "../helpers/resolution.js";
 import type { ThinkingLevel } from "../../src/domain/routing/types.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
+import { NextStep } from "../../src/schemas/nextStep.js";
 import { declaredSteps } from "../helpers/declaredSteps.js";
 import { runnerCall } from "../helpers/runnerCall.js";
 
@@ -89,6 +90,18 @@ beforeEach(() => {
   }
 });
 
+const decodeProbe = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ next: Schema.Array(NextStep) })),
+);
+const decodeSetup = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      enabled: Schema.Array(Schema.String),
+      disabled: Schema.Array(Schema.String),
+    }),
+  ),
+);
+
 describe("agent --json", () => {
   it.each([
     ["models", ["models"]],
@@ -136,18 +149,13 @@ describe("agent --json", () => {
       ]),
     );
     writeFileSync(homeFile("providers.json"), JSON.stringify({ providers }));
-    const answer = JSON.parse((await call(["probe", "--json"])).out) as {
-      next: ReadonlyArray<{ argv: ReadonlyArray<string> }>;
-    };
+    const answer = decodeProbe((await call(["probe", "--json"])).out);
     expect(answer.next).toEqual(declaredSteps("agent probe", state));
 
     // Following the step shows a change, and a probe with no step is one no setup would change.
     const [argv = ["phax", "agent", "setup", "providers", "--prune", "--dry-run"]] =
-      answer.next.map((step) => step.argv);
-    const setup = JSON.parse((await call([...argv.slice(2), "--json"])).out) as {
-      enabled: string[];
-      disabled: string[];
-    };
+      answer.next.flatMap((step) => (step.argv === null ? [] : [step.argv]));
+    const setup = decodeSetup((await call([...argv.slice(2), "--json"])).out);
     expect(setup.enabled.concat(setup.disabled)).toHaveLength(answer.next.length);
   });
 

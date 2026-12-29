@@ -390,8 +390,11 @@ export function taskPreviewSteps({
   readonly options: readonly string[];
   readonly requester: "known" | "missing";
 }): readonly NextStep[] {
+  // Words that start with `-` would read as an option, so they come last, after `--`.
+  const dashed = task.kind === "given" && task.intent.startsWith("-");
   if (task.kind === "given" && requester === "known") {
-    return [phaxStep(["do", task.intent, ...options], "Start the task.", "none")];
+    const call = dashed ? [...options, "--", task.intent] : [task.intent, ...options];
+    return [phaxStep(["do", ...call], "Start the task.", "none")];
   }
   const missingTask: TemplateWord = [{ missing: "task" }];
   const given: readonly TemplateWord[] =
@@ -402,7 +405,8 @@ export function taskPreviewSteps({
         : ["--task", missingTask];
   const by: readonly TemplateWord[] =
     requester === "known" ? [] : ["--by", [{ missing: "requester" }]];
-  return [unwrittenStep("Start the task", ["do", ...given, ...options, ...by], "none")];
+  const template = dashed ? [...options, ...by, "--", ...given] : [...given, ...options, ...by];
+  return [unwrittenStep("Start the task", ["do", ...template], "none")];
 }
 
 /** The preview of a resume: the resume it previews, with the options of the call. One that closes a

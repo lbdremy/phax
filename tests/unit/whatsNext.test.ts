@@ -269,6 +269,18 @@ describe("the step of a preview", () => {
       "Start the task with `phax do 'Fix it' --gate docs --by <requester>`: the requester.",
     ],
     [
+      "a task whose words start with a dash",
+      { kind: "given", intent: "-v prints twice" },
+      "known",
+      "phax do --gate docs -- '-v prints twice'",
+    ],
+    [
+      "a task whose words start with a dash and no requester",
+      { kind: "given", intent: "-v prints twice" },
+      "missing",
+      "Start the task with `phax do --gate docs --by <requester> -- '-v prints twice'`: the requester.",
+    ],
+    [
       "a task read from stdin",
       { kind: "read", as: "intent" },
       "known",

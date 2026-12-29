@@ -145,6 +145,29 @@ describe("phax do prepares a task", () => {
     expect(repo.created()).toEqual(NOTHING_CREATED);
   });
 
+  it.each(["Export invoices as CSV", "-v prints invoices twice", "--files is read twice"])(
+    "suggests a start that previews the same task: %s",
+    async (intent) => {
+      const options = ["--files", "docs/export.md", "--gate", "standard", "--by", "operator"];
+      const preview = async (words: readonly string[]) => {
+        const call = await repo.doCall(["do", "--dry-run", "--json", ...words], {
+          terminal: false,
+        });
+        expect(call.code, call.stderr).toBe(0);
+        const { outcome } = Schema.decodeUnknownSync(RunAnswer)(JSON.parse(call.stdout));
+        if (outcome.kind !== "do-dry-run") throw new Error(`not a do dry run: ${outcome.kind}`);
+        return outcome;
+      };
+
+      const first = await preview([...options, "--", intent]);
+      const [phax, verb, ...words] = first.next[0]?.argv ?? [];
+
+      expect([phax, verb]).toEqual(["phax", "do"]);
+      expect(first.report.title).toBe(intent);
+      expect(await preview(words)).toEqual(first);
+    },
+  );
+
   it("reports the source of the model and of the effort apart when the task names one of them", async () => {
     const { model, effort } = PHASE_MODEL_POLICY.defaultAssignment;
     repo.writeTask(repo.taskDocument({ model, effort: null }));
