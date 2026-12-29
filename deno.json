@@ -3,6 +3,10 @@
   "lock": {
     "frozen": true
   },
+  "minimumDependencyAge": {
+    "age": "P1D",
+    "exclude": ["npm:@lbdremy/*"]
+  },
   "compile": {
     "exclude": ["node_modules"]
   },

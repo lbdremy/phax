@@ -4,6 +4,10 @@ allowBuilds:
   msgpackr-extract: true
   workerd: false
 
+# pnpm makes a new version wait a day before it installs. Our own packages do not wait: we publish them.
+minimumReleaseAgeExclude:
+  - "@lbdremy/*"
+
 # Each override moves a vulnerable transitive version to the first patched one, and can go once
 # no package asks for a vulnerable version any more.
 #

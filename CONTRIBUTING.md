@@ -12,7 +12,7 @@ mise install             # once, and again after mise.toml changes
 
 When mise is activated in your shell with `mise activate`, the repository's versions are on `PATH` inside that shell, so `pnpm …` runs on Node 26. Without mise, nothing fails, and you run on whatever Node is on your `PATH`. Two tools stay outside mise. One is pnpm, which `packageManager` in `package.json` pins. The other is semgrep, which runs the optional deep code scan of the security audit.
 
-pnpm refuses a package version that was published less than a day ago, in the lockfile too. This is `minimumReleaseAge`, which is pnpm's default. So when a dependency is updated to a version released today, it installs tomorrow. The packages whose install scripts may run are listed under `allowBuilds` in `pnpm-workspace.yaml`. A new one fails the install until it is listed there as `true` or `false`.
+pnpm refuses a package version that was published less than a day ago, in the lockfile too. This is `minimumReleaseAge`, which is pnpm's default, and Deno has the same rule under `minimumDependencyAge`. So when a dependency is updated to a version released today, it installs tomorrow. The `@lbdremy/*` packages do not wait, because phax's maintainer publishes them: `pnpm-workspace.yaml` and `deno.json` both exclude them from the rule. The packages whose install scripts may run are listed under `allowBuilds` in `pnpm-workspace.yaml`. A new one fails the install until it is listed there as `true` or `false`.
 
 To change a version, edit `mise.toml`, and then refresh the checksums for the four platforms:
 
