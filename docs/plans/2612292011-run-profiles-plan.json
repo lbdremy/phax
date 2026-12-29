@@ -20,13 +20,14 @@
       "The applied settings live in run-status.json, as a new required `finish` field holding the whole `AppliedFinish` (id, the three settings with their sources, and the steps left out). Every reader of a run already decodes this file, and it needs no new format id. run-status takes a 0.54.0 stamp, with its 0.47.0 shape frozen at `src/schemas/history/run-status/0.47.0.ts`. Loss accepted: a run started by phax 0.53 and still paused reads as legacy under 0.54 and cannot be resumed, as with every earlier run-status stamp. Finish it with 0.53, or start it again.",
       "One pure function, `resolveFinish` in `src/domain/finish/resolveFinish.ts`, answers the applied settings and the steps left out. The record keeps its whole answer, `leftOut` included, so the final report, the next steps, the pull request description, `phax publish-pr` and resume read the record and never recompute. Loss accepted: `leftOut` is stored beside the values it derives from, so the record holds a fact twice.",
       "The project's publication level is derived as follows. `publish.auto` off, or `pushBranch` and `createPullRequest` both off, gives none. `pushBranch` on with `createPullRequest` off gives push. `auto` with `createPullRequest` on gives pull-request. When the finish does not set publish, the run publishes with the project's publish configuration unchanged; only a finish's level rewrites `auto`, `pushBranch` and `createPullRequest`, keeping remote, provider, base branch and title. Loss accepted: the odd project combination of `pushBranch` off with `createPullRequest` on is recorded as pull-request, although that run pushes nothing itself.",
-      "`phax run` and `phax do` already reach the post-gate steps through the same `executePlan` (`src/cli/definitions/run.ts`, `src/app/doRun.ts` and `src/cli/definitions/resume.ts` all call it). They converge on one required `ExecutePlanOptions.finish: AppliedFinish`, which replaces every read of `config.complianceReview.enabled`, `config.codeReview.enabled` and `config.publish` at the end of the run. Loss accepted: `executePlan` gains one more required option that every test caller must pass.",
+      "`phax run` and `phax do` already reach the post-gate steps through the same `executePlan` (`src/cli/definitions/run.ts`, `src/app/doRun.ts` and `src/cli/definitions/resume.ts` all call it). They converge on one required `ExecutePlanOptions.finish: AppliedFinish`, which replaces every read of `config.complianceReview.enabled`, `config.codeReview.enabled` and `config.publish` at the end of the run. One read outside `executePlan` converges with them: `readReviewInstructionsForRun` in `src/cli/commands/bundledInstructions.ts`, which run, do and resume call before `executePlan`, takes the applied code review value in place of `config.codeReview.enabled`. Otherwise a finish that turns the code review on over a project that has it off would skip it without any message. Loss accepted: `executePlan` gains one more required option that every test caller must pass.",
       "`finishes` is read from `config.raw.finishes`, carried from phax.json alone through `mergeConfigLayers` as `do` is. It is not a new `ResolvedConfig` field, and an overlay that declares it is refused before its decode. Loss accepted: a reader goes through `config.raw` for finishes, unlike the resolved review and publish settings.",
       "phax-config takes a 0.54.0 stamp, with its 0.51.0 shape frozen at `src/schemas/history/phax-config/0.51.0.ts`. A stamp from 0.48.0 up to (not including) 0.51.0 is read by the 0.48.0 module, and one from 0.51.0 up to (not including) the current stamp by the 0.51.0 module. A phax.json with an older stamp that carries `finishes` is refused with exit 2, naming `phax schema upgrade`. This repository's phax.json stays stamped 0.48.0 and keeps loading. Loss accepted: one more frozen config shape to maintain.",
       "The phase record manifest gains `finish: { id: string | null } | null`, where null means not recorded. Its 0.43.0 shape is frozen at `src/schemas/history/phase-record-manifest/0.43.0.ts`, and frozen manifests lift to `finish: null`, the way `gateProfile` lifts. With this, `phax records explain` prints the finish beside the gate profile from the record alone. Loss accepted: a second record format changes stamp in this release.",
       "Guard lifts the operator merges before the run (tests/unit/architecturalGuards.test.ts, `CLOSURE_SRC_PENDING`): `src/schemas/history/phax-config/0.51.0.ts`, `src/schemas/history/run-status/0.47.0.ts` and `src/schemas/history/phase-record-manifest/0.43.0.ts`. The finish schemas go into modules already in the closure (`src/schemas/phaxConfigFormat.ts`, `src/schemas/status.ts`, `src/schemas/runRecord.ts`), so no other `src/` module enters it. No new format id is registered, so `BRIDGE_ONLY_DECODERS` needs no lift, and no other protected file changes. Loss accepted: the closure guard is inexact until the restore after merge.",
       "do-request.json is unchanged, because the finish is the call's alone and run-status.json records it for run and do alike. Loss accepted: do-request.json no longer records every value of a do call.",
-      "A publication left out by the finish adds no new next step: a run with no pull request already offers `phax publish-pr <run>` (`review_open/no-pull-request`). A new state, `review_open/left-out`, offers only the reviews the finish left out, through the existing `reviewWords` of `src/domain/nextSteps/findingSteps.ts`. Loss accepted: the publish-pr step's text does not say that the finish left the publication out."
+      "A publication left out by the finish adds no new next step: a run with no pull request already offers `phax publish-pr <run>` (`review_open/no-pull-request`). A new state, `review_open/left-out`, offers only the reviews the finish left out, through the existing `reviewWords` of `src/domain/nextSteps/findingSteps.ts`. Loss accepted: the publish-pr step's text does not say that the finish left the publication out.",
+      "`phax finding fix`, `dismiss` and `defer` keep reading the project's `publish.auto` (`src/app/findingPullRequest.ts`), never the run's finish. On a project with `publish.auto` off, a pull request that a finish opened is treated like one opened by hand with `phax publish-pr`. Loss accepted: settling a finding on such a run does not update its pull request; the operator runs `phax finding post`."
     ],
     "openQuestions": [],
     "arbitratedQuestions": []
@@ -294,9 +295,10 @@
         "Add the use-case function that resolves a call's finish, in `src/app/runPreflight.ts` beside the gate-profile resolution. It reads `config.raw.finishes`, refuses an id they do not define with `FinishUndefinedError`, and answers `resolveFinish({ project, finish })`. `project` is built from `config.complianceReview.enabled`, `config.codeReview.enabled` and `config.publish`. `phax run` calls it in its preflight, and `phax do` in `src/app/prepareDoTask.ts`; both call it before any run folder, branch or worktree is created, and the dry runs call it too. Without `--finish`, both answer the resolution with `finish: null`.",
         "Add `--finish <id>` to `phax run` (`src/cli/definitions/run.ts`) and `phax do` (`src/cli/definitions/do.ts`). Its help, following `.claude/skills/write-docs/SKILL.md`, says that the flag names a finish of phax.json, which turns the reviews or the publication on or off for this call over the project's settings, and that without it the call follows the project's settings. `phax resume` takes no `--finish`. Regenerate with `pnpm gen:usage-spec` and `pnpm docs:cli`.",
         "Converge run and do on the applied settings. Add a required `finish: AppliedFinish` to `ExecutePlanOptions` in `src/app/executePlan.ts`; `src/cli/definitions/run.ts` and `src/app/doRun.ts` pass the resolved one. Until phase-07, `src/cli/definitions/resume.ts` passes `resolveFinish` of the resumed configuration with `finish: null`. At the end of the run, replace `config.complianceReview?.enabled` with `opts.finish.complianceReview.value`, `config.codeReview.enabled` with `opts.finish.codeReview.value`, and the `config.publish?.auto` check and the publish config handed to `publishRun` with `publishConfigUnder(opts.finish, config.publish)`. Review models and efforts, remotes, titles, the gate, the protected paths, the security mode and the agent commands stay read exactly as today. When the finish turns on a step the project has no settings for, the existing defaults apply and a failure stays non-fatal, as today.",
+        "Converge the review instructions too. Today `readReviewInstructionsForRun(config, out)` in `src/cli/commands/bundledInstructions.ts` answers `undefined` when `config.codeReview.enabled` is false, and `executePlan` then skips the code review without any message, because the `reviewInstructions` key is present. Make the function take the applied code review value in place of the configuration: off, it reads nothing, prints nothing and answers `undefined`; on, it reads the bundled instructions, and still warns when they cannot be read. Update its doc comment. The finish must be resolved before the instructions are read. `src/cli/definitions/run.ts` passes the value of the finish its preflight resolved. `src/cli/definitions/do.ts` reads the instructions between `prepareDoTask` and `doRun`, so `PreparedTask` carries the resolved `AppliedFinish`: `do.ts` passes its code review value to `readReviewInstructionsForRun`, and `src/app/doRun.ts` hands the same `AppliedFinish` to `executePlan`. `src/cli/definitions/resume.ts` passes its placeholder's value.",
         "Dry runs. In `src/app/dryRun.ts`, `DryRunReport` gains `finish: AppliedFinish`, and `formatDryRunReport` prints it after the security line: `  Finish:       <id or none>`, then one line holding `compliance review: <on|off> (<source>) · code review: <on|off> (<source>)`, then `publish: <level> (<source>)`. A `finish` source reads `finish <id>`. A project source names its key: `phax.json review.compliance.enabled`, `phax.json review.code.enabled` or `phax.json publish`. In `src/cli/definitions/runOutcome.ts`, add `finish` to `DryRunReportSchema` and `DoDryRunReportSchema` as a schema of the `AppliedFinish` shape. Make `doDryRunLines` print, after the gate line, `finish: <id or none>`, then the same two indented lines. The do dry run's report is built in `src/app/prepareDoTask.ts`.",
         "Next-steps oracle: add `FinishUndefinedError` for run and do to `tests/fixtures/nextSteps/refusals.json` and `tests/fixtures/nextSteps/refusalCases.ts`, modelled on the `GateProfileUndefinedError` entries, in this phase.",
-        "Tests (in-phase). In `tests/unit/dryRun.test.ts`, the finish lines with and without a finish. In `tests/integration/finishRun.test.ts` (create): (1) for one plan, the dry-run answers with and without `--finish light` have identical gate profile, gate steps, protected paths, security mode and agent commands; (2) `phax run --plan <plan> --finish tiny` exits 2 and creates no run folder; (3) a `phax do` run under `light`, over the `finishRepo` phax.json with a bare repository as the remote (as `tests/integration/publishRun.test.ts` sets one up), reaches review with the code review run and the compliance review not run, as the fake backend's sessions show. Nothing was pushed to the bare remote, and the run folder holds the file reconciliation, the handoff and the phase record as a run without a finish does. Give each test its own temporary repository and isolated phax home; call no real provider or GitHub."
+        "Tests (in-phase). In `tests/unit/dryRun.test.ts`, the finish lines with and without a finish. In `tests/integration/finishRun.test.ts` (create): (1) for one plan, the dry-run answers with and without `--finish light` have identical gate profile, gate steps, protected paths, security mode and agent commands; (2) `phax run --plan <plan> --finish tiny` exits 2 and creates no run folder; (3) a `phax do` run under `light`, over the `finishRepo` phax.json with a bare repository as the remote (as `tests/integration/publishRun.test.ts` sets one up), reaches review with the code review run and the compliance review not run, as the fake backend's sessions show. Nothing was pushed to the bare remote, and the run folder holds the file reconciliation, the handoff and the phase record as a run without a finish does; (4) over a project with the code review off (a phax.json the test derives from the `finishRepo` one, without editing that file) and a finish that sets `codeReview: true`, a `phax do` run under that finish reaches review and its code review session did run, as the fake backend's sessions show; (5) the contrary case, a project with the code review on and a finish that sets `codeReview: false`: a `phax do` run under it starts no code review session and prints no `code review not run` warning, and `readReviewInstructionsForRun` called with the value off, over a file system that records its reads, reads nothing. Give each test its own temporary repository and isolated phax home; call no real provider or GitHub."
       ],
       "planMarkdownAnchor": "#phase-03-finish-flag-applied",
       "plannedFilesToCreate": [
@@ -312,6 +314,7 @@
         "src/app/doRun.ts",
         "src/app/executePlan.ts",
         "src/app/dryRun.ts",
+        "src/cli/commands/bundledInstructions.ts",
         "src/cli/definitions/run.ts",
         "src/cli/definitions/do.ts",
         "src/cli/definitions/resume.ts",
@@ -336,7 +339,7 @@
       ],
       "mode": "headless",
       "acceptance": null,
-      "boundaryContracts": "cli → app: run.ts and do.ts pass the call's `--finish` id to the preflight (runPreflight, prepareDoTask), which answers an `AppliedFinish` or fails with `FinishUndefinedError` (exit 2) before anything is created. app → domain: the preflight calls `resolveFinish` with the project's three settings and the finish's overrides. app (executePlan) consumes `ExecutePlanOptions.finish` for the reviews and the publication only, through `publishConfigUnder`. The dry-run reports carry `finish` as the `AppliedFinish`.",
+      "boundaryContracts": "cli → app: run.ts and do.ts pass the call's `--finish` id to the preflight (runPreflight, prepareDoTask), which answers an `AppliedFinish` or fails with `FinishUndefinedError` (exit 2) before anything is created. app → domain: the preflight calls `resolveFinish` with the project's three settings and the finish's overrides. app (executePlan) consumes `ExecutePlanOptions.finish` for the reviews and the publication only, through `publishConfigUnder`. cli: `readReviewInstructionsForRun` consumes the same `AppliedFinish`'s code review value, so `executePlan` receives the review instructions exactly when it is to run the code review. The dry-run reports carry `finish` as the `AppliedFinish`.",
       "testStrategy": [
         {
           "guarantee": "the dry-run answers with and without --finish light show the same gate, protected paths, security mode and agent commands",
@@ -363,6 +366,22 @@
           "criterion": "profile-skips-and-keeps"
         },
         {
+          "guarantee": "a do run under a finish that turns the code review on, over a project that has it off, runs the code review",
+          "size": "medium",
+          "technique": "example",
+          "oracle": "the fake backend's sessions",
+          "loop": "in-phase",
+          "criterion": null
+        },
+        {
+          "guarantee": "a finish that turns the code review off, over a project that has it on, reads no review instructions, starts no code review session and prints no warning",
+          "size": "medium",
+          "technique": "example",
+          "oracle": "the recorded file reads, the fake backend's sessions and stderr",
+          "loop": "in-phase",
+          "criterion": null
+        },
+        {
           "guarantee": "the run dry run prints the finish line and each setting with its source, with and without a finish",
           "size": "small",
           "technique": "example",
@@ -385,6 +404,7 @@
         "The preflight resolution for run and do",
         "`--finish` on run and do; regenerate the usage spec and the CLI reference",
         "`ExecutePlanOptions.finish` and its use at the end of the run",
+        "`readReviewInstructionsForRun` on the applied code review value, and its three callers",
         "The dry-run lines and answers, then pass the CLI acceptance tests",
         "Refusals oracle entries and the in-phase tests"
       ],
@@ -395,10 +415,10 @@
         "A finish key in the do-task document or the plan, or per-step flags (the spec's decisions)."
       ],
       "verification": "phase-02's acceptance tests pass with their markers removed and their content otherwise unchanged. `pnpm gen:usage-spec` and `pnpm docs:cli` leave no diff after the commit. A run without `--finish` prints the same dry run as before, except for the new finish lines.",
-      "expectedHandoff": "Record the following: the resolution's final signatures; where the preflight resolves the finish for run and for do, and the exact refusal message; the `ExecutePlanOptions.finish` field and each line of `executePlan` it replaced; what resume passes until phase-07; the dry-run line formats; and the refusals oracle entries. Give each acceptance test's result once its marker is removed. Explain any deviation from the planned file lists.",
+      "expectedHandoff": "Record the following: the resolution's final signatures; where the preflight resolves the finish for run and for do, and the exact refusal message; the `ExecutePlanOptions.finish` field and each line of `executePlan` it replaced; the new signature of `readReviewInstructionsForRun` and the value each of run, do and resume passes to it; what resume passes until phase-07; the dry-run line formats; and the refusals oracle entries. Give each acceptance test's result once its marker is removed. Explain any deviation from the planned file lists.",
       "commit": {
         "subject": "feat(finish): resolve --finish on run and do, refuse an undefined one, apply it after the gate",
-        "body": "phax run and phax do take --finish <id>. The call's finish resolves over the project settings into the applied compliance review, code review and publication level, each with its source. An undefined finish is refused with exit 2 before any run folder, branch or worktree exists. The dry runs show the finish and each applied setting. At the end of the run the reviews and the publication follow the applied settings, while the gate, the protected paths, the security mode and the agent commands keep their sources."
+        "body": "phax run and phax do take --finish <id>. The call's finish resolves over the project settings into the applied compliance review, code review and publication level, each with its source. An undefined finish is refused with exit 2 before any run folder, branch or worktree exists. The dry runs show the finish and each applied setting. At the end of the run the reviews and the publication follow the applied settings, while the gate, the protected paths, the security mode and the agent commands keep their sources. The bundled review instructions are read on the applied code review value, so a finish can turn the code review on over a project that has it off."
       },
       "assignmentReason": "The operator's brief assigns claude-opus-5-5 at medium to this run's phases; this one is raised to high because it crosses the CLI, use-case and domain layers and the end of executePlan at once.",
       "model": "claude-opus-5-5",
@@ -765,9 +785,10 @@
         "This phase passes phase-06's acceptance tests: remove the expected-failure markers from `tests/integration/finishResume.acceptance.test.ts`, and change nothing else in it. Read `src/app/resume.ts` (`resumeConfiguration`, which answers the snapshot to save without writing it), `src/app/resumePreflight.ts` (`recordedGateProfile`), `src/cli/definitions/resume.ts`, and the preamble's contract.",
         "Add `FinishDroppedOnReloadError` to `src/domain/errors.ts` ({ id, defined, message }). Its message says the run was started under finish `<id>`, which the reloaded phax.json no longer defines (defined: …), and that the run's configuration snapshot is unchanged. Its remedy steps are restoring the finish in phax.json, or resuming without `--reload-config`. Map it to exit 2.",
         "In `src/app/resumePreflight.ts`, read the recorded `finish` from the current run-status. Without `--reload-config`, the applied finish is the recorded one, unchanged. With `--reload-config` and a recorded id, look the id up in the reloaded `config.raw.finishes`. When it is missing, fail with `FinishDroppedOnReloadError` before the snapshot is saved or anything else is written. When it is present, re-resolve it with `resolveFinish` over the reloaded project settings and rewrite run-status's `finish` once the resume is cleared, at the point where the snapshot is saved. A recorded id of null re-resolves with no finish.",
-        "In `src/cli/definitions/resume.ts`, pass the preflight's applied finish to `executePlan` in place of phase-03's placeholder. Under a finish only, the resume's preview and start print `finish: <id> (recorded at start)` beside the existing `security:` line.",
+        "In `src/cli/definitions/resume.ts`, pass the preflight's applied finish to `executePlan` in place of phase-03's placeholder. Pass the same finish's code review value (recorded, or re-applied after a reload) to `readReviewInstructionsForRun` (`src/cli/commands/bundledInstructions.ts`), in place of the placeholder's: without it, a finish that turned the code review on over a project that has it off would lose the review at resume without any message. Under a finish only, the resume's preview and start print `finish: <id> (recorded at start)` beside the existing `security:` line.",
         "Next-steps oracle: add `FinishDroppedOnReloadError` for resume to `tests/fixtures/nextSteps/refusals.json` and `tests/fixtures/nextSteps/refusalCases.ts`, in this phase.",
-        "Tests (in-phase), in `tests/integration/resumeGateProfile.test.ts` or a new describe block of `tests/integration/finishRun.test.ts`: a reload with `light` still defined but changed to `codeReview: false` rewrites run-status's `finish` with the new values and sources, and the resumed run follows them."
+        "Tests (in-phase), in `tests/integration/resumeGateProfile.test.ts` or a new describe block of `tests/integration/finishRun.test.ts`: a reload with `light` still defined but changed to `codeReview: false` rewrites run-status's `finish` with the new values and sources, and the resumed run follows them.",
+        "Also in-phase, in `tests/integration/finishRun.test.ts`: over a project with the code review off, a run started under a finish that sets `codeReview: true` pauses in its phase, then `phax resume <run> --yes` takes it to review and its code review session did run, as the fake backend's sessions show."
       ],
       "planMarkdownAnchor": "#phase-07-resume-recorded-finish",
       "plannedFilesToCreate": [],
@@ -792,13 +813,21 @@
       ],
       "mode": "headless",
       "acceptance": null,
-      "boundaryContracts": "app (resumePreflight) reads run-status's `finish` and the resumed configuration, and answers an `AppliedFinish` or fails with `FinishDroppedOnReloadError` (exit 2) before any write. cli (resume.ts) hands that `AppliedFinish` to `executePlan`. The snapshot and the record are written only once the resume is cleared.",
+      "boundaryContracts": "app (resumePreflight) reads run-status's `finish` and the resumed configuration, and answers an `AppliedFinish` or fails with `FinishDroppedOnReloadError` (exit 2) before any write. cli (resume.ts) hands that `AppliedFinish` to `executePlan`, and its code review value to `readReviewInstructionsForRun`. The snapshot and the record are written only once the resume is cleared.",
       "testStrategy": [
         {
           "guarantee": "a reload re-applies the recorded finish over the reloaded settings, rewrites the record and the run follows it",
           "size": "medium",
           "technique": "example",
           "oracle": "run-status.json's finish after the reload and the fake backend's sessions",
+          "loop": "in-phase",
+          "criterion": "resume-keeps-profile"
+        },
+        {
+          "guarantee": "a run started under a finish that turns the code review on, over a project that has it off, still runs the code review after a pause and a resume",
+          "size": "medium",
+          "technique": "example",
+          "oracle": "the fake backend's sessions",
           "loop": "in-phase",
           "criterion": "resume-keeps-profile"
         },
@@ -814,9 +843,9 @@
       "implementationOrder": [
         "`FinishDroppedOnReloadError` and its exit-2 mapping",
         "Recorded finish and reload re-application in `resumePreflight`, with the record rewrite at the snapshot save",
-        "Pass the applied finish from `resume.ts` and print the recorded-finish line",
+        "Pass the applied finish from `resume.ts` to `executePlan` and its code review value to `readReviewInstructionsForRun`, and print the recorded-finish line",
         "Refusals oracle entries",
-        "Remove the acceptance markers and add the in-phase test"
+        "Remove the acceptance markers and add the in-phase tests"
       ],
       "excludedScope": [
         "A `--finish` flag on resume (the spec keeps the recorded finish).",
@@ -824,7 +853,7 @@
         "Editing `tests/fixtures/finish/finishRepo.ts`."
       ],
       "verification": "phase-06's acceptance tests pass with their markers removed and their content otherwise unchanged. A resume without a recorded finish (id null) prints and runs as before.",
-      "expectedHandoff": "Record the following: where resume reads and re-resolves the finish; the refusal's message and steps; where the record is rewritten after a reload; the preview line; and the oracle entries. Give each acceptance test's result once its marker is removed. Explain any deviation from the planned file lists.",
+      "expectedHandoff": "Record the following: where resume reads and re-resolves the finish; the value it passes to `readReviewInstructionsForRun`; the refusal's message and steps; where the record is rewritten after a reload; the preview line; and the oracle entries. Give each acceptance test's result once its marker is removed. Explain any deviation from the planned file lists.",
       "commit": {
         "subject": "feat(resume): keep the run's recorded finish and refuse a reload that drops it",
         "body": "phax resume applies the finish a run recorded at its start. With --reload-config it re-applies that finish over the reloaded project settings and rewrites the record; when the reloaded phax.json no longer defines the finish, it refuses with exit 2 before writing anything, so the configuration snapshot stays as it was."
@@ -841,6 +870,7 @@
         "Follow `.claude/skills/write-docs/SKILL.md` for every page. When a change touches a paragraph, rewrite the whole paragraph. Use made-up examples only (no real project, run or person); `light`, `push-only` and an `export-invoices-as-csv` run are fine.",
         "Create `docs/finishes.md` from the spec's section 11. Its reader is an operator or an orchestrating agent who wants small tasks to skip a costly review or not publish, without changing what the project's runs do by default. Show a phax.json with both reviews on, `publish.auto` on, and a `light` finish setting `complianceReview` to false and `publish` to none. Then show `phax do --task task.json --finish light --by operator --dry-run` with its finish lines, the final report's left-out list, and the next steps `phax review-compliance <run>` and `phax publish-pr <run>`.",
         "The page explains that the gate says what must be green and the finish says what phax does once it is green. It states the three keys and the three publication levels, and that only phax.json declares finishes. It states that a finish never touches the gate, the protected paths, the security mode or the agent's commands, and never skips the reconciliation, the handoff or the records. It says that a step the project settings turn off is not announced or offered by a finish, and that a run without `--finish` behaves as before. It also covers resume keeping the recorded finish, `--reload-config` re-applying it and refusing when it was removed, and where the record lives (run-status.json's `finish`, the phase record, `phax records explain`).",
+        "The page also says what happens to findings on a pull request that a finish opened. `phax finding fix`, `dismiss` and `defer` follow the project's `publish.auto`, not the finish. On a project with `publish.auto` off, they do not update that pull request, just as they do not update one opened by hand with `phax publish-pr`: the operator runs `phax finding post <run> <id>…`. Link to `docs/findings.md` for the command.",
         "Register the page in `site/pages.ts` (route `/guide/finishes`, under the same section as gate profiles) and in `site/build/sources.ts`.",
         "Link it from `docs/phax-do.md` (the `--finish` option and its dry-run lines) and from `docs/gate-profiles.md` (gate versus finish).",
         "In `docs/upgrading.md`, document the phax-config stamp that admits `finishes` and `phax schema upgrade` for an older-stamped phax.json that adds it. Document the run-status stamp: a run started by 0.53 and still paused reads as legacy and cannot be resumed, so finish it with 0.53 or start it again. Document the phase record's `finish`, not recorded in older records.",
