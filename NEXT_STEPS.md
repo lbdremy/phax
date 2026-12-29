@@ -367,7 +367,7 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         session fixed each one and resumed.
       - The twelve review findings were fixed in one commit made by hand, without the finding
         trailers, and a rebase then lost it. It was recorded again, and it is found on main by patch
-        id. `finding-fix-runs` (wave C) comes from that.
+        id. `finding-fix-runs` (below) comes from that.
       - The compliance review notes that phase-08's acceptance tests stop at their first failing
         assertion, so their later assertions were never shown to fail before the code existed.
 - [ ] **`brief-config-root`** — `docs/briefs/brief-config-root.md`: SEC-03. `phax brief` and
@@ -387,10 +387,23 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         that a migration leaves with open questions, and a plan that it leaves stale.
       - The first run skipped phase-04's acceptance step, because its frozen test compared the paths
         of two temporary repositories and could never pass. The corrected test passes.
+- [ ] **`finding-fix-runs`** — `docs/briefs/finding-fix-runs.md`, spec to author, before `inbox`
+      (operator, 2026-12-29). `phax do` is given one or more findings of a run in review, and
+      everything else follows from them: the task starts from that run's final branch, writes a test
+      that fails and then the fix, and lands on the run's pull request, and phax records the fates.
+      Ten `phax do` runs in one day on another project, and the five findings of #373 fixed by
+      hand, asked for it. Needs a test phase in `phax do`, which `do-attempts` needs too, and a
+      narrow case of `run-start-and-base`.
 - [ ] **`inbox`** — spec `2612221352-inbox`, from wave C below. The code it reuses is on main. The
       spec is Approved, but it must be revised before its plan: it still offers a machine's
       `artifact decide`, which phax always refuses, and it names the next-steps spec at the path
       that spec had before it was archived.
+
+- [ ] **phax adopts the `command-contract` package** — the package first takes the next steps from
+      phax's copy, directly and without a brief, in its 0.3.0; its 0.2.0 has the control characters
+      only. That waits until 0.53.0 has been used for about a week (operator, 2026-12-29), because
+      what agents report may change the shape of a step. Then phax depends on the package and
+      deletes `src/cli/commandLibrary/`; the package's brief `adopt-in-phax` lists what changes.
 
 ### Wave B — the proof that sells
 
@@ -461,11 +474,6 @@ An orchestrator calls phax and reads documents, not text.
 - [ ] **`do-attempts`** — `docs/briefs/do-attempts.md`, spec to author. A contract agreed
       first, then several attempts in parallel that may not touch it; the contract and the
       gates eliminate, declared measures rank.
-- [ ] **`finding-fix-runs`** — `docs/briefs/finding-fix-runs.md` (2026-12-28), spec to author; its
-      place in the order is the operator's to choose. A review finding is fixed by a small run: a
-      regression test that fails first, then the fix, both on the reviewed pull request, and phax
-      records the fate. Needs a test phase in `phax do`, which `do-attempts` needs too, and a
-      narrow case of `run-start-and-base`.
 - [ ] Later, not briefed: letting a run amend its own plan with a bounded, linted and recorded
       amendment, once `phase-graph` exists.
 

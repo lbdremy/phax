@@ -1,11 +1,10 @@
-Write the phax spec `finding-fix-runs`: a review finding is fixed by a small phax run instead of by hand. The run
-first writes a regression test that fails because of the finding, then writes the fix that makes the test pass, and
-puts both commits on the pull request of the reviewed run. When its gate is green, phax records the finding as fixed
-and comments on the pull request.
+Write the phax spec `finding-fix-runs`: `phax do` is given one or more findings of a run in review, and fixes them.
+Naming the findings is enough for phax to know the rest. The task starts from the reviewed run's final branch, its
+commits land on that run's pull request, and phax records the findings as fixed and comments on the pull request. The
+task writes a regression test that fails because of the findings before it writes the fix.
 
-Since 2026-12-29 this brief also holds what `phax do` needs around that change, after ten runs of it in one day on
-another project. It is more than one spec: see [How to split it](#how-to-split-it). A session that drafts one of the
-specs is told which one, and leaves the rest of this brief to the others.
+Since 2026-12-29 this brief also holds what ten runs of `phax do` in one day on another project showed. Part of it is
+in this spec and the rest is for other specs, as [What this spec takes](#what-this-spec-takes) says.
 
 ## Why
 
@@ -43,7 +42,23 @@ The operator, 2026-12-28, after the review of a run whose twelve findings were a
 - `docs/briefs/do-attempts.md`: it also puts a test before the code in `phax do`. The two specs should share one way
   to declare it.
 
-## The direction (the operator's, 2026-12-28)
+## The direction (the operator's, 2026-12-28 and 2026-12-29)
+
+**One command, and defaults that follow from the findings (2026-12-29).** A `phax do` on a run in review is there to
+address a finding, so landing on a run and fixing a finding are one subject, not two. The caller says which findings
+the task fixes, one or several, and phax takes everything else from them. There is no separate way to land a task that
+names no finding on a run. The caller can still override a default where a task needs it.
+
+What naming the findings decides by default:
+
+| What | Default |
+| --- | --- |
+| Where the task starts | the tip of the reviewed run's final branch, whatever branch is checked out |
+| Where its commits go | that same branch, and its pull request when the run has one; phax opens no other pull request |
+| What the agent is told | what the review said of each finding, so the caller copies nothing |
+| Which gate judges it | the reviewed run's gate profile |
+| How it proceeds | the test first, then the fix |
+| What is recorded | each named finding as fixed, with its comment on the pull request, once the gate is green |
 
 1. **The fix run writes the regression test, not the review.** The review stays a judge that changes no code. If it
    wrote the tests, a finding that the operator dismisses would leave its test in the pull request. The finding
@@ -56,10 +71,16 @@ The operator, 2026-12-28, after the review of a run whose twelve findings were a
 4. **phax records the fate, not the agent.** When the gate is green, phax puts the trailers on the commits, records
    the findings as fixed and posts the comments. The agent runs no `phax finding` command.
 5. **It lands on the reviewed pull request, before the merge.** The fix run starts from the reviewed run's final
-   branch, and its commits end there.
-6. **One run per cause.** Findings that share a cause share a run, and other findings each get their own.
+   branch, and its commits end there. A run that fails, or that the caller abandons, leaves the pull request as it was.
+6. **The caller groups the findings.** One task fixes every finding that it is given. The caller names several
+   together when they share a cause, and starts another task for the others.
 7. **No test only when the caller says so, with a reason.** Some findings have nothing to test, such as a wrong
    sentence in the docs. The reason is recorded and shown with the fix.
+
+8. **The dry run says what will happen outside.** It names the branch and the pull request that will receive the
+   commits, and the findings that will be recorded.
+9. **The review suggests it.** The next steps of an open code-review finding offer this command. They suggest
+   `phax finding fix` today, which stays for a fix that a person or an agent makes by hand.
 
 For example (the spelling is the spec's to settle), with the finding `F2` of the run `gate-retry`:
 
@@ -71,6 +92,11 @@ fix(gate): keep the exit code of a retried step     phase-02, the mark is remove
 ✓ recorded F2 fixed
 ✓ commented F2 on the pull request
 ```
+
+The same day, on phax's own #373, an agent fixed five findings by hand with `phax finding fix`. It wrote each test
+itself, and it checked for only one of the five that the test failed without the fix. One of the findings was about a
+test that computed its expected value with the same expression as the code, which a test made to fail first would have
+shown.
 
 ## What ten runs of `phax do` showed (2026-12-29)
 
@@ -113,7 +139,9 @@ All ten ended in `review_open` with a green gate. Nine commits were kept.
 
 ## The requests (2026-12-29)
 
-The operator asked for all six in this brief. The spellings are indicative, and each spec settles its own.
+The operator asked for all six in this brief, then chose the same day to make one subject of the first two (see [the
+direction](#the-direction-the-operators-2026-12-28-and-2026-12-29)). The list is kept as it was asked. The spellings
+are indicative, and each spec settles its own.
 
 1. **A task lands on a run in review or on its pull request.** `phax do --onto <run>` starts from the tip of that
    run's final branch. When the gate is green, it adds the commit there and pushes it as `phax finding fix` does. It
@@ -142,7 +170,7 @@ run and not in the middle of it.
 ## What other briefs already cover
 
 - `docs/briefs/run-start-and-base.md`, postponed, holds the general `--from` and `--base`. Request 1 is its narrow case
-  with one more thing, the landing. The spec says whether it builds that case alone or takes the postponed brief up.
+  with one more thing, the landing. This spec builds that case alone: the branch of a run in review.
 - `docs/briefs/phase-commit-body.md` is request 6 for every phase, a do run's included. The request adds one case to
   it: a caller's text that the work proved false.
 - `docs/briefs/phase-graph.md` runs phases side by side in one run. The spec of request 5 says whether a list of tasks
@@ -152,29 +180,33 @@ run and not in the middle of it.
 - `docs/briefs/archive/next-steps-as-data.md` gives the next command as data. A finding's next step could be the command of
   request 2.
 
-## How to split it
+## What this spec takes
 
-A proposal, for the operator to confirm. Each line is one spec, and the order is the one in which they help.
+- **Request 2, with the part of request 1 that a finding needs.** A task that names no finding lands where it does
+  today.
+- **From request 3, only what the caller is told**, in the dry run and in the run's first lines, for a task that names
+  findings. Such a task needs no switch, because it opens no pull request.
 
-1. **`do-lands-on-a-run`**: requests 1 and 3. Everything below needs a task to land where it belongs, and to publish
-   only what the caller expects. It is useful alone.
-2. **`finding-fix-runs`**: request 2, with the directions and the questions of this brief. It uses the first spec for
-   the landing. Its acceptance pair may be a second plan, so that a finding with nothing to test is served first.
-3. **`phase-commit-body`**: request 6, in the brief that exists.
-4. **`do-follow-up`**: request 4.
-5. **`do-task-list`**: request 5, after `machine-slots`, or it makes every gate slower.
+The rest, each its own spec, in the order in which they help:
+
+1. **`phase-commit-body`**: request 6, in the brief that exists.
+2. **`do-follow-up`**: request 4.
+3. **`do-task-list`**: request 5, after `machine-slots`, or it makes every gate slower.
+4. **The rest of request 3**: a switch that overrides `publish.auto` for an ordinary task, and a word when phax does
+   not read the `phax.local.json` of the current worktree. Small, and not placed yet.
+
+The spec may take two plans: the task that lands and records its findings, then the test that comes first. Say so if
+the first is useful alone.
 
 ## Questions for the spec's §9
 
-These are the questions of `finding-fix-runs`. The other specs bring their own, and the first ones known are listed
-after them.
+Bring only the ones that the code and the direction above leave open, with a recommendation. Settle the others in the
+spec and say how.
 
-
-- **The surface.** An option of `phax do`, a field of the do-task document, a form of `phax finding fix` that runs an
-  agent, or a command of its own.
+- **How the findings are named.** An option of `phax do`, a field of the do-task document, or both.
 - **Whether every `phax do` can declare a test phase**, or only a run that fixes findings. `do-attempts` needs the
   general form.
-- **How the commits reach the pull request.** The run may work directly on the reviewed run's branch, or on a branch
+- **How the commits reach the branch.** The run may work directly on the reviewed run's branch, or on a branch
   of its own that phax brings in by fast-forward once the gate is green. Say what a failed or abandoned fix run leaves
   on the pull request, since a test still marked as an expected failure should not stay there alone.
 - **What the reviewed run becomes meanwhile.** It is in `review_open` and holds the final worktree. Say what happens
@@ -195,18 +227,17 @@ after them.
   names, and whether both carry the `Finding` trailer, because two commits with the same key are `ambiguous` after a
   rebase.
 - **Compliance findings.** Say whether a `C<n>` finding can be named as an `F<n>` can.
+- **A tip that moved.** The task started from a commit, and the branch has gained another one when the gate turns
+  green. Say whether phax rebases and runs the gate again, or stops and hands the commit to the caller. The gate proved
+  the first tree, not the second.
+- **What the reviews of a fix run compare.** The task's own change, and not the whole pull request.
 - **What the release notes show.** A fix run should fold into the reviewed run, not appear as a task of its own.
-- **`--commit` without trailers.** Say whether `phax finding fix --commit` warns that a commit without the trailers
-  can be lost by a rebase, and whether recording the same finding again should post a second comment.
+- **What the fix run becomes once its commits have landed.** It has its own review and its own findings. Say whether it
+  stays in review or completes, where the findings of its review are read and fixed, and what `phax archive` and
+  `phax prune` do with it when the reviewed run is merged.
 
 For the other specs:
 
-- **What `--onto` accepts.** A run in review, a pull request's number, or any branch. A pull request that phax did not
-  open has no final worktree and no records.
-- **A tip that moved.** The run started from a commit, and the branch has gained another one when the gate turns
-  green. Say whether phax rebases and runs the gate again, or stops and hands the commit to the caller. The gate
-  proved the first tree, not the second.
-- **What the reviews of a task compare.** The task's own change, and not the whole pull request.
 - **How long a session can take a follow-up.** Until the run is archived, until its commit lands, or for a set time;
   and what happens when the provider no longer has the session.
 - **The name of a retried task.** The caller here gave a new name to the second attempt at one fix. Say whether the
@@ -219,6 +250,7 @@ For the other specs:
 - Fixing every finding of a review with one call.
 - A new review of the whole pull request after the fixes. Each fix run has its own review, as every run does.
 - Several attempts at one fix (`docs/briefs/do-attempts.md`).
-- The general `--from` and `--base` options (`docs/briefs/run-start-and-base.md`), unless the first spec takes them up.
+- The general `--from` and `--base` options (`docs/briefs/run-start-and-base.md`).
+- Landing on a run a task that names no finding, and landing on a pull request that phax did not open.
 - A lighter gate for changes to text alone. A project already has that with a gate profile of its own
   (`docs/gate-profiles.md`).
