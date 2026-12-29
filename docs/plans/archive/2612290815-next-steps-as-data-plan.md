@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612221348-next-steps-as-data.md
 completes-spec: true
 approved:
