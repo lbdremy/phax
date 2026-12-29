@@ -388,7 +388,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-key-shape",
       "question": "How are a profile's keys spelled?",
@@ -405,7 +406,28 @@
         }
       ],
       "recommendation": "short-keys",
-      "rationale": "A profile is a small, closed set of switches. Short keys give a per-variant shape that cannot admit gate, remote or model keys by accident. Learning three names is a cost that is paid once."
+      "rationale": "A profile is a small, closed set of switches. Short keys give a per-variant shape that cannot admit gate, remote or model keys by accident. Learning three names is a cost that is paid once.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "short-keys",
+        "abandoned": [
+          "mirror-shape"
+        ],
+        "why": "A profile is a small, closed set of switches. Short keys give a per-variant shape that cannot admit gate, remote or model keys by accident. Learning three names is a cost that is paid once.",
+        "advocate": "Mirroring review.* and publish.* would let a reader who knows the project settings read a finish without learning any new name or mapping.",
+        "principles": [
+          "S1",
+          "C2"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-29T16:23:32.784Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-publish",
@@ -428,7 +450,30 @@
         }
       ],
       "recommendation": "level-enum",
-      "rationale": "The three levels are the only combinations that make sense. An enum states them explicitly, and the lost case, a pull request from a branch that is already pushed, is served by `phax publish-pr`."
+      "rationale": "The three levels are the only combinations that make sense. An enum states them explicitly, and the lost case, a pull request from a branch that is already pushed, is served by `phax publish-pr`.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "level-enum",
+        "abandoned": [
+          "auto-only",
+          "two-booleans"
+        ],
+        "why": "The three levels are the only combinations that make sense. An enum states them explicitly, and the lost case, a pull request from a branch that is already pushed, is served by `phax publish-pr`.",
+        "advocate": "Two booleans, push and pullRequest, name the two effects a reader sees and can still open a pull request from a branch that is already on the remote.",
+        "principles": [
+          "S1",
+          "E0",
+          "C2"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-29T16:23:32.784Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-step-flags",
@@ -446,7 +491,28 @@
         }
       ],
       "recommendation": "profile-only",
-      "rationale": "The brief's argument is that flags do not scale. A named profile keeps every allowed combination readable in phax.json. And because a skipped step can be run by hand, being unable to make a one-off change costs nothing for good."
+      "rationale": "The brief's argument is that flags do not scale. A named profile keeps every allowed combination readable in phax.json. And because a skipped step can be run by hand, being unable to make a one-off change costs nothing for good.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "profile-only",
+        "abandoned": [
+          "per-step-flags"
+        ],
+        "why": "The brief's argument is that flags do not scale. A named profile keeps every allowed combination readable in phax.json. And because a skipped step can be run by hand, being unable to make a one-off change costs nothing for good.",
+        "advocate": "Per-step flags would let a caller say no to a pull request on the spot, without first editing and committing phax.json.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-29T16:23:32.784Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-who-chooses",
@@ -469,7 +535,28 @@
         }
       ],
       "recommendation": "record-enough",
-      "rationale": "A skipped review is not lost: it is named in the report and the next steps, it is flagged in any pull request, and it can still be run by hand. The cost problem this spec addresses comes mostly from agent-driven `phax do` calls, and refusing those would defeat the spec's purpose. If an operator later wants the stricter rule, profile-allows-machine can be added on top without breaking anything."
+      "rationale": "A skipped review is not lost: it is named in the report and the next steps, it is flagged in any pull request, and it can still be run by hand. The cost problem this spec addresses comes mostly from agent-driven `phax do` calls, and refusing those would defeat the spec's purpose. If an operator later wants the stricter rule, profile-allows-machine can be added on top without breaking anything.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "record-enough",
+        "abandoned": [
+          "operator-only-lighter",
+          "profile-allows-machine"
+        ],
+        "why": "A skipped review is not lost: it is named in the report and the next steps, it is flagged in any pull request, and it can still be run by hand. The cost problem this spec addresses comes mostly from agent-driven `phax do` calls, and refusing those would defeat the spec's purpose. If an operator later wants the stricter rule, profile-allows-machine can be added on top without breaking anything.",
+        "advocate": "An agent should never be able to drop the review that judges its own work, and only a refusal prevents that, where a record merely reports it afterwards.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-29T16:23:32.784Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-document",
@@ -487,7 +574,28 @@
         }
       ],
       "recommendation": "call-only",
-      "rationale": "Unlike the checks, which describe the change, what follows the gate describes how the call is spent. Keeping that choice on the call keeps the do-task and plan formats untouched, and the record already shows what applied."
+      "rationale": "Unlike the checks, which describe the change, what follows the gate describes how the call is spent. Keeping that choice on the call keeps the do-task and plan formats untouched, and the record already shows what applied.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "call-only",
+        "abandoned": [
+          "document-and-plan"
+        ],
+        "why": "Unlike the checks, which describe the change, what follows the gate describes how the call is spent. Keeping that choice on the call keeps the do-task and plan formats untouched, and the record already shows what applied.",
+        "advocate": "Naming the finish in the plan would let the person who approves it also approve how lightly its result is reviewed.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-29T16:23:32.784Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-resume",
@@ -505,7 +613,28 @@
         }
       ],
       "recommendation": "keep-recorded",
-      "rationale": "It mirrors the gate profile and the configuration snapshot. Every post-gate step can still be run by hand after review, so keeping the recorded profile closes off nothing."
+      "rationale": "It mirrors the gate profile and the configuration snapshot. Every post-gate step can still be run by hand after review, so keeping the recorded profile closes off nothing.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "keep-recorded",
+        "abandoned": [
+          "resume-may-rename"
+        ],
+        "why": "It mirrors the gate profile and the configuration snapshot. Every post-gate step can still be run by hand after review, so keeping the recorded profile closes off nothing.",
+        "advocate": "A paused run is exactly when an operator has seen enough to want the code review back, and naming another finish at resume would give it without a manual step.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-29T16:23:32.784Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-review-model",
@@ -523,10 +652,29 @@
         }
       ],
       "recommendation": "on-off-only",
-      "rationale": "The direction names exactly four switches. Adding model and effort later is an additive key, so deferring them loses no option, whereas shipping them now widens the review surface of this spec."
+      "rationale": "The direction names exactly four switches. Adding model and effort later is an additive key, so deferring them loses no option, whereas shipping them now widens the review surface of this spec.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "on-off-only",
+        "abandoned": [
+          "model-effort"
+        ],
+        "why": "The direction names exactly four switches. Adding model and effort later is an additive key, so deferring them loses no option, whereas shipping them now widens the review surface of this spec.",
+        "advocate": "A cheaper model or a lower effort would keep some review on small tasks, where an on or off switch leaves only the choice of none.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-29T16:23:32.784Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The project settings keep their keys and meaning, and they are the base for `phax run` and `phax do` alike. `phax do` has no default of its own.",

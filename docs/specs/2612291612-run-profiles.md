@@ -288,12 +288,19 @@ Given a paused run started under light, and a phax.json from which light has sin
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-key-shape — How are a profile's keys spelled?
 
 - short-keys — Short keys of their own: complianceReview (boolean), codeReview (boolean), publish (publication level) — abandons: A one-to-one reading against review.* and publish.*: the reader has to learn three new names and how they map onto the existing keys.
 - mirror-shape — Repeat the shape of the existing keys: review.compliance.enabled, review.code.enabled, publish.auto/pushBranch/createPullRequest — abandons: A closed set of overrides: the mirrored objects invite model, remote, title and other keys, each of which would have to be refused one by one, and they keep the three publish booleans with their nonsense combinations.
 
 Recommendation: short-keys — A profile is a small, closed set of switches. Short keys give a per-variant shape that cannot admit gate, remote or model keys by accident. Learning three names is a cost that is paid once.
+
+Decision: short-keys — by operator (Rémy Loubradou), 2026-12-29
+Why: A profile is a small, closed set of switches. Short keys give a per-variant shape that cannot admit gate, remote or model keys by accident. Learning three names is a cost that is paid once. Advocate: Mirroring review.* and publish.* would let a reader who knows the project settings read a finish without learning any new name or mapping. Principles: S1, C2. Reversibility: costly. Revised: none.
 
 ### q-publish — Which of publish.auto, pushBranch and createPullRequest can a profile change, and what does pushing without a pull request give?
 
@@ -303,12 +310,18 @@ Recommendation: short-keys — A profile is a small, closed set of switches. Sho
 
 Recommendation: level-enum — The three levels are the only combinations that make sense. An enum states them explicitly, and the lost case, a pull request from a branch that is already pushed, is served by `phax publish-pr`.
 
+Decision: level-enum — by operator (Rémy Loubradou), 2026-12-29
+Why: The three levels are the only combinations that make sense. An enum states them explicitly, and the lost case, a pull request from a branch that is already pushed, is served by `phax publish-pr`. Advocate: Two booleans, push and pullRequest, name the two effects a reader sees and can still open a pull request from a branch that is already on the remote. Principles: S1, E0, C2. Reversibility: costly. Revised: none.
+
 ### q-step-flags — Can a call also change one step alone, such as --no-pull-request, or only name a profile?
 
 - profile-only — Only --profile; a one-off variation is a new profile in phax.json — abandons: An unplanned one-off change without first editing phax.json.
 - per-step-flags — --profile plus per-step flags on run, do and resume — abandons: A single place that says what a run can do: flags would multiply across three commands, and the record would gain a third source.
 
 Recommendation: profile-only — The brief's argument is that flags do not scale. A named profile keeps every allowed combination readable in phax.json. And because a skipped step can be run by hand, being unable to make a one-off change costs nothing for good.
+
+Decision: profile-only — by operator (Rémy Loubradou), 2026-12-29
+Why: The brief's argument is that flags do not scale. A named profile keeps every allowed combination readable in phax.json. And because a skipped step can be run by hand, being unable to make a one-off change costs nothing for good. Advocate: Per-step flags would let a caller say no to a pull request on the spot, without first editing and committing phax.json. Principles: S1, S4. Reversibility: cheap. Revised: none.
 
 ### q-who-chooses — May an agent that starts a run (--by machine:<grant>) name a profile that turns off a review the project enables?
 
@@ -318,12 +331,18 @@ Recommendation: profile-only — The brief's argument is that flags do not scale
 
 Recommendation: record-enough — A skipped review is not lost: it is named in the report and the next steps, it is flagged in any pull request, and it can still be run by hand. The cost problem this spec addresses comes mostly from agent-driven `phax do` calls, and refusing those would defeat the spec's purpose. If an operator later wants the stricter rule, profile-allows-machine can be added on top without breaking anything.
 
+Decision: record-enough — by operator (Rémy Loubradou), 2026-12-29
+Why: A skipped review is not lost: it is named in the report and the next steps, it is flagged in any pull request, and it can still be run by hand. The cost problem this spec addresses comes mostly from agent-driven `phax do` calls, and refusing those would defeat the spec's purpose. If an operator later wants the stricter rule, profile-allows-machine can be added on top without breaking anything. Advocate: An agent should never be able to drop the review that judges its own work, and only a refusal prevents that, where a record merely reports it afterwards. Principles: S1. Reversibility: cheap. Revised: none.
+
 ### q-document — Can a do-task document or a plan name its run profile, as each names its gate profile?
 
 - call-only — The call alone decides, with --profile — abandons: A human approving a plan's lightness together with the plan: the plan does not carry the profile it is run under.
 - document-and-plan — A do-task document key and a plan section, which a --profile on the call overrides — abandons: A single source for the profile: the do-task schema and the plan format both change and need a new stamp, and the record needs a fourth source.
 
 Recommendation: call-only — Unlike the checks, which describe the change, what follows the gate describes how the call is spent. Keeping that choice on the call keeps the do-task and plan formats untouched, and the record already shows what applied.
+
+Decision: call-only — by operator (Rémy Loubradou), 2026-12-29
+Why: Unlike the checks, which describe the change, what follows the gate describes how the call is spent. Keeping that choice on the call keeps the do-task and plan formats untouched, and the record already shows what applied. Advocate: Naming the finish in the plan would let the person who approves it also approve how lightly its result is reviewed. Principles: S1, S4. Reversibility: cheap. Revised: none.
 
 ### q-resume — What does phax resume do with the run profile?
 
@@ -332,6 +351,9 @@ Recommendation: call-only — Unlike the checks, which describe the change, what
 
 Recommendation: keep-recorded — It mirrors the gate profile and the configuration snapshot. Every post-gate step can still be run by hand after review, so keeping the recorded profile closes off nothing.
 
+Decision: keep-recorded — by operator (Rémy Loubradou), 2026-12-29
+Why: It mirrors the gate profile and the configuration snapshot. Every post-gate step can still be run by hand after review, so keeping the recorded profile closes off nothing. Advocate: A paused run is exactly when an operator has seen enough to want the code review back, and naming another finish at resume would give it without a manual step. Principles: S1, C1. Reversibility: cheap. Revised: none.
+
 ### q-review-model — Can a run profile also set the reviews' model and effort?
 
 - on-off-only — No; a profile turns steps on or off only — abandons: A cheaper review in place of none for small tasks.
@@ -339,9 +361,8 @@ Recommendation: keep-recorded — It mirrors the gate profile and the configurat
 
 Recommendation: on-off-only — The direction names exactly four switches. Adding model and effort later is an additive key, so deferring them loses no option, whereas shipping them now widens the review surface of this spec.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: on-off-only — by operator (Rémy Loubradou), 2026-12-29
+Why: The direction names exactly four switches. Adding model and effort later is an additive key, so deferring them loses no option, whereas shipping them now widens the review surface of this spec. Advocate: A cheaper model or a lower effort would keep some review on small tasks, where an on or off switch leaves only the choice of none. Principles: S1. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -374,3 +395,13 @@ Page: docs/finishes.md (new), linked from docs/phax-do.md and docs/gate-profiles
 Reader: An operator or an orchestrating agent who wants small tasks to skip a costly review or not publish, without changing what the project's runs do by default.
 
 Example: A phax.json with both reviews on and publish.auto on, and a light finish that sets complianceReview to false and publish to none. The page shows `phax do --task task.json --finish light --by operator --dry-run` and its finish lines, then the final report's list of the steps the finish left out, then the next steps `phax review-compliance <run>` and `phax publish-pr <run>`. It explains that the gate says what must be green and the finish says what phax does once it is green. It also says that a step the project settings turn off is not announced or offered by a finish, and that a run without `--finish` behaves as it does today.
+
+## 12. Decision log
+
+- 2026-12-29 q-key-shape decided short-keys — operator (Rémy Loubradou)
+- 2026-12-29 q-publish decided level-enum — operator (Rémy Loubradou)
+- 2026-12-29 q-step-flags decided profile-only — operator (Rémy Loubradou)
+- 2026-12-29 q-who-chooses decided record-enough — operator (Rémy Loubradou)
+- 2026-12-29 q-document decided call-only — operator (Rémy Loubradou)
+- 2026-12-29 q-resume decided keep-recorded — operator (Rémy Loubradou)
+- 2026-12-29 q-review-model decided on-off-only — operator (Rémy Loubradou)
