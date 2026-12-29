@@ -667,14 +667,6 @@ const SCHEMAS_PACKAGE_ENTRY = "packages/schemas/src/index.ts";
 const CLOSURE_ALLOWED_DIRS = ["packages/schemas/src/", "src/schemas/", "src/domain/"];
 // §5.6: exactly the schema modules of the exported formats, and what they
 // import. A new src/ file in the closure is published, so it is named here.
-// Lifted for the next-steps-as-data run: it exports the message-line format from the schemas
-// package, which brings these modules into the closure. The restore after the run moves them into
-// CLOSURE_SRC_ALLOWLIST and removes this list.
-const CLOSURE_SRC_PENDING: ReadonlyArray<string> = [
-  "src/schemas/messageLine.ts",
-  "src/schemas/nextStep.ts",
-];
-
 const CLOSURE_SRC_ALLOWLIST = [
   "src/domain/branded.ts",
   "src/domain/plan/planPath.ts",
@@ -815,7 +807,9 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/spec-document/pre-schema.ts",
   "src/schemas/interactiveHandoff.ts",
   "src/schemas/interactiveSession.ts",
+  "src/schemas/messageLine.ts",
   "src/schemas/modelResolution.ts",
+  "src/schemas/nextStep.ts",
   "src/schemas/pathClass.ts",
   "src/schemas/phaseAgentBinding.ts",
   "src/schemas/phaseHandoff.ts",
@@ -914,9 +908,7 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(
-      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
-    ).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
@@ -1065,14 +1057,7 @@ describe("architectural guard: phax never imports packages/", () => {
 // Every persisted file phax reads goes through the bridge. Each format's file
 // decoder may be named only by the bridge and by the src/schemas module that
 // declares it; any other src/ module reads the file through a bridge reader.
-// Lifted for the next-steps-as-data run: it registers message-line, whose file decoder the restore
-// after the run adds below; until then it is not named here and the per-format loop skips it. The
-// restore removes this list and the type.
-type BridgePendingFormat = "message-line";
-const BRIDGE_ONLY_PENDING: ReadonlyArray<string> = ["message-line"];
-const BRIDGE_ONLY_DECODERS: {
-  readonly [F in Exclude<FormatId, BridgePendingFormat>]: ReadonlyArray<string>;
-} = {
+const BRIDGE_ONLY_DECODERS: { readonly [F in FormatId]: ReadonlyArray<string> } = {
   registry: ["decodeRegistryFile"],
   "run-status": ["decodeRunStatusFile"],
   "phase-status": ["decodePhaseStatusFile"],
@@ -1137,6 +1122,7 @@ const BRIDGE_ONLY_DECODERS: {
   "phax-user-overlay": ["decodePhaxUserOverlayFile"],
   "do-task": ["decodeDoTaskFile"],
   "do-request": ["decodeDoRequestFile"],
+  "message-line": ["decodeMessageLineFile"],
 };
 
 /** Whether `content` names `name` as a whole word. */
@@ -1153,12 +1139,8 @@ describe("architectural guard: only the bridge names a file decoder", () => {
   const decoders = [...new Set(Object.values(BRIDGE_ONLY_DECODERS).flat())];
 
   it("names at least one file decoder for every format", () => {
-    const lists: ReadonlyMap<string, ReadonlyArray<string>> = new Map(
-      Object.entries(BRIDGE_ONLY_DECODERS),
-    );
     for (const formatId of FORMAT_IDS) {
-      if (BRIDGE_ONLY_PENDING.includes(formatId)) continue;
-      expect(lists.get(formatId)?.length ?? 0, formatId).toBeGreaterThan(0);
+      expect(BRIDGE_ONLY_DECODERS[formatId].length, formatId).toBeGreaterThan(0);
     }
   });
 
