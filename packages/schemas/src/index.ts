@@ -1205,6 +1205,10 @@ export {
   type PhaxConfigV0_48_0,
 } from "../../../src/schemas/history/phax-config/0.48.0.js";
 export {
+  PhaxConfigV0_51_0Schema,
+  type PhaxConfigV0_51_0,
+} from "../../../src/schemas/history/phax-config/0.51.0.js";
+export {
   PhaxUserOverlayPreSchemaSchema,
   type PhaxUserOverlayPreSchema,
 } from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";

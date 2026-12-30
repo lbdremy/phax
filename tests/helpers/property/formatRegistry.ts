@@ -157,6 +157,7 @@ import { SecurityPosturePreSchemaSchema } from "../../../src/schemas/history/sec
 import { AdjustPlanSessionPreSchemaSchema } from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { PhaxConfigPreSchemaSchema } from "../../../src/schemas/history/phax-config/pre-schema.js";
 import { PhaxConfigV0_48_0Schema } from "../../../src/schemas/history/phax-config/0.48.0.js";
+import { PhaxConfigV0_51_0Schema } from "../../../src/schemas/history/phax-config/0.51.0.js";
 import { PhaxUserOverlayPreSchemaSchema } from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
@@ -477,7 +478,7 @@ const readModelResolution: Reader = (input) => {
 };
 
 /**
- * phax's phax.json reader: one stamped 0.48.0 is answered as `current`, its value unchanged,
+ * phax's phax.json reader: one stamped 0.48.0 or 0.51.0 is answered as `current`, its value unchanged,
  * so a `current` read names no shape; a pre-schema read keeps its name.
  */
 const readPhaxConfig: Reader = (input) => {
@@ -1076,6 +1077,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "phax-config": [
     shape("pre-schema", PhaxConfigPreSchemaSchema, { repairs: [unsetKeysAreAbsent] }),
     shape("0.48.0", PhaxConfigV0_48_0Schema, { repairs: [unsetKeysAreAbsent] }),
+    shape("0.51.0", PhaxConfigV0_51_0Schema, { repairs: [unsetKeysAreAbsent] }),
   ],
   "phax-user-overlay": [
     shape("pre-schema", PhaxUserOverlayPreSchemaSchema, { repairs: [unsetKeysAreAbsent] }),

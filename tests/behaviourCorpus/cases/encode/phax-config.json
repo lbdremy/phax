@@ -811,6 +811,71 @@
           }
         }
       }
+    },
+    {
+      "name": "encodes: a config at the current stamp with finishes",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phax-config/0.54.0.json",
+        "name": "garden",
+        "beforeGate": [],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        },
+        "finishes": {
+          "light": {
+            "complianceReview": false,
+            "codeReview": false,
+            "publish": "none"
+          },
+          "full": {
+            "codeReview": true,
+            "publish": "pull-request"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phax-config/0.54.0.json",
+          "name": "garden",
+          "beforeGate": [],
+          "gateProfiles": {
+            "standard": {
+              "protectedPaths": [],
+              "beforeGate": [],
+              "steps": [
+                {
+                  "command": "pnpm test",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log"
+                }
+              ]
+            }
+          },
+          "finishes": {
+            "light": {
+              "complianceReview": false,
+              "codeReview": false,
+              "publish": "none"
+            },
+            "full": {
+              "codeReview": true,
+              "publish": "pull-request"
+            }
+          }
+        }
+      }
     }
   ]
 }

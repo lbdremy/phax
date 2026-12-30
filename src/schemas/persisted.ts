@@ -399,6 +399,7 @@ import {
   type PhaxConfigPreSchema,
 } from "./history/phax-config/pre-schema.js";
 import { decodePhaxConfigV0_48_0 } from "./history/phax-config/0.48.0.js";
+import { decodePhaxConfigV0_51_0 } from "./history/phax-config/0.51.0.js";
 import {
   decodePhaxUserOverlayPreSchema,
   type PhaxUserOverlayPreSchema,
@@ -907,9 +908,10 @@ const invalidPhaxConfig: ViolationFormatter = (input, err) =>
  * with neither a published `$schema` nor `version` is refused naming the
  * `$schema` to add. A stamp newer than
  * this phax is refused naming the file and saying to upgrade phax. One stamped
- * at or after 0.48.0 and below the format's current stamp is read by the frozen
- * 0.48.0 module and answered as `current`, its value unchanged: the current
- * shape only adds optional keys to it. One stamped below 0.48.0, where no shape
+ * at or after 0.48.0 and below 0.51.0 is read by the frozen 0.48.0 module, and
+ * one stamped at or after 0.51.0 and below the format's current stamp by the
+ * frozen 0.51.0 module; either is answered as `current`, its value unchanged:
+ * the current shape only adds optional keys to them. One stamped below 0.48.0, where no shape
  * is known, is refused naming the `$schema` to write instead, as the schemas
  * package refuses it.
  */
@@ -919,8 +921,9 @@ export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) => {
       shapelessConfigStampError("phax-config", file, input))
     : undefined;
   if (refused !== undefined) return Result.fail(refused);
-  if (isDocumentObject(input) && isOlderPhaxConfigStamp(input)) {
-    const older = decodePhaxConfigV0_48_0(input);
+  const olderDecode = isDocumentObject(input) ? olderPhaxConfigDecoder(input) : undefined;
+  if (isDocumentObject(input) && olderDecode !== undefined) {
+    const older = olderDecode(input);
     if (Result.isFailure(older)) {
       return Result.fail(
         readError(
@@ -997,19 +1000,47 @@ const FIRST_STAMPED_CONFIG_RELEASE: Readonly<Record<ConfigLayerFormat, string>> 
   "phax-user-overlay": CURRENT_STAMPS["phax-user-overlay"],
 };
 
+/** The release of phax-config's frozen 0.51.0 shape, the first that takes `do`. */
+const PHAX_CONFIG_DO_RELEASE = "0.51.0";
+
 /**
- * Whether phax.json's `$schema` names phax-config at or after 0.48.0 and below
- * its current stamp: a layer in the frozen 0.48.0 shape, which the schemas
- * package reads by that shape too.
+ * The release phax.json's `$schema` names when it names phax-config at or after
+ * 0.48.0 and below its current stamp (a layer in a frozen older shape, which
+ * the schemas package reads by that shape too), else undefined.
  */
-function isOlderPhaxConfigStamp(input: Readonly<Record<string, unknown>>): boolean {
+function olderPhaxConfigRelease(input: Readonly<Record<string, unknown>>): string | undefined {
   const named = parseSchemaUrl(input["$schema"]);
-  return (
-    named !== undefined &&
+  return named !== undefined &&
     named.formatId === "phax-config" &&
     compareReleases(named.release, FIRST_STAMPED_CONFIG_RELEASE["phax-config"]) >= 0 &&
     compareReleases(named.release, CURRENT_STAMPS["phax-config"]) < 0
-  );
+    ? named.release
+    : undefined;
+}
+
+/** Whether phax.json's `$schema` names phax-config at an older stamped release. */
+function isOlderPhaxConfigStamp(input: Readonly<Record<string, unknown>>): boolean {
+  return olderPhaxConfigRelease(input) !== undefined;
+}
+
+/**
+ * The frozen decoder of an older-stamped phax.json: the 0.48.0 module for a
+ * stamp from 0.48.0 below 0.51.0, the 0.51.0 module for a stamp from 0.51.0
+ * below the current one; undefined for any other stamp.
+ */
+function olderPhaxConfigDecoder(
+  input: Readonly<Record<string, unknown>>,
+): typeof decodePhaxConfigV0_48_0 | typeof decodePhaxConfigV0_51_0 | undefined {
+  const release = olderPhaxConfigRelease(input);
+  if (release === undefined) return undefined;
+  return compareReleases(release, PHAX_CONFIG_DO_RELEASE) < 0
+    ? decodePhaxConfigV0_48_0
+    : decodePhaxConfigV0_51_0;
+}
+
+/** The keys only a later stamp takes than `release`: `finishes`, and `do` below 0.51.0. */
+function keysNewerThan(release: string): readonly string[] {
+  return compareReleases(release, PHAX_CONFIG_DO_RELEASE) < 0 ? ["do", "finishes"] : ["finishes"];
 }
 
 /** Whether a phax.json that did not read is refused only for a key that its older stamp does not
@@ -1024,17 +1055,25 @@ export function isOlderStampRefusal(input: unknown): boolean {
 
 /**
  * The refusal of a phax.json stamped at an older release whose only problem is
- * a key that only the current stamp takes (`do`), or undefined. It names the
- * key, the stamp the file has and the one that takes the key, and `phax schema
- * upgrade`, which restamps the file.
+ * keys that only a later stamp takes (`finishes` under any older stamp, `do`
+ * under a stamp below 0.51.0), or undefined. It names the keys, the stamp the
+ * file has and the current one, which takes them, and `phax schema upgrade`,
+ * which restamps the file.
  */
 function olderStampKeyRefusal(input: Readonly<Record<string, unknown>>): string | undefined {
-  const named = parseSchemaUrl(input["$schema"]);
-  if (named === undefined || !Object.hasOwn(input, "do")) return undefined;
-  const { do: _do, ...rest } = input;
-  if (Result.isFailure(decodePhaxConfigV0_48_0(rest))) return undefined;
+  const release = olderPhaxConfigRelease(input);
+  const decode = olderPhaxConfigDecoder(input);
+  if (release === undefined || decode === undefined) return undefined;
+  const newer = keysNewerThan(release).filter((key) => Object.hasOwn(input, key));
+  if (newer.length === 0) return undefined;
+  const rest = Object.fromEntries(Object.entries(input).filter(([key]) => !newer.includes(key)));
+  if (Result.isFailure(decode(rest))) return undefined;
+  const keys =
+    newer.length === 1
+      ? `a \`${newer[0]}\` key, which only phax.json`
+      : `the keys ${newer.map((key) => `\`${key}\``).join(" and ")}, which only phax.json`;
   return [
-    `phax.json stamped ${named.release} has a \`do\` key, which only phax.json stamped "${currentSchemaUrl("phax-config")}" takes`,
+    `phax.json stamped ${release} has ${keys} stamped "${currentSchemaUrl("phax-config")}" takes`,
     "help: run `phax schema upgrade` to restamp it, then commit `phax.json`",
   ].join("\n");
 }
@@ -1072,7 +1111,7 @@ function shapelessConfigStampError(
  * phax.json, a `$schema` that names no published format; a phax.json also
  * carries `version`, and one without it is refused naming the `$schema` to
  * add), `older` for a phax.json stamped at or after 0.48.0 and below the
- * format's current stamp (read by the frozen 0.48.0 module, and restamped by
+ * format's current stamp (read by the frozen 0.48.0 or 0.51.0 module, and restamped by
  * `phax schema upgrade`), else `current`. A
  * stamp that names another format, or no shape at all, is refused, a stamp of
  * the format below its first stamped shape (no shape is known there) is

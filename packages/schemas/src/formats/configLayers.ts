@@ -5,7 +5,9 @@
 // `$schema` outside https://docs.phax.run/schemas/ reads as pre-schema too.
 // Its 0.48.0 shape is the frozen module of the phax.json phax 0.48.0 up to the
 // release before the one that admits `do` wrote, read for a stamp from 0.48.0
-// below the current one. Its current shape, named by `CURRENT_SHAPES` (`next` until a release renames
+// from 0.48.0 below 0.51.0. Its 0.51.0 shape is the frozen module of the
+// phax.json phax 0.51.0 up to the release before the one that admits
+// `finishes` wrote, read for a stamp from 0.51.0 below the current one. Its current shape, named by `CURRENT_SHAPES` (`next` until a release renames
 // it), is phax's own file schema and decoder: `$schema` required, and any key
 // it does not name refused, `version` included. The user overlays
 // (phax.local.json, the phax home's config.json) are the `phax-user-overlay`
@@ -33,6 +35,11 @@ import {
   type PhaxConfigV0_48_0,
 } from "../../../../src/schemas/history/phax-config/0.48.0.js";
 import {
+  PhaxConfigV0_51_0Schema,
+  decodePhaxConfigV0_51_0,
+  type PhaxConfigV0_51_0,
+} from "../../../../src/schemas/history/phax-config/0.51.0.js";
+import {
   PhaxUserOverlayPreSchemaSchema,
   decodePhaxUserOverlayPreSchema,
   type PhaxUserOverlayPreSchema,
@@ -46,6 +53,7 @@ import { defineFormat, type CurrentShapeName } from "../shapes.js";
 export type PhaxConfigShapes = {
   "pre-schema": PhaxConfigPreSchema;
   "0.48.0": PhaxConfigV0_48_0;
+  "0.51.0": PhaxConfigV0_51_0;
 } & {
   [K in CurrentShapeName<"phax-config">]: PhaxConfigFile;
 };
@@ -58,7 +66,10 @@ export const phaxConfigFormat = defineFormat<PhaxConfigShapes>({
   label: "phax.json",
   preSchema: { schema: PhaxConfigPreSchemaSchema, decode: decodePhaxConfigPreSchema },
   foreignSchemaIsPreSchema: true,
-  releases: [["0.48.0", { schema: PhaxConfigV0_48_0Schema, decode: decodePhaxConfigV0_48_0 }]],
+  releases: [
+    ["0.48.0", { schema: PhaxConfigV0_48_0Schema, decode: decodePhaxConfigV0_48_0 }],
+    ["0.51.0", { schema: PhaxConfigV0_51_0Schema, decode: decodePhaxConfigV0_51_0 }],
+  ],
   current: {
     name: CURRENT_SHAPES["phax-config"],
     shape: { schema: PhaxConfigFileSchema, decode: decodePhaxConfigFile },
@@ -75,11 +86,12 @@ export type LatestPhaxConfig = PhaxConfig;
 /**
  * Upgrades a parsed phax.json in memory: drops `$schema` and `version`, and
  * keeps every other key as read. The 0.47 shape holds the same keys as the
- * current one beside those two, and the 0.48.0 shape the same keys as the
- * current one but the optional `do`, so both lift unchanged.
+ * current one beside those two, the 0.48.0 shape the same keys as the
+ * current one but the optional `do` and `finishes`, and the 0.51.0 shape the
+ * same keys but the optional `finishes`, so all three lift unchanged.
  */
 export function toLatestPhaxConfig(
-  value: PhaxConfigPreSchema | PhaxConfigV0_48_0 | PhaxConfigFile,
+  value: PhaxConfigPreSchema | PhaxConfigV0_48_0 | PhaxConfigV0_51_0 | PhaxConfigFile,
 ): LatestPhaxConfig {
   if ("version" in value) {
     const { $schema: _schema, version: _version, ...config } = value;

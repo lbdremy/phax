@@ -35,6 +35,7 @@ export type {
   CodeReviewConfig,
   ComplianceReviewConfig,
   Effort,
+  Finish,
   GateProfile,
   GateStep,
   PhaxConfig,
