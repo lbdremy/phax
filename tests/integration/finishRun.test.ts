@@ -542,6 +542,28 @@ describe(
       expect(body).not.toContain("Not reviewed");
     });
 
+    it("offers a left-out review of a run in review until it has run", async () => {
+      const both = { complianceReview: false, codeReview: false, publish: "none" };
+      world.setConfig(finishKeys({ finishes: { quiet: both } }));
+      world.addOrigin();
+      const run = runOf(await doUnder("quiet"));
+      const short = shortOf(run);
+      const compliance = `phax review-compliance ${short}`;
+      const code = `phax review-code ${short} --headless`;
+      const offered = async (): Promise<ReadonlyArray<string>> => {
+        const { stdout } = await world.call(["resume", short, "--json"], headless);
+        const { outcome } = Schema.decodeUnknownSync(RunAnswer)(JSON.parse(stdout));
+        if (outcome.kind !== "already-in-review") throw new Error(`not in review: ${stdout}`);
+        return outcome.next
+          .flatMap(({ argv }) => (argv === null ? [] : [argv.join(" ")]))
+          .filter((line) => line === compliance || line === code);
+      };
+
+      expect(await offered()).toEqual([compliance, code]);
+      writeFileSync(join(world.runPath(run), "compliance-review.json"), "{}");
+      expect(await offered()).toEqual([code]);
+    });
+
     // project-off-unchanged
     it("announces nowhere a code review the project itself turns off", async () => {
       world.setConfig(

@@ -125,7 +125,7 @@ phax review-code export-invoices-as-csv --headless
 phax publish-pr export-invoices-as-csv
 ```
 
-A review that you run by hand never updates an open pull request.
+Once a review has run by hand, `phax resume <run>` no longer offers it, and a pull request that you open afterwards does not say that the review is missing. A review that you run by hand never updates an open pull request.
 
 ## Findings on a pull request that a finish opened
 
