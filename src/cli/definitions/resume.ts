@@ -21,7 +21,7 @@
 // both in the preview, and hands the mode and the priority owed to run-status.json to executePlan.
 // Every resume command it names is the plain `phax resume <run> --yes`: the run keeps its priority.
 import { join } from "node:path";
-import { Effect, Match, Result, type Layer } from "effect";
+import { Data, Effect, Match, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { executePlan, type ExecutePlanResult } from "../../app/executePlan.js";
 import { configSnapshotPath, writeConfigSnapshot } from "../../app/configSnapshot.js";
@@ -226,6 +226,12 @@ interface ResumeCall {
 /** A refusal before the run starts: its code and its lines. */
 const refuse = (code: number, lines: string | ReadonlyArray<string>) =>
   Effect.fail(runError(code, lines));
+
+/** The snapshot or the finish a cleared resume writes under the run lock could not be written:
+ *  what the command answers. */
+class ClearedWriteRefused extends Data.TaggedError("ClearedWriteRefused")<{
+  readonly refusal: RunCommandError | LegacyRunRefusedError;
+}> {}
 
 /** The line naming the configuration the resume runs with. */
 function configurationLine(source: ResumeConfigSource): string {
@@ -554,31 +560,37 @@ function runResumeCommand(
       return answer;
     }
 
-    // The resume is cleared: a snapshot taken now or reloaded replaces the run's.
-    if (configuration.save !== null) {
-      const saved = yield* Effect.result(
-        writeConfigSnapshot(runPath, configuration.save).pipe(Effect.provide(fileSystemLayer)),
-      );
-      if (Result.isFailure(saved)) {
-        return yield* refuse(
-          2,
-          `Cannot write ${configSnapshotPath(runPath)}: ${saved.failure.message}`,
+    // The resume is cleared: a snapshot taken now or reloaded replaces the run's, and the finish
+    // a reload re-applied replaces the recorded one. Both are written under the run lock, so a
+    // resume of a run another process holds writes neither.
+    const writeCleared = Effect.gen(function* () {
+      if (configuration.save !== null) {
+        yield* writeConfigSnapshot(runPath, configuration.save).pipe(
+          Effect.mapError(
+            (err) =>
+              new ClearedWriteRefused({
+                refusal: runError(2, `Cannot write ${configSnapshotPath(runPath)}: ${err.message}`),
+              }),
+          ),
         );
       }
-    }
-    // A reload re-applied the run's finish over the reloaded settings: the record follows it.
-    if (resumable.finishToRecord !== null) {
-      const recordedFinish = yield* Effect.result(
-        recordResumedFinish(runPath, resumable.finishToRecord).pipe(
-          Effect.provide(fileSystemLayer),
-        ),
-      );
-      if (Result.isFailure(recordedFinish)) {
-        const err = recordedFinish.failure;
-        if (err instanceof LegacyRunRefusedError) return yield* Effect.fail(exposeMessage(err));
-        return yield* refuse(2, `Cannot write ${join(runPath, "run-status.json")}: ${err.message}`);
+      if (resumable.finishToRecord !== null) {
+        yield* recordResumedFinish(runPath, resumable.finishToRecord).pipe(
+          Effect.mapError(
+            (err) =>
+              new ClearedWriteRefused({
+                refusal:
+                  err instanceof LegacyRunRefusedError
+                    ? exposeMessage(err)
+                    : runError(
+                        2,
+                        `Cannot write ${join(runPath, "run-status.json")}: ${err.message}`,
+                      ),
+              }),
+          ),
+        );
       }
-    }
+    }).pipe(Effect.provide(fileSystemLayer));
 
     const telemetryLayer = telemetryEnabled
       ? buildSystemTelemetryLayer(
@@ -598,7 +610,10 @@ function runResumeCommand(
       Effect.flatMap(
         // The code review of the finish the resume cleared with: recorded, or re-applied after a
         // reload, so a finish that turned the review on keeps it.
-        readReviewInstructionsForRun(cleared.finish.codeReview.value, out),
+        Effect.andThen(
+          writeCleared,
+          readReviewInstructionsForRun(cleared.finish.codeReview.value, out),
+        ),
         (reviewInstructions) =>
           executePlan({
             reviewInstructions,
@@ -667,6 +682,7 @@ function runResumeCommand(
     if (Result.isFailure(result)) {
       const ridden = splitFollowUps(result.failure);
       const err = ridden.cause;
+      if (err instanceof ClearedWriteRefused) return yield* Effect.fail(err.refusal);
       if (err instanceof AwaitingReviewStopError) {
         const answer: RunAnswer = {
           qualifiedName,

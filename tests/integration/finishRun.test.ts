@@ -21,7 +21,9 @@ import { FakeFileSystemImpl } from "../../src/infra/fakes/fs.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
+import { makeNodeLockLayer } from "../../src/infra/lock.js";
 import { FileSystem } from "../../src/ports/fs.js";
+import { Lock } from "../../src/ports/lock.js";
 import type { OutputPort } from "../../src/ports/output.js";
 import { NOTHING_CREATED } from "../fixtures/do/doRepo.js";
 import {
@@ -609,6 +611,25 @@ describe("phax resume under the finish the run recorded", { timeout: 120_000 }, 
     expect(ranComplianceReview()).toBe(true);
     expect(ranCodeReview()).toBe(false);
     expect(pullRequestBodies()).toHaveLength(1);
+  });
+
+  it("changes nothing of a run another process holds when a reload is asked for", async () => {
+    world.setConfig(finishKeys());
+    world.addOrigin();
+    const run = await pausedUnder("light");
+    const files = ["run-status.json", "config-snapshot.json"] as const;
+    const before = files.map((name) => world.runFile(run, name));
+    world.setConfig(finishKeys({ finishes: { light: { codeReview: false } } }));
+
+    // This process holds the run's lock, as a live phax run would.
+    const lock = Lock.pipe(Effect.provide(makeNodeLockLayer(world.repo.stateRoot)));
+    await Effect.runPromise(Effect.flatMap(lock, (held) => held.acquire(run)));
+    const resumed = await world.call(
+      ["resume", shortOf(run), "--yes", "--reload-config"],
+      headless,
+    );
+    expect(resumed.code, resumed.stderr).toBe(7);
+    expect(files.map((name) => world.runFile(run, name))).toEqual(before);
   });
 
   // resume-keeps-profile
