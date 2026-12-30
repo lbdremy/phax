@@ -50,6 +50,8 @@ export interface WriteRecordInput {
   readonly effort: string;
   /** The id of the gate profile that gated the run (run-status.json's `gateProfileId`). */
   readonly gateProfile: string;
+  /** The finish the run applies: its id, or null for a run without `--finish`. */
+  readonly finish: { readonly id: string | null };
   readonly outcome: RecordPhaseOutcome;
   /** The phase's role in an acceptance pair, or null when it is in none. */
   readonly acceptance: RecordAcceptanceRole;
@@ -114,6 +116,7 @@ export function writeRecord(
       effort: input.effort,
       provider: input.provider,
       gateProfile: input.gateProfile,
+      finish: input.finish,
       outcome: input.outcome,
       usage,
       verifiedSurfaces: verifiedSurfacesForPhase,

@@ -563,12 +563,12 @@ const PRE_SCHEMA_READ_BY_PHAX = PRE_SCHEMA_FORMAT_IDS.filter(
 // records it.
 // A pre-schema compliance review upgrades with `Unknown` ledgers, a
 // phax-written one keeps its own.
-// A pre-schema phase record manifest upgrades with `gateProfile: null` (not
-// recorded), a phax-written one names the run's profile.
+// A pre-schema phase record manifest upgrades with `gateProfile: null` and
+// `finish: null` (not recorded), a phax-written one names the run's profile and finish.
 // A pre-schema plan document upgrades without a gate profile, a phax-written
 // one declares its own.
-// A pre-schema run status upgrades with its mode and priority Unknown, a
-// phax-written one records both.
+// A pre-schema run status upgrades with its mode, priority and finish Unknown, a
+// phax-written one records all three.
 const UPGRADED_ALIKE = PRE_SCHEMA_FORMAT_IDS.filter(
   (id) =>
     id !== "run-status" &&
@@ -672,7 +672,7 @@ describe("phax's bridge and the package agree", () => {
   // package lifts it with both `Unknown` and the hold `none`; phax reads it in
   // its own shape, never lifted, and a command that only reads sees the same
   // facts through its view.
-  it("run-status: a pre-schema document lifts with Unknown mode and priority in the package, and stays in its own shape in phax", () => {
+  it("run-status: a pre-schema document lifts with Unknown mode, priority and finish in the package, and stays in its own shape in phax", () => {
     const document = preSchemaDocuments["run-status"];
     const parsed = parseRunStatus(document);
     if (!parsed.ok) throw new Error("the package rejected the pre-schema run status");
@@ -681,6 +681,7 @@ describe("phax's bridge and the package agree", () => {
       hold: { selection: "none" },
       security: UNKNOWN,
       providerPriority: UNKNOWN,
+      finish: UNKNOWN,
     });
     const read = readRunStatusFile("/work/example-repo/run-status.json", document);
     expect(read).toEqual(Result.succeed({ kind: "legacy", stamp: "pre-schema", status: document }));
@@ -688,6 +689,7 @@ describe("phax's bridge and the package agree", () => {
       hold: _hold,
       security: _security,
       providerPriority: _providerPriority,
+      finish: _finish,
       ...facts
     } = lifted;
     expect(Result.map(read, runStatusView)).toEqual(Result.succeed(facts));
@@ -965,13 +967,16 @@ describe("phax's bridge and the package agree", () => {
     expect(fromPreSchema).toEqual(PACKAGE_LATEST[id](unrouted));
   });
 
-  it("phase-record-manifest: the package upgrades a pre-schema document alike but for its gate profile, not recorded", () => {
+  it("phase-record-manifest: the package upgrades a pre-schema document alike but for its gate profile and its finish, not recorded", () => {
     const id = "phase-record-manifest";
     const fromPreSchema = PACKAGE_LATEST[id](preSchemaDocuments[id]);
     const written = PACKAGE_LATEST[id](validDocuments[id]);
-    expect(written).toMatchObject({ gateProfile: validDocuments[id]["gateProfile"] });
+    expect(written).toMatchObject({
+      gateProfile: validDocuments[id]["gateProfile"],
+      finish: validDocuments[id]["finish"],
+    });
     expect(fromPreSchema).toEqual(
-      PACKAGE_LATEST[id](withKey(validDocuments[id], "gateProfile", null)),
+      PACKAGE_LATEST[id](withKey(withKey(validDocuments[id], "gateProfile", null), "finish", null)),
     );
   });
 });

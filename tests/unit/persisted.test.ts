@@ -1191,10 +1191,10 @@ describe("format readers", () => {
       // A pre-schema authoring session was never retried and recorded no routing: it
       // upgrades with retry none, routing null and doctrine null (not recorded). The
       // current one names the routing and the doctrine phax wrote.
-      // A pre-schema phase manifest predates oracle phases, stops, userConfig
-      // and the gate profile: it upgrades with acceptance null, mode headless,
-      // stop null, userConfig loaded and gateProfile null (not recorded). The
-      // current one names the profile phax wrote.
+      // A pre-schema phase manifest predates oracle phases, stops, userConfig,
+      // the gate profile and the finish: it upgrades with acceptance null, mode
+      // headless, stop null, userConfig loaded, gateProfile null and finish null
+      // (not recorded). The current one names the profile and the finish phax wrote.
       const expected =
         id === "authoring-record-manifest"
           ? { ...recorded, retry: "none", routing: null, doctrine: null }
@@ -1202,6 +1202,7 @@ describe("format readers", () => {
               ...recorded,
               userConfig: "loaded",
               gateProfile: null,
+              finish: null,
               acceptance: null,
               mode: "headless",
               stop: null,
@@ -1216,7 +1217,7 @@ describe("format readers", () => {
               routing: validDocuments[id]["routing"],
               doctrine: validDocuments[id]["doctrine"],
             }
-          : { ...expected, gateProfile: "standard" },
+          : { ...expected, gateProfile: "standard", finish: { id: null } },
       );
       expect(fromCurrent).not.toHaveProperty("$schema");
       expect(fromPreSchema).not.toHaveProperty("version");
@@ -1289,10 +1290,13 @@ describe("format readers", () => {
     const file = "run-0001/phase-01/record.json";
     const unstopped = withoutKey(
       withoutKey(
-        withoutKey(withoutKey(validDocuments["phase-record-manifest"], "mode"), "stop"),
-        "userConfig",
+        withoutKey(
+          withoutKey(withoutKey(validDocuments["phase-record-manifest"], "mode"), "stop"),
+          "userConfig",
+        ),
+        "gateProfile",
       ),
-      "gateProfile",
+      "finish",
     );
     const older = withKey(
       withoutKey(unstopped, "acceptance"),
@@ -1302,15 +1306,16 @@ describe("format readers", () => {
     expect(right(readRecordManifestFile(file, older))).toMatchObject({
       userConfig: "loaded",
       gateProfile: null,
+      finish: null,
       acceptance: null,
       mode: "headless",
       stop: null,
     });
     expect(right(readRecordManifestFile(file, older))).not.toHaveProperty("$schema");
 
-    // q-dev-records: a current-stamped manifest without mode, stop, userConfig or gateProfile
-    // stays refused.
-    for (const key of ["acceptance", "mode", "stop", "userConfig", "gateProfile"]) {
+    // q-dev-records: a current-stamped manifest without mode, stop, userConfig, gateProfile or
+    // finish stays refused.
+    for (const key of ["acceptance", "mode", "stop", "userConfig", "gateProfile", "finish"]) {
       const current = withoutKey(validDocuments["phase-record-manifest"], key);
       expect(left(readRecordManifestFile(file, current)).format).toBe("phase-record-manifest");
     }
@@ -1319,8 +1324,16 @@ describe("format readers", () => {
   describe("readRecordManifestFile: userConfig", () => {
     const file = "run-0001/phase-01/record.json";
     const current = validDocuments["phase-record-manifest"];
-    const expected = { ...withoutKey(current, "$schema"), userConfig: "loaded", gateProfile: null };
-    const withoutUserConfig = withoutKey(withoutKey(current, "userConfig"), "gateProfile");
+    const expected = {
+      ...withoutKey(current, "$schema"),
+      userConfig: "loaded",
+      gateProfile: null,
+      finish: null,
+    };
+    const withoutUserConfig = withoutKey(
+      withoutKey(withoutKey(current, "userConfig"), "gateProfile"),
+      "finish",
+    );
     const stamped = phaseManifestStampedAt;
     const unstopped = withoutKey(
       withoutKey(withoutKey(withoutUserConfig, "acceptance"), "mode"),
@@ -1369,7 +1382,7 @@ describe("format readers", () => {
   describe("readRecordManifestFile: gateProfile", () => {
     const file = "run-0001/phase-01/record.json";
     const current = validDocuments["phase-record-manifest"];
-    const unprofiled = withoutKey(current, "gateProfile");
+    const unprofiled = withoutKey(withoutKey(current, "gateProfile"), "finish");
     const unconfigured = withoutKey(unprofiled, "userConfig");
     const stamped = phaseManifestStampedAt;
     const unstopped = withoutKey(
@@ -1393,7 +1406,11 @@ describe("format readers", () => {
       const keys = Object.keys(manifest);
       expect(keys[keys.indexOf("userConfig") + 1]).toBe("gateProfile");
       if (name !== "pre-schema" && name !== "0.17.0") {
-        expect(manifest).toEqual({ ...withoutKey(current, "$schema"), gateProfile: null });
+        expect(manifest).toEqual({
+          ...withoutKey(current, "$schema"),
+          gateProfile: null,
+          finish: null,
+        });
       }
       expect(JSON.stringify(raw)).toBe(bytes);
     });
@@ -1635,8 +1652,9 @@ describe("documents from another release", () => {
     // frozen 0.17.0 shape (no arbitratedQuestions either); a plan document, as the frozen
     // 0.26.0 shape (test strategies as strings), the frozen 0.25.0 shape (modelReason) or
     // the frozen 0.20.0 shape, which has no preamble questions.
-    // A phase manifest stamped 0.34.0 or later, below its current stamp, is
-    // read as the frozen 0.34.0 shape, which has no `gateProfile`; one stamped
+    // A phase manifest stamped 0.43.0 or later, below its current stamp, is
+    // read as the frozen 0.43.0 shape, which has no `finish`; one stamped 0.34.0
+    // or later, as the frozen 0.34.0 shape, which has no `gateProfile` either; one stamped
     // 0.33.0 or later, as the frozen 0.33.0 shape, which has no `userConfig`
     // either; one stamped
     // 0.26.0 or later, as the frozen shape of that release, which carries the
@@ -1654,22 +1672,27 @@ describe("documents from another release", () => {
             ? withoutKey(withoutKey(validDocuments[id], "routing"), "doctrine")
             : withoutKey(withoutKey(withoutKey(validDocuments[id], "retry"), "routing"), "doctrine")
         : id === "phase-record-manifest"
-          ? compareReleases(release, "0.34.0") >= 0
-            ? withoutKey(validDocuments[id], "gateProfile")
-            : withoutKey(
-                withoutKey(
-                  compareReleases(release, "0.33.0") >= 0
-                    ? validDocuments[id]
-                    : compareReleases(release, "0.26.0") >= 0
-                      ? withOracleRole(validDocuments[id])
-                      : withoutKey(
-                          withoutKey(withoutKey(validDocuments[id], "acceptance"), "mode"),
-                          "stop",
-                        ),
-                  "userConfig",
-                ),
-                "gateProfile",
-              )
+          ? compareReleases(release, "0.43.0") >= 0
+            ? withoutKey(validDocuments[id], "finish")
+            : compareReleases(release, "0.34.0") >= 0
+              ? withoutKey(withoutKey(validDocuments[id], "gateProfile"), "finish")
+              : withoutKey(
+                  withoutKey(
+                    withoutKey(
+                      compareReleases(release, "0.33.0") >= 0
+                        ? validDocuments[id]
+                        : compareReleases(release, "0.26.0") >= 0
+                          ? withOracleRole(validDocuments[id])
+                          : withoutKey(
+                              withoutKey(withoutKey(validDocuments[id], "acceptance"), "mode"),
+                              "stop",
+                            ),
+                      "userConfig",
+                    ),
+                    "gateProfile",
+                  ),
+                  "finish",
+                )
           : id === "plan-approval-record"
             ? // From 0.25.0, the frozen shape names its approver and has no
               // `code`; below it, neither.

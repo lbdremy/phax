@@ -316,6 +316,7 @@ describe(
         provider: selected.provider,
         userConfig: "loaded",
         gateProfile: "standard",
+        finish: { id: null },
         outcome: "committed",
         usage: { available: false },
         verifiedSurfaces: expect.any(Array),

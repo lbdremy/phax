@@ -59,6 +59,7 @@ export function smokeRecordManifest(phaseId: string = PHASE_ID): RunRecordManife
       provider: "claude-code",
       userConfig: "loaded",
       gateProfile: "standard",
+      finish: { id: null },
       outcome: "committed",
       usage: {
         available: true,

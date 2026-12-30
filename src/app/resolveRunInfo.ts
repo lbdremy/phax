@@ -93,6 +93,11 @@ function loadRunReviewInfo(
   }
   // Read only: a run an earlier phax started is shown as any run, by its own shape.
   const runStatus = runStatusView(runStatusResult.success);
+  // The finish the run recorded at start; a run an earlier phax started recorded none.
+  const recordedFinish =
+    runStatusResult.success.kind === "current"
+      ? { finish: runStatusResult.success.status.finish }
+      : {};
 
   const planPath = join(runPath, "phax-plan.json");
   const planResult = readPhaxPlanFile(planPath, tryReadJson(planPath));
@@ -155,6 +160,7 @@ function loadRunReviewInfo(
       worktreePath: "",
       claudeSessionId: undefined,
       gateProfileId: runStatus.gateProfileId,
+      ...recordedFinish,
       phaseStatuses: [],
       planPhases,
       updatedAt: runStatus.updatedAt,
@@ -183,6 +189,7 @@ function loadRunReviewInfo(
     worktreePath: finalPhaseStatus.worktreePath ?? "",
     claudeSessionId: finalPhaseStatus.claudeSessionId,
     gateProfileId: runStatus.gateProfileId,
+    ...recordedFinish,
     phaseStatuses,
     planPhases,
     updatedAt: runStatus.updatedAt,

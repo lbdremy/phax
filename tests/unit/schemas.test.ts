@@ -1,7 +1,13 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { decodePhaxConfigFile } from "../../src/schemas/phaxConfigFormat.js";
-import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import {
+  currentSchemaUrl,
+  legacyRunStatusStampOf,
+  readRecordManifestFile,
+  readRunStatusFile,
+  runStatusView,
+} from "../../src/schemas/persisted.js";
 import { decodePhaxPlanFile, PhaxPlanFileSchema } from "../../src/schemas/phaxPlan.js";
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { decodeRegistryFile } from "../../src/schemas/registry.js";
@@ -381,6 +387,13 @@ describe("decodeRunStatusFile", () => {
     hold: { selection: "none" },
     security: { mode: "secure", source: "config" },
     providerPriority: { providers: ["claude-code"], source: "model-routing" },
+    finish: {
+      id: null,
+      complianceReview: { value: true, source: "project" },
+      codeReview: { value: true, source: "project" },
+      publish: { value: "pull-request", source: "project" },
+      leftOut: [],
+    },
   };
 
   it("accepts a valid run status", () => {
@@ -412,6 +425,82 @@ describe("decodeRunStatusFile", () => {
     const { $schema: _, ...preSchema } = validRunStatus;
     expect(Result.isFailure(decodeRunStatusFile({ version: 1, ...preSchema }))).toBe(true);
   });
+
+  it("rejects a run status without finish, and a finish leaving out an unknown step", () => {
+    const { finish, ...noFinish } = validRunStatus;
+    expect(Result.isFailure(decodeRunStatusFile(noFinish))).toBe(true);
+    const unknownStep = { ...finish, leftOut: ["deploy"] };
+    expect(Result.isFailure(decodeRunStatusFile({ ...validRunStatus, finish: unknownStep }))).toBe(
+      true,
+    );
+  });
+});
+
+describe("the bridge reads a run or a record written before its finish", () => {
+  const status047 = {
+    $schema: schemaUrl("run-status", "0.47.0"),
+    namespace: "my-project",
+    shortName: "my-run",
+    runId: "my-run-123",
+    state: "review_open",
+    createdAt: now,
+    updatedAt: now,
+    phasesCount: 1,
+    hold: { selection: "none" },
+    security: { mode: "secure", source: "config" },
+    providerPriority: { providers: ["claude-code"], source: "model-routing" },
+  };
+  const manifest043 = {
+    $schema: schemaUrl("phase-record-manifest", "0.43.0"),
+    runId: "my-run-123",
+    phaseId: "phase-01",
+    shape: "skeleton",
+    model: "claude-sonnet-5",
+    effort: "high",
+    provider: "claude-code",
+    userConfig: "loaded",
+    gateProfile: "standard",
+    outcome: "committed",
+    usage: { available: false },
+    verifiedSurfaces: ["local"],
+    acceptance: null,
+    mode: "headless",
+    stop: null,
+  };
+
+  it.each([
+    ["0.47.0", "0.47.0"],
+    ["0.53.0", "0.47.0"],
+    ["0.46.0", "0.33.0"],
+  ] as const)("reads a run-status stamped %s as legacy %s, never as current", (stamp, shape) => {
+    const input = { ...status047, $schema: schemaUrl("run-status", stamp) };
+    expect(legacyRunStatusStampOf(input)).toBe(shape);
+    const read = readRunStatusFile("run-status.json", input);
+    expect(Result.isSuccess(read)).toBe(true);
+    if (Result.isSuccess(read)) {
+      expect(read.success).toMatchObject({ kind: "legacy", stamp: shape });
+      // A read-only command still shows the run, with no finish of its own.
+      const view = runStatusView(read.success);
+      expect(view.state).toBe("review_open");
+      expect(view).not.toHaveProperty("finish");
+    }
+  });
+
+  it.each(["0.43.0", "0.53.0"])(
+    "lifts a phase record manifest stamped %s with finish null, right after gateProfile",
+    (stamp) => {
+      const read = readRecordManifestFile("record.json", {
+        ...manifest043,
+        $schema: schemaUrl("phase-record-manifest", stamp),
+      });
+      expect(Result.isSuccess(read)).toBe(true);
+      if (Result.isSuccess(read)) {
+        expect(read.success).toMatchObject({ gateProfile: "standard", finish: null });
+        const keys = Object.keys(read.success);
+        expect(keys[keys.indexOf("gateProfile") + 1]).toBe("finish");
+      }
+    },
+  );
 });
 
 describe("decodePhaseStatusFile", () => {

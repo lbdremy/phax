@@ -166,6 +166,11 @@ const PhaseExplained = Schema.Struct({
   /** The gate profile that gated the phase's run, null for a record that did not record it. */
   gateProfile: Schema.NullOr(Schema.String),
   /**
+   * The finish the phase's run applied (its id, null for a run without
+   * `--finish`), null for a record that did not record it.
+   */
+  finish: Schema.NullOr(Schema.Struct({ id: Schema.NullOr(Schema.String) })),
+  /**
    * Whether the commit explained is the phase's own, a held phase's review
    * commit, or a protected writer's step commit after the phase commit.
    */
@@ -459,6 +464,7 @@ function phaseFacts(record: ExplainedRecord, flags: Flags): Facts<PhaseFacts> {
     model: manifest.model,
     effort: manifest.effort,
     gateProfile: manifest.gateProfile,
+    finish: manifest.finish,
     addressedBy: record.addressedBy,
     beforeGateStep: record.beforeGateStep,
     stop: manifest.stop,
@@ -613,6 +619,12 @@ function formatBytes(byteLength: number): string {
 }
 
 const shortSha = (sha: string): string => sha.slice(0, 7);
+
+/** The finish line's value: the finish's id, `none` for a run without one, or not recorded. */
+function finishLabel(finish: PhaseFacts["finish"]): string {
+  if (finish === null) return "(not recorded)";
+  return finish.id ?? "none";
+}
 
 function shapeAndUsageLabel(facts: {
   readonly shape: "full" | "skeleton";
@@ -806,6 +818,7 @@ function renderPhase(facts: PhaseFacts): string[] {
     facts.verifiedSurfaces.length > 0 ? facts.verifiedSurfaces.join(", ") : "(none)";
   lines.push(
     `profile  ${facts.gateProfile ?? "(not recorded)"}`,
+    `finish   ${finishLabel(facts.finish)}`,
     `gates    ${facts.outcome} after ${facts.checksAttemptCount} attempt(s)   surfaces  ${surfacesLabel}`,
     ...gateAttemptLines(facts.gateAttempts),
   );

@@ -1425,10 +1425,10 @@ export class RunStatusUnreadableError extends Data.TaggedError("RunStatusUnreada
 
 /**
  * The run-status shape a legacy run-status.json was read in: the frozen
- * 0.33.0, 0.26.0 or 0.17.0 shape, or `pre-schema` for one without `$schema`.
- * The bridge's `LegacyRunStatusStamp` must be assignable to it.
+ * 0.47.0, 0.33.0, 0.26.0 or 0.17.0 shape, or `pre-schema` for one without
+ * `$schema`. The bridge's `LegacyRunStatusStamp` must be assignable to it.
  */
-export type LegacyRunStamp = "0.33.0" | "0.26.0" | "0.17.0" | "pre-schema";
+export type LegacyRunStamp = "0.47.0" | "0.33.0" | "0.26.0" | "0.17.0" | "pre-schema";
 
 /**
  * The last release that writes a run of each legacy run-status shape, as the
@@ -1437,6 +1437,7 @@ export type LegacyRunStamp = "0.33.0" | "0.26.0" | "0.17.0" | "pre-schema";
  * shape adds its stamp here with the release before the one that replaces it.
  */
 const LAST_WRITING_RELEASE: { readonly [S in LegacyRunStamp]: string } = {
+  "0.47.0": "0.53",
   "0.33.0": "0.46",
   "0.26.0": "0.46",
   "0.17.0": "0.46",

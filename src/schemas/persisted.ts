@@ -273,6 +273,7 @@ import {
 } from "./history/phase-record-manifest/0.30.0.js";
 import { decodePhaseRecordManifestV0_33_0 } from "./history/phase-record-manifest/0.33.0.js";
 import { decodePhaseRecordManifestV0_34_0 } from "./history/phase-record-manifest/0.34.0.js";
+import { decodePhaseRecordManifestV0_43_0 } from "./history/phase-record-manifest/0.43.0.js";
 import { decodePhaseRecordManifestPreSchema } from "./history/phase-record-manifest/pre-schema.js";
 import { decodePhaseStatusV0_20_0 } from "./history/phase-status/0.20.0.js";
 import { decodePhaseStatusV0_26_0 } from "./history/phase-status/0.26.0.js";
@@ -324,6 +325,7 @@ import { decodeRegistryPreSchema } from "./history/registry/pre-schema.js";
 import { decodeRunStatusV0_17_0, type RunStatusV0_17_0 } from "./history/run-status/0.17.0.js";
 import { decodeRunStatusV0_26_0, type RunStatusV0_26_0 } from "./history/run-status/0.26.0.js";
 import { decodeRunStatusV0_33_0, type RunStatusV0_33_0 } from "./history/run-status/0.33.0.js";
+import { decodeRunStatusV0_47_0, type RunStatusV0_47_0 } from "./history/run-status/0.47.0.js";
 import {
   decodeRunStatusPreSchema,
   type RunStatusPreSchema,
@@ -384,6 +386,7 @@ import { decodeReviewStopFile, type ReviewStop } from "./reviewStop.js";
 import {
   liftFrozenTokenUsage,
   withLoadedUserConfig,
+  withUnrecordedFinish,
   withUnrecordedGateProfile,
   type RunRecordManifest,
   type TokenUsage,
@@ -1259,11 +1262,13 @@ export const readRegistryFile: Reader<Registry> = (file, input) => {
 
 /**
  * A run-status.json an earlier phax wrote, in its own frozen type and named by
- * the shape it was read in: the 0.33.0 shape (phax 0.33.0 through 0.46.x),
- * the 0.26.0 shape, the 0.17.0 shape, or the pre-schema shape. Never lifted
- * into the current type: this phax reads it and never writes it.
+ * the shape it was read in: the 0.47.0 shape (phax 0.47.0 through 0.53.x),
+ * the 0.33.0 shape (phax 0.33.0 through 0.46.x), the 0.26.0 shape, the 0.17.0
+ * shape, or the pre-schema shape. Never lifted into the current type: this
+ * phax reads it and never writes it.
  */
 type LegacyRunStatus =
+  | { readonly stamp: "0.47.0"; readonly status: RunStatusV0_47_0 }
   | { readonly stamp: "0.33.0"; readonly status: RunStatusV0_33_0 }
   | { readonly stamp: "0.26.0"; readonly status: RunStatusV0_26_0 }
   | { readonly stamp: "0.17.0"; readonly status: RunStatusV0_17_0 }
@@ -1281,14 +1286,15 @@ export type RunStatusRead =
  * The shape an earlier phax wrote a parsed `run-status.json` in, by its stamp
  * alone, or null for a document this phax writes or one that is not a JSON
  * object: a document without `$schema` is pre-schema; one whose `$schema`
- * names run-status below its current stamp is 0.33.0 when stamped 0.33.0 or
- * later, 0.26.0 when stamped 0.26.0 or later, else 0.17.0. A document whose
- * stamp is legacy but whose shape is damaged is still legacy: no phax of
- * this release wrote it.
+ * names run-status below its current stamp is 0.47.0 when stamped 0.47.0 or
+ * later, 0.33.0 when stamped 0.33.0 or later, 0.26.0 when stamped 0.26.0 or
+ * later, else 0.17.0. A document whose stamp is legacy but whose shape is
+ * damaged is still legacy: no phax of this release wrote it.
  */
 export function legacyRunStatusStampOf(input: unknown): LegacyRunStatusStamp | null {
   if (!isDocumentObject(input)) return null;
   if (!Object.hasOwn(input, "$schema")) return "pre-schema";
+  if (isStampedAtOrAbove("run-status", input, "0.47.0")) return "0.47.0";
   if (isStampedAtOrAbove("run-status", input, "0.33.0")) return "0.33.0";
   if (isStampedAtOrAbove("run-status", input, "0.26.0")) return "0.26.0";
   if (isStampedBelowCurrent("run-status", input)) return "0.17.0";
@@ -1307,16 +1313,24 @@ function legacyRunStatus<T>(
 
 /**
  * Reads a run's `run-status.json`: the current status, or a legacy file read
- * by its own frozen decoder. One stamped 0.33.0 or later, below the format's
- * current stamp, is read by the frozen 0.33.0 decoder; one stamped 0.26.0 or
- * later by the frozen 0.26.0 decoder; one stamped earlier by the frozen
- * 0.17.0 decoder; one without `$schema` by the frozen pre-schema decoder.
- * None is lifted: a writer refuses it (src/app/runStatusStore.ts), and a
- * command that only reads takes `runStatusView` of it. A current-stamp
- * document without `security` or `providerPriority` is refused.
+ * by its own frozen decoder. One stamped 0.47.0 or later, below the format's
+ * current stamp, is read by the frozen 0.47.0 decoder; one stamped 0.33.0 or
+ * later by the frozen 0.33.0 decoder; one stamped 0.26.0 or later by the
+ * frozen 0.26.0 decoder; one stamped earlier by the frozen 0.17.0 decoder;
+ * one without `$schema` by the frozen pre-schema decoder. None is lifted: a
+ * writer refuses it (src/app/runStatusStore.ts), and a command that only
+ * reads takes `runStatusView` of it. A current-stamp document without
+ * `security`, `providerPriority` or `finish` is refused.
  */
 export const readRunStatusFile: Reader<RunStatusRead> = (file, input) => {
   const stamp = legacyRunStatusStampOf(input);
+  if (stamp === "0.47.0") {
+    return legacyRunStatus(file, decodeRunStatusV0_47_0(input), (status) => ({
+      kind: "legacy",
+      stamp,
+      status,
+    }));
+  }
   if (stamp === "0.33.0") {
     return legacyRunStatus(file, decodeRunStatusV0_33_0(input), (status) => ({
       kind: "legacy",
@@ -1357,7 +1371,7 @@ export const readRunStatusFile: Reader<RunStatusRead> = (file, input) => {
  */
 export type RunStatusView = Omit<
   RunStatus,
-  "hold" | "security" | "providerPriority" | "allowSkillEdits"
+  "hold" | "security" | "providerPriority" | "allowSkillEdits" | "finish"
 > & {
   readonly hold?: RunHold;
 };
@@ -1369,11 +1383,22 @@ export function runStatusView(read: RunStatusRead): RunStatusView {
       security: _security,
       providerPriority: _providerPriority,
       allowSkillEdits: _allowSkillEdits,
+      finish: _finish,
       ...view
     } = read.status;
     return view;
   }
   switch (read.stamp) {
+    case "0.47.0": {
+      const {
+        $schema: _schema,
+        security: _security,
+        providerPriority: _providerPriority,
+        allowSkillEdits: _allowSkillEdits,
+        ...view
+      } = read.status;
+      return view;
+    }
     case "0.33.0": {
       const { $schema: _schema, allowSkillEdits: _allowSkillEdits, ...view } = read.status;
       return view;
@@ -3169,7 +3194,8 @@ function isStampedBelowCurrent(
 }
 
 // A phase manifest stamped below the format's current stamp is read by the
-// frozen 0.34.0 decoder when stamped 0.34.0 or later, by the frozen 0.33.0
+// frozen 0.43.0 decoder when stamped 0.43.0 or later, by the frozen 0.34.0
+// decoder when stamped 0.34.0 or later, by the frozen 0.33.0
 // decoder when stamped 0.33.0 or later, by the frozen 0.30.0 decoder when
 // stamped 0.30.0 or later, by the frozen 0.26.0 decoder when stamped 0.26.0 or
 // later, else by the frozen 0.17.0 decoder. The 0.30.0 and 0.26.0 shapes'
@@ -3181,14 +3207,25 @@ function isStampedBelowCurrent(
 // every lift of one inserts `userConfig: "loaded"` after `provider`, because
 // every earlier phax loaded the user layer for every provider. No older shape
 // recorded the run's gate profile: every lift inserts `gateProfile: null` (not
-// recorded) after `userConfig`, never a guessed id, and the file is never
-// rewritten. Every lift of a frozen usage turns a Vibe session cost into
+// recorded) after `userConfig`, never a guessed id; and no older shape
+// recorded the run's finish: every lift inserts `finish: null` (not recorded)
+// after `gateProfile`. The file is never rewritten. Every lift of a frozen usage turns a Vibe session cost into
 // unavailable.
 function readPhaseRecordManifestAs(label: string): Reader<RecordManifest> {
   return (file, input) => {
     if (isDocumentObject(input) && isStampedBelowCurrent("phase-record-manifest", input)) {
       // `isStampedBelowCurrent` has parsed the stamp, so the release is there.
       const release = parseSchemaUrl(input["$schema"])?.release ?? "0.0.0";
+      if (compareReleases(release, "0.43.0") >= 0) {
+        const older = decodePhaseRecordManifestV0_43_0(input);
+        if (Result.isFailure(older)) {
+          return Result.fail(
+            readError(file, "phase-record-manifest", formatFirstViolation(older.failure)),
+          );
+        }
+        const { $schema: _schema, ...manifest } = older.success;
+        return Result.succeed(withUnrecordedFinish(manifest));
+      }
       if (compareReleases(release, "0.34.0") >= 0) {
         const older = decodePhaseRecordManifestV0_34_0(input);
         if (Result.isFailure(older)) {
@@ -3289,12 +3326,12 @@ function liftOracleRecordManifest(
 }
 
 /**
- * A phase manifest of a shape below 0.34.0, which recorded neither
- * `userConfig` nor `gateProfile`: `userConfig: "loaded"` after `provider`,
- * then `gateProfile: null` after it.
+ * A phase manifest of a shape below 0.34.0, which recorded none of
+ * `userConfig`, `gateProfile` and `finish`: `userConfig: "loaded"` after
+ * `provider`, then `gateProfile: null` and `finish: null` after it.
  */
 function liftUnconfigured(
-  manifest: Omit<RunRecordManifest, "userConfig" | "gateProfile">,
+  manifest: Omit<RunRecordManifest, "userConfig" | "gateProfile" | "finish">,
 ): RunRecordManifest {
   return withUnrecordedGateProfile(withLoadedUserConfig(manifest));
 }

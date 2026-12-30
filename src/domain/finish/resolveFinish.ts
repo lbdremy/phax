@@ -4,16 +4,25 @@
  * leaves out that the project turns on. Pure: the callers read the configuration and the call's
  * finish, and every surface reads this answer rather than comparing the two on its own.
  */
+import type { Schema } from "effect";
 import type { Finish, ResolvedPublishConfig } from "../../schemas/phaxConfig.js";
+import type { AppliedFinishSchema } from "../../schemas/status.js";
+
+/**
+ * The settings a call applies after the gate, each with its source, and the steps left out (in
+ * the order compliance-review, code-review, then the publication): run-status.json's `finish`.
+ * The id is null for a call without `--finish`.
+ */
+export type AppliedFinish = Schema.Schema.Type<typeof AppliedFinishSchema>;
 
 /** How far a run publishes: nothing, the branch, or the branch and a pull request. */
-type PublicationLevel = "none" | "push" | "pull-request";
+type PublicationLevel = AppliedFinish["publish"]["value"];
 
 /** What a finish sets: phax-config's finish, each key absent keeping the project's setting. */
 type FinishOverrides = Finish;
 
 /** Where an applied setting comes from: the project's phax.json, or the call's finish. */
-type SettingSource = "project" | "finish";
+type SettingSource = AppliedFinish["publish"]["source"];
 
 interface AppliedSetting<A> {
   readonly value: A;
@@ -21,18 +30,7 @@ interface AppliedSetting<A> {
 }
 
 /** A step the project turns on that the finish turns off. */
-type LeftOutStep = "compliance-review" | "code-review" | "push" | "pull-request";
-
-/** The settings a call applies after the gate, each with its source, and the steps left out. */
-export interface AppliedFinish {
-  /** The finish's id, or null for a call without `--finish`. */
-  readonly id: string | null;
-  readonly complianceReview: AppliedSetting<boolean>;
-  readonly codeReview: AppliedSetting<boolean>;
-  readonly publish: AppliedSetting<PublicationLevel>;
-  /** In the order compliance-review, code-review, then the publication. */
-  readonly leftOut: readonly LeftOutStep[];
-}
+type LeftOutStep = AppliedFinish["leftOut"][number];
 
 /** The publish switches the project's level is derived from. */
 interface ProjectPublish {

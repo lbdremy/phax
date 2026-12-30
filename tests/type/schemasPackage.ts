@@ -324,6 +324,7 @@ import type {
   PhaseRecordManifestV0_26_0,
   PhaseRecordManifestV0_33_0,
   PhaseRecordManifestV0_34_0,
+  PhaseRecordManifestV0_43_0,
   RecordManifest,
   RecordManifestFormat,
   Registry,
@@ -336,6 +337,7 @@ import type {
   RunStatusShape,
   RunStatusV0_17_0,
   RunStatusV0_33_0,
+  RunStatusV0_47_0,
   SpecApprovalRecord,
   SpecApprovalRecordShape,
   SpecApprovalRecordV0_19_0,
@@ -706,6 +708,7 @@ import type { PhaseRecordManifestV0_26_0 as FrozenPhaseRecordManifestV0_26_0 } f
 import type { PhaseRecordManifestV0_30_0 as FrozenPhaseRecordManifestV0_30_0 } from "../../src/schemas/history/phase-record-manifest/0.30.0.js";
 import type { PhaseRecordManifestV0_33_0 as FrozenPhaseRecordManifestV0_33_0 } from "../../src/schemas/history/phase-record-manifest/0.33.0.js";
 import type { PhaseRecordManifestV0_34_0 as FrozenPhaseRecordManifestV0_34_0 } from "../../src/schemas/history/phase-record-manifest/0.34.0.js";
+import type { PhaseRecordManifestV0_43_0 as FrozenPhaseRecordManifestV0_43_0 } from "../../src/schemas/history/phase-record-manifest/0.43.0.js";
 import type { PhaseRecordManifestPreSchema as FrozenPhaseRecordManifest } from "../../src/schemas/history/phase-record-manifest/pre-schema.js";
 import type { PhaseStatusV0_17_0 as FrozenPhaseStatusV0_17_0 } from "../../src/schemas/history/phase-status/0.17.0.js";
 import type { PhaseStatusV0_20_0 as FrozenPhaseStatusV0_20_0 } from "../../src/schemas/history/phase-status/0.20.0.js";
@@ -739,6 +742,7 @@ import type { RegistryPreSchema as FrozenRegistry } from "../../src/schemas/hist
 import type { RunStatusV0_17_0 as FrozenRunStatusV0_17_0 } from "../../src/schemas/history/run-status/0.17.0.js";
 import type { RunStatusV0_26_0 as FrozenRunStatusV0_26_0 } from "../../src/schemas/history/run-status/0.26.0.js";
 import type { RunStatusV0_33_0 as FrozenRunStatusV0_33_0 } from "../../src/schemas/history/run-status/0.33.0.js";
+import type { RunStatusV0_47_0 as FrozenRunStatusV0_47_0 } from "../../src/schemas/history/run-status/0.47.0.js";
 import type { RunStatusPreSchema as FrozenRunStatus } from "../../src/schemas/history/run-status/pre-schema.js";
 import type { SpecApprovalsPreSchema as FrozenSpecApprovals } from "../../src/schemas/history/spec-approvals/pre-schema.js";
 import type { SpecDocumentPreSchema as FrozenSpecDocument } from "../../src/schemas/history/spec-document/pre-schema.js";
@@ -777,6 +781,7 @@ const asParsed: Parsed<
   | FrozenPhaseRecordManifestV0_30_0
   | FrozenPhaseRecordManifestV0_33_0
   | FrozenPhaseRecordManifestV0_34_0
+  | FrozenPhaseRecordManifestV0_43_0
   | PhaseRecordManifest
 > = parsed;
 void asParsed;
@@ -791,6 +796,7 @@ if (parsed.ok) {
     | "0.30.0"
     | "0.33.0"
     | "0.34.0"
+    | "0.43.0"
     | Current<"phase-record-manifest">
   > = true;
   const exact: Equals<
@@ -801,6 +807,7 @@ if (parsed.ok) {
     | FrozenPhaseRecordManifestV0_30_0
     | FrozenPhaseRecordManifestV0_33_0
     | FrozenPhaseRecordManifestV0_34_0
+    | FrozenPhaseRecordManifestV0_43_0
     | RunRecordManifestFile
   > = true;
   void shape;
@@ -1102,7 +1109,10 @@ const shapeIds: Equals<
 void shapeIds;
 const eachShapeId: [
   Equals<RegistryShape, "pre-schema" | "0.17.0" | Current<"registry">>,
-  Equals<RunStatusShape, "pre-schema" | "0.17.0" | "0.26.0" | "0.33.0" | Current<"run-status">>,
+  Equals<
+    RunStatusShape,
+    "pre-schema" | "0.17.0" | "0.26.0" | "0.33.0" | "0.47.0" | Current<"run-status">
+  >,
   Equals<PhaseStatusShape, "pre-schema" | "0.17.0" | "0.20.0" | "0.26.0" | Current<"phase-status">>,
   Equals<
     PhaxPlanShape,
@@ -1143,6 +1153,7 @@ const eachShapeId: [
     | "0.30.0"
     | "0.33.0"
     | "0.34.0"
+    | "0.43.0"
     | Current<"phase-record-manifest">
   >,
   Equals<
@@ -1210,6 +1221,7 @@ const parseValues: [
     | FrozenRunStatusV0_17_0
     | FrozenRunStatusV0_26_0
     | FrozenRunStatusV0_33_0
+    | FrozenRunStatusV0_47_0
     | PhaxRunStatusFile
   >,
   Equals<
@@ -1267,6 +1279,7 @@ const parseValues: [
     | FrozenPhaseRecordManifestV0_30_0
     | FrozenPhaseRecordManifestV0_33_0
     | FrozenPhaseRecordManifestV0_34_0
+    | FrozenPhaseRecordManifestV0_43_0
     | RunRecordManifestFile
   >,
   Equals<
@@ -1399,13 +1412,16 @@ type PhaxCodeFindingWithUnknownId = Omit<PhaxPersistedCodeReview["findings"][num
 // Each Latest type is phax's in-memory type: no version, no $schema
 const latestTypes: [
   Equals<LatestRegistry, PhaxRegistry>,
-  // A run status older than the recorded mode and priority has `Unknown` ones.
+  // A run status older than the recorded finish has an `Unknown` one, and one older than the
+  // recorded mode and priority has `Unknown` ones too.
   Equals<
     LatestRunStatus,
     | PhaxRunStatus
-    | (Omit<PhaxRunStatus, "security" | "providerPriority"> & {
+    | (Omit<PhaxRunStatus, "finish"> & { readonly finish: Unknown })
+    | (Omit<PhaxRunStatus, "security" | "providerPriority" | "finish"> & {
         readonly security: Unknown;
         readonly providerPriority: Unknown;
+        readonly finish: Unknown;
       })
   >,
   Equals<
@@ -2659,6 +2675,7 @@ const toLatestParameters: [
         | FrozenRunStatusV0_17_0
         | FrozenRunStatusV0_26_0
         | FrozenRunStatusV0_33_0
+        | FrozenRunStatusV0_47_0
         | PhaxRunStatusFile,
     ]
   >,
@@ -2740,6 +2757,7 @@ const toLatestParameters: [
         | FrozenPhaseRecordManifestV0_30_0
         | FrozenPhaseRecordManifestV0_33_0
         | FrozenPhaseRecordManifestV0_34_0
+        | FrozenPhaseRecordManifestV0_43_0
         | RunRecordManifestFile,
     ]
   >,
@@ -2797,6 +2815,7 @@ const phaseStatusV0_17_0IsFrozen: Equals<PhaseStatusV0_17_0, FrozenPhaseStatusV0
 const phaseStatusV0_20_0IsFrozen: Equals<PhaseStatusV0_20_0, FrozenPhaseStatusV0_20_0> = true;
 const runStatusV0_17_0IsFrozen: Equals<RunStatusV0_17_0, FrozenRunStatusV0_17_0> = true;
 const runStatusV0_33_0IsFrozen: Equals<RunStatusV0_33_0, FrozenRunStatusV0_33_0> = true;
+const runStatusV0_47_0IsFrozen: Equals<RunStatusV0_47_0, FrozenRunStatusV0_47_0> = true;
 const registryV0_17_0IsFrozen: Equals<RegistryV0_17_0, FrozenRegistryV0_17_0> = true;
 const phaxPlanIsPhax: Equals<PhaxPlan, PhaxPhaxPlanFile> = true;
 const phaxPlanV0_17_0IsFrozen: Equals<PhaxPlanV0_17_0, FrozenPhaxPlanV0_17_0> = true;
@@ -2812,6 +2831,7 @@ void phaseStatusV0_17_0IsFrozen;
 void phaseStatusV0_20_0IsFrozen;
 void runStatusV0_17_0IsFrozen;
 void runStatusV0_33_0IsFrozen;
+void runStatusV0_47_0IsFrozen;
 void registryV0_17_0IsFrozen;
 void phaxPlanIsPhax;
 void phaxPlanV0_17_0IsFrozen;
@@ -3042,6 +3062,7 @@ const anyManifestAsParsed: Parsed<
   | FrozenPhaseRecordManifestV0_30_0
   | FrozenPhaseRecordManifestV0_33_0
   | FrozenPhaseRecordManifestV0_34_0
+  | FrozenPhaseRecordManifestV0_43_0
   | PhaseRecordManifest
   | FrozenAuthoringRecordManifest
   | AuthoringRecordManifestV0_17_0
@@ -3077,6 +3098,7 @@ if (anyManifest.ok) {
     | "0.33.0"
     | "0.34.0"
     | "0.38.0"
+    | "0.43.0"
     | "0.45.0"
     | Current<"phase-record-manifest">
     | Current<"authoring-record-manifest">
@@ -3131,6 +3153,7 @@ if (anyManifest.ok) {
       | FrozenPhaseRecordManifestV0_30_0
       | FrozenPhaseRecordManifestV0_33_0
       | FrozenPhaseRecordManifestV0_34_0
+      | FrozenPhaseRecordManifestV0_43_0
       | RunRecordManifestFile
     > = true;
     void exact;
@@ -3210,6 +3233,19 @@ const upgradedPhaseRecordManifestV0_34_0IsLatest: Equals<
   LatestPhaseRecordManifest
 > = true;
 void upgradedPhaseRecordManifestV0_34_0IsLatest;
+const phaseRecordManifestV0_43_0IsFrozen: Equals<
+  PhaseRecordManifestV0_43_0,
+  FrozenPhaseRecordManifestV0_43_0
+> = true;
+void phaseRecordManifestV0_43_0IsFrozen;
+// A 0.43.0 phase record manifest upgrades to the latest value, its finish not recorded.
+const liftPhaseRecordManifestV0_43_0 = (value: PhaseRecordManifestV0_43_0) =>
+  toLatestPhaseRecordManifest(value);
+const upgradedPhaseRecordManifestV0_43_0IsLatest: Equals<
+  ReturnType<typeof liftPhaseRecordManifestV0_43_0>,
+  LatestPhaseRecordManifest
+> = true;
+void upgradedPhaseRecordManifestV0_43_0IsLatest;
 // The current gate attribution upgrades to the latest value.
 declare const phaxGateAttribution: PhaxGateAttributionFile;
 const upgradedGateAttribution: LatestGateAttribution = toLatestGateAttribution(phaxGateAttribution);

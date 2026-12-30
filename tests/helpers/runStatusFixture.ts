@@ -4,20 +4,28 @@ import type { RunStatus } from "../../src/schemas/status.js";
 
 /**
  * What a test's run records about how it started, unless the test says otherwise: the secure
- * mode from the configuration, and Claude Code alone from the home's model-routing.json. The
- * argument a test gives `createRunFolder`.
+ * mode from the configuration, Claude Code alone from the home's model-routing.json, and no
+ * finish (every setting off, from the project, nothing left out). The argument a test gives
+ * `createRunFolder`.
  */
 export const RECORDED_RUN: RunRecording = {
   security: { mode: "secure", source: "config" },
   providerPriority: { providers: ["claude-code"], source: "model-routing" },
+  finish: {
+    id: null,
+    complianceReview: { value: false, source: "project" },
+    codeReview: { value: false, source: "project" },
+    publish: { value: "none", source: "project" },
+    leftOut: [],
+  },
 };
 
 /**
  * The facts a test gives a run status: every required field but `hold`, which defaults to none,
- * and `security` and `providerPriority`, which default to `RECORDED_RUN`'s.
+ * and `security`, `providerPriority` and `finish`, which default to `RECORDED_RUN`'s.
  */
-export type RunStatusFields = Omit<RunStatus, "hold" | "security" | "providerPriority"> &
-  Partial<Pick<RunStatus, "hold" | "security" | "providerPriority">>;
+export type RunStatusFields = Omit<RunStatus, "hold" | "security" | "providerPriority" | "finish"> &
+  Partial<Pick<RunStatus, "hold" | "security" | "providerPriority" | "finish">>;
 
 /** A run status in memory: `hold: { selection: "none" }` and `RECORDED_RUN` unless given. */
 export function runStatus(fields: RunStatusFields): RunStatus {

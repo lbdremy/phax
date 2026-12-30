@@ -752,6 +752,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
       model: "example-model",
       effort: "medium",
       gateProfile: "standard",
+      finish: { id: null },
       outcome: "committed",
       acceptance: null,
       mode: "headless",

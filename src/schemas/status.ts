@@ -98,6 +98,32 @@ const RecordedPrioritySchema = Schema.Struct({
 
 export type RecordedPriority = Schema.Schema.Type<typeof RecordedPrioritySchema>;
 
+/** An applied setting: its value, and whether phax.json (`project`) or the call's finish gives it. */
+const appliedSetting = <S extends Schema.Top>(value: S) =>
+  Schema.Struct({ value, source: Schema.Literals(["project", "finish"]) });
+
+/**
+ * The settings a run applies after the gate, recorded when it starts: the
+ * finish's id (null for a run without `--finish`), the compliance review, the
+ * code review and the publication level each with its source, and the steps
+ * the project turns on that the finish left out. Closed: any other key is
+ * refused.
+ */
+export const AppliedFinishSchema = closed(
+  Schema.Struct({
+    id: Schema.NullOr(Schema.NonEmptyString),
+    complianceReview: appliedSetting(Schema.Boolean),
+    codeReview: appliedSetting(Schema.Boolean),
+    publish: appliedSetting(Schema.Literals(["none", "push", "pull-request"])),
+    leftOut: Schema.Array(
+      Schema.Literals(["compliance-review", "code-review", "push", "pull-request"]),
+    ),
+  }).annotate({
+    description:
+      "The settings the run applies after the gate, each with its source, and the steps the finish left out.",
+  }),
+);
+
 const runStatusFields = {
   namespace: Schema.NonEmptyString,
   shortName: Schema.NonEmptyString,
@@ -131,6 +157,10 @@ const runStatusFields = {
   // them is read by its own frozen shape and never written by this phax.
   security: RecordedSecuritySchema,
   providerPriority: RecordedPrioritySchema,
+  // The finish the run applies, written once when it starts and never
+  // changed. Required: a run written before it is read by its own frozen
+  // shape and never written by this phax.
+  finish: AppliedFinishSchema,
 };
 
 /** A run's status in memory: never a `version`, never a `$schema`. */

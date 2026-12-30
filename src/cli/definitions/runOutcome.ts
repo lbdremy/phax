@@ -70,6 +70,7 @@ import { InteractiveSessionFileSchema } from "../../schemas/interactiveSession.j
 import { NextStep } from "../../schemas/nextStep.js";
 import { PhaseHandoffFileSchema } from "../../schemas/phaseHandoff.js";
 import { ProviderIdSchema } from "../../schemas/providerId.js";
+import { AppliedFinishSchema } from "../../schemas/status.js";
 import {
   DeclaredReviewStopFileSchema,
   HeldReviewStopFileSchema,
@@ -110,21 +111,6 @@ export function outputPortOf(context: Pick<RunContext<never>, "say" | "progress"
 }
 
 // ── The outcome ─────────────────────────────────────────────────────────────────
-
-/** An applied setting: its value, and whether phax.json or the call's finish gives it. */
-const appliedSetting = <S extends Schema.Top>(value: S) =>
-  Schema.Struct({ value, source: Schema.Literals(["project", "finish"]) });
-
-/** The settings a call applies after the gate, as a dry run reports them: the AppliedFinish. */
-const AppliedFinishSchema = Schema.Struct({
-  id: Schema.NullOr(Schema.String),
-  complianceReview: appliedSetting(Schema.Boolean),
-  codeReview: appliedSetting(Schema.Boolean),
-  publish: appliedSetting(Schema.Literals(["none", "push", "pull-request"])),
-  leftOut: Schema.Array(
-    Schema.Literals(["compliance-review", "code-review", "push", "pull-request"]),
-  ),
-});
 
 const DryRunReportSchema = Schema.Struct({
   shortName: Schema.String,

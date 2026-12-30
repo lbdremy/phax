@@ -148,6 +148,7 @@ describe("phase record allowlist (SEC-02)", () => {
       model: "claude-opus-4-8",
       effort: "high",
       gateProfile: "standard",
+      finish: { id: null },
       outcome: "committed",
       acceptance: null,
       mode: "headless",

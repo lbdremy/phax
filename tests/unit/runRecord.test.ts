@@ -23,6 +23,7 @@ const baseManifest = {
   provider: "claude-code" as const,
   userConfig: "loaded" as const,
   gateProfile: "standard",
+  finish: { id: null },
   outcome: "committed" as const,
   usage: UNAVAILABLE_TOKEN_USAGE,
   verifiedSurfaces: [] as const,
