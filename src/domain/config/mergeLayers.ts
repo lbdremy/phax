@@ -2,6 +2,7 @@ import type {
   AuthoringKindConfig,
   BeforeGateStep,
   CodeReviewConfig,
+  Finish,
   PhaxConfig,
   PhaxUserOverlay,
 } from "../../schemas/phaxConfig.js";
@@ -253,6 +254,9 @@ export function mergeConfigLayers(input: {
   // code: project-only, never overlaid (loadConfig refuses an overlay that carries it)
   const code = project.code;
 
+  // finishes: project-only, never overlaid (loadConfig refuses an overlay that carries it)
+  const finishes: Readonly<Record<string, Finish>> | undefined = project.finishes;
+
   // beforeGate: project-only, never overlaid (not part of PhaxUserOverlaySchema)
   const beforeGate: readonly BeforeGateStep[] = project.beforeGate;
 
@@ -354,5 +358,6 @@ export function mergeConfigLayers(input: {
     ...(records !== undefined ? { records } : {}),
     ...(assignments !== undefined ? { assignments } : {}),
     ...(code !== undefined ? { code } : {}),
+    ...(finishes !== undefined ? { finishes } : {}),
   };
 }

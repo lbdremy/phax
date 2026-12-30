@@ -9,7 +9,11 @@ import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import type { UsableHome } from "../../src/app/phaxHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
-import { ConfigValidationError, OlderConfigLayersError } from "../../src/domain/errors.js";
+import {
+  ConfigValidationError,
+  OlderConfigLayersError,
+  OlderStampConfigError,
+} from "../../src/domain/errors.js";
 import { effectiveProtectedList } from "../../src/domain/security/protectedPaths.js";
 import {
   DEFAULT_EXTRACT_MODEL,
@@ -929,6 +933,112 @@ describe("loadConfig do.maxFiles", () => {
       JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), do: { maxFiles: 3 } }),
     );
     expect(loadFailure(repoDir).message).toContain("do: is unexpected");
+  });
+});
+
+// phax.json `finishes`: the project's finishes, kept as written in the resolved configuration's
+// raw value; a finish holding a key other than its three settings, or none, is refused before the
+// decode, naming the finish and the key.
+describe("loadConfig finishes", () => {
+  const finishes = {
+    light: { complianceReview: false, codeReview: false, publish: "none" },
+    full: { codeReview: true, publish: "pull-request" },
+  };
+
+  function loadedRaw(): ResolvedConfig["raw"] {
+    const result = loadConfig(repoDir, userHome());
+    if (Result.isFailure(result)) throw new Error(result.failure.message);
+    return result.success.raw;
+  }
+
+  it("keeps finishes as phax.json declares them", () => {
+    writePhaxJson({ ...baseConfig, finishes });
+    expect(loadedRaw().finishes).toEqual(finishes);
+  });
+
+  it("keeps finishes when a user overlay is loaded too", () => {
+    writePhaxJson({ ...baseConfig, finishes });
+    writeFileSync(
+      join(repoDir, "phax.local.json"),
+      JSON.stringify(stampedOverlay({ agent: { maxFixAttempts: 2 } })),
+    );
+    const raw = loadedRaw();
+    expect(raw.finishes).toEqual(finishes);
+    expect(raw.agent?.maxFixAttempts).toBe(2);
+  });
+
+  it("resolves with no finishes key when phax.json declares none", () => {
+    writePhaxJson(baseConfig);
+    expect(Object.hasOwn(loadedRaw(), "finishes")).toBe(false);
+  });
+
+  it.each([
+    ["gate", { gate: "quick" }, 'finishes.light: "gate" is not a finish setting'],
+    [
+      "protectedPaths",
+      { codeReview: false, protectedPaths: ["a.json"] },
+      'finishes.light: "protectedPaths" is not a finish setting',
+    ],
+    [
+      "security",
+      { security: { profile: "unsafe" } },
+      'finishes.light: "security" is not a finish setting',
+    ],
+    [
+      "agentCommands",
+      { publish: "none", agentCommands: ["curl"] },
+      'finishes.light: "agentCommands" is not a finish setting',
+    ],
+  ])("refuses a finish holding %s, naming the finish and the key", (_key, finish, problem) => {
+    writePhaxJson({ ...baseConfig, finishes: { light: finish } });
+    const error = loadFailure(repoDir);
+    expect(error).toBeInstanceOf(ConfigValidationError);
+    expect(error.message).toBe(
+      `${problem}; a finish sets only complianceReview, codeReview and publish`,
+    );
+    expect(error.path).toBe(join(repoDir, "phax.json"));
+  });
+
+  it("refuses a finish that sets nothing, naming the finish", () => {
+    writePhaxJson({ ...baseConfig, finishes: { empty: {} } });
+    const error = loadFailure(repoDir);
+    expect(error).toBeInstanceOf(ConfigValidationError);
+    expect(error.message).toBe(
+      "finishes.empty sets nothing; a finish sets complianceReview, codeReview or publish",
+    );
+  });
+
+  it("leaves a wrong value type to the decode", () => {
+    writePhaxJson({ ...baseConfig, finishes: { light: { publish: "merge" } } });
+    expect(loadFailure(repoDir).message).toContain("finishes.light.publish:");
+  });
+
+  it("refuses finishes in phax.local.json, naming the overlay file", () => {
+    writePhaxJson(baseConfig);
+    const local = join(repoDir, "phax.local.json");
+    writeFileSync(
+      local,
+      JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), finishes }),
+    );
+    const error = loadFailure(repoDir);
+    expect(error.message).toBe(`${local}: "finishes" is accepted only in phax.json`);
+    expect(error.path).toBe(local);
+  });
+
+  it("refuses finishes in a phax.json stamped 0.51.0, naming phax schema upgrade", () => {
+    writePhaxJson({ ...baseConfig, $schema: schemaUrl("phax-config", "0.51.0"), finishes });
+    const error = loadFailure(repoDir);
+    expect(error).toBeInstanceOf(OlderStampConfigError);
+    expect(error.message).toContain("`finishes`");
+    expect(error.message).toContain("phax schema upgrade");
+  });
+
+  it("loads a phax.json stamped 0.51.0 as the same file at the current stamp", () => {
+    writePhaxJson({ ...baseConfig, $schema: schemaUrl("phax-config", "0.51.0") });
+    const frozen = loadConfig(repoDir, userHome());
+    writePhaxJson(baseConfig);
+    expect(frozen).toEqual(loadConfig(repoDir, userHome()));
+    expect(Result.isSuccess(frozen)).toBe(true);
   });
 });
 

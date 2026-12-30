@@ -62,7 +62,7 @@ export const CURRENT_STAMPS = {
   "config-snapshot": "0.47.0",
   "security-posture": "0.47.0",
   "adjust-plan-session": "0.47.0",
-  "phax-config": "0.51.0",
+  "phax-config": "0.54.0",
   "phax-user-overlay": "0.48.0",
   "do-task": "0.51.0",
   "do-request": "0.51.0",

@@ -124,8 +124,9 @@ function stampedOlder(format: ConfigLayerFormat, path: string, parsed: unknown):
 }
 
 /**
- * The new text of a phax.json stamped at an older release, read at the current stamp: the frozen
- * shape refuses a key only the current one takes (`do`), which the restamp is there to allow.
+ * The new text of a phax.json stamped at an older release (0.48.0 or 0.51.0 shape), read at the
+ * current stamp: the frozen shape refuses a key only a later one takes (`do` below 0.51.0,
+ * `finishes` under either), which the restamp is there to allow.
  */
 function restampOlder(
   path: string,

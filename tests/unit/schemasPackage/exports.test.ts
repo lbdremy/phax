@@ -198,6 +198,7 @@ describe("schemas package entry", () => {
       "PhaxConfigPreSchemaSchema",
       "PhaxConfigSchema",
       "PhaxConfigV0_48_0Schema",
+      "PhaxConfigV0_51_0Schema",
       "PhaxPlanExtractionSchema",
       "PhaxPlanExtractionV0_32_0Schema",
       "PhaxPlanExtractionV0_33_0Schema",

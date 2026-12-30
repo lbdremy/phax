@@ -187,11 +187,16 @@ function refusedAtItsPath(id: string, name: string, refusal: string): boolean {
   // phax.json's loader words a brief push of its own, with no colon.
   if (path === "brief.push" && /(?:^|\n)\s*brief\.push must be /.test(refusal)) return true;
   // A partial declares files, diff or both: its case for either key drops both, and the
-  // at-least-one rule refuses the partial itself.
-  const partial =
-    keyword === "required" ? /^(.*\.partial)\.(?:files|diff)$/.exec(path)?.[1] : undefined;
+  // at-least-one rule refuses the partial itself. A finish likewise sets complianceReview,
+  // codeReview or publish: its case for any of them drops all three, and the rule refuses the
+  // finish itself.
+  const atLeastOne =
+    keyword === "required"
+      ? (/^(.*\.partial)\.(?:files|diff)$/.exec(path)?.[1] ??
+        /^(finishes\.\*)\.(?:complianceReview|codeReview|publish)$/.exec(path)?.[1])
+      : undefined;
   let pattern = "";
-  for (const segment of (partial ?? path).match(/[^.[\]]+|\[\]/g) ?? []) {
+  for (const segment of (atLeastOne ?? path).match(/[^.[\]]+|\[\]/g) ?? []) {
     if (segment === "[]") pattern += String.raw`(?:\.\d+|\[\d+\])`;
     else if (segment === "*") pattern += String.raw`\.[^:\s[]+`;
     else pattern += (pattern === "" ? "" : String.raw`\.`) + segment.replace(/[$]/g, "\\$&");

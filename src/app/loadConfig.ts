@@ -166,7 +166,43 @@ function validateUniqueGateCommands(config: PhaxConfig): ConfigValidationError |
 }
 
 // The keys only phax.json may carry; a user overlay that has one is refused.
-const PROJECT_ONLY_KEYS = ["assignments", "protectedPaths", "code"] as const;
+const PROJECT_ONLY_KEYS = ["assignments", "protectedPaths", "code", "finishes"] as const;
+
+// The keys a finish may set.
+const FINISH_KEYS = ["complianceReview", "codeReview", "publish"] as const;
+
+// phax.json's raw `finishes`, checked before the full decode so each refusal
+// names the finish and the key at fault: a value that is not an object of
+// objects, a finish holding a key other than FINISH_KEYS, and a finish holding
+// none of them. A wrong value type is left to the decode.
+function finishesError(raw: unknown, configPath: string): ConfigValidationError | undefined {
+  if (!isRecord(raw) || !Object.hasOwn(raw, "finishes")) return undefined;
+  const refuse = (message: string) => new ConfigValidationError({ message, path: configPath });
+  const finishes = raw["finishes"];
+  if (!isRecord(finishes)) {
+    return refuse("finishes: an object from a finish id to a finish is required");
+  }
+  const allowed: readonly string[] = FINISH_KEYS;
+  for (const [id, finish] of Object.entries(finishes)) {
+    if (!isRecord(finish)) {
+      return refuse(
+        `finishes.${id}: an object is required; a finish sets complianceReview, codeReview or publish`,
+      );
+    }
+    const foreign = Object.keys(finish).find((key) => !allowed.includes(key));
+    if (foreign !== undefined) {
+      return refuse(
+        `finishes.${id}: "${foreign}" is not a finish setting; a finish sets only complianceReview, codeReview and publish`,
+      );
+    }
+    if (Object.keys(finish).length === 0) {
+      return refuse(
+        `finishes.${id} sets nothing; a finish sets complianceReview, codeReview or publish`,
+      );
+    }
+  }
+  return undefined;
+}
 
 // The submodule paths of the repository's .gitmodules; none without the file.
 function readSubmodulePaths(
@@ -703,11 +739,13 @@ function validateUserOverlay(
   // Refused before the decode, so the refusal names the remedy rather than an
   // unknown key: the bounds and the protected files are the repository's, not a
   // workstation's.
+  // A refusal of `finishes` names the overlay's file; the older keys keep their message.
   for (const key of PROJECT_ONLY_KEYS) {
     if (typeof raw === "object" && raw !== null && Object.hasOwn(raw, key)) {
+      const where = key === "finishes" ? `${filePath}: ` : "";
       return Result.fail(
         new ConfigValidationError({
-          message: `"${key}" is accepted only in phax.json`,
+          message: `${where}"${key}" is accepted only in phax.json`,
           path: filePath,
         }),
       );
@@ -1106,6 +1144,9 @@ export function resolveConfigLayers(
 
   const partialRefusal = partialCommandsError(raw, configPath);
   if (partialRefusal) return Result.fail(partialRefusal);
+
+  const finishesRefusal = finishesError(raw, configPath);
+  if (finishesRefusal) return Result.fail(finishesRefusal);
 
   const read = readPhaxConfigFile(configPath, raw);
   if (Result.isFailure(read)) {

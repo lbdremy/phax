@@ -268,6 +268,59 @@ const DoConfigSchema = Schema.Struct({
 const DO_DESCRIPTION =
   "`maxFiles` is the largest number of files a `phax do` task may list, planned and optional together, before phax refuses it and asks for a plan. It is 8 when `do` is absent. Accepted in phax.json only: a user overlay that carries it is refused.";
 
+/** How far a finish publishes the run: nothing, the branch, or the branch and a pull request. */
+const PublicationLevelSchema = Schema.Literals(["none", "push", "pull-request"]);
+
+// The loader refuses a finish holding another key or none, naming the finish and
+// the key, before this decode; the schema declares the structure for the type
+// and the editor schema. The editor schema states the at-least-one rule on the
+// object itself (the struct's `anyOf` annotation), as a partial's does.
+const FinishSchema = Schema.Struct({
+  complianceReview: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description: "Run the compliance review for this call (true) or skip it (false).",
+    }),
+  ),
+  codeReview: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description: "Run the code review for this call (true) or skip it (false).",
+    }),
+  ),
+  publish: Schema.optionalKey(
+    PublicationLevelSchema.annotate({
+      description:
+        'How far this call publishes the run: "none" publishes nothing, "push" pushes the branch, "pull-request" pushes the branch and opens a pull request. The remote, provider, base branch and title stay those of `publish`.',
+    }),
+  ),
+})
+  .annotate({
+    description:
+      "A finish: the post-gate steps one call turns on or off over the project's settings. Each key absent keeps the project's setting.",
+    anyOf: [
+      { required: ["complianceReview"] },
+      { required: ["codeReview"] },
+      { required: ["publish"] },
+    ],
+  })
+  .check(
+    Schema.makeFilter(
+      (value) =>
+        value.complianceReview !== undefined ||
+        value.codeReview !== undefined ||
+        value.publish !== undefined,
+      {
+        message: 'declare "complianceReview", "codeReview" or "publish"',
+        toJsonSchema: () => ({}),
+      },
+    ),
+  );
+
+/** A finish in phax.json: the post-gate steps one call turns on or off. */
+export type Finish = Schema.Schema.Type<typeof FinishSchema>;
+
+const FINISHES_DESCRIPTION =
+  'The project\'s finishes, by id. A finish names the post-gate steps one call (`phax run --finish <id>`, `phax do --finish <id>`) turns on or off over the project\'s settings: `complianceReview` and `codeReview` (true or false), and `publish` ("none", "push" or "pull-request"). A finish sets at least one of them and nothing else. Accepted in phax.json only: a user overlay that carries it is refused.';
+
 /** phax.json as written: `$schema` first, naming the phax-config shape, and no `version`. */
 export const PhaxConfigFileSchema = Schema.Struct({
   $schema: schemaUrlField("phax-config"),
@@ -333,6 +386,9 @@ export const PhaxConfigFileSchema = Schema.Struct({
     description: `The files whose change is the operator's decision, which no phase of a run may create, change, delete or rename. The phax.json phax loads is protected too, by its repo-relative path. Accepted in phax.json only: a user overlay that carries it is refused. Globs are written in phax's glob dialect but matched ignoring letter case: ${GLOB_DIALECT}`,
   }),
   do: Schema.optional(DoConfigSchema).annotateKey({ description: DO_DESCRIPTION }),
+  finishes: Schema.optional(Schema.Record(Schema.NonEmptyString, FinishSchema)).annotateKey({
+    description: FINISHES_DESCRIPTION,
+  }),
 });
 
 export type PhaxConfigFile = Schema.Schema.Type<typeof PhaxConfigFileSchema>;

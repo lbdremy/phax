@@ -175,6 +175,61 @@ describe("readPhaxConfigFile", () => {
       refusalOf(readPhaxConfigFile(FILE, { ...AFTER, do: { maxFiles: 3, maxLines: 10 } })),
     ).toContain("do.maxLines: is unexpected");
   });
+
+  it("reads a phax.json stamped 0.51.0 through its frozen shape, as the current value", () => {
+    const frozen = { ...AFTER, $schema: schemaUrl("phax-config", "0.51.0"), do: { maxFiles: 3 } };
+    const current = { ...AFTER, do: { maxFiles: 3 } };
+    expect(readPhaxConfigFile(FILE, frozen)).toEqual(readPhaxConfigFile(FILE, current));
+    expect(Result.getOrThrow(readPhaxConfigFile(FILE, frozen)).shape).toBe("current");
+    expect(classifyConfigLayerStamp("phax-config", FILE, frozen)).toEqual(Result.succeed("older"));
+  });
+
+  it.each(["0.48.0", "0.51.0"])(
+    "refuses finishes in a phax.json stamped %s, naming phax schema upgrade",
+    (release) => {
+      const frozen = {
+        ...AFTER,
+        $schema: schemaUrl("phax-config", release),
+        finishes: { light: { publish: "none" } },
+      };
+      const message = refusalOf(readPhaxConfigFile(FILE, frozen));
+      expect(message.startsWith(FILE)).toBe(true);
+      const [problem, help] = message.split("\n");
+      expect(problem).toContain("`finishes`");
+      expect(problem).toContain(`stamped ${release}`);
+      expect(problem).toContain(currentSchemaUrl("phax-config"));
+      expect(help).toBe("help: run `phax schema upgrade` to restamp it, then commit `phax.json`");
+    },
+  );
+
+  it("refuses do and finishes together in a phax.json stamped 0.48.0, naming both", () => {
+    const frozen = {
+      ...AFTER,
+      $schema: schemaUrl("phax-config", "0.48.0"),
+      do: { maxFiles: 3 },
+      finishes: { light: { publish: "none" } },
+    };
+    const [problem] = refusalOf(readPhaxConfigFile(FILE, frozen)).split("\n");
+    expect(problem).toContain("the keys `do` and `finishes`");
+  });
+
+  it("reads finishes at the current stamp, and refuses a bad level, a foreign key or an empty finish", () => {
+    const finishes = {
+      light: { complianceReview: false, codeReview: false, publish: "none" },
+      full: { codeReview: true, publish: "pull-request" },
+    };
+    const read = Result.getOrThrow(readPhaxConfigFile(FILE, { ...AFTER, finishes }));
+    expect(read.shape === "current" && read.value.finishes).toEqual(finishes);
+    expect(
+      refusalOf(readPhaxConfigFile(FILE, { ...AFTER, finishes: { light: { publish: "merge" } } })),
+    ).toContain("finishes.light.publish:");
+    expect(
+      refusalOf(readPhaxConfigFile(FILE, { ...AFTER, finishes: { light: { gate: "quick" } } })),
+    ).toContain("finishes.light.gate: is unexpected");
+    expect(refusalOf(readPhaxConfigFile(FILE, { ...AFTER, finishes: { light: {} } }))).toContain(
+      'finishes.light: declare "complianceReview", "codeReview" or "publish"',
+    );
+  });
 });
 
 describe("readPhaxConfigCode", () => {
