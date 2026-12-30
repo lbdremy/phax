@@ -80,6 +80,7 @@ const baseInput = (findings: readonly PrFinding[], maxBytes?: number): ShortPrBo
   phases: [{ phaseId: "phase-01", title: "The greet command", status: "passed", stop: null }],
   verifiedSurfaces: ["local"],
   compliance: { kind: "not-reviewed" },
+  codeReviewed: false,
   findings: { kind: "read", records: "read", findings },
   phaseHandoffs: [],
   reviewNoteGroups: [],

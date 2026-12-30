@@ -134,6 +134,7 @@ const base: ShortPrBodyInput = {
   ],
   verifiedSurfaces: ["local", "structural"],
   compliance: { kind: "reviewed", review },
+  codeReviewed: false,
   findings: { kind: "read", records: "read", findings: [] },
   phaseHandoffs: handoffs,
   reviewNoteGroups: noteGroups,
@@ -986,10 +987,27 @@ describe("buildShortPrBody — reviews the finish left out", () => {
       notes: [],
     },
     {
-      name: "the code review left out but a finding of it listed",
+      name: "the code review left out but run by hand since, with a finding",
       finish: { id: "light", leftOut: ["code-review"] as const },
       compliance: notReviewed,
+      codeReviewed: true,
       findings: read(finding(1, "open")),
+      notes: [],
+    },
+    {
+      name: "the code review left out but run by hand since, finding nothing",
+      finish: { id: "light", leftOut: ["code-review"] as const },
+      compliance: notReviewed,
+      codeReviewed: true,
+      findings: read(),
+      notes: [],
+    },
+    {
+      name: "the code review left out but run by hand since, its findings unreadable",
+      finish: { id: "light", leftOut: ["code-review"] as const },
+      compliance: notReviewed,
+      codeReviewed: true,
+      findings: { kind: "unreadable", reason: "no records" } as const,
       notes: [],
     },
     {
@@ -1006,8 +1024,8 @@ describe("buildShortPrBody — reviews the finish left out", () => {
       findings: read(),
       notes: [],
     },
-  ])("$name", ({ finish, compliance, findings, notes }) => {
-    const body = build({ finish, compliance, findings });
+  ])("$name", ({ finish, compliance, codeReviewed = false, findings, notes }) => {
+    const body = build({ finish, compliance, codeReviewed, findings });
     const quoted = body.split("\n").filter((line) => line.startsWith("> Not reviewed"));
     expect(quoted).toEqual(notes);
     if (notes.length > 0) {

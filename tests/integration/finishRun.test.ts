@@ -525,6 +525,21 @@ describe(
       expect(body).not.toContain("Not reviewed: compliance review");
     });
 
+    it("notes no code review on a pull request opened after that review was run by hand", async () => {
+      world.setConfig(finishKeys({ finishes: { quiet: { codeReview: false, publish: "none" } } }));
+      world.addOrigin();
+      const run = runOf(await doUnder("quiet"));
+      expect(ranCodeReview()).toBe(false);
+
+      // The review by hand found nothing: its file is all it leaves.
+      writeFileSync(join(world.runPath(run), "code-review.json"), "{}");
+      const published = await world.call(["publish-pr", shortOf(run)], headless);
+      expect(published.code, published.stderr).toBe(0);
+      const [body] = pullRequestBodies();
+      expect(body).toBeDefined();
+      expect(body).not.toContain("Not reviewed");
+    });
+
     // project-off-unchanged
     it("announces nowhere a code review the project itself turns off", async () => {
       world.setConfig(
