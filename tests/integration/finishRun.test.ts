@@ -637,12 +637,23 @@ describe("phax resume under the finish the run recorded", { timeout: 120_000 }, 
     // the project's again.
     world.setConfig(finishKeys({ finishes: { light: { codeReview: false } } }));
 
+    // Both the preview and the resume show the settings the reloaded phax.json gives.
+    const applied =
+      "finish: light (as the reloaded phax.json defines it)\n" +
+      "  compliance review: on (phax.json review.compliance.enabled) · code review: off (finish light)\n" +
+      "  publish: pull-request (phax.json publish)\n";
+    const preview = await world.call(
+      ["resume", shortOf(run), "--dry-run", "--reload-config"],
+      headless,
+    );
+    expect(preview.code, preview.stderr).toBe(0);
+    expect(preview.stdout).toContain(applied);
     const resumed = await world.call(
       ["resume", shortOf(run), "--yes", "--reload-config"],
       headless,
     );
     expect(resumed.code, resumed.stderr).toBe(0);
-    expect(resumed.stdout).toContain("finish: light (recorded at start)");
+    expect(resumed.stdout).toContain(applied);
 
     expect(world.runJson(run, "run-status.json")["finish"]).toEqual({
       id: "light",

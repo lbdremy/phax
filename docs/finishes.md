@@ -159,7 +159,16 @@ $ phax resume export-invoices-as-csv --yes
 finish: light (recorded at start)
 ```
 
-`phax resume <run> --yes --reload-config` reloads phax.json from the main checkout, as for any run (see [Resume keeps the configuration](gate-profiles.md#resume-keeps-the-configuration)). It then applies the recorded finish again over the reloaded settings, so a change to the finish's keys or to the project settings takes effect, and the record is rewritten. When the reloaded phax.json no longer defines the recorded finish, the reload is refused with exit 2, and the run's configuration snapshot stays as it was:
+`phax resume <run> --yes --reload-config` reloads phax.json from the main checkout, as for any run (see [Resume keeps the configuration](gate-profiles.md#resume-keeps-the-configuration)). It then applies the recorded finish again over the reloaded settings, so a change to the finish's keys or to the project settings takes effect, and the record is rewritten. Because those settings may differ from the ones the run started with, the resume prints each of them, and `--dry-run` prints them too without resuming:
+
+```text
+$ phax resume export-invoices-as-csv --dry-run --reload-config
+finish: light (as the reloaded phax.json defines it)
+  compliance review: off (finish light) · code review: on (phax.json review.code.enabled)
+  publish: none (finish light)
+```
+
+When the reloaded phax.json no longer defines the recorded finish, the reload is refused with exit 2, and the run's configuration snapshot stays as it was:
 
 ```text
 the run was started under finish "light", which the reloaded phax.json no longer defines (defined: push-only)
