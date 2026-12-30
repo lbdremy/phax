@@ -8,7 +8,8 @@
 #
 # A new version waits 7 days before Dependabot proposes it (GitHub's
 # default is 3), which gives a compromised release time to be caught and
-# pulled first. Security updates never wait.
+# pulled first. Security updates never wait. Neither do the packages of
+# the @lbdremy scope, which phax's own maintainer publishes.
 #
 # @types/node stays on the major phax builds against; a new major would type
 # APIs the declared Node (engines) may lack.
@@ -25,6 +26,8 @@ updates:
       - lbdremy
     cooldown:
       default-days: 7
+      exclude:
+        - "@lbdremy/*"
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
