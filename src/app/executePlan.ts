@@ -90,6 +90,7 @@ import {
 } from "./completeRunArtifacts.js";
 import { withInvocationCost } from "./costLedger.js";
 import { publishRun } from "./publishRun.js";
+import { publishConfigUnder } from "../domain/finish/resolveFinish.js";
 import { describeFindingCounts } from "../domain/review/codeReviewFindings.js";
 import { reviewCodeAndRecord } from "./reviewCode.js";
 import { reviewComplianceAndRecord } from "./reviewCompliance.js";
@@ -3423,7 +3424,8 @@ export function executePlan(
 
         // Auto-compliance review: runs before publish so the verdict can land in
         // the PR body. Review failure is non-fatal — the run stays in review_open.
-        if (config.complianceReview?.enabled) {
+        // Run on the applied finish's value; its model and effort stay the configuration's.
+        if (cleared.finish.complianceReview.value) {
           const reviewPolicy = resolveSecurityPolicy({
             mode: securityMode,
             worktreePath: infoResult.success.worktreePath,
@@ -3481,8 +3483,9 @@ export function executePlan(
 
         // Headless code review: after the compliance review, before publish, so
         // the findings can land in the PR body. Non-fatal like the compliance
-        // review: the run stays in review_open.
-        if (config.codeReview.enabled) {
+        // review: the run stays in review_open. Run on the applied finish's value, as the review
+        // instructions were read; its model and effort stay the configuration's.
+        if (cleared.finish.codeReview.value) {
           if (opts.reviewInstructions === undefined) {
             if (!("reviewInstructions" in opts)) {
               output.warn(
@@ -3558,8 +3561,10 @@ export function executePlan(
         // Auto-publish: push the final branch and create a PR when configured.
         // Publication failure is non-fatal — the run stays in review_open and
         // failure details are recorded in publication.json / final-report.md.
-        if (config.publish?.auto && handoffRefusal === null) {
-          const publicationResult = yield* publishRun(infoResult.success, config.publish, {
+        // The applied finish's level rewrites only the switches; remote, base and title stay.
+        const publishConfig = publishConfigUnder(cleared.finish, config.publish);
+        if (publishConfig.auto && handoffRefusal === null) {
+          const publicationResult = yield* publishRun(infoResult.success, publishConfig, {
             repoRoot: config.repoRoot,
             config,
             home: opts.home,

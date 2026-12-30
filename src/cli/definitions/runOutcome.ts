@@ -9,7 +9,7 @@
 import { join } from "node:path";
 import { Data, Effect, absurd } from "effect";
 import * as Schema from "effect/Schema";
-import { formatDryRunReport, type DryRunReport } from "../../app/dryRun.js";
+import { finishSettingLines, formatDryRunReport, type DryRunReport } from "../../app/dryRun.js";
 import type { RunCompletionReport } from "../../app/completeRunArtifacts.js";
 import {
   AgentInvocationError,
@@ -111,6 +111,21 @@ export function outputPortOf(context: Pick<RunContext<never>, "say" | "progress"
 
 // ── The outcome ─────────────────────────────────────────────────────────────────
 
+/** An applied setting: its value, and whether phax.json or the call's finish gives it. */
+const appliedSetting = <S extends Schema.Top>(value: S) =>
+  Schema.Struct({ value, source: Schema.Literals(["project", "finish"]) });
+
+/** The settings a call applies after the gate, as a dry run reports them: the AppliedFinish. */
+const AppliedFinishSchema = Schema.Struct({
+  id: Schema.NullOr(Schema.String),
+  complianceReview: appliedSetting(Schema.Boolean),
+  codeReview: appliedSetting(Schema.Boolean),
+  publish: appliedSetting(Schema.Literals(["none", "push", "pull-request"])),
+  leftOut: Schema.Array(
+    Schema.Literals(["compliance-review", "code-review", "push", "pull-request"]),
+  ),
+});
+
 const DryRunReportSchema = Schema.Struct({
   shortName: Schema.String,
   qualifiedName: Schema.String,
@@ -144,6 +159,7 @@ const DryRunReportSchema = Schema.Struct({
   holdFindings: Schema.Array(
     Schema.Struct({ phase: Schema.NullOr(Schema.String), message: Schema.String }),
   ),
+  finish: AppliedFinishSchema,
 });
 
 type DryRunReportValue = typeof DryRunReportSchema.Type;
@@ -182,6 +198,7 @@ export function dryRunReportValue(report: DryRunReport): DryRunReportValue {
       phase: finding.phase,
       message: finding.message,
     })),
+    finish: report.finish,
   };
 }
 
@@ -355,6 +372,8 @@ const DoDryRunReportSchema = Schema.Struct({
     DoRequestFileSchema.fields.requester,
     Schema.Struct({ kind: Schema.Literal("unresolved") }),
   ]),
+  /** The reviews and the publication the run would apply after the gate, each with its source. */
+  finish: AppliedFinishSchema,
 });
 
 type DoDryRunReport = typeof DoDryRunReportSchema.Type;
@@ -564,8 +583,9 @@ function requesterLine(requester: DoDryRunReport["requester"]): string {
 const sourceOf = (source: "task" | "catalog"): string =>
   source === "task" ? "from the task" : "routing catalog default";
 
-/** The do dry run's lines: the run it would be, its gate, its files against the bound, its model
- *  and effort, its security mode, its provider priority and its requester. */
+/** The do dry run's lines: the run it would be, its gate, its finish and the settings it applies,
+ *  its files against the bound, its model and effort, its security mode, its provider priority and
+ *  its requester. */
 function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
   const firing = (kind: "every-phase" | "terminal", label: string): string[] => {
     const commands = report.gateProfile.steps
@@ -585,6 +605,8 @@ function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
     `Would run: ${report.qualifiedName} (phax do, 1 phase, ${DO_INPUT_LABELS[report.input]})`,
     `task: ${report.title}`,
     `gate ${report.gateProfile.id}: ${steps.length === 0 ? "no steps" : steps.join(" · ")}`,
+    `finish: ${report.finish.id ?? "none"}`,
+    ...finishSettingLines(report.finish).map((line) => `  ${line}`),
     `files: create ${listOrNone(files.create)} · edit ${listOrNone(files.edit)} · optional ${listOrNone(files.optional)} (${bound.count} of ${bound.max} allowed, ${boundSource(bound)})`,
     `model: ${report.model} (${sourceOf(report.modelSource)}) · effort: ${report.effort} (${sourceOf(report.effortSource)})`,
     `security: ${report.security.mode} (${securitySource})`,

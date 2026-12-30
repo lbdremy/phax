@@ -67,7 +67,7 @@ const set = <A>(value: A, source: Source) => ({ value, source });
 
 describe("a finish in phax do's dry run", () => {
   // profile-skips-and-keeps
-  it.fails("light turns the compliance review and the publication off, keeping the code review", async () => {
+  it("light turns the compliance review and the publication off, keeping the code review", async () => {
     project();
     const result = await dryRun("light");
     expect(result.code, result.stderr).toBe(0);
@@ -81,7 +81,7 @@ describe("a finish in phax do's dry run", () => {
   });
 
   // push-only
-  it.fails("push-only turns the code review off and publishes the branch alone", async () => {
+  it("push-only turns the code review off and publishes the branch alone", async () => {
     project();
     const result = await dryRun("push-only");
     expect(result.code, result.stderr).toBe(0);
@@ -95,7 +95,7 @@ describe("a finish in phax do's dry run", () => {
   });
 
   // no-profile-is-base
-  it.fails("without --finish, applies the project's settings and leaves nothing out", async () => {
+  it("without --finish, applies the project's settings and leaves nothing out", async () => {
     project();
     const result = await dryRun(null);
     expect(result.code, result.stderr).toBe(0);
@@ -108,7 +108,7 @@ describe("a finish in phax do's dry run", () => {
     });
   });
 
-  it.fails("a finish restating the project's values applies the same values, from the finish", async () => {
+  it("a finish restating the project's values applies the same values, from the finish", async () => {
     project({
       finishes: {
         full: { complianceReview: true, codeReview: true, publish: "pull-request" },
@@ -145,7 +145,7 @@ describe("a finish in phax do's dry run", () => {
   });
 
   // project-off-unchanged
-  it.fails("a review the project turns off is not left out when the finish turns it off too", async () => {
+  it("a review the project turns off is not left out when the finish turns it off too", async () => {
     project({
       review: { compliance: { enabled: true }, code: { enabled: false } },
       finishes: { quiet: { complianceReview: false, codeReview: false } },
@@ -162,7 +162,7 @@ describe("a finish in phax do's dry run", () => {
   });
 
   // project-off-unchanged
-  it.fails("a finish turns on a review the project turns off, leaving nothing out", async () => {
+  it("a finish turns on a review the project turns off, leaving nothing out", async () => {
     project({
       review: { compliance: { enabled: true }, code: { enabled: false } },
       finishes: { reviewed: { codeReview: true } },
@@ -179,7 +179,7 @@ describe("a finish in phax do's dry run", () => {
   });
 
   // push-only
-  it.fails("under light, a project that pushes without a pull request leaves out the push", async () => {
+  it("under light, a project that pushes without a pull request leaves out the push", async () => {
     project({ publish: { auto: true, pushBranch: true, createPullRequest: false } });
     const result = await dryRun("light");
     expect(result.code, result.stderr).toBe(0);
@@ -193,7 +193,7 @@ describe("a finish in phax do's dry run", () => {
   });
 
   // push-only
-  it.fails("under light, a project with publish.auto off leaves out no publication", async () => {
+  it("under light, a project with publish.auto off leaves out no publication", async () => {
     project({ publish: { auto: false } });
     const result = await dryRun("light");
     expect(result.code, result.stderr).toBe(0);
@@ -207,7 +207,7 @@ describe("a finish in phax do's dry run", () => {
   });
 
   // profile-accepted
-  it.fails("the dry run's text shows a finish: light line", async () => {
+  it("the dry run's text shows a finish: light line", async () => {
     project();
     const result = await dryRun("light", false);
     expect(result.code, result.stderr).toBe(0);
@@ -215,7 +215,7 @@ describe("a finish in phax do's dry run", () => {
   });
 
   // undefined-profile
-  it.fails("refuses an undefined finish with exit 2, naming the defined ones, creating nothing", async () => {
+  it("refuses an undefined finish with exit 2, naming the defined ones, creating nothing", async () => {
     project();
     const result = await world.call(
       ["do", "--task", "task.json", "--finish", "tiny", "--by", "operator"],

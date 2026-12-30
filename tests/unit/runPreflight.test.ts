@@ -24,6 +24,7 @@ import {
   SkillEditConsentError,
   UnsafeGitStateError,
 } from "../../src/domain/errors.js";
+import { NO_FINISH } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import {
   DEFAULT_MODEL_ROUTING,
@@ -144,6 +145,7 @@ function makeInput(overrides: Partial<RunPreflightInput> = {}): RunPreflightInpu
     planPath: PLAN_PATH,
     config: makeConfig(),
     gateProfileId: "standard",
+    finish: NO_FINISH,
     namespace: NAMESPACE,
     allowSkillEdits: false,
     startIndex: 0,
@@ -775,6 +777,8 @@ describe("runPreflights", () => {
       expect(cleared.planPath).toBe(PLAN_PATH);
       expect(cleared.startIndex).toBe(1);
       expect(cleared.gateProfileId).toBe("standard");
+      // The finish the caller resolved, carried through unchanged.
+      expect(cleared.finish).toBe(input.finish);
       expect(cleared.workspaceId).toBeUndefined();
       expect(cleared.gateSteps).toEqual(makeConfig().raw.gateProfiles["standard"]?.steps);
       expect([...cleared.planSections.sections.keys()]).toEqual(["phase-01", "phase-02"]);
@@ -998,6 +1002,7 @@ function makeFreshInput(overrides: Partial<FreshRunPreflightInput> = {}): FreshR
     untrackedInput: null,
     hold: { kind: "none" },
     home: HOME,
+    finish: NO_FINISH,
     ...overrides,
   };
 }

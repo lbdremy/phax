@@ -63,6 +63,7 @@ import {
   AcceptancePreflightError,
   PlanSectionsPreflightError,
   GateProfileUndefinedError,
+  FinishUndefinedError,
   AssignmentPreflightError,
   PlanStaleError,
   PlanStalenessReadError,
@@ -283,6 +284,7 @@ export function exitCodeForError(err: unknown): number {
     err instanceof PlanValidationError ||
     err instanceof ConfigValidationError ||
     err instanceof GateProfileUndefinedError ||
+    err instanceof FinishUndefinedError ||
     err instanceof RunsFromMissingError ||
     err instanceof ShortNameMismatchError ||
     err instanceof InvalidShortNameError ||

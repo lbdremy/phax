@@ -4,8 +4,8 @@
 // do-task document on `--task` is read by the runner from the file named or from stdin and decoded
 // before anything runs; the shorthand's `-` intent is read by the run through the Terminal port, as
 // `phax handoff check -` reads its document. Every refusal before the run is named is a declared
-// error: a refused call exits 64, an unknown gate profile or an invalid security mode or priority
-// 2, and the bound, a protected path or a run preflight refusal 11.
+// error: a refused call exits 64, an unknown gate profile or finish or an invalid security mode or
+// priority 2, and the bound, a protected path or a run preflight refusal 11.
 //
 // The checks and the dry run are prepareDoTask's (src/app/prepareDoTask.ts); the run, named once
 // every check passed, is doRun's (src/app/doRun.ts), which runs `phax run`'s path. Its pauses and
@@ -30,6 +30,7 @@ import {
 import {
   AwaitingReviewStopError,
   ConfigValidationError,
+  FinishUndefinedError,
   RecordsSyncRequiredError,
 } from "../../domain/errors.js";
 import { taskPreviewSteps } from "../../domain/whatsNext.js";
@@ -157,6 +158,13 @@ const DoFlags = reject(
     allowDirty: optional(
       Schema.Boolean.annotate({ description: "Start even with a dirty working tree" }),
     ),
+    finish: optional(
+      Schema.String.annotate({
+        identifier: "id",
+        // As `--security` overrides the configured mode; the short help holds 300 words at most.
+        description: "Override reviews and publication with this phax.json finish",
+      }),
+    ),
     dryRun: optional(
       Schema.Boolean.annotate({
         description: "Preview the run, creating nothing",
@@ -203,6 +211,7 @@ function doError(err: DoPrepareError): DoCommandError {
       : runError(err.code, err.lines, err.steps, err.problem);
   }
   if (err instanceof DoConfigRefusedError) return configRefusal(2, err.cause);
+  if (err instanceof FinishUndefinedError) return causeRefusal(err, {}, "phax do refused: ");
   if (err instanceof DoPreflightRefusedError) {
     const { cause } = err;
     if (cause instanceof ConfigValidationError) return routingRefusal(cause);
@@ -224,6 +233,7 @@ const doOptions = (flags: DoFlagValues): ReadonlyArray<string> => [
   ...(flags.security === undefined ? [] : ["--security", flags.security]),
   ...(flags.providerPriority === undefined ? [] : ["--provider-priority", flags.providerPriority]),
   ...(flags.allowDirty === true ? ["--allow-dirty"] : []),
+  ...(flags.finish === undefined ? [] : ["--finish", flags.finish]),
 ];
 
 /** The do dry run's answer. */
@@ -295,7 +305,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
     const telemetryEnabled = telemetryConfig.success.enabled;
     const out = outputPortOf(call);
     const program = Effect.flatMap(
-      readReviewInstructionsForRun(runConfig, out),
+      readReviewInstructionsForRun(prepared.finish.codeReview.value, out),
       (reviewInstructions) =>
         doRun(prepared, {
           home: call.home,
@@ -388,8 +398,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
   });
 }
 
-const DO_HELP =
-  "phax do runs one task as a gated one-phase run in its own Git worktree, and keeps it open for review.";
+const DO_HELP = "phax do runs one task in its own Git worktree, kept open for review.";
 
 const DO_TOPICS = [
   {
@@ -398,7 +407,7 @@ const DO_TOPICS = [
   },
   {
     name: "refusals",
-    text: "Before a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile and an invalid security mode or provider priority. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. A refused call creates nothing.",
+    text: "Before a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile, an invalid security mode or provider priority, and a --finish that phax.json does not define. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. A refused call creates nothing.",
   },
 ];
 

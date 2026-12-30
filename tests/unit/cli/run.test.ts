@@ -51,6 +51,14 @@ const preflightAnswer = vi.hoisted(() => ({
   cleared: {
     clearedBy: "the mocked preflight",
     routing: { providerPriority: ["claude-code"] },
+    // No finish, over a project with both reviews and the publication off.
+    finish: {
+      id: null,
+      complianceReview: { value: false, source: "project" },
+      codeReview: { value: false, source: "project" },
+      publish: { value: "none", source: "project" },
+      leftOut: [],
+    },
   },
 }));
 vi.mock("../../../src/app/runPreflight.js", async (importOriginal) => {
@@ -58,7 +66,9 @@ vi.mock("../../../src/app/runPreflight.js", async (importOriginal) => {
   const effect = await import("effect");
   // The real plan checks (over the mocked staleness), then the canned clearance with the short
   // name they decoded: every happy-path run clears the preflight; refusal tests fail it once.
+  // The call's finish is resolved for real.
   return {
+    resolveCallFinish: actual.resolveCallFinish,
     runnablePlanChecks: actual.runnablePlanChecks,
     freshRunPreflight: vi.fn(
       (input: import("../../../src/app/runPreflight.js").FreshRunPreflightInput) =>

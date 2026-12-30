@@ -29,6 +29,7 @@ import { createRunFolder, type RunRecording } from "../../app/runFolder.js";
 import {
   type FreshRunClearance,
   freshRunPreflight,
+  resolveCallFinish,
   runnablePlanChecks,
 } from "../../app/runPreflight.js";
 import type { RunId, ShortName } from "../../domain/branded.js";
@@ -170,6 +171,13 @@ const RunFlags = reject(
         description: "Allow phases to edit the .claude/skills files the plan declares",
       }),
     ),
+    finish: optional(
+      Schema.String.annotate({
+        identifier: "id",
+        // As `--security` overrides the configured mode; the short help holds 300 words at most.
+        description: "Override reviews and publication with this phax.json finish",
+      }),
+    ),
     hold: Schema.optionalKey(Schema.Union([Schema.Literal(true), Schema.String])).annotateKey({
       identifier: "selection",
       description:
@@ -188,6 +196,7 @@ const runOptions = (flags: RunFlagValues): ReadonlyArray<string> => [
   ...(flags.providerPriority === undefined ? [] : ["--provider-priority", flags.providerPriority]),
   ...(flags.security === undefined ? [] : ["--security", flags.security]),
   ...(flags.allowSkillEdits === true ? ["--allow-skill-edits"] : []),
+  ...(flags.finish === undefined ? [] : ["--finish", flags.finish]),
   ...(flags.hold === undefined ? [] : flags.hold === true ? ["--hold"] : ["--hold", flags.hold]),
 ];
 
@@ -384,6 +393,14 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       priorityOverride = parsed.value;
     }
 
+    // The call's finish, resolved before the plan is extracted: an undefined one is refused with
+    // nothing created, and the dry run shows the settings it applies.
+    const finishResult = resolveCallFinish(config, flags.finish);
+    if (Result.isFailure(finishResult)) {
+      return yield* Effect.fail(causeRefusal(finishResult.failure, {}));
+    }
+    const finish = finishResult.success;
+
     // A plan outside this repository may be the artifact of a process repository that links
     // this one: it is then gated as that repository's plan. Anything else stays loose.
     const planLinkResult = yield* Effect.result(
@@ -525,6 +542,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         plan,
         config,
         plan.run.gateProfile,
+        finish,
         priorityOverride !== undefined ? [...priorityOverride] : undefined,
         effectiveSecurityMode,
         flags.allowSkillEdits ?? false,
@@ -563,6 +581,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         priorityOverride,
         home,
         securityMode: effectiveSecurityMode,
+        finish,
       }).pipe(
         Effect.provide(makeRepoRootedFileSystemLayer(config)),
         Effect.provide(makeNodeGitLayer()),
@@ -630,25 +649,27 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         loaded,
       ).pipe(
         Effect.flatMap(({ runPath, runId }) =>
-          Effect.flatMap(readReviewInstructionsForRun(config, out), (reviewInstructions) =>
-            executePlan({
-              reviewInstructions,
-              cleared,
-              shortName,
-              // The run's identity, bumped with its short name: the plan was cleared before.
-              branch: runPlan.run.branch,
-              namespace,
-              config,
-              home,
-              runPath,
-              runId,
-              phaxVersion: readPackageVersion(),
-              output: out,
-              securityMode: effectiveSecurityMode,
-              allowSkillEdits: flags.allowSkillEdits ?? false,
-              verbose: call.verbose,
-              planRepoRelPath: planRepoRel,
-            }),
+          Effect.flatMap(
+            readReviewInstructionsForRun(cleared.finish.codeReview.value, out),
+            (reviewInstructions) =>
+              executePlan({
+                reviewInstructions,
+                cleared,
+                shortName,
+                // The run's identity, bumped with its short name: the plan was cleared before.
+                branch: runPlan.run.branch,
+                namespace,
+                config,
+                home,
+                runPath,
+                runId,
+                phaxVersion: readPackageVersion(),
+                output: out,
+                securityMode: effectiveSecurityMode,
+                allowSkillEdits: flags.allowSkillEdits ?? false,
+                verbose: call.verbose,
+                planRepoRelPath: planRepoRel,
+              }),
           ),
         ),
       ),
@@ -776,12 +797,7 @@ export function makeRunCommand(deps: RunDeps = {}) {
     summary: "Extract a plan from plan.md and run all phases, or preview with --dry-run",
     help: RUN_HELP,
     topics: RUN_TOPICS,
-    examples: [
-      "phax run --plan plan.md",
-      "phax run my-feature --plan plan.md",
-      "phax run --plan plan.md --dry-run",
-      "phax run --plan plan.md --refresh",
-    ],
+    examples: ["phax run --plan plan.md", "phax run --plan plan.md --dry-run"],
     input: {
       args: reject(Schema.Tuple([Schema.optionalKey(ShortNameArg)])),
       flags: RunFlags,

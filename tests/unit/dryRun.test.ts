@@ -1,5 +1,7 @@
+import { Result } from "effect";
 import { describe, it, expect } from "vitest";
 import { buildDryRunReport, formatDryRunReport } from "../../src/app/dryRun.js";
+import { appliedWithoutFinish, resolveCallFinish } from "../../src/app/runPreflight.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import {
   resolveAuthoringConfig,
@@ -76,20 +78,23 @@ const minimalConfig: ResolvedConfig = {
   records: resolveRecordsConfig(undefined),
 };
 
+/** The settings a call without --finish applies over minimalConfig. */
+const noFinish = appliedWithoutFinish(minimalConfig);
+
 describe("buildDryRunReport / formatDryRunReport", () => {
   it("report includes qualifiedName composed from namespace and shortName", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full");
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish);
     expect(report.qualifiedName).toBe("test-project.test-run");
   });
 
   it("formatted output shows the qualified name as the run identity", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full");
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish);
     const output = formatDryRunReport(report);
     expect(output).toContain("Dry run: test-project.test-run");
   });
 
   it("does not include Priority line when providerPriorityOverride is absent", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full");
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish);
     expect(report.providerPriorityOverride).toBeUndefined();
     const output = formatDryRunReport(report);
     expect(output).not.toContain("Priority:");
@@ -97,64 +102,80 @@ describe("buildDryRunReport / formatDryRunReport", () => {
 
   it("includes providerPriorityOverride in the report when provided", () => {
     const override = ["mistral-vibe", "claude-code"];
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", override);
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish, override);
     expect(report.providerPriorityOverride).toEqual(override);
   });
 
   it("renders the Priority line with arrow-separated ids and (override) suffix", () => {
     const override = ["mistral-vibe", "claude-code"];
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", override);
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish, override);
     const output = formatDryRunReport(report);
     expect(output).toContain("Priority:     mistral-vibe → claude-code (override)");
   });
 
   it("renders a single-provider override correctly", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", ["codex-cli"]);
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish, ["codex-cli"]);
     const output = formatDryRunReport(report);
     expect(output).toContain("Priority:     codex-cli (override)");
   });
 
   it("includes securityMode in the report", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full");
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish);
     expect(report.securityMode).toBe(DEFAULT_SECURITY_PROFILE);
   });
 
   it("uses passed securityMode over config default", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", undefined, "unsafe");
+    const report = buildDryRunReport(
+      minimalPlan,
+      minimalConfig,
+      "full",
+      noFinish,
+      undefined,
+      "unsafe",
+    );
     expect(report.securityMode).toBe("unsafe");
   });
 
   it("renders security mode in formatted output", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full");
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish);
     const output = formatDryRunReport(report);
     expect(output).toContain(`Security:     ${DEFAULT_SECURITY_PROFILE}`);
   });
 
   it("renders unsafe security mode in formatted output", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", undefined, "unsafe");
+    const report = buildDryRunReport(
+      minimalPlan,
+      minimalConfig,
+      "full",
+      noFinish,
+      undefined,
+      "unsafe",
+    );
     const output = formatDryRunReport(report);
     expect(output).toContain("Security:     unsafe");
   });
 
   it("includes empty agentCommands and requiredCommands in report", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full");
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish);
     expect(report.agentCommands).toEqual([]);
     expect(report.requiredCommands).toEqual([]);
     expect(report.uncoveredRequiredCommands).toEqual([]);
   });
 
   it("renders (none) for empty agentCommands and requiredCommands", () => {
-    const report = buildDryRunReport(minimalPlan, minimalConfig, "full");
+    const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish);
     const output = formatDryRunReport(report);
     expect(output).toContain("Agent commands (security.agentCommands):");
     expect(output).toContain("Required commands (plan.run.requiredCommands):");
   });
 
   it("lists the prefixes the profile's partial commands allow, or (none)", () => {
-    expect(buildDryRunReport(minimalPlan, minimalConfig, "full").partialPrefixes).toEqual([]);
-    expect(formatDryRunReport(buildDryRunReport(minimalPlan, minimalConfig, "full"))).toContain(
-      "Partial command prefixes (gate steps' partial):\n  (none)",
+    expect(buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish).partialPrefixes).toEqual(
+      [],
     );
+    expect(
+      formatDryRunReport(buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish)),
+    ).toContain("Partial command prefixes (gate steps' partial):\n  (none)");
     const withPartial: ResolvedConfig = {
       ...minimalConfig,
       raw: {
@@ -180,7 +201,7 @@ describe("buildDryRunReport / formatDryRunReport", () => {
         },
       },
     };
-    const report = buildDryRunReport(minimalPlan, withPartial, "full");
+    const report = buildDryRunReport(minimalPlan, withPartial, "full", noFinish);
     expect(report.partialPrefixes).toEqual([
       "pnpm exec oxlint",
       "git diff --name-only --diff-filter=d",
@@ -196,7 +217,7 @@ describe("buildDryRunReport / formatDryRunReport", () => {
       ...minimalPlan,
       run: { ...minimalPlan.run, requiredCommands: ["deno fmt"] },
     };
-    const report = buildDryRunReport(planWithRequired, minimalConfig, "full");
+    const report = buildDryRunReport(planWithRequired, minimalConfig, "full", noFinish);
     expect(report.requiredCommands).toEqual(["deno fmt"]);
     expect(report.uncoveredRequiredCommands).toEqual(["deno fmt"]);
     const output = formatDryRunReport(report);
@@ -217,6 +238,7 @@ describe("buildDryRunReport / formatDryRunReport", () => {
       planWithRequired,
       configWithAgentCmd as typeof minimalConfig,
       "full",
+      noFinish,
     );
     expect(report.uncoveredRequiredCommands).toEqual([]);
     const output = formatDryRunReport(report);
@@ -242,7 +264,7 @@ describe("buildDryRunReport / formatDryRunReport", () => {
         },
       },
     };
-    const report = buildDryRunReport(minimalPlan, twoProfiles, "light");
+    const report = buildDryRunReport(minimalPlan, twoProfiles, "light", noFinish);
     expect(report.gateProfileId).toBe("light");
     expect(report.gateCommands).toEqual(["pnpm lint"]);
     expect(formatDryRunReport(report)).toContain("Gate profile: light");
@@ -260,7 +282,7 @@ describe("buildDryRunReport / formatDryRunReport", () => {
     };
 
     it("lists per-phase grants and flags missing consent", () => {
-      const report = buildDryRunReport(planWithSkill, minimalConfig, "full");
+      const report = buildDryRunReport(planWithSkill, minimalConfig, "full", noFinish);
       expect(report.phases[0]?.skillEditGrants).toEqual([".claude/skills/foo/SKILL.md"]);
       expect(report.skillEditConsentMissing).toBe(true);
       const output = formatDryRunReport(report);
@@ -273,6 +295,7 @@ describe("buildDryRunReport / formatDryRunReport", () => {
         planWithSkill,
         minimalConfig,
         "full",
+        noFinish,
         undefined,
         undefined,
         true,
@@ -284,7 +307,7 @@ describe("buildDryRunReport / formatDryRunReport", () => {
     });
 
     it("shows no grants and no warning for a plan without skill files", () => {
-      const report = buildDryRunReport(minimalPlan, minimalConfig, "full");
+      const report = buildDryRunReport(minimalPlan, minimalConfig, "full", noFinish);
       expect(report.phases[0]?.skillEditGrants).toEqual([]);
       expect(report.skillEditConsentMissing).toBe(false);
       expect(formatDryRunReport(report)).not.toContain("skill edits");
@@ -304,8 +327,17 @@ describe("the hold in the dry run", () => {
       phaseOf,
     ) as unknown as PhaxPlan["phases"],
   };
-  const report = (hold?: Parameters<typeof buildDryRunReport>[6]) =>
-    buildDryRunReport(fourPhases, minimalConfig, "full", undefined, undefined, false, hold);
+  const report = (hold?: Parameters<typeof buildDryRunReport>[7]) =>
+    buildDryRunReport(
+      fourPhases,
+      minimalConfig,
+      "full",
+      noFinish,
+      undefined,
+      undefined,
+      false,
+      hold,
+    );
 
   it("prints Hold: none for a run without --hold", () => {
     expect(formatDryRunReport(report())).toContain("Hold: none");
@@ -332,6 +364,51 @@ describe("the hold in the dry run", () => {
     expect(lines.slice(at + 1, at + 3)).toEqual([
       "  phase-04  is the final phase, which already stays open in `review_open`",
       "  phase-09  is not a phase of this plan",
+    ]);
+  });
+});
+
+describe("the finish in the dry run", () => {
+  // profile-accepted: the finish line after the security line, then each applied setting with its
+  // source: the finish by its id, or the phax.json key the project's value comes from.
+  const lines = (config: ResolvedConfig, finish: Parameters<typeof buildDryRunReport>[3]) => {
+    const all = formatDryRunReport(buildDryRunReport(minimalPlan, config, "full", finish)).split(
+      "\n",
+    );
+    const at = all.findIndex((line) => line.startsWith("  Security:"));
+    return all.slice(at, at + 5);
+  };
+
+  it("names no finish and the project's key of each setting without --finish", () => {
+    expect(lines(minimalConfig, noFinish)).toEqual([
+      `  Security:     ${DEFAULT_SECURITY_PROFILE}`,
+      "  Finish:       none",
+      "                compliance review: off (phax.json review.compliance.enabled) · code review: off (phax.json review.code.enabled)",
+      "                publish: none (phax.json publish)",
+      "  Run path:     /home/user/.phax/runs/test-project.test-run",
+    ]);
+  });
+
+  it("names the finish and, for each setting it sets, the finish as its source", () => {
+    const withFinishes: ResolvedConfig = {
+      ...minimalConfig,
+      raw: {
+        ...minimalConfig.raw,
+        finishes: { light: { complianceReview: false, publish: "none" } },
+      },
+      complianceReview: { ...minimalConfig.complianceReview, enabled: true },
+      codeReview: { ...minimalConfig.codeReview, enabled: true },
+      publish: { ...minimalConfig.publish, auto: true },
+    };
+    const light = Result.getOrThrow(resolveCallFinish(withFinishes, "light"));
+    const report = buildDryRunReport(minimalPlan, withFinishes, "full", light);
+    expect(report.finish).toEqual(light);
+    expect(lines(withFinishes, light)).toEqual([
+      `  Security:     ${DEFAULT_SECURITY_PROFILE}`,
+      "  Finish:       light",
+      "                compliance review: off (finish light) · code review: on (phax.json review.code.enabled)",
+      "                publish: none (finish light)",
+      "  Run path:     /home/user/.phax/runs/test-project.test-run",
     ]);
   });
 });

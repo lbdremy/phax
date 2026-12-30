@@ -17,6 +17,7 @@ import { decodeShortName, type ShortName } from "../domain/branded.js";
 import {
   AssignmentPreflightError,
   type ConfigValidationError,
+  FinishUndefinedError,
   GateProfileUndefinedError,
   helpWith,
   HoldPreflightError,
@@ -35,6 +36,7 @@ import {
   type SkillEditProtectedError,
   type UnsafeGitStateError,
 } from "../domain/errors.js";
+import { type AppliedFinish, resolveFinish } from "../domain/finish/resolveFinish.js";
 import { planLintStep } from "../domain/nextSteps/artifactSteps.js";
 import { buildFootprint } from "../domain/planOverlap/compute.js";
 import { planInputFromPhaxPlan } from "../domain/planOverlap/fromPhaxPlan.js";
@@ -144,6 +146,8 @@ export interface RunPreflightInput {
   readonly planPath: string;
   readonly config: ResolvedConfig;
   readonly gateProfileId: string;
+  /** The finish the call applies after the gate, resolved by its caller; carried unchanged. */
+  readonly finish: AppliedFinish;
   readonly workspaceId?: string | undefined;
   readonly namespace: string;
   readonly allowSkillEdits: boolean;
@@ -168,6 +172,9 @@ interface ClearedPlanFields {
   /** Index of the first phase still to run. */
   readonly startIndex: number;
   readonly gateProfileId: string;
+  /** The reviews and the publication the run applies after the gate: the call's finish over the
+   *  project's settings, as the caller resolved it. No check reads it. */
+  readonly finish: AppliedFinish;
   readonly workspaceId: string | undefined;
   /** The gate profile's steps, resolved. */
   readonly gateSteps: readonly GateStep[];
@@ -343,6 +350,49 @@ function resolveGateSteps(input: CheckInput): GateSteps {
 }
 
 type GateSteps = Effect.Effect<readonly GateStep[], GateProfileUndefinedError>;
+
+/** The project's settings a finish applies over: the two reviews and the publish switches. */
+const projectSettings = (config: ResolvedConfig) => ({
+  complianceReview: config.complianceReview.enabled,
+  codeReview: config.codeReview.enabled,
+  publish: config.publish,
+});
+
+/** The settings a call without `--finish` applies: the project's, every source `project`. */
+export function appliedWithoutFinish(config: ResolvedConfig): AppliedFinish {
+  return resolveFinish({ project: projectSettings(config), finish: null });
+}
+
+/**
+ * The finish a `phax run` or `phax do` call applies after the gate: the finish phax.json's
+ * `finishes` defines under `finishId`, over the project's settings, or the project's settings
+ * alone without `--finish`. An id phax.json does not define is refused (FinishUndefinedError,
+ * exit 2), naming the defined ones, before any run folder, branch or worktree exists. Pure.
+ */
+export function resolveCallFinish(
+  config: ResolvedConfig,
+  finishId: string | undefined,
+): Result.Result<AppliedFinish, FinishUndefinedError> {
+  if (finishId === undefined) return Result.succeed(appliedWithoutFinish(config));
+  const finishes = config.raw.finishes ?? {};
+  const overrides = Object.hasOwn(finishes, finishId) ? finishes[finishId] : undefined;
+  if (overrides === undefined) {
+    const defined = Object.keys(finishes);
+    return Result.fail(
+      new FinishUndefinedError({
+        id: finishId,
+        defined,
+        message: [
+          `finish "${finishId}" is not defined in phax.json (${defined.length === 0 ? "no finish is defined" : `defined: ${defined.join(", ")}`})`,
+          "  no worktree was created",
+        ].join("\n"),
+      }),
+    );
+  }
+  return Result.succeed(
+    resolveFinish({ project: projectSettings(config), finish: { id: finishId, overrides } }),
+  );
+}
 
 type LocatedSections = Effect.Effect<PlanSections, PlanSectionsPreflightError>;
 
@@ -698,6 +748,7 @@ export const runPreflights = definePreflight<ClearedPlanFields, "ClearedPlan">()
         planPath: input.planPath,
         startIndex: input.startIndex,
         gateProfileId: input.gateProfileId,
+        finish: input.finish,
         workspaceId: input.workspaceId,
         gateSteps: yield* gateSteps,
         planSections: yield* planSections,
@@ -849,6 +900,8 @@ export interface FreshRunPreflightInput extends RunnablePlanChecksInput {
   readonly home: UsableHome;
   /** The run's effective security mode (`--security`, else the configuration's profile). */
   readonly securityMode?: SecurityMode | undefined;
+  /** The call's finish, resolved before the preflight (resolveCallFinish); carried unchanged. */
+  readonly finish: AppliedFinish;
 }
 
 interface FreshRunClearanceFields {
@@ -920,6 +973,7 @@ export const freshRunPreflight = definePreflight<FreshRunClearanceFields, "Fresh
         config: input.config,
         // The gate profile the plan declares, which the plan checks resolved.
         gateProfileId: input.plan.run.gateProfile,
+        finish: input.finish,
         namespace: input.namespace,
         allowSkillEdits: input.allowSkillEdits,
         startIndex: 0,

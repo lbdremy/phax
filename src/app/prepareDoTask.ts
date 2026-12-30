@@ -10,6 +10,8 @@ import { join } from "node:path";
 import { Data, Effect, Layer, Result, Schema } from "effect";
 import { parseArbiterDeclaration, resolveArbiter } from "../domain/artifact/arbiter.js";
 import { decodeShortName, type ShortName } from "../domain/branded.js";
+import type { FinishUndefinedError } from "../domain/errors.js";
+import type { AppliedFinish } from "../domain/finish/resolveFinish.js";
 import {
   boundRefusal,
   WRITE_PLAN_STEP,
@@ -51,7 +53,7 @@ import type { PhaxPlan } from "../schemas/phaxPlan.js";
 import type { LoadConfigError, LoadedConfig } from "./loadConfig.js";
 import type { UsableHome } from "./phaxHome.js";
 import type { RunRecording } from "./runFolder.js";
-import { type FreshRunClearance, freshRunPreflight } from "./runPreflight.js";
+import { type FreshRunClearance, freshRunPreflight, resolveCallFinish } from "./runPreflight.js";
 
 /** How the task came in. */
 type DoInput = DoRequestFile["input"];
@@ -77,6 +79,7 @@ interface DoFlags {
   readonly providerPriority?: string | undefined;
   readonly allowDirty?: boolean | undefined;
   readonly dryRun?: boolean | undefined;
+  readonly finish?: string | undefined;
 }
 
 /** A `phax do` call: its task (from `--task`, or the shorthand's intent), its flags, the
@@ -121,6 +124,8 @@ interface DoDryRun {
   readonly security: RunRecording["security"];
   readonly providerPriority: RunRecording["providerPriority"];
   readonly requester: DoRequester;
+  /** The settings the call applies after the gate, each with its source. */
+  readonly finish: AppliedFinish;
 }
 
 /**
@@ -143,6 +148,9 @@ export interface PreparedTask {
   readonly securityMode: SecurityMode;
   readonly recording: RunRecording;
   readonly priorityOverride: NonEmptyArray<ProviderId> | undefined;
+  /** The call's finish over the project's settings: the review instructions are read on its code
+   *  review, and the cleared plan carries it to the end of the run. */
+  readonly finish: AppliedFinish;
   readonly clearance: FreshRunClearance;
   readonly loaded: LoadedConfig;
   readonly dryRun: DoDryRun;
@@ -172,6 +180,7 @@ export class DoPreflightRefusedError extends Data.TaggedError("DoPreflightRefuse
 export type DoPrepareError =
   | DoTaskRefusedError
   | DoConfigRefusedError
+  | FinishUndefinedError
   | DoPreflightRefusedError
   | GitError
   | StdinReadError;
@@ -336,7 +345,8 @@ export function doPreflightHelp(message: string): ReadonlyArray<string> {
  * Check a `phax do` call in the spec's order and clear its task, or fail with the first refusal:
  * one input (64), a task given (64), the configuration (2), the shorthand's --gate, --files,
  * intent, --model and --effort (64), the requester (64), --name (64), the security mode and the
- * provider priority (2), the gate profile defined (2), the shorthand's create/edit split at the
+ * provider priority (2), the gate profile defined (2), the `--finish` defined (2,
+ * FinishUndefinedError), the shorthand's create/edit split at the
  * main checkout's HEAD (one git process), the bound (11), protected files (11), then the
  * assignment, the projection and the shared fresh-run preflight. Writes nothing.
  */
@@ -419,6 +429,10 @@ export function prepareDoTask(
       return yield* refuse(2, `phax do refused: ${undefinedGateProfileMessage(gate.failure)}`);
     }
 
+    // The call's finish, defined in phax.json or refused, before anything is created.
+    const finish = resolveCallFinish(config, flags.finish);
+    if (Result.isFailure(finish)) return yield* Effect.fail(finish.failure);
+
     let document: DoTaskFile;
     let taskText: string;
     let input: DoInput;
@@ -487,6 +501,7 @@ export function prepareDoTask(
       priorityOverride,
       home: call.home,
       securityMode: mode,
+      finish: finish.success,
     }).pipe(Effect.mapError((cause) => new DoPreflightRefusedError({ cause })));
 
     const recording: RunRecording = {
@@ -509,6 +524,7 @@ export function prepareDoTask(
       securityMode: mode,
       recording,
       priorityOverride,
+      finish: finish.success,
       clearance,
       loaded,
       dryRun: {
@@ -535,6 +551,7 @@ export function prepareDoTask(
         security: recording.security,
         providerPriority: recording.providerPriority,
         requester,
+        finish: finish.success,
       },
     };
   });

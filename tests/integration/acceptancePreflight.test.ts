@@ -14,6 +14,7 @@ import {
   resolvePublishConfig,
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
+import { NO_FINISH } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import {
   ACCEPTANCE_FILE,
@@ -166,6 +167,7 @@ function makeInput(planMd: string): RunPreflightInput {
     planPath: PLAN_PATH,
     config: makeConfig(),
     gateProfileId: "standard",
+    finish: NO_FINISH,
     namespace: "test-project",
     allowSkillEdits: false,
     startIndex: 0,
