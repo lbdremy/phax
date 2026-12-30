@@ -387,13 +387,19 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
         that a migration leaves with open questions, and a plan that it leaves stale.
       - The first run skipped phase-04's acceptance step, because its frozen test compared the paths
         of two temporary repositories and could never pass. The corrected test passes.
-- [ ] **`run-profiles`** — spec `2612291612-run-profiles`, first (operator, 2026-12-29). The
-      project's settings stay the base for `phax run` and `phax do` alike. A named `finish` in
+- [x] **`run-profiles`** — landed on 2026-12-30 (#381, run `finishes`; spec completed, brief
+      archived; the guard lifted by #377 and restored by #382). It waits for the next release.
+      The project's settings stay the base for `phax run` and `phax do` alike. A named `finish` in
       phax.json overrides what follows a green gate (the two reviews, the push and the pull
       request), and it applies only when a call names it with `--finish`. The gate, the protected
-      paths and the security mode stay out of it.
-- [ ] **`finding-fix-runs`** — `docs/briefs/finding-fix-runs.md`, spec to author, after
-      `run-profiles` and before `inbox`. `phax do` is given one or more findings of a run in review,
+      paths and the security mode stay out of it. `docs/finishes.md` is the page.
+      The review's seven findings were fixed on the pull request. One of the fixes also repaired a
+      bug the review had missed: a finish that turned the compliance review on never ran it when
+      the project had it off, although the record said that it applied.
+      Left over: an interactive `phax review-code <run>` writes no `code-review.json`, so phax does
+      not count it as the code review that a finish left out.
+- [ ] **`finding-fix-runs`** — `docs/briefs/finding-fix-runs.md`, spec to author, next
+      in line and before `inbox`. `phax do` is given one or more findings of a run in review,
       and everything else follows from them: the task starts from that run's final branch, lands on
       its pull request, and phax records the fates. The caller can ask for a failing test first.
       Ten `phax do` runs in one day on another project, and the five findings of #373 fixed by

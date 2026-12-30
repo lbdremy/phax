@@ -59,7 +59,7 @@ What naming the findings decides by default:
 | Which gate judges it | the reviewed run's gate profile |
 | How it proceeds | one phase; two when the caller asks for the test first |
 | Where it works | a worktree of its own, so several tasks can run at once |
-| What runs after the gate | the reviews that the project's settings ask for, as for any run, or what the finish named by the call says (`docs/briefs/run-profiles.md`) |
+| What runs after the gate | the reviews that the project's settings ask for, as for any run, or what the finish named by the call says (`docs/briefs/archive/run-profiles.md`) |
 | What is recorded | each named finding as fixed, with its comment on the pull request, once the gate is green |
 
 1. **The fix run writes the regression test, not the review.** The review stays a judge that changes no code. If it
@@ -196,8 +196,8 @@ The rest, each its own spec, in the order in which they help:
 2. **`do-follow-up`**: request 4.
 3. **`do-task-list`**: request 5, after `machine-slots`, or it makes every gate slower.
 
-The rest of request 3, whether an ordinary task publishes, is in `docs/briefs/run-profiles.md`, which comes before this
-spec. What stays unplaced is a word when phax does not read the `phax.local.json` of the current worktree.
+The rest of request 3, whether an ordinary task publishes, landed with `run-profiles` (#381) and is described in
+`docs/finishes.md`. What stays unplaced is a word when phax does not read the `phax.local.json` of the current worktree.
 
 The spec may take two plans: the task that lands and records its findings, then the test that can come first. Say so if
 the first is useful alone.
