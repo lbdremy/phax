@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612292011-run-profiles-plan.md",
+  "planFingerprint": "bc693b6fb9e2dd68bfa5e1fe8bfe11dba9a34af64d6f997afa31efef1d32d8f3",
+  "approvedAt": "2026-12-30T08:06:17.970Z",
+  "baseline": "9d6bd72d52eadbe0fccda11c9a8485c37fed7b29",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2612291612-run-profiles.md",
+    "fingerprint": "c1375fe847cd71448498f788e472491e6b5e1c9ef46377407c1b6c4273f7305c"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
