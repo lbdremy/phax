@@ -698,6 +698,25 @@
           "because": null
         },
         {
+          "id": "review_open/left-out",
+          "when": "in review, and the run's finish left out a review the project turns on",
+          "next": [
+            {
+              "argv": ["phax", "review-compliance", "{run}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the compliance review, which the run's finish left out. Added after the steps of the run in review, one step per review left out."
+            },
+            {
+              "argv": ["phax", "review-code", "{run}", "--headless"],
+              "missing": [],
+              "approval": "none",
+              "why": "Run the code review, which the run's finish left out."
+            }
+          ],
+          "because": null
+        },
+        {
           "id": "review_open/process-plan",
           "when": "in review, and the plan lives in a linked process repository",
           "next": [
@@ -794,6 +813,11 @@
           "id": "review_open/pull-request",
           "when": "in review, with no finding and an open pull request",
           "sameAs": "run#review_open/pull-request"
+        },
+        {
+          "id": "review_open/left-out",
+          "when": "in review, and the run's finish left out a review the project turns on",
+          "sameAs": "run#review_open/left-out"
         }
       ],
       "neverSuggested": null
@@ -1430,6 +1454,11 @@
           "sameAs": "run#review_open/pull-request"
         },
         {
+          "id": "already-in-review/left-out",
+          "when": "the run is already in review, and its finish left out a review the project turns on",
+          "sameAs": "run#review_open/left-out"
+        },
+        {
           "id": "already-in-review/process-plan",
           "when": "the run is already in review, and the plan lives in a linked process repository",
           "sameAs": "run#review_open/process-plan"
@@ -1508,6 +1537,11 @@
           "id": "review_open/pull-request",
           "when": "in review, with no finding and an open pull request",
           "sameAs": "run#review_open/pull-request"
+        },
+        {
+          "id": "review_open/left-out",
+          "when": "in review, and the run's finish left out a review the project turns on",
+          "sameAs": "run#review_open/left-out"
         },
         {
           "id": "review_open/process-plan",

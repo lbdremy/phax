@@ -1257,6 +1257,14 @@ describe("run and resume outcomes on the runner: today's lines on today's stream
         keptSpec: null,
       },
       finalReport: FINAL_REPORT,
+      // A run without a finish: its lines are today's.
+      finish: {
+        id: null,
+        complianceReview: { value: true, source: "project" },
+        codeReview: { value: true, source: "project" },
+        publish: { value: "none", source: "project" },
+        leftOut: [],
+      },
     },
   };
   const stopped: RunAnswer = {

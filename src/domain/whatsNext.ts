@@ -4,10 +4,12 @@
 import type { GateAttribution } from "../schemas/gateAttribution.js";
 import type { NextStep } from "../schemas/nextStep.js";
 import type { LastClose } from "../schemas/reviewStop.js";
+import type { LeftOutReview } from "./finish/resolveFinish.js";
 import {
   publishPrStep,
   type ReviewFindings,
   reviewFindingSteps,
+  reviewWords,
 } from "./nextSteps/findingSteps.js";
 import { commandLine, shellWord, stepList } from "./nextSteps/render.js";
 import { namingRunAs } from "./nextSteps/runRef.js";
@@ -121,6 +123,8 @@ type WhatsNextScenario =
       readonly findings?: ReviewFindings | undefined;
       /** The plan of a linked run, in its process repository. */
       readonly processPlan?: ProcessPlan | undefined;
+      /** The reviews the run's finish left out, none when it has no finish. */
+      readonly leftOutReviews?: readonly LeftOutReview[] | undefined;
     };
 
 type ScenarioOf<Kind extends WhatsNextScenario["kind"]> = Extract<
@@ -344,6 +348,21 @@ export const openFindingsSteps = ({
   ...(pullRequest ? pullRequestSteps(run) : noPullRequestSteps(run)),
 ];
 
+const LEFT_OUT_WHY: Readonly<Record<LeftOutReview, string>> = {
+  "compliance-review": "Run the compliance review, which the run's finish left out.",
+  "code-review": "Run the code review, which the run's finish left out.",
+};
+
+/** A run in review whose finish left reviews out: running each of them. */
+export const leftOutReviewSteps = ({
+  run,
+  reviews,
+}: {
+  readonly run: string;
+  readonly reviews: readonly LeftOutReview[];
+}): readonly NextStep[] =>
+  reviews.map((review) => phaxStep(reviewWords(review, run), LEFT_OUT_WHY[review], "none"));
+
 /** Completing the plan of a linked run: `artifact complete` runs only in the plan's repository. */
 export const processPlanSteps = ({ root, path }: ProcessPlan): readonly NextStep[] => [
   stepRunFrom(
@@ -467,6 +486,7 @@ export interface RunStates {
   readonly "review_open/findings"?: Parameters<typeof openFindingsSteps>[0];
   readonly "review_open/no-pull-request"?: string;
   readonly "review_open/pull-request"?: string;
+  readonly "review_open/left-out"?: Parameters<typeof leftOutReviewSteps>[0];
   readonly "review_open/process-plan"?: ProcessPlan;
 }
 
@@ -489,15 +509,25 @@ const reviewStatesOf = ({
   prUrl,
   findings,
   processPlan,
+  leftOutReviews = [],
 }: ScenarioOf<"review_open">): RunStates => {
   const pullRequest = prUrl !== undefined;
   const plan = processPlan === undefined ? {} : { "review_open/process-plan": processPlan };
+  // Beside the run's other state: a run with no pull request still gets `publish-pr`.
+  const leftOut =
+    leftOutReviews.length === 0
+      ? {}
+      : { "review_open/left-out": { run: shortName, reviews: leftOutReviews } };
   if (findings !== undefined && findings.ids.length > 0) {
-    return { "review_open/findings": { run: shortName, findings, pullRequest }, ...plan };
+    return {
+      "review_open/findings": { run: shortName, findings, pullRequest },
+      ...leftOut,
+      ...plan,
+    };
   }
   return pullRequest
-    ? { "review_open/pull-request": shortName, ...plan }
-    : { "review_open/no-pull-request": shortName, ...plan };
+    ? { "review_open/pull-request": shortName, ...leftOut, ...plan }
+    : { "review_open/no-pull-request": shortName, ...leftOut, ...plan };
 };
 
 /** Whether protected paths changed at the gate: they decide the steps, whatever else failed. */
@@ -819,6 +849,7 @@ function reviewOpen(scenario: ScenarioOf<"review_open">): WhatsNext {
   const {
     "review_open/findings": found,
     "review_open/no-pull-request": unpublished,
+    "review_open/left-out": leftOut,
     "review_open/process-plan": plan,
   } = reviewStatesOf(scenario);
   const steps =
@@ -831,7 +862,11 @@ function reviewOpen(scenario: ScenarioOf<"review_open">): WhatsNext {
     headline: `The run reached review — ${scenario.phaseCount} phase(s) complete.`,
     notes: prUrl === undefined ? [] : [`Pull request: ${prUrl}`],
     wait: null,
-    steps: [...steps, ...(plan === undefined ? [] : processPlanSteps(plan))],
+    steps: [
+      ...steps,
+      ...(leftOut === undefined ? [] : leftOutReviewSteps(leftOut)),
+      ...(plan === undefined ? [] : processPlanSteps(plan)),
+    ],
   };
 }
 

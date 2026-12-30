@@ -712,6 +712,8 @@ export function publishRun(
       footer,
       sourceSpecOutcome: sourceSpecOutcomeMd,
       gateProfileId: info.gateProfileId,
+      // The finish run-status.json recorded: `phax publish-pr` by hand writes the same note.
+      finish: info.finish,
       phases,
       verifiedSurfaces,
       compliance,

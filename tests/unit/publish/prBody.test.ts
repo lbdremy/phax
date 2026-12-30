@@ -954,3 +954,72 @@ describe("buildShortPrBody — footer", () => {
     expect(body).toContain(`\n**Plan** ${link}\\\n`);
   });
 });
+
+describe("buildShortPrBody — reviews the finish left out", () => {
+  const CODE_NOTE =
+    "> Not reviewed: code review (finish `light` turned it off). Run `phax review-code greet-cli --headless` to review it.";
+  const COMPLIANCE_NOTE =
+    "> Not reviewed: compliance review (finish `light` turned it off). Run `phax review-compliance greet-cli` to review it.";
+  const notReviewed = { kind: "not-reviewed" } as const;
+  const reviewed = { kind: "reviewed", review } as const;
+
+  it.each([
+    {
+      name: "both reviews left out and neither shown",
+      finish: { id: "light", leftOut: ["compliance-review", "code-review"] as const },
+      compliance: notReviewed,
+      findings: read(),
+      notes: [COMPLIANCE_NOTE, CODE_NOTE],
+    },
+    {
+      name: "the code review left out, the compliance review run",
+      finish: { id: "light", leftOut: ["code-review"] as const },
+      compliance: reviewed,
+      findings: read(),
+      notes: [CODE_NOTE],
+    },
+    {
+      name: "the compliance review left out but run by hand since",
+      finish: { id: "light", leftOut: ["compliance-review"] as const },
+      compliance: reviewed,
+      findings: read(),
+      notes: [],
+    },
+    {
+      name: "the code review left out but a finding of it listed",
+      finish: { id: "light", leftOut: ["code-review"] as const },
+      compliance: notReviewed,
+      findings: read(finding(1, "open")),
+      notes: [],
+    },
+    {
+      name: "only the publication left out",
+      finish: { id: "light", leftOut: ["pull-request"] as const },
+      compliance: notReviewed,
+      findings: read(),
+      notes: [],
+    },
+    {
+      name: "no finish",
+      finish: { id: null, leftOut: [] as const },
+      compliance: notReviewed,
+      findings: read(),
+      notes: [],
+    },
+  ])("$name", ({ finish, compliance, findings, notes }) => {
+    const body = build({ finish, compliance, findings });
+    const quoted = body.split("\n").filter((line) => line.startsWith("> Not reviewed"));
+    expect(quoted).toEqual(notes);
+    if (notes.length > 0) {
+      // Between the summary and the phases, so never cut.
+      expect(body.indexOf("> Not reviewed")).toBeLessThan(body.indexOf("## Phases"));
+    }
+  });
+
+  it("writes today's body for a run without a finish, recorded or not, or one leaving nothing out", () => {
+    const today = build();
+    expect(build({ finish: { id: null, leftOut: [] } })).toBe(today);
+    expect(build({ finish: undefined })).toBe(today);
+    expect(build({ finish: { id: "full", leftOut: [] } })).toBe(today);
+  });
+});

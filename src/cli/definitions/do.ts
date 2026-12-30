@@ -72,6 +72,7 @@ import {
   plannedNoChangeFailure,
   renderOutcome,
   reviewOutcome,
+  leftOutState,
   reviewStates,
   routingRefusal,
   RunAnswer,
@@ -183,7 +184,12 @@ type DoCommandError = RunCommandError | DoCallRefusedError;
 type DoFlagValues = typeof DoFlags.contract.Type;
 
 /** The states a do run's answer ends in, each with the function that builds its steps. */
-const doAnswers = withSteps([["dry-run", taskPreviewSteps], ...pausedStates, ...reviewStates]);
+const doAnswers = withSteps([
+  ["dry-run", taskPreviewSteps],
+  ...pausedStates,
+  ...reviewStates,
+  leftOutState,
+]);
 
 /** What the run reads of a call. */
 interface DoInvocation {
@@ -389,6 +395,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
           finalReport: join(runFolder, "final-report.md"),
           handoff: answer.handoff,
           handoffGaps: answer.handoffGaps,
+          finish: prepared.finish,
         },
         { findings: result.endReviewFindings },
         steps,

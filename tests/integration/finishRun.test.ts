@@ -5,7 +5,7 @@
 // tests' phax.json keys (tests/fixtures/finish/finishRepo.ts) laid over it with `setConfig`, the
 // fake backend, GitHub and shell, and real git. `phax run` runs on a program of its own over the
 // same repository and fakes; no real provider or GitHub is called.
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -373,3 +373,166 @@ describe("--finish on phax run and phax do", { timeout: 120_000 }, () => {
     expect(warnings.join("\n")).toContain("code review not run");
   });
 });
+
+/** The --json answer of a run that reached review. */
+function reviewOf(stdout: string) {
+  const { outcome } = Schema.decodeUnknownSync(RunAnswer)(JSON.parse(stdout));
+  if (outcome.kind !== "review_open") throw new Error(`not in review: ${outcome.kind}`);
+  return outcome;
+}
+
+/** The command lines of the answer's next steps that phax can write whole. */
+const nextLines = (stdout: string): ReadonlyArray<string> =>
+  reviewOf(stdout).next.flatMap(({ argv }) => (argv === null ? [] : [argv.join(" ")]));
+
+/** The run's short name: its folder is `<namespace>.<short name>`. */
+const shortOf = (run: string): string => run.slice(run.lastIndexOf(".") + 1);
+
+/** The bodies of the pull requests the fake GitHub was asked to open, in order. */
+const pullRequestBodies = (): ReadonlyArray<string> =>
+  world.github.calls.flatMap((call) =>
+    call.method === "createPullRequest" ? [readFileSync(call.bodyFile, "utf8")] : [],
+  );
+
+/** The branches the bare remote holds, by name. */
+const remoteBranches = (): ReadonlyArray<string> =>
+  world
+    .git("ls-remote", "--heads", "origin")
+    .split("\n")
+    .flatMap((line) => {
+      const ref = line.split("\t")[1];
+      return ref === undefined ? [] : [ref.replace("refs/heads/", "")];
+    });
+
+describe(
+  "what a finish left out, named at start, in review and on the pull request",
+  { timeout: 120_000 },
+  () => {
+    // no-profile-is-base
+    it("runs both reviews of a do run without --finish, pushes its branch and opens a pull request", async () => {
+      world.setConfig(finishKeys());
+      world.addOrigin();
+      world.repo.writeTask(world.repo.taskDocument(TASK));
+      world.agentWrites({ create: [EXPORT], edit: [EXPORT_DOC] });
+
+      const result = await world.call(
+        ["do", "--task", "task.json", "--by", "operator", "--json"],
+        headless,
+      );
+      expect(result.code, result.stderr).toBe(0);
+
+      expect(ranCodeReview()).toBe(true);
+      expect(ranComplianceReview()).toBe(true);
+      const run = runOf(result);
+      expect(remoteBranches()).toContain(world.phaseJson(run, "status.json")["branchName"]);
+      expect(pullRequestBodies()).toHaveLength(1);
+      expect(reviewOf(result.stdout).finish.id).toBeNull();
+      expect(result.stderr).not.toContain("[phax] finish:");
+      expect(result.stderr).not.toContain("In review:");
+    });
+
+    // visible-everywhere, skipped-offered
+    it("names light and what it left out at start, in the final report, the answer and the text", async () => {
+      world.setConfig(finishKeys());
+      world.addOrigin();
+
+      const result = await doUnder("light");
+      expect(result.code, result.stderr).toBe(0);
+      const run = runOf(result);
+      const short = shortOf(run);
+
+      expect(result.stderr).toContain(
+        "[phax] finish: light — skipping the compliance review, publishing nothing",
+      );
+      const report = world.runFile(run, "final-report.md") ?? "";
+      expect(report).toContain("- **Finish**: light");
+      expect(report).toContain("- **Left out by the finish**: compliance review · pull request");
+
+      const review = reviewOf(result.stdout);
+      expect(review.finish).toEqual(world.runJson(run, "run-status.json")["finish"]);
+      expect(nextLines(result.stdout)).toEqual(
+        expect.arrayContaining([`phax review-compliance ${short}`, `phax publish-pr ${short}`]),
+      );
+      expect(nextLines(result.stdout)).not.toContain(`phax review-code ${short} --headless`);
+      expect(result.stderr).toContain(`In review: ${run} (finish light)`);
+      expect(result.stderr).toContain("  left out by the finish: compliance review · pull request");
+      expect(result.stderr).toContain(`phax review-compliance ${short}`);
+      expect(result.stderr).toContain(`phax publish-pr ${short}`);
+      expect(pullRequestBodies()).toEqual([]);
+    });
+
+    // push-only
+    it("pushes the branch of phax run --finish push-only and opens no pull request", async () => {
+      world.setConfig(finishKeys());
+      world.addOrigin();
+      world.agentWrites({ edit: [EXPORT_DOC] });
+
+      const result = await world.call(
+        ["run", "--plan", "plan.md", "--finish", "push-only", "--json"],
+        headless,
+      );
+      expect(result.code, result.stderr).toBe(0);
+      const run = runOf(result);
+
+      const finalBranch = world.phaseJson(run, "status.json")["branchName"];
+      expect(remoteBranches()).toContain(finalBranch);
+      expect(pullRequestBodies()).toEqual([]);
+      expect(world.runJson(run, "publication.json")).toMatchObject({
+        pushStatus: "pushed",
+        prStatus: "not_attempted",
+      });
+      expect(result.stderr).toContain(
+        "[phax] finish: push-only — skipping the code review, pushing without a pull request",
+      );
+      expect(nextLines(result.stdout)).toEqual(
+        expect.arrayContaining([
+          `phax publish-pr ${shortOf(run)}`,
+          `phax review-code ${shortOf(run)} --headless`,
+        ]),
+      );
+    });
+
+    // unreviewed-pr-body
+    it("notes on the pull request the code review a finish turned off, naming the finish", async () => {
+      world.setConfig(finishKeys({ finishes: { "no-code-review": { codeReview: false } } }));
+      world.addOrigin();
+
+      const result = await doUnder("no-code-review");
+      expect(result.code, result.stderr).toBe(0);
+      const short = shortOf(runOf(result));
+
+      expect(ranCodeReview()).toBe(false);
+      const [body, ...others] = pullRequestBodies();
+      expect(others).toEqual([]);
+      expect(body).toContain(
+        `> Not reviewed: code review (finish \`no-code-review\` turned it off). Run \`phax review-code ${short} --headless\` to review it.`,
+      );
+      expect(body).not.toContain("Not reviewed: compliance review");
+    });
+
+    // project-off-unchanged
+    it("announces nowhere a code review the project itself turns off", async () => {
+      world.setConfig(
+        finishKeys({ review: { compliance: { enabled: true }, code: { enabled: false } } }),
+      );
+      world.addOrigin();
+      world.repo.writeTask(world.repo.taskDocument(TASK));
+      world.agentWrites({ create: [EXPORT], edit: [EXPORT_DOC] });
+
+      const result = await world.call(
+        ["do", "--task", "task.json", "--by", "operator", "--json"],
+        headless,
+      );
+      expect(result.code, result.stderr).toBe(0);
+      const short = shortOf(runOf(result));
+
+      expect(ranCodeReview()).toBe(false);
+      expect(result.stderr).not.toContain("[phax] finish:");
+      expect(result.stderr).not.toContain("left out by the finish");
+      expect(nextLines(result.stdout)).not.toContain(`phax review-code ${short} --headless`);
+      const [body] = pullRequestBodies();
+      expect(body).toBeDefined();
+      expect(body).not.toContain("Not reviewed");
+    });
+  },
+);

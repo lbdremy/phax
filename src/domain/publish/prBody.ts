@@ -2,7 +2,15 @@ import type { AnyShapeComplianceReview } from "../../schemas/complianceReview.js
 import type { HandoffFindings } from "../../schemas/handoffFindings.js";
 import type { PhaseHandoff } from "../../schemas/phaseHandoff.js";
 import type { RecordedSurface } from "../../schemas/surface.js";
+import {
+  LEFT_OUT_LABELS,
+  type LeftOutReview,
+  type LeftOutStep,
+  leftOutReviews,
+} from "../finish/resolveFinish.js";
 import { prPhaseStopSuffix, type ReviewedPhase } from "../interactive/reviewedPhases.js";
+import { reviewWords } from "../nextSteps/findingSteps.js";
+import { commandLine } from "../nextSteps/render.js";
 import { onOneLine } from "../reportText.js";
 import { codeSpan, withoutMentions } from "./markdownSafe.js";
 import { renderPrFindingsSection, splitPrFindings, type PrFindings } from "./prFindings.js";
@@ -100,7 +108,15 @@ export interface ShortPrBodyInput {
   readonly records: "configured" | "not-configured";
   // The footer's facts; the summary's Plan fact renders the same plan ref.
   readonly footer: PrFooterInput;
+  // The finish the run recorded, absent for a run an earlier phax started, which recorded none.
+  readonly finish?: RunFinish | undefined;
   readonly maxBytes?: number;
+}
+
+/** What the body reads of a run's finish: its id, null without one, and the steps it left out. */
+interface RunFinish {
+  readonly id: string | null;
+  readonly leftOut: readonly LeftOutStep[];
 }
 
 export interface ShortPrBody {
@@ -155,7 +171,12 @@ export function buildShortPrBody(input: ShortPrBodyInput): ShortPrBody {
   const split = splitPrFindings(input.findings.kind === "read" ? input.findings.findings : []);
   const noteCount = input.reviewNoteGroups.reduce((n, g) => n + g.notes.length, 0);
 
-  const head = [renderSummary(input), renderPhases(input)];
+  const notReviewed = renderNotReviewed(input);
+  const head = [
+    renderSummary(input),
+    ...(notReviewed === null ? [] : [notReviewed]),
+    renderPhases(input),
+  ];
   const fullDetail = renderFullDetail(input);
   const footer = renderPrFooter(input.footer);
   const render = (keep: Keep, shortened: boolean): string => {
@@ -269,6 +290,35 @@ function renderSummary(input: ShortPrBodyInput): string {
   ];
   // A trailing backslash is a Markdown hard break: one summary fact per line.
   return lines.join("\\\n");
+}
+
+/** Whether the body already shows the result of the review: a compliance review that ran, or a
+ *  code review finding it lists. */
+function bodyShowsReview(input: ShortPrBodyInput, review: LeftOutReview): boolean {
+  if (review === "compliance-review") return input.compliance.kind === "reviewed";
+  return (
+    input.findings.kind === "read" &&
+    input.findings.findings.some(({ source }) => source === "code-review")
+  );
+}
+
+/**
+ * One quoted note per review the run's finish left out whose result the body does not show, with
+ * the command that runs it; null for a run without a finish, or whose finish left no review out.
+ */
+function renderNotReviewed(input: ShortPrBodyInput): string | null {
+  const finish = input.finish;
+  if (finish === undefined || finish.id === null) return null;
+  const id = finish.id;
+  const notes = leftOutReviews(finish.leftOut)
+    .filter((review) => !bodyShowsReview(input, review))
+    .map(
+      (review) =>
+        `> Not reviewed: ${LEFT_OUT_LABELS[review]} (finish ${codeSpan(id)} turned it off). ` +
+        `Run ${codeSpan(commandLine(["phax", ...reviewWords(review, input.shortName)]))} to review it.`,
+    );
+  // A blank quoted line keeps two notes as two paragraphs of one quote.
+  return notes.length === 0 ? null : notes.join("\n>\n");
 }
 
 function renderPhases(input: ShortPrBodyInput): string {

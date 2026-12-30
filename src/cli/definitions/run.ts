@@ -109,6 +109,7 @@ import {
   plannedNoChangeFailure,
   renderOutcome,
   reviewOutcome,
+  leftOutState,
   reviewStates,
   routingRefusal,
   RunAnswer,
@@ -266,6 +267,7 @@ const runAnswers = withSteps([
   ["paused:close-refused", closeRefusedSteps],
   ["stopped", stoppedSteps],
   ...reviewStates,
+  leftOutState,
   ["review_open/process-plan", processPlanSteps],
 ]);
 
@@ -742,6 +744,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
           pullRequest: execResult.prUrl ?? null,
           completions: completionsValue(execResult.artifactCompletions),
           finalReport: join(runFolder, "final-report.md"),
+          finish: cleared.finish,
         },
         { findings: execResult.endReviewFindings, processPlan: processPlanOf(planLink) },
         steps,

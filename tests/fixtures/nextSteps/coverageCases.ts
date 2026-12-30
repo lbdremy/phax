@@ -87,6 +87,12 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
   { command: "run", state: "review_open/pull-request", input: RUN, values: RUN_VALUES },
   {
     command: "run",
+    state: "review_open/left-out",
+    input: { run: RUN, reviews: ["compliance-review", "code-review"] },
+    values: RUN_VALUES,
+  },
+  {
+    command: "run",
     state: "review_open/process-plan",
     input: { root: PROCESS, path: PATH },
     values: { plan: PATH, process: PROCESS },

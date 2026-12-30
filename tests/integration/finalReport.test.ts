@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { writeFinalReport } from "../../src/app/finalReport.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
+import { resolveFinish } from "../../src/domain/finish/resolveFinish.js";
 import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
 import type { BranchName } from "../../src/domain/branded.js";
 import type { PhaseStatus } from "../../src/schemas/status.js";
@@ -237,6 +238,54 @@ describe("writeFinalReport", () => {
       });
       expect(report).toBeDefined();
       expect(report).not.toContain("Skill Edit Grants");
+    });
+  });
+
+  describe("the run's finish", () => {
+    const project = {
+      complianceReview: true,
+      codeReview: true,
+      publish: { auto: true, pushBranch: true, createPullRequest: true },
+    };
+
+    async function reportOf(overrides: Partial<RunReviewInfo>): Promise<string> {
+      const fs = makeFakeFileSystem();
+      await Effect.runPromise(writeFinalReport(makeInfo(overrides)).pipe(Effect.provide(fs.layer)));
+      return fs.impl.getFile(`${runPath}/final-report.md`) ?? "";
+    }
+
+    it("names the finish and each step it left out, right after the gate profile", async () => {
+      const finish = resolveFinish({
+        project,
+        finish: { id: "light", overrides: { complianceReview: false, publish: "none" } },
+      });
+      const report = await reportOf({ finish });
+      expect(report).toContain(
+        [
+          "- **Gate Profile**: full",
+          "- **Finish**: light",
+          "- **Left out by the finish**: compliance review · pull request",
+          "- **Surfaces Verified**: (none)",
+        ].join("\n"),
+      );
+    });
+
+    it("names a finish that left nothing out, without a left-out line", async () => {
+      const finish = resolveFinish({
+        project,
+        finish: { id: "full", overrides: { codeReview: true } },
+      });
+      const report = await reportOf({ finish });
+      expect(report).toContain("- **Gate Profile**: full\n- **Finish**: full\n- **Surfaces");
+      expect(report).not.toContain("Left out by the finish");
+    });
+
+    it("writes today's report for a run without a finish, recorded or not", async () => {
+      const today = await reportOf({});
+      const without = await reportOf({ finish: resolveFinish({ project, finish: null }) });
+      expect(without).toBe(today);
+      expect(today).not.toContain("**Finish**");
+      expect(today).toContain("- **Gate Profile**: full\n- **Surfaces Verified**");
     });
   });
 });
