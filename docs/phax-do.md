@@ -92,6 +92,10 @@ Every task names its requester, as `phax artifact approve --by` names an approve
 
 A task always names a profile phax.json defines: the document's `gateProfile`, or the shorthand's `--gate`. The shorthand refuses a missing `--gate` with exit 64, naming the profiles defined; a name phax.json does not define, from either input, is refused with exit 2 before any worktree exists, naming the profile and the profiles defined. The named profile gates the phase's every-phase and terminal steps with the same-session fix loop, and it is recorded in the run's one-phase plan, its run-status.json, its do-task.json and its phase record.
 
+## The finish
+
+A task runs the steps that follow a green gate as phax.json sets them for every run, which are the compliance review, the code review and the publication. `--finish <id>` names a finish that phax.json defines under `finishes`, and that finish turns some of those steps on or off for this call alone. So a small task can skip a costly review or publish nothing, while the project's runs keep their settings. A call without `--finish` follows phax.json exactly as `phax run` does, because `phax do` has no default of its own. The finish is the call's alone, so the do-task document has no key for it, and do-request.json does not record it. The run's run-status.json records it instead, as it does for `phax run`. A finish that phax.json does not define is refused with exit 2 before any worktree exists, and the refusal names the finishes that are defined. [Finishes](finishes.md) explains how to name them, what a run under one prints, and how to run by hand a step that a finish left out.
+
 ## Model and effort
 
 A task runs with the model and effort it names. The document names them in `model` and `effort`, and the shorthand takes them from `--model` and `--effort`. A `null` value takes the routing catalog's default for the providers in priority order. Either way, the phase is held to phax.json's assignment bounds exactly as a plan's phase is, and a model or effort outside them is refused with exit 11 before any run is named. do-request.json records the model and the effort that ran. It also records where each one came from, `task` or `catalog`, in `modelSource` and `effortSource`, so a task that names its model and leaves its effort `null` records `task` for the model and `catalog` for the effort.
@@ -113,17 +117,28 @@ A planned or optional file that matches a protected path, phax.json's own `prote
 
 ## The dry run
 
-`--dry-run` works with `--task` and with the shorthand. It resolves everything a run would, and it creates nothing, so no run folder, registry entry, branch or worktree appears. It prints the run name, then the gate profile and its steps. Next come the files to create, to edit and optional, counted against the bound, with the key that sets the bound. The last lines give the model and the effort, each with where it came from, then the security mode, the provider priority and the requester:
+`--dry-run` works with `--task` and with the shorthand. It resolves everything a run would, and it creates nothing, so no run folder, registry entry, branch or worktree appears. It prints the run name, then the gate profile and its steps. Next comes the finish, which is `none` without `--finish`, followed by two lines that give the compliance review, the code review and the publication level the run would apply. Each of these values names its source, which is either the finish or the phax.json key it comes from. Then come the files to create, to edit and optional, counted against the bound, with the key that sets the bound. The last lines give the model and the effort, each with where it came from, then the security mode, the provider priority and the requester:
 
 ```
 $ phax do "Export invoices as CSV" --files src/app/exportInvoices.ts,docs/export.md --gate standard --dry-run
 Would run: acme.export-invoices-as-csv (phax do, 1 phase, from the arguments)
 gate standard: typecheck, test, lint (every phase) · check:full (terminal)
+finish: none
+  compliance review: on (phax.json review.compliance.enabled) · code review: on (phax.json review.code.enabled)
+  publish: pull-request (phax.json publish)
 files: create src/app/exportInvoices.ts · edit docs/export.md · optional none (2 of 8 allowed, the default bound, as phax.json do.maxFiles is unset)
 model: claude-sonnet-5-6 (routing catalog default) · effort: medium (routing catalog default)
 security: secure (from phax.json security.profile)
 provider priority: claude-code → codex-cli (from model-routing.json)
 requester: operator (Ada Lovelace)
+```
+
+With `--finish light`, where `light` turns the compliance review off and publishes nothing, the finish lines name it as the source of the values it sets:
+
+```
+finish: light
+  compliance review: off (finish light) · code review: on (phax.json review.code.enabled)
+  publish: none (finish light)
 ```
 
 When the requester cannot be resolved (no terminal and no `--by`), a dry run reports it as unresolved and still exits 0, saying that `--by` is required without a terminal: a dry run run without `--by` in a script does not prove the real call would pass the requester check, but it says so.
@@ -189,12 +204,12 @@ When another run of the project is neither archived nor completed and plans one 
 
 ## Resuming a paused task
 
-A task never stops to ask: it takes no `--hold`, and its one phase is never interactive. Only a pause (a rate or usage limit, a lost network, exhausted gates, a refused handoff) or the review it reaches ends it. `phax resume <run> --yes` continues it from the run folder's one-phase plan, under its recorded gate profile, mode and provider priority, and answers exactly as `phax do` would, the handoff document and its gaps included.
+A task never stops to ask: it takes no `--hold`, and its one phase is never interactive. Only a pause (a rate or usage limit, a lost network, exhausted gates, a refused handoff) or the review it reaches ends it. `phax resume <run> --yes` continues it from the run folder's one-phase plan, under its recorded gate profile, finish, mode and provider priority, and answers exactly as `phax do` would, the handoff document and its gaps included. Resume takes no `--finish`, so a task started under a finish keeps it, as [Finishes](finishes.md#resume-keeps-the-recorded-finish) explains.
 
 ## Exit codes
 
 - **0** — the run reached review, or a dry run printed its report.
-- **2** — an unknown gate profile, an invalid security mode, or the configuration did not load, all before any worktree exists.
+- **2** — an unknown gate profile, a `--finish` that phax.json does not define, an invalid security mode, or the configuration did not load, all before any worktree exists.
 - **11** — the task lists more files than the bound, a planned or optional file is protected, or the run's model, effort or other preflight checks fail an assignment bound.
 - **64** — the call is refused before anything is read or checked against the project: a do-task document that does not decode, `--task` given together with the shorthand's own flags, no task given at all, a malformed `--files`, `--gate` or `--model`/`--effort`, a blank intent, or `--by` missing without a terminal.
 

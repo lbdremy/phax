@@ -43,7 +43,12 @@ export default definePageMap({
     {
       text: "Set your rules",
       about: "What must be green, which tests come first, and which model works where.",
-      routes: ["/guide/gate-profiles", "/guide/acceptance-phases", "/guide/assignment-bounds"],
+      routes: [
+        "/guide/gate-profiles",
+        "/guide/finishes",
+        "/guide/acceptance-phases",
+        "/guide/assignment-bounds",
+      ],
     },
     {
       text: "Choose and confine the agent",
@@ -355,6 +360,13 @@ export default definePageMap({
       source: "docs/gate-profiles.md",
       description:
         "Define several gate profiles in phax.json and name in each plan the one that verifies its run, so a docs change runs under a lighter gate than code.",
+    },
+    {
+      route: "/guide/finishes",
+      title: "Finishes",
+      source: "docs/finishes.md",
+      description:
+        "Name finishes in phax.json that turn the reviews and the publication on or off for one phax run or phax do call, and run by hand what a finish left out.",
     },
     {
       route: "/reference/model-catalog",

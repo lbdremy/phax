@@ -17,7 +17,21 @@ A successful command writes its answer on stdout as one JSON value. The value is
 
 `phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`, which is one of `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped` or `paused`. A `paused` outcome carries its `reason` and its `phase`, and `resumeInstructions`, which is the path of the resume instructions or `null` when the pause writes none. It also carries `resetAt`, which is the time that the limit resets, or `null` when phax does not know it. Every outcome carries `next`, which lists what to do from there. See [Next steps](#next-steps).
 
-`phax do` answers the same shape, with two additions. The first is its own dry run: `phax do --dry-run` answers the outcome kind `do-dry-run`, whose `report` holds the run name in `qualifiedName`, how the task came in in `input`, and the task's `title`. It then holds the `gateProfile` with its steps, the `files` to create, to edit and optional, and `bound`, which is the file count against the bound and where the bound is set. Next come `model` and `effort`, and the source of each one, `task` or `catalog`, in `modelSource` and `effortSource`. The report ends with `security`, `providerPriority` and `requester`. Beside `report`, the outcome carries `next`, which holds the call that starts the task. The second addition is in a `review_open` outcome of a do run, and of `phax resume` on a do run. Beside `phaseCount`, `pullRequest`, `completions` and `finalReport`, that outcome carries `handoff`, which is the phase's accepted `phase-handoff` document, and `handoffGaps`, which lists its recorded gaps and is `[]` when there are none. A plan's run never carries either key. See [phax do: one task, no plan](phax-do.md).
+`phax do` answers the same shape, with two additions. The first is its own dry run: `phax do --dry-run` answers the outcome kind `do-dry-run`, whose `report` holds the run name in `qualifiedName`, how the task came in in `input`, and the task's `title`. It then holds the `gateProfile` with its steps, the `files` to create, to edit and optional, and `bound`, which is the file count against the bound and where the bound is set. Next come `model` and `effort`, and the source of each one, `task` or `catalog`, in `modelSource` and `effortSource`. Then come `security`, `providerPriority` and `requester`, and the report ends with `finish`, which is described below. Beside `report`, the outcome carries `next`, which holds the call that starts the task. The second addition is in a `review_open` outcome of a do run, and of `phax resume` on a do run. Beside `phaseCount`, `pullRequest`, `completions` and `finalReport`, that outcome carries `handoff`, which is the phase's accepted `phase-handoff` document, and `handoffGaps`, which lists its recorded gaps and is `[]` when there are none. A plan's run never carries either key. See [phax do: one task, no plan](phax-do.md).
+
+The settings that a run applies after its last gate are in a `finish` key. This key is in the `report` of the `dry-run` outcome of `phax run` and of the `do-dry-run` outcome of `phax do`. It is also in every `review_open` outcome, whether a plan's run, a do run or `phax resume` reached review. `finish` holds the same value that the run records in its run-status.json:
+
+```json
+"finish": {
+  "id": "light",
+  "complianceReview": { "value": false, "source": "finish" },
+  "codeReview": { "value": true, "source": "project" },
+  "publish": { "value": "none", "source": "finish" },
+  "leftOut": ["compliance-review", "pull-request"]
+}
+```
+
+`id` is the finish that the call named with `--finish`, or `null` when it named none. `complianceReview` and `codeReview` each hold a boolean `value`, and `publish` holds the publication level, which is `none`, `push` or `pull-request`. Each `source` is `finish` when the finish sets the value and `project` when phax.json does. `leftOut` lists the steps that the project settings turn on and the finish turns off, in the order `compliance-review`, `code-review`, then `push` or `pull-request`. It is `[]` without a finish. See [Finishes](finishes.md).
 
 `phax reset-phase` answers `preview` or `reset` in the same way, and both outcomes carry `next`. `resume` and `reset-phase` answer `preview` only with `--dry-run`, while `run` answers `dry-run` to its own `--dry-run`. The `preview` outcome of `resume` carries three more fields:
 
@@ -44,6 +58,8 @@ The `reason` of a `paused` outcome can be `handoff-refused`. It means that a pha
 - `{"kind":"do","title":"…","files":4,"input":"task-file","requester":{"kind":"machine","grant":"orchestrator"}}` for a phax do task's record, `input` one of `task-file`, `task-stdin` or `arguments`.
 - `{"kind":"plan"}` for a plan's run, which carries neither file.
 - `{"kind":"unreadable"}` for a record that carries only one of the two files, or one that does not decode.
+
+`phax records explain <commit> --json` also answers `finish`, read from the record's manifest. It is `{"id":"light"}` for a phase whose run applied the `light` finish, and `{"id":null}` for a run without `--finish`. It is `null` for a record that an earlier release wrote, because that release did not record the finish.
 
 ### The `phax handoff` commands
 
@@ -126,6 +142,8 @@ Some commands suggest nothing in any state, and their answers have no `next`. `p
 A state gives the same steps whichever command reports it. For example, `phax resume` and `phax session-info` suggest the same steps for a run that a rate limit paused.
 
 One answer can report several states at once. Its `next` then holds the steps of each state, one state after the other, and the order of the states is the same on every call. For example, `phax finding list` gives the steps for the open code-review findings before the steps for the open compliance findings. In the same way, `phax plans estimate` gives the steps for the plan before `phax cost backfill`.
+
+A run in review whose [finish](finishes.md) left a review out reports the state `review_open/left-out` beside its other state. That state adds one step for each review that the finish left out, after the steps of the run in review. The step's `argv` is `["phax","review-compliance","<run>"]` or `["phax","review-code","<run>","--headless"]`, and its `approval` is `none`. A publication that the finish left out adds no step of its own, because a run with no pull request already has the step `["phax","publish-pr","<run>"]`. A review that the project settings turn off is never in this state.
 
 Four published documents, `artifact-status`, `plan-overview`, `plan-lint` and `finding-list`, carry `next` as a required last key from 0.53.0. An older document did not say what follows it. So when `@lbdremy/phax-schemas` lifts one to the latest shape, its `next` is `{ "kind": "unknown" }` and not `[]`.
 

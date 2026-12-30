@@ -2,6 +2,10 @@
 
 A gate profile is an object in `phax.json` that a project names by its id. A project can define several profiles, and each plan names the one that verifies its whole run. This page is for an operator whose project defines more than one profile and who wants a plan to run under another than the first. It is also for an operator whose gate reads a baseline or a ratchet that the phases may pay down.
 
+## A gate profile and a finish
+
+A gate profile says what must be green before phax commits a phase. It does not say what phax does once the run's last gate is green, which is to run the compliance review, run the code review and publish the run. phax.json sets those steps for every run, and a [finish](finishes.md) changes them for one `phax run` or `phax do` call that names it with `--finish <id>`. The two never overlap, because a finish cannot hold a gate step, a protected path, the security mode or the agent's commands. So a run under a finish is gated exactly as it is without one.
+
 ## Define the profiles
 
 `gateProfiles` maps an id to `{ "protectedPaths", "beforeGate", "steps" }`. `steps` is the gate itself. `protectedPaths` and `beforeGate` are covered in [Before-gate steps and protected writers](#before-gate-steps-and-protected-writers) below, and they are empty when a profile declares neither. In this example, `standard` is the full gate and `light` is for changes to the docs:
@@ -262,7 +266,7 @@ A run started by 0.42.0 or earlier cannot be resumed. Finish it with that releas
 
 ## Records
 
-The review handoff and the pull request description name the run's profile. So does each phase record. `phax records explain` prints the profile on a `profile` line above `gates`, and `--json` holds it as `gateProfile`. A record written before shows `(not recorded)`.
+The review handoff and the pull request description name the run's profile. So does each phase record. `phax records explain` prints the profile on a `profile` line above `gates`, and `--json` holds it as `gateProfile`. A record written before shows `(not recorded)`. Below the `profile` line, a `finish` line names the run's [finish](finishes.md#where-the-finish-is-recorded), or `none`.
 
 `gate-attribution.json` records a [pipe](#pipes) as the `{ "pipe": [...], "exit": ... }` object that phax.json writes. It does so wherever it records a step's command, under the format's 0.46.0 stamp. For each attempt, `phax records explain` lists the before-gate steps above the gate steps. Each before-gate line gives `before-gate`, the step's id, its outcome and its command, and a command list is joined by `; `. A pipe, in either kind of step, is printed as `<producer> | <consumer>`. `--json` gives each command as the record holds it, so a pipe is its object, exit rule included:
 
