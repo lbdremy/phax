@@ -224,6 +224,27 @@ describe("--finish on phax run and phax do", { timeout: 120_000 }, () => {
     expect(withoutFinish(reportOf(doLight.stdout))).toEqual(withoutFinish(reportOf(doBase.stdout)));
   });
 
+  // protection-unchanged: no dry-run report names the protected paths, so they are read where the
+  // run gives them to the phase's session, from the one list its gate also checks.
+  it("protects the same paths in a run under a finish as in a run without one", async () => {
+    world.setConfig(finishKeys({ publish: { auto: false } }));
+    const protectedOf = async (...finish: ReadonlyArray<string>) => {
+      const from = world.backend.runCalls.length;
+      world.repo.writeTask(world.repo.taskDocument(TASK));
+      world.agentWrites({ create: [EXPORT], edit: [EXPORT_DOC] });
+      const result = await world.call(
+        ["do", "--task", "task.json", ...finish, "--by", "operator"],
+        headless,
+      );
+      expect(result.code, result.stderr).toBe(0);
+      return world.backend.runCalls[from]?.options.protectedPaths;
+    };
+
+    const base = await protectedOf();
+    expect(base?.map(({ glob }) => glob)).toContain("pnpm-lock.yaml");
+    expect(await protectedOf("--finish", "light")).toEqual(base);
+  });
+
   // undefined-profile
   it("refuses phax run --finish tiny with exit 2, creating no run folder", async () => {
     world.setConfig(finishKeys());
