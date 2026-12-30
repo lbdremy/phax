@@ -1533,18 +1533,6 @@
       "reason": "debt"
     },
     {
-      "file": "src/infra/fakes/github.ts",
-      "type": "exports",
-      "name": "FakeGitHubImpl",
-      "reason": "debt"
-    },
-    {
-      "file": "src/infra/fakes/github.ts",
-      "type": "types",
-      "name": "GitHubCall",
-      "reason": "debt"
-    },
-    {
       "file": "src/infra/fakes/index.ts",
       "type": "files",
       "name": "src/infra/fakes/index.ts",
