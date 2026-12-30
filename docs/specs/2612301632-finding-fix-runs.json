@@ -802,7 +802,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-naming",
       "question": "How does the caller name the findings: an option of the call, a field of the do-task document, or both?",
@@ -824,7 +825,29 @@
         }
       ],
       "recommendation": "call-option",
-      "rationale": "\"Naming the findings is enough\" is a call-time fact, like `--finish`, and keeps the do-task document stable; do-request.json records it, so nothing is lost for the records. The document still carries what a caller wants to add."
+      "rationale": "\"Naming the findings is enough\" is a call-time fact, like `--finish`, and keeps the do-task document stable; do-request.json records it, so nothing is lost for the records. The document still carries what a caller wants to add.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "call-option",
+        "abandoned": [
+          "document-field",
+          "both"
+        ],
+        "why": "\"Naming the findings is enough\" is a call-time fact, like `--finish`, and keeps the do-task document stable; do-request.json records it, so nothing is lost for the records. The document still carries what a caller wants to add.",
+        "advocate": "A required `fixes` key would make the piped document a self-contained, replayable statement of the whole fix, with nothing left on the command line.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-files",
@@ -842,7 +865,28 @@
         }
       ],
       "recommendation": "finding-files-default",
-      "rationale": "The handoff already carries justified deviations, which the ten-run evidence shows works; requiring files makes the caller do the agent's diagnosis."
+      "rationale": "The handoff already carries justified deviations, which the ten-run evidence shows works; requiring files makes the caller do the agent's diagnosis.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "finding-files-default",
+        "abandoned": [
+          "caller-required"
+        ],
+        "why": "The handoff already carries justified deviations, which the ten-run evidence shows works; requiring files makes the caller do the agent's diagnosis.",
+        "advocate": "Requiring files keeps the reconciliation a real contract, so a fix that wanders into unrelated code shows as a deviation rather than as normal.",
+        "principles": [
+          "S1",
+          "C5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-land-when",
@@ -865,7 +909,28 @@
         }
       ],
       "recommendation": "after-review",
-      "rationale": "It keeps one call per fix while making the review's verdict available in the run's answer before landing, so an orchestrator can see it; findings never block anything in phax, and a finish without the code review lands right after the gate."
+      "rationale": "It keeps one call per fix while making the review's verdict available in the run's answer before landing, so an orchestrator can see it; findings never block anything in phax, and a finish without the code review lands right after the gate.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "after-review",
+        "abandoned": [
+          "after-gate",
+          "on-confirm"
+        ],
+        "why": "After the reviews that apply have run. What a bug in the fix's own review does is q-land-hold: it holds the landing.",
+        "advocate": "A separate confirmation gives a person a veto over every change before it reaches a pull request that others are reading.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-moved-tip",
@@ -888,7 +953,30 @@
         }
       ],
       "recommendation": "rebase-regate",
-      "rationale": "The guiding rule forbids landing an ungated tree, and stopping defeats parallel fixes; a second gate is the cheaper loss, and `machine-slots` addresses gate contention."
+      "rationale": "The guiding rule forbids landing an ungated tree, and stopping defeats parallel fixes; a second gate is the cheaper loss, and `machine-slots` addresses gate contention.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "rebase-regate",
+        "abandoned": [
+          "stop-handover",
+          "rebase-no-gate"
+        ],
+        "why": "The guiding rule forbids landing an ungated tree, and stopping defeats parallel fixes; a second gate is the cheaper loss, and `machine-slots` addresses gate contention.",
+        "advocate": "Rebasing without a second gate lands parallel fixes in minutes, where each second gate can take more than half an hour on a loaded machine.",
+        "principles": [
+          "S1",
+          "C2",
+          "C4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-acceptance-test",
@@ -906,7 +994,29 @@
         }
       ],
       "recommendation": "refuse",
-      "rationale": "An acceptance test is a contract a person approved; changing it is a spec decision, and phax already sends that disagreement back rather than rewriting the test."
+      "rationale": "An acceptance test is a contract a person approved; changing it is a spec decision, and phax already sends that disagreement back rather than rewriting the test.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "refuse",
+        "abandoned": [
+          "allow"
+        ],
+        "why": "An acceptance test is a contract a person approved; changing it is a spec decision, and phax already sends that disagreement back rather than rewriting the test.",
+        "advocate": "A typo in an acceptance test is a real finding, and allowing the fix run would gate and record its correction like any other.",
+        "principles": [
+          "S1",
+          "S3",
+          "C2"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-fix-commit",
@@ -929,7 +1039,29 @@
         }
       ],
       "recommendation": "fix-carries-key",
-      "rationale": "It keeps the fate key unique, so rewrite-following stays `found`, and keeps the test commit tied to its finding for the comment."
+      "rationale": "It keeps the fate key unique, so rewrite-following stays `found`, and keeps the test commit tied to its finding for the comment.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "fix-carries-key",
+        "abandoned": [
+          "both-carry-key",
+          "squash-on-land"
+        ],
+        "why": "The fate names the fix commit, which alone carries Finding-Run and Finding. The test commit carries no finding trailer, as q-test-trailer decides.",
+        "advocate": "Squashing the pair leaves exactly one commit per fix with one key, so there is nothing to disambiguate and no marked test in the history.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-publish",
@@ -947,7 +1079,28 @@
         }
       ],
       "recommendation": "level-governs-push",
-      "rationale": "The caller keeps the one-call override that `--finish` exists for; `phax finding post` posts the comments later when nothing was pushed, and the dry run states what `pull-request` means here."
+      "rationale": "The caller keeps the one-call override that `--finish` exists for; `phax finding post` posts the comments later when nothing was pushed, and the dry run states what `pull-request` means here.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "level-governs-push",
+        "abandoned": [
+          "follow-publish-auto"
+        ],
+        "why": "The caller keeps the one-call override that `--finish` exists for; `phax finding post` posts the comments later when nothing was pushed, and the dry run states what `pull-request` means here.",
+        "advocate": "Following `publish.auto` makes a fix run and `phax finding fix` publish by one identical rule, so a reader learns it once.",
+        "principles": [
+          "S1",
+          "C2"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-after-land",
@@ -965,7 +1118,28 @@
         }
       ],
       "recommendation": "complete-and-chain",
-      "rationale": "The landed branch is the only place a further fix belongs; chaining keeps that true, and archiving together keeps `phax ls` from filling with landed fixes."
+      "rationale": "The landed branch is the only place a further fix belongs; chaining keeps that true, and archiving together keeps `phax ls` from filling with landed fixes.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "complete-and-chain",
+        "abandoned": [
+          "stay-review"
+        ],
+        "why": "The landed branch is the only place a further fix belongs; chaining keeps that true, and archiving together keeps `phax ls` from filling with landed fixes.",
+        "advocate": "Staying in review keeps every run with findings handled the same way, including a hand fix with `phax finding fix` on the fix run itself.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-land-hold",
@@ -983,7 +1157,29 @@
         }
       ],
       "recommendation": "hold-on-bug",
-      "rationale": "The reviewed run's record should not say that a finding is fixed when the review of the fix says that it is not, and a false alarm costs one command. A `concern` or an `info` does not hold the landing, and the fate comment says how many findings the fix's own review left open; with no code review applying, the fix lands right after the gate. Choosing it means deciding q-land-when as `other` (or revisiting it) with `phax artifact decide`; the requirements are written to this recommendation."
+      "rationale": "The reviewed run's record should not say that a finding is fixed when the review of the fix says that it is not, and a false alarm costs one command. A `concern` or an `info` does not hold the landing, and the fate comment says how many findings the fix's own review left open; with no code review applying, the fix lands right after the gate. Choosing it means deciding q-land-when as `other` (or revisiting it) with `phax artifact decide`; the requirements are written to this recommendation.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "hold-on-bug",
+        "abandoned": [
+          "never-hold"
+        ],
+        "why": "The reviewed run's record should not say that a finding is fixed when the review of the fix says that it is not, and a false alarm costs one command. A `concern` or an `info` does not hold the landing, and the fate comment says how many findings the fix's own review left open; with no code review applying, the fix lands right after the gate. Choosing it means deciding q-land-when as `other` (or revisiting it) with `phax artifact decide`; the requirements are written to this recommendation.",
+        "advocate": "Never holding keeps one call per fix and the rule that review findings block nothing in phax, even when the review is wrong, as it once was in the ten runs.",
+        "principles": [
+          "S1",
+          "C2",
+          "C4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-test-trailer",
@@ -1001,10 +1197,31 @@
         }
       ],
       "recommendation": "no-test-trailer",
-      "rationale": "The shared `Run-Id` already ties the two commits and the handoff already holds the test and its failure, so a new trailer adds vocabulary without adding a fact; the fate key stays unique either way. The body is written to this recommendation, which keeps `fix-carries-key` for which commit the fate names."
+      "rationale": "The shared `Run-Id` already ties the two commits and the handoff already holds the test and its failure, so a new trailer adds vocabulary without adding a fact; the fate key stays unique either way. The body is written to this recommendation, which keeps `fix-carries-key` for which commit the fate names.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "no-test-trailer",
+        "abandoned": [
+          "test-trailer"
+        ],
+        "why": "The shared `Run-Id` already ties the two commits and the handoff already holds the test and its failure, so a new trailer adds vocabulary without adding a fact; the fate key stays unique either way. The body is written to this recommendation, which keeps `fix-carries-key` for which commit the fate names.",
+        "advocate": "A trailer on the test commit lets anyone reading the history alone see which finding the test proves, without the run folder or the records.",
+        "principles": [
+          "S1",
+          "S4",
+          "S5"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-30T17:13:22.013Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The fix run works in its own worktree on a branch of its own and reaches the reviewed run's final branch only by fast-forward at landing; a failed, paused or abandoned fix run leaves branch, pull request and fates untouched, so a marked test never lands alone.",

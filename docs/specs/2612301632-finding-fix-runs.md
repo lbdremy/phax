@@ -594,6 +594,10 @@ Given `gate-retry` has two completed fix runs, when `phax archive gate-retry` ru
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-naming — How does the caller name the findings: an option of the call, a field of the do-task document, or both?
 
 - call-option — Only `--fixes <run> <id>…` on the call; it works alone, with the shorthand, or with `--task` whose document adds intent, files and commit text — abandons: A do-task document cannot be self-contained for a fix: an orchestrator keeps the findings outside the file it pipes.
@@ -602,12 +606,18 @@ Given `gate-retry` has two completed fix runs, when `phax archive gate-retry` ru
 
 Recommendation: call-option — "Naming the findings is enough" is a call-time fact, like `--finish`, and keeps the do-task document stable; do-request.json records it, so nothing is lost for the records. The document still carries what a caller wants to add.
 
+Decision: call-option — by operator (Rémy Loubradou), 2026-12-30
+Why: "Naming the findings is enough" is a call-time fact, like `--finish`, and keeps the do-task document stable; do-request.json records it, so nothing is lost for the records. The document still carries what a caller wants to add. Advocate: A required `fixes` key would make the piped document a self-contained, replayable statement of the whole fix, with nothing left on the command line. Principles: S1, S4. Reversibility: cheap. Revised: none.
+
 ### q-files — Who names the planned files of a fix run, when a finding names one file and line that may be neither the cause's file nor the test's?
 
 - finding-files-default — phax plans each finding's file for edit; the caller may add files with `--files` or a document; any other file is a deviation the handoff justifies — abandons: A tight contract: reconciliation will often report the real cause's file as a justified deviation rather than as planned.
 - caller-required — The caller must name the files, as `phax do` asks today — abandons: "Naming the findings is enough": the caller must study the cause before the agent does.
 
 Recommendation: finding-files-default — The handoff already carries justified deviations, which the ten-run evidence shows works; requiring files makes the caller do the agent's diagnosis.
+
+Decision: finding-files-default — by operator (Rémy Loubradou), 2026-12-30
+Why: The handoff already carries justified deviations, which the ten-run evidence shows works; requiring files makes the caller do the agent's diagnosis. Advocate: Requiring files keeps the reconciliation a real contract, so a fix that wanders into unrelated code shows as a deviation rather than as normal. Principles: S1, C5. Reversibility: cheap. Revised: none.
 
 ### q-land-when — When do the commits land: as soon as the gate is green, after the fix run's own reviews have run, or on a separate confirmation?
 
@@ -617,6 +627,9 @@ Recommendation: finding-files-default — The handoff already carries justified 
 
 Recommendation: after-review — It keeps one call per fix while making the review's verdict available in the run's answer before landing, so an orchestrator can see it; findings never block anything in phax, and a finish without the code review lands right after the gate.
 
+Decision: after-review — by operator (Rémy Loubradou), 2026-12-30
+Why: After the reviews that apply have run. What a bug in the fix's own review does is q-land-hold: it holds the landing. Advocate: A separate confirmation gives a person a veto over every change before it reaches a pull request that others are reading. Principles: S1. Reversibility: cheap. Revised: none.
+
 ### q-moved-tip — The final branch gained a commit after the fix run started. Does phax rebase and gate again, or stop and hand the commits to the caller?
 
 - rebase-regate — Rebase onto the new tip and run the gate again; a conflict or red gate lands nothing — abandons: Gate time: every fix after the first on a busy pull request pays a second gate.
@@ -625,12 +638,18 @@ Recommendation: after-review — It keeps one call per fix while making the revi
 
 Recommendation: rebase-regate — The guiding rule forbids landing an ungated tree, and stopping defeats parallel fixes; a second gate is the cheaper loss, and `machine-slots` addresses gate contention.
 
+Decision: rebase-regate — by operator (Rémy Loubradou), 2026-12-30
+Why: The guiding rule forbids landing an ungated tree, and stopping defeats parallel fixes; a second gate is the cheaper loss, and `machine-slots` addresses gate contention. Advocate: Rebasing without a second gate lands parallel fixes in minutes, where each second gate can take more than half an hour on a loaded machine. Principles: S1, C2, C4. Reversibility: cheap. Revised: none.
+
 ### q-acceptance-test — A finding is about an acceptance test of the reviewed run, and R4 sends it back to the spec. Does phax refuse the fix run?
 
 - refuse — Refuse the call before anything is created; the operator fixes by hand with `phax finding fix` or returns to the spec — abandons: A gated fix for a trivially wrong acceptance test (a typo) that the operator would accept.
 - allow — Allow it, and let the agent edit the acceptance test — abandons: R4: a fix run could weaken the contract the reviewed run's code was judged against, with no acceptance provider watching.
 
 Recommendation: refuse — An acceptance test is a contract a person approved; changing it is a spec decision, and phax already sends that disagreement back rather than rewriting the test.
+
+Decision: refuse — by operator (Rémy Loubradou), 2026-12-30
+Why: An acceptance test is a contract a person approved; changing it is a spec decision, and phax already sends that disagreement back rather than rewriting the test. Advocate: A typo in an acceptance test is a real finding, and allowing the fix run would gate and record its correction like any other. Principles: S1, S3, C2. Reversibility: cheap. Revised: none.
 
 ### q-fix-commit — With the test first, the pair makes two commits. Which one does the fate name, and which carry the `Finding` trailer?
 
@@ -640,12 +659,18 @@ Recommendation: refuse — An acceptance test is a contract a person approved; c
 
 Recommendation: fix-carries-key — It keeps the fate key unique, so rewrite-following stays `found`, and keeps the test commit tied to its finding for the comment.
 
+Decision: fix-carries-key — by operator (Rémy Loubradou), 2026-12-30
+Why: The fate names the fix commit, which alone carries Finding-Run and Finding. The test commit carries no finding trailer, as q-test-trailer decides. Advocate: Squashing the pair leaves exactly one commit per fix with one key, so there is nothing to disambiguate and no marked test in the history. Principles: S1, S4. Reversibility: costly. Revised: none.
+
 ### q-publish — What does a finish's `publish` (`none`, `push`, `pull-request`) do to a fix run, which opens no pull request of its own?
 
 - level-governs-push — The commits always land on the reviewed branch and fates are recorded; `none` pushes and comments nothing, `push` and `pull-request` push the reviewed branch and comment on its pull request — abandons: Exact meaning of the value: `pull-request` behaves like `push`, though its name promises a pull request.
 - follow-publish-auto — Ignore the finish and push and comment as `phax finding fix` does, from `publish.auto` — abandons: Saying "do not publish" for one call, which is the exact failure the 2026-12-29 runs hit.
 
 Recommendation: level-governs-push — The caller keeps the one-call override that `--finish` exists for; `phax finding post` posts the comments later when nothing was pushed, and the dry run states what `pull-request` means here.
+
+Decision: level-governs-push — by operator (Rémy Loubradou), 2026-12-30
+Why: The caller keeps the one-call override that `--finish` exists for; `phax finding post` posts the comments later when nothing was pushed, and the dry run states what `pull-request` means here. Advocate: Following `publish.auto` makes a fix run and `phax finding fix` publish by one identical rule, so a reader learns it once. Principles: S1, C2. Reversibility: cheap. Revised: none.
 
 ### q-after-land — What does a fix run become once its commits have landed, and where are its own review findings fixed?
 
@@ -654,12 +679,18 @@ Recommendation: level-governs-push — The caller keeps the one-call override th
 
 Recommendation: complete-and-chain — The landed branch is the only place a further fix belongs; chaining keeps that true, and archiving together keeps `phax ls` from filling with landed fixes.
 
+Decision: complete-and-chain — by operator (Rémy Loubradou), 2026-12-30
+Why: The landed branch is the only place a further fix belongs; chaining keeps that true, and archiving together keeps `phax ls` from filling with landed fixes. Advocate: Staying in review keeps every run with findings handled the same way, including a hand fix with `phax finding fix` on the fix run itself. Principles: S1, S4. Reversibility: costly. Revised: none.
+
 ### q-land-hold — q-land-when recommends `after-review`, but under it nobody reads the fix's own review before the landing. Does a `bug` in the fix run's own code review hold the landing?
 
 - hold-on-bug — Land automatically after the reviews, except when the fix run's own code review reports a `bug`: then land nothing, stay in review naming that finding, and offer `phax resume <fix run>` to land it as it is or `phax archive <fix run>` to give it up — abandons: One call per fix when the review reports a bug, a false one included.
 - never-hold — Never hold: land after the reviews whatever they report, as `after-review` says — abandons: A truthful record: the fix of 2026-12-29 that passed the gate and made the problem worse would be on the pull request with its finding recorded as fixed.
 
 Recommendation: hold-on-bug — The reviewed run's record should not say that a finding is fixed when the review of the fix says that it is not, and a false alarm costs one command. A `concern` or an `info` does not hold the landing, and the fate comment says how many findings the fix's own review left open; with no code review applying, the fix lands right after the gate. Choosing it means deciding q-land-when as `other` (or revisiting it) with `phax artifact decide`; the requirements are written to this recommendation.
+
+Decision: hold-on-bug — by operator (Rémy Loubradou), 2026-12-30
+Why: The reviewed run's record should not say that a finding is fixed when the review of the fix says that it is not, and a false alarm costs one command. A `concern` or an `info` does not hold the landing, and the fate comment says how many findings the fix's own review left open; with no code review applying, the fix lands right after the gate. Choosing it means deciding q-land-when as `other` (or revisiting it) with `phax artifact decide`; the requirements are written to this recommendation. Advocate: Never holding keeps one call per fix and the rule that review findings block nothing in phax, even when the review is wrong, as it once was in the ten runs. Principles: S1, C2, C4. Reversibility: cheap. Revised: none.
 
 ### q-test-trailer — q-fix-commit's recommended option gives the test commit `Finding-Test-Run`/`Finding-Test` trailers. Does the test commit carry any finding trailer at all?
 
@@ -668,9 +699,8 @@ Recommendation: hold-on-bug — The reviewed run's record should not say that a 
 
 Recommendation: no-test-trailer — The shared `Run-Id` already ties the two commits and the handoff already holds the test and its failure, so a new trailer adds vocabulary without adding a fact; the fate key stays unique either way. The body is written to this recommendation, which keeps `fix-carries-key` for which commit the fate names.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: no-test-trailer — by operator (Rémy Loubradou), 2026-12-30
+Why: The shared `Run-Id` already ties the two commits and the handoff already holds the test and its failure, so a new trailer adds vocabulary without adding a fact; the fate key stays unique either way. The body is written to this recommendation, which keeps `fix-carries-key` for which commit the fate names. Advocate: A trailer on the test commit lets anyone reading the history alone see which finding the test proves, without the run folder or the records. Principles: S1, S4, S5. Reversibility: costly. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -710,3 +740,16 @@ Page: docs/fixing-findings.md (new), linked from docs/phax-do.md and from the Fi
 Reader: An operator or orchestrating agent with a run in review whose code-review findings they have decided to fix, who wants each fix gated, landed on the run's pull request and recorded.
 
 Example: phax do --fixes gate-retry F2 --test-first tests/gate.test.ts --by machine:orchestrator --dry-run, then the same call without --dry-run: the two phases, the landing on phax/gate-retry--phase-03, `recorded F2 fixed`, and the fate comment naming the test that failed first and what the fix's own review left open; then what a moved tip, a conflicting rebase resolved and resumed with `phax resume`, a landing held by a `bug` in the fix's review, a merged pull request, a not-reproduced finding and `--finish light` each do.
+
+## 12. Decision log
+
+- 2026-12-30 q-naming decided call-option — operator (Rémy Loubradou)
+- 2026-12-30 q-files decided finding-files-default — operator (Rémy Loubradou)
+- 2026-12-30 q-land-when decided after-review — operator (Rémy Loubradou)
+- 2026-12-30 q-moved-tip decided rebase-regate — operator (Rémy Loubradou)
+- 2026-12-30 q-acceptance-test decided refuse — operator (Rémy Loubradou)
+- 2026-12-30 q-fix-commit decided fix-carries-key — operator (Rémy Loubradou)
+- 2026-12-30 q-publish decided level-governs-push — operator (Rémy Loubradou)
+- 2026-12-30 q-after-land decided complete-and-chain — operator (Rémy Loubradou)
+- 2026-12-30 q-land-hold decided hold-on-bug — operator (Rémy Loubradou)
+- 2026-12-30 q-test-trailer decided no-test-trailer — operator (Rémy Loubradou)
