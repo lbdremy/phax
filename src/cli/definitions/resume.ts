@@ -40,6 +40,7 @@ import {
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
+import { leftOutReviewsToRun } from "../../app/reviewResult.js";
 import { readOpenFindings, readProcessPlan } from "../../app/reviewWaits.js";
 import { checkResume, isResumePreflightRefusal } from "../../app/resumeCheck.js";
 import type { ResumePreflightRefusal } from "../../app/resumePreflight.js";
@@ -472,7 +473,9 @@ function runResumeCommand(
           {
             findings: yield* openFindingsOfRun(call, main.config, located.runPath),
             processPlan: yield* processPlanOfRun(call, config, runStatus.planRepoRelPath),
-            finish: runStatus.finish,
+            leftOutReviews: yield* leftOutReviewsToRun(located.runPath, runStatus.finish).pipe(
+              Effect.provide(fileSystemLayer),
+            ),
           },
           steps,
         ),

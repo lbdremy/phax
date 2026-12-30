@@ -2,7 +2,11 @@
 // left out may have been run by hand since.
 import { Effect } from "effect";
 import { join } from "node:path";
-import type { LeftOutReview } from "../domain/finish/resolveFinish.js";
+import {
+  type AppliedFinish,
+  type LeftOutReview,
+  leftOutReviews,
+} from "../domain/finish/resolveFinish.js";
 import { COMPLIANCE_REVIEW_JSON_FILENAME } from "../domain/review/compliancePrompt.js";
 import { FileSystem } from "../ports/fs.js";
 import { CODE_REVIEW_JSON_FILENAME } from "../schemas/codeReview.js";
@@ -21,4 +25,14 @@ export function reviewHasResult(
     const fs = yield* FileSystem;
     return yield* fs.exists(join(runPath, RESULT_FILES[review]));
   }).pipe(Effect.orElseSucceed(() => false));
+}
+
+/** The reviews the run's finish left out that have not run since: what a run in review offers. */
+export function leftOutReviewsToRun(
+  runPath: string,
+  finish: AppliedFinish,
+): Effect.Effect<readonly LeftOutReview[], never, FileSystem> {
+  return Effect.filter(leftOutReviews(finish.leftOut), (review) =>
+    Effect.map(reviewHasResult(runPath, review), (ran) => !ran),
+  );
 }

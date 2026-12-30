@@ -37,6 +37,7 @@ import { boundSource } from "../../domain/doTask/footprint.js";
 import {
   type AppliedFinish,
   LEFT_OUT_LABELS,
+  type LeftOutReview,
   leftOutReviews,
 } from "../../domain/finish/resolveFinish.js";
 import { approveSteps, planLintStep } from "../../domain/nextSteps/artifactSteps.js";
@@ -484,7 +485,7 @@ const inReview = (run: {
   readonly pullRequest: string | null;
   readonly processPlan?: ProcessPlan | undefined;
   readonly findings?: ReviewFindings | undefined;
-  readonly finish?: AppliedFinish | undefined;
+  readonly leftOutReviews?: readonly LeftOutReview[] | undefined;
 }) =>
   ({
     kind: "review_open",
@@ -493,7 +494,7 @@ const inReview = (run: {
     findings: run.findings,
     prUrl: run.pullRequest ?? undefined,
     processPlan: run.processPlan,
-    leftOutReviews: run.finish === undefined ? undefined : leftOutReviews(run.finish.leftOut),
+    leftOutReviews: run.leftOutReviews,
   }) satisfies AnsweredScenario;
 
 type ReviewOutcome = Extract<Outcome, { readonly kind: "review_open" }>;
@@ -505,9 +506,9 @@ interface ReviewWaits {
   readonly findings?: ReviewFindings | undefined;
   /** The plan of a linked run, still to complete in its own repository. */
   readonly processPlan?: ProcessPlan | undefined;
-  /** The finish run-status.json recorded, for a run already in review; a run that reaches review
-   *  carries its finish in its outcome. */
-  readonly finish?: AppliedFinish | undefined;
+  /** The reviews the finish left out that have not run since, for a run already in review; a run
+   *  that reaches review reads them from the finish of its outcome. */
+  readonly leftOutReviews?: readonly LeftOutReview[] | undefined;
 }
 
 /** The outcome of the run that reached review, with its steps, which name it `runRef`. */
@@ -520,7 +521,16 @@ export const reviewOutcome = (
   kind: "review_open",
   ...fields,
   ...(waits.processPlan === undefined ? {} : { processPlanPath: waits.processPlan.path }),
-  next: steps(runStatesOf(inReview({ shortName: runRef, ...fields, ...waits }))),
+  next: steps(
+    runStatesOf(
+      inReview({
+        shortName: runRef,
+        ...fields,
+        ...waits,
+        leftOutReviews: leftOutReviews(fields.finish.leftOut),
+      }),
+    ),
+  ),
 });
 
 /** The states of a run in review under the ids of a resume that finds it already there. */
