@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612291612-run-profiles.md
 completes-spec: true
 approved:
