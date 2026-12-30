@@ -536,3 +536,68 @@ describe(
     });
   },
 );
+
+/** A do task started under `finish`, paused by a usage limit in its phase turn: its run folder. */
+async function pausedUnder(finish: string): Promise<string> {
+  world.repo.writeTask(world.repo.taskDocument(TASK));
+  world.agentWrites({ create: [EXPORT], edit: [EXPORT_DOC] });
+  world.rateLimitOnce();
+  const paused = await world.call(
+    ["do", "--task", "task.json", "--finish", finish, "--by", "operator"],
+    headless,
+  );
+  expect(paused.code, paused.stderr).toBe(8);
+  const run = runOf(paused);
+  expect(world.runJson(run, "run-status.json")["state"]).toBe("rate_limited");
+  return run;
+}
+
+describe("phax resume under the finish the run recorded", { timeout: 120_000 }, () => {
+  // resume-keeps-profile
+  it("re-applies a changed finish on --reload-config, rewrites the record and follows it", async () => {
+    world.setConfig(finishKeys());
+    world.addOrigin();
+    const run = await pausedUnder("light");
+    // light now leaves out only the code review: the compliance review and the pull request are
+    // the project's again.
+    world.setConfig(finishKeys({ finishes: { light: { codeReview: false } } }));
+
+    const resumed = await world.call(
+      ["resume", shortOf(run), "--yes", "--reload-config"],
+      headless,
+    );
+    expect(resumed.code, resumed.stderr).toBe(0);
+    expect(resumed.stdout).toContain("finish: light (recorded at start)");
+
+    expect(world.runJson(run, "run-status.json")["finish"]).toEqual({
+      id: "light",
+      complianceReview: { value: true, source: "project" },
+      codeReview: { value: false, source: "finish" },
+      publish: { value: "pull-request", source: "project" },
+      leftOut: ["code-review"],
+    });
+    expect(ranComplianceReview()).toBe(true);
+    expect(ranCodeReview()).toBe(false);
+    expect(pullRequestBodies()).toHaveLength(1);
+  });
+
+  // resume-keeps-profile
+  it("runs the code review a recorded finish turns on over a project that has it off, after a pause", async () => {
+    world.setConfig(
+      finishKeys({
+        review: { compliance: { enabled: true }, code: { enabled: false } },
+        publish: { auto: false },
+        finishes: { reviewed: { codeReview: true } },
+      }),
+    );
+    const run = await pausedUnder("reviewed");
+    expect(ranCodeReview()).toBe(false);
+
+    const resumed = await world.call(["resume", shortOf(run), "--yes", "--json"], headless);
+    expect(resumed.code, resumed.stderr).toBe(0);
+    expect(outcomeKind(resumed.stdout)).toBe("review_open");
+    expect(ranCodeReview()).toBe(true);
+    expect(resumed.stderr).not.toContain("code review not run");
+    expect(reviewOf(resumed.stdout).finish.id).toBe("reviewed");
+  });
+});

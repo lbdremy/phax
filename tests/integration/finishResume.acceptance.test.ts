@@ -87,7 +87,7 @@ async function pausedUnderLight(): Promise<string> {
 
 describe("phax resume under a finish", { timeout: 120_000 }, () => {
   // resume-keeps-profile
-  it.fails("keeps the finish the run recorded, whatever phax.json now says about it", async () => {
+  it("keeps the finish the run recorded, whatever phax.json now says about it", async () => {
     const run = await pausedUnderLight();
     const remoteBefore = world.git("ls-remote", "origin");
     // light now turns the compliance review on and publishes a pull request.
@@ -110,7 +110,7 @@ describe("phax resume under a finish", { timeout: 120_000 }, () => {
   });
 
   // resume-reload-dropped
-  it.fails("refuses a reload whose phax.json no longer defines the run's finish, with exit 2", async () => {
+  it("refuses a reload whose phax.json no longer defines the run's finish, with exit 2", async () => {
     const run = await pausedUnderLight();
     // light is gone; push-only stays.
     world.setConfig(

@@ -15,6 +15,8 @@ import { Effect, Result } from "effect";
 import { decodeRunId, decodeShortName, type RunId, type ShortName } from "../domain/branded.js";
 import {
   type ConfigValidationError,
+  FinishDroppedOnReloadError,
+  helpWith,
   InvalidRunIdError,
   LegacyRunRefusedError,
   PlanMdUnreadableError,
@@ -34,6 +36,8 @@ import {
   acceptanceSkipRefusal,
   stopSkipAcceptanceRefusal,
 } from "../domain/plan/acceptancePairs.js";
+import type { AppliedFinish } from "../domain/finish/resolveFinish.js";
+import { phaxStep } from "../domain/nextSteps/step.js";
 import { type ResumeRecorded, resumeRecorded } from "../domain/resumeRecorded.js";
 import type { NonEmptyArray } from "../domain/routing/priorityOverride.js";
 import type { ProviderId } from "../domain/routing/types.js";
@@ -55,6 +59,7 @@ import { runStatusForWrite } from "./runStatusStore.js";
 import {
   appliedWithoutFinish,
   type ClearedPlan,
+  resolveCallFinish,
   type RunPreflightError,
   runPreflights,
   runsFromPreflight,
@@ -70,6 +75,11 @@ export interface ResumePreflightInput {
    * profile must still be defined in it. Defaults to `config`.
    */
   readonly runConfig?: ResolvedConfig;
+  /**
+   * `--reload-config`: the run's configuration was read again from the main checkout, so the
+   * finish the run recorded is re-applied over it. Defaults to false.
+   */
+  readonly reloaded?: boolean;
   readonly stateRoot: string;
   /** `--skip-acceptance`: refused at a phase with no acceptance step to skip. */
   readonly skipAcceptance: boolean;
@@ -114,6 +124,13 @@ interface ResumeFromRun extends RunRead {
   readonly plan: PhaxPlan;
   /** The gate profile the run recorded, still defined in phax.json. */
   readonly gateProfileId: string;
+  /**
+   * The finish the resume applies: the one run-status.json recorded, or, after a reload, the
+   * recorded finish re-applied over the reloaded project settings.
+   */
+  readonly finish: AppliedFinish;
+  /** The finish to write to run-status.json once the resume is cleared; null when the record stands. */
+  readonly finishToRecord: AppliedFinish | null;
 }
 
 /**
@@ -135,6 +152,7 @@ export type ResumePreflightRefusal =
   | RunPlanUnloadableError
   | RecordedGateProfileMissingError
   | RecordedGateProfileUndefinedError
+  | FinishDroppedOnReloadError
   | SkipAcceptanceRefusedError;
 
 function locate(input: ResumePreflightInput): Effect.Effect<LocatedRun, RunRefUnresolvedError> {
@@ -255,6 +273,50 @@ function recordedGateProfile(
 }
 
 /**
+ * The finish a resume applies. Without a reload, the one run-status.json recorded, unchanged.
+ * After a reload, the recorded id looked up in the reloaded phax.json's `finishes` and resolved
+ * over the reloaded project settings (an id of null resolves with no finish); an id it no longer
+ * defines is refused (FinishDroppedOnReloadError), naming the defined ones.
+ */
+function appliedFinishOfResume(
+  runStatus: RunStatus,
+  config: ResolvedConfig,
+  reloaded: boolean,
+  shortName: ShortName,
+): Effect.Effect<AppliedFinish, FinishDroppedOnReloadError> {
+  if (!reloaded) return Effect.succeed(runStatus.finish);
+  if (runStatus.finish.id === null) return Effect.succeed(appliedWithoutFinish(config));
+  const resolved = resolveCallFinish(config, runStatus.finish.id);
+  if (Result.isSuccess(resolved)) return Effect.succeed(resolved.success);
+  const { id, defined } = resolved.failure;
+  const resume = phaxStep(
+    ["resume", shortName, "--yes"],
+    "Resume on the run's snapshot, without reloading the configuration.",
+    "none",
+  );
+  const problem = [
+    `the run was started under finish "${id}", which the reloaded phax.json no longer defines (${defined.length === 0 ? "no finish is defined" : `defined: ${defined.join(", ")}`})`,
+    "  the run's configuration snapshot is unchanged",
+  ];
+  return Effect.fail(
+    new FinishDroppedOnReloadError({
+      id,
+      defined,
+      message: [
+        ...problem,
+        helpWith(
+          `restore finish "${id}" in \`phax.json\`, or run `,
+          resume,
+          " to resume with the run's snapshot",
+        ),
+      ].join("\n"),
+      problemText: problem.join("\n"),
+      steps: [resume],
+    }),
+  );
+}
+
+/**
  * Decide where a run resumes, or refuse with its first refusal. In order: the run reference
  * resolved (RunRefUnresolvedError), its run-status.json read for a write through the run-status
  * store (RunStatusUnreadableError, or LegacyRunRefusedError for a run an earlier phax started),
@@ -262,7 +324,9 @@ function recordedGateProfile(
  * A run already in review yields the in-review kind, with the pull request publication.json
  * names. Any other refusal of the decision is a ResumeRefusedError; then the plan is reread
  * (RunPlanUnloadableError), the recorded gate profile checked (RecordedGateProfileMissingError,
- * RecordedGateProfileUndefinedError) and --skip-acceptance checked (SkipAcceptanceRefusedError).
+ * RecordedGateProfileUndefinedError), the finish the resume applies decided (FinishDroppedOnReloadError
+ * after a reload that drops the recorded one) and --skip-acceptance checked
+ * (SkipAcceptanceRefusedError).
  * Writes nothing. On success yields the ResumableRun: the only way to one.
  */
 export const resumePreflight = definePreflight<InReviewRun | ResumeFromRun, "ResumableRun">()(
@@ -314,6 +378,16 @@ export const resumePreflight = definePreflight<InReviewRun | ResumeFromRun, "Res
         located.qualifiedName,
       );
 
+      // Resume applies the finish the run recorded; a reload re-applies it over the reloaded
+      // settings, and refuses here, before any write, when phax.json no longer defines it.
+      const reloaded = input.reloaded === true;
+      const finish = yield* appliedFinishOfResume(
+        runStatus,
+        input.runConfig ?? input.config,
+        reloaded,
+        located.shortName,
+      );
+
       if (input.skipAcceptance) {
         const skipRefusal =
           runStatus.state === "awaiting_review"
@@ -331,6 +405,8 @@ export const resumePreflight = definePreflight<InReviewRun | ResumeFromRun, "Res
         decision: next,
         plan: plan.success,
         gateProfileId,
+        finish,
+        finishToRecord: reloaded ? finish : null,
       };
       return resuming;
     }),
@@ -426,8 +502,8 @@ export function clearResumedRun(
       planPath: planMdPath,
       config: options.config,
       gateProfileId: resumable.gateProfileId,
-      // The run's configuration without a finish: a resume does not yet read the run's finish.
-      finish: appliedWithoutFinish(options.config),
+      // The finish the run recorded, or re-applied over the reloaded settings.
+      finish: resumable.finish,
       workspaceId: options.workspaceId,
       namespace: located.namespace,
       // Skill edit consent is given only at `phax run`; resume inherits it.

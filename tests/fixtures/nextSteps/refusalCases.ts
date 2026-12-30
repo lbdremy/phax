@@ -76,6 +76,7 @@ import {
   ConfigSnapshotUnreadableError,
   ConfigValidationError,
   DecideRefusedError,
+  FinishDroppedOnReloadError,
   FinishUndefinedError,
   PhaseMadeNoPlannedChangesError,
   PhaxContextRefusedError,
@@ -833,6 +834,28 @@ const finishUndefined = new FinishUndefinedError({
     'finish "tiny" is not defined in phax.json (defined: light, push-only)\n  no worktree was created',
 });
 
+/** `phax resume refunds --yes --reload-config` of a run started under `light`, which the reloaded
+ *  phax.json no longer defines. */
+const resumeWithoutReload = phaxStep(
+  ["resume", RUN, "--yes"],
+  "Resume on the run's snapshot, without reloading the configuration.",
+  "none",
+);
+const finishDroppedOnReload = new FinishDroppedOnReloadError({
+  id: "light",
+  defined: ["push-only"],
+  message: [
+    'the run was started under finish "light", which the reloaded phax.json no longer defines (defined: push-only)',
+    "  the run's configuration snapshot is unchanged",
+    'help: restore finish "light" in `phax.json`, or run `phax resume refunds --yes` to resume with the run\'s snapshot',
+  ].join("\n"),
+  problemText: [
+    'the run was started under finish "light", which the reloaded phax.json no longer defines (defined: push-only)',
+    "  the run's configuration snapshot is unchanged",
+  ].join("\n"),
+  steps: [resumeWithoutReload],
+});
+
 const runCases: readonly RefusalCase[] = [
   ...configCases("run"),
   {
@@ -992,6 +1015,13 @@ const resumeCases: readonly RefusalCase[] = [
       "",
       2,
     ),
+    input: {},
+    values: runValues,
+  },
+  {
+    entry: "resume RunInvalidError",
+    situation: "finish-dropped",
+    error: causeRefusal(finishDroppedOnReload, {}, "", 2),
     input: {},
     values: runValues,
   },

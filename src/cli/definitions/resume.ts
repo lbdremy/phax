@@ -32,7 +32,11 @@ import {
   readDoHandoffAnswer,
 } from "../../app/doRun.js";
 import { loadConfigFromMainCheckout } from "../../app/loadConfig.js";
-import { type ResumeConfigSource, resumeConfiguration } from "../../app/resume.js";
+import {
+  recordResumedFinish,
+  type ResumeConfigSource,
+  resumeConfiguration,
+} from "../../app/resume.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
@@ -294,6 +298,7 @@ function resumeRefusalExit(refusal: ResumePreflightRefusal): 1 | 2 {
     RunPlanUnloadableError: () => 2 as const,
     RecordedGateProfileMissingError: () => 2 as const,
     RecordedGateProfileUndefinedError: () => 2 as const,
+    FinishDroppedOnReloadError: () => 2 as const,
     SkipAcceptanceRefusedError: () => 1 as const,
   });
 }
@@ -398,6 +403,7 @@ function runResumeCommand(
           runRef: call.runRefArg,
           config: main.config,
           runConfig: config,
+          reloaded: call.reloadConfig,
           stateRoot,
           skipAcceptance: call.skipAcceptance,
         },
@@ -510,6 +516,10 @@ function runResumeCommand(
     // The resume runs with the recorded mode and priority: drift is warned, never followed.
     for (const warning of driftWarnings(recorded)) yield* call.progress(warning);
     for (const line of recordedLines(recorded)) yield* call.say(line);
+    // A run under a finish names it; a run without one says nothing more.
+    if (resumable.finish.id !== null) {
+      yield* call.say(`finish: ${resumable.finish.id} (recorded at start)`);
+    }
 
     if (call.confirmation === "dry-run") {
       const answer: RunAnswer = {
@@ -556,6 +566,19 @@ function runResumeCommand(
         );
       }
     }
+    // A reload re-applied the run's finish over the reloaded settings: the record follows it.
+    if (resumable.finishToRecord !== null) {
+      const recordedFinish = yield* Effect.result(
+        recordResumedFinish(runPath, resumable.finishToRecord).pipe(
+          Effect.provide(fileSystemLayer),
+        ),
+      );
+      if (Result.isFailure(recordedFinish)) {
+        const err = recordedFinish.failure;
+        if (err instanceof LegacyRunRefusedError) return yield* Effect.fail(exposeMessage(err));
+        return yield* refuse(2, `Cannot write ${join(runPath, "run-status.json")}: ${err.message}`);
+      }
+    }
 
     const telemetryLayer = telemetryEnabled
       ? buildSystemTelemetryLayer(
@@ -573,7 +596,8 @@ function runResumeCommand(
     const program = withRunLock(
       runKey(namespace, shortName),
       Effect.flatMap(
-        // The placeholder finish the resume cleared with: the configuration's code review.
+        // The code review of the finish the resume cleared with: recorded, or re-applied after a
+        // reload, so a finish that turned the review on keeps it.
         readReviewInstructionsForRun(cleared.finish.codeReview.value, out),
         (reviewInstructions) =>
           executePlan({

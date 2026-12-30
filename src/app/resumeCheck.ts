@@ -7,6 +7,7 @@
  */
 import { Effect } from "effect";
 import {
+  FinishDroppedOnReloadError,
   LegacyRunRefusedError,
   RecordedGateProfileMissingError,
   RecordedGateProfileUndefinedError,
@@ -64,6 +65,7 @@ export function isResumePreflightRefusal(
     error instanceof RunPlanUnloadableError ||
     error instanceof RecordedGateProfileMissingError ||
     error instanceof RecordedGateProfileUndefinedError ||
+    error instanceof FinishDroppedOnReloadError ||
     error instanceof SkipAcceptanceRefusedError
   );
 }
