@@ -1,6 +1,7 @@
 import { Effect, Result } from "effect";
 import { join } from "node:path";
 import { FileSystem, type FsError } from "../ports/fs.js";
+import { LEFT_OUT_LABELS } from "../domain/finish/resolveFinish.js";
 import { isPhaseTerminal } from "../domain/state.js";
 import { TURN_STREAM_PATTERN } from "../domain/records/stopArtifacts.js";
 import type { PublicationRecord } from "../domain/publish/types.js";
@@ -307,6 +308,17 @@ function buildFinalReportMarkdown(
   const publicationSection =
     publication !== undefined ? `\n${renderPublicationSection(publication)}` : "";
 
+  // A run under a finish names it, and the steps it left out; a run without one writes neither.
+  const finish = info.finish;
+  const finishLines =
+    finish === undefined || finish.id === null
+      ? ""
+      : `- **Finish**: ${finish.id}\n${
+          finish.leftOut.length === 0
+            ? ""
+            : `- **Left out by the finish**: ${finish.leftOut.map((step) => LEFT_OUT_LABELS[step]).join(" · ")}\n`
+        }`;
+
   return `# Final Report: ${info.shortName}
 
 ## Run Summary
@@ -317,7 +329,7 @@ function buildFinalReportMarkdown(
 - **Final Phase Branch (review here)**: \`${info.finalPhaseBranch}\`
 - **State**: ${info.runState}
 - **Gate Profile**: ${info.gateProfileId ?? "(none)"}
-- **Surfaces Verified**: ${verifiedSurfaces.length > 0 ? verifiedSurfaces.join(", ") : "(none)"}
+${finishLines}- **Surfaces Verified**: ${verifiedSurfaces.length > 0 ? verifiedSurfaces.join(", ") : "(none)"}
 - **Total Phases**: ${total}
 - **Passed**: ${passed}
 - **Failed**: ${failed}

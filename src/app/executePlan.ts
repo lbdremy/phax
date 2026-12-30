@@ -90,7 +90,7 @@ import {
 } from "./completeRunArtifacts.js";
 import { withInvocationCost } from "./costLedger.js";
 import { publishRun } from "./publishRun.js";
-import { publishConfigUnder } from "../domain/finish/resolveFinish.js";
+import { finishStartLine, publishConfigUnder } from "../domain/finish/resolveFinish.js";
 import { describeFindingCounts } from "../domain/review/codeReviewFindings.js";
 import { reviewCodeAndRecord } from "./reviewCode.js";
 import { reviewComplianceAndRecord } from "./reviewCompliance.js";
@@ -1460,6 +1460,9 @@ export function executePlan(
       yield* prepareRunBranch(shortName, runBranch, config.repoRoot);
       yield* dispatch({ ...eventBase(), type: "RunStarted" }, dispatchCtx());
       yield* recordGateProfileInRunStatus(runPath, gateProfileId);
+      // A run under a finish names it, and each step it leaves out; a run without one says nothing.
+      const finishLine = finishStartLine(cleared.finish);
+      if (finishLine !== null) output.warn(`[phax] ${finishLine}`);
     });
     if (startIndex === 0 && freshRun) yield* startRun;
 

@@ -30,7 +30,42 @@ interface AppliedSetting<A> {
 }
 
 /** A step the project turns on that the finish turns off. */
-type LeftOutStep = AppliedFinish["leftOut"][number];
+export type LeftOutStep = AppliedFinish["leftOut"][number];
+
+/** A review a finish can leave out: every left-out step but a publication. */
+export type LeftOutReview = Extract<LeftOutStep, "compliance-review" | "code-review">;
+
+/** How the final report and the review text name a step the finish left out. */
+export const LEFT_OUT_LABELS: Readonly<Record<LeftOutStep, string>> = {
+  "compliance-review": "compliance review",
+  "code-review": "code review",
+  push: "push",
+  "pull-request": "pull request",
+};
+
+/** The reviews among the steps a finish left out, in their order. */
+export function leftOutReviews(leftOut: readonly LeftOutStep[]): readonly LeftOutReview[] {
+  return leftOut.flatMap((step) =>
+    step === "compliance-review" || step === "code-review" ? [step] : [],
+  );
+}
+
+/** What a run does instead of a step the finish left out, as its first line says it. */
+function startPhrase(step: LeftOutStep, level: PublicationLevel): string {
+  if (step === "compliance-review") return "skipping the compliance review";
+  if (step === "code-review") return "skipping the code review";
+  return level === "none" ? "publishing nothing" : "pushing without a pull request";
+}
+
+/**
+ * The line a run under a finish prints as it starts: `finish: <id>`, then the steps it leaves out
+ * after ` — `. Null for a run without a finish, which prints nothing.
+ */
+export function finishStartLine(finish: AppliedFinish): string | null {
+  if (finish.id === null) return null;
+  const phrases = finish.leftOut.map((step) => startPhrase(step, finish.publish.value));
+  return `finish: ${finish.id}${phrases.length === 0 ? "" : ` — ${phrases.join(", ")}`}`;
+}
 
 /** The publish switches the project's level is derived from. */
 interface ProjectPublish {

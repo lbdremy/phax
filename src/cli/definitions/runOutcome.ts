@@ -34,6 +34,11 @@ import {
   withProblemText,
 } from "../../domain/errors.js";
 import { boundSource } from "../../domain/doTask/footprint.js";
+import {
+  type AppliedFinish,
+  LEFT_OUT_LABELS,
+  leftOutReviews,
+} from "../../domain/finish/resolveFinish.js";
 import { approveSteps, planLintStep } from "../../domain/nextSteps/artifactSteps.js";
 import { SETUP_PROVIDERS_STEP } from "../../domain/nextSteps/configSteps.js";
 import type { ReviewFindings } from "../../domain/nextSteps/findingSteps.js";
@@ -49,6 +54,7 @@ import {
   gatesExhaustedSteps,
   handoffRefusedSteps,
   handoffTurnSteps,
+  leftOutReviewSteps,
   limitSteps,
   networkSteps,
   noChangesSteps,
@@ -396,6 +402,9 @@ const Outcome = Schema.Union([
     pullRequest: Schema.NullOr(Schema.String),
     completions: Schema.NullOr(CompletionsSchema),
     finalReport: Schema.String,
+    /** The reviews and the publication the run applied after the gate, each with its source, and
+     *  the steps its finish left out. */
+    finish: AppliedFinishSchema,
     next: Next,
     /** The plan's path in its process repository, present only for a linked run: completing it
      *  stays the operator's, from there. */
@@ -454,6 +463,9 @@ export const reviewStates = [
   ["review_open/pull-request", pullRequestSteps],
 ] as const;
 
+/** The reviews a run's finish left out, which run, resume and do declare after `reviewStates`. */
+export const leftOutState = ["review_open/left-out", leftOutReviewSteps] as const;
+
 /** The steps of the states an answer reports, built through the command's own `answers`. */
 type StepsOf<States> = (states: States) => ReadonlyArray<NextStep>;
 
@@ -472,6 +484,7 @@ const inReview = (run: {
   readonly pullRequest: string | null;
   readonly processPlan?: ProcessPlan | undefined;
   readonly findings?: ReviewFindings | undefined;
+  readonly finish?: AppliedFinish | undefined;
 }) =>
   ({
     kind: "review_open",
@@ -480,6 +493,7 @@ const inReview = (run: {
     findings: run.findings,
     prUrl: run.pullRequest ?? undefined,
     processPlan: run.processPlan,
+    leftOutReviews: run.finish === undefined ? undefined : leftOutReviews(run.finish.leftOut),
   }) satisfies AnsweredScenario;
 
 type ReviewOutcome = Extract<Outcome, { readonly kind: "review_open" }>;
@@ -491,6 +505,9 @@ interface ReviewWaits {
   readonly findings?: ReviewFindings | undefined;
   /** The plan of a linked run, still to complete in its own repository. */
   readonly processPlan?: ProcessPlan | undefined;
+  /** The finish run-status.json recorded, for a run already in review; a run that reaches review
+   *  carries its finish in its outcome. */
+  readonly finish?: AppliedFinish | undefined;
 }
 
 /** The outcome of the run that reached review, with its steps, which name it `runRef`. */
@@ -511,6 +528,7 @@ const alreadyInReview = (states: RunStates) => ({
   "already-in-review/findings": states["review_open/findings"],
   "already-in-review/no-pull-request": states["review_open/no-pull-request"],
   "already-in-review/pull-request": states["review_open/pull-request"],
+  "already-in-review/left-out": states["review_open/left-out"],
   "already-in-review/process-plan": states["review_open/process-plan"],
 });
 
@@ -654,13 +672,27 @@ const reviewText = (value: RunAnswer, outcome: ReviewOutcome | AlreadyInReviewOu
     steps: outcome.next,
   });
 
+/** The finish of a run in review and the steps it left out, before its what's-next; none for a run
+ *  without a finish. */
+function inReviewFinishLines(run: string, finish: AppliedFinish): ReadonlyArray<string> {
+  if (finish.id === null) return [];
+  const labels = finish.leftOut.map((step) => LEFT_OUT_LABELS[step]);
+  return [
+    `In review: ${run} (finish ${finish.id})`,
+    ...(labels.length === 0 ? [] : [`  left out by the finish: ${labels.join(" · ")}`]),
+  ];
+}
+
 /** Today's stderr lines of an outcome: the what's-next of a run in review, the refusal of one
  *  already there, a pause's lines. */
 export function outcomeNotes(value: RunAnswer): string {
   const { outcome } = value;
   switch (outcome.kind) {
     case "review_open":
-      return reviewText(value, outcome);
+      return [
+        ...inReviewFinishLines(value.qualifiedName, outcome.finish),
+        reviewText(value, outcome),
+      ].join("\n");
     case "already-in-review":
       return [outcome.message, reviewText(value, outcome)].join("\n");
     case "paused":

@@ -63,6 +63,7 @@ import { stepRef } from "../../domain/nextSteps/runRef.js";
 import { runKey } from "../../domain/runRef.js";
 import {
   closeRefusedSteps,
+  leftOutReviewSteps,
   noPullRequestSteps,
   openFindingsSteps,
   type ProcessPlan,
@@ -112,6 +113,7 @@ import {
   plannedNoChangeFailure,
   renderOutcome,
   reviewOutcome,
+  leftOutState,
   reviewStates,
   routingRefusal,
   RunAnswer,
@@ -188,11 +190,13 @@ const resumeAnswers = withSteps([
   ["already-in-review/findings", openFindingsSteps],
   ["already-in-review/no-pull-request", noPullRequestSteps],
   ["already-in-review/pull-request", pullRequestSteps],
+  ["already-in-review/left-out", leftOutReviewSteps],
   ["already-in-review/process-plan", processPlanSteps],
   ...pausedStates,
   ["paused:close-refused", closeRefusedSteps],
   ["stopped", stoppedSteps],
   ...reviewStates,
+  leftOutState,
   ["review_open/process-plan", processPlanSteps],
 ]);
 
@@ -456,6 +460,7 @@ function runResumeCommand(
           {
             findings: yield* openFindingsOfRun(call, main.config, located.runPath),
             processPlan: yield* processPlanOfRun(call, config, runStatus.planRepoRelPath),
+            finish: runStatus.finish,
           },
           steps,
         ),
@@ -695,6 +700,7 @@ function runResumeCommand(
           pullRequest: execResult.prUrl ?? null,
           completions: completionsValue(execResult.artifactCompletions),
           finalReport: join(runPath, "final-report.md"),
+          finish: cleared.finish,
           ...(handoff === undefined
             ? {}
             : { handoff: handoff.handoff, handoffGaps: handoff.handoffGaps }),

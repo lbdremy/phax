@@ -28,11 +28,12 @@ import { phaxProgram } from "../../../src/cli/definitions/program.js";
 import { makePublishPrCommand } from "../../../src/cli/definitions/publishPr.js";
 import { recordsExplainCommand } from "../../../src/cli/definitions/recordsExplain.js";
 import { makeResumeCommand } from "../../../src/cli/definitions/resume.js";
+import { makeRunCommand } from "../../../src/cli/definitions/run.js";
 import { decodeClaudeSessionId, decodeShortName } from "../../../src/domain/branded.js";
 import { DEFAULT_MODEL_ROUTING } from "../../../src/domain/routing/defaults.js";
 import type { ProviderId } from "../../../src/domain/routing/types.js";
 import { type FakeBackendImpl, makeFakeBackend } from "../../../src/infra/fakes/backend.js";
-import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
+import { type FakeGitHubImpl, makeFakeGitHub } from "../../../src/infra/fakes/github.js";
 import { type FakeShellImpl, makeFakeShell } from "../../../src/infra/fakes/shell.js";
 import { NodeFileSystemLayer } from "../../../src/infra/fs.js";
 import type { AgentRunOptions } from "../../../src/ports/backend.js";
@@ -50,7 +51,7 @@ import { type DoCallResult, type DoRepo, makeDoRepo } from "./doRepo.js";
 // tests/fixtures/do/doRepo.ts, which it builds and never edits, with what a run needs on top, in
 // temporary directories only. phax.json records every phase in the repository itself
 // (`records.destination: in-repo`, no transcripts), as the record tests configure it. One
-// program holds `phax do`, `phax resume`, `phax ls`, `phax records explain` and `phax
+// program holds `phax do`, `phax run`, `phax resume`, `phax ls`, `phax records explain` and `phax
 // publish-pr`, each over the same fake backend, GitHub and shell, so that a run started by one
 // call is resumed, listed, explained and published by the next. The fake backend answers every
 // phase turn and every handoff turn; a handoff turn fills phax's draft and justifies every
@@ -97,6 +98,8 @@ export interface DoRunWorld {
   /** The world of doRepo.ts: the repository, task.json, the config's bound and assignments. */
   readonly repo: DoRepo;
   readonly backend: FakeBackendImpl;
+  /** The fake GitHub every command of the program publishes to. */
+  readonly github: FakeGitHubImpl;
   readonly shell: FakeShellImpl;
   /** The main checkout's HEAD: the commit a run starts from. */
   readonly startCommit: () => string;
@@ -108,7 +111,7 @@ export interface DoRunWorld {
   readonly setHomeRouting: (priority: ReadonlyArray<ProviderId>) => void;
   /** Adds a bare repository as the main checkout's `origin`, holding `main`. */
   readonly addOrigin: () => void;
-  /** `phax <argv>` from the repository root, through the program of the five commands. */
+  /** `phax <argv>` from the repository root, through the program of the six commands. */
   readonly call: (
     argv: ReadonlyArray<string>,
     options: DoRunCallOptions,
@@ -276,6 +279,7 @@ export function makeDoRunWorld(): DoRunWorld {
     ...(phaxProgram.renderNext === undefined ? {} : { renderNext: phaxProgram.renderNext }),
     commands: [
       makeDoCommand(deps),
+      makeRunCommand(deps),
       makeResumeCommand(deps),
       lsCommand,
       defineGroup({
@@ -491,6 +495,7 @@ export function makeDoRunWorld(): DoRunWorld {
   return {
     repo,
     backend: backend.impl,
+    github: github.impl,
     shell: shell.impl,
     startCommit: () => git("rev-parse", "HEAD").trim(),
     setAssignments: (bounds) => {

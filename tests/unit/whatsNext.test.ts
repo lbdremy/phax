@@ -10,6 +10,7 @@ import { phaxStep } from "../../src/domain/nextSteps/step.js";
 import {
   RESUME_BUFFER_SECONDS,
   buildWhatsNext,
+  leftOutReviewSteps,
   phaseLeftStatesOf,
   type RecordedRun,
   recordedStatesOf,
@@ -17,6 +18,7 @@ import {
   resumePreviewSteps,
   resumeWhenClearCommand,
   runPreviewSteps,
+  runStatesOf,
   secondsUntil,
   taskPreviewSteps,
   toKeepAwakePlatform,
@@ -220,13 +222,73 @@ describe("each state's steps are the coverage file's", () => {
     expect(steps.at(-1)?.why).toContain(PROCESS);
   });
 
+  it("run#review_open/left-out, one step per left-out review after the steps of the run in review", () => {
+    const expected = fileSteps("review_open/left-out").map(({ argv, approval }) => ({
+      argv,
+      approval,
+    }));
+    const { steps } = build({ ...review, leftOutReviews: ["compliance-review", "code-review"] });
+    expect(steps.slice(0, -2)).toEqual(build(review).steps);
+    expect(steps.slice(-2).map(({ argv, approval }) => ({ argv, approval }))).toEqual(expected);
+    expect(steps.at(-1)?.why).toContain("finish left out");
+  });
+
   it("covers every pause, stop and review of the file but the findings of the end review", () => {
     const states = runAnswers
       .map(({ id }) => id)
       .filter((id) => /^(?:paused|stopped|review_open)/.test(id));
     expect(states.toSorted()).toEqual(
-      [...STATES.map(([id]) => id), "review_open/process-plan", "review_open/findings"].toSorted(),
+      [
+        ...STATES.map(([id]) => id),
+        "review_open/process-plan",
+        "review_open/left-out",
+        "review_open/findings",
+      ].toSorted(),
     );
+  });
+});
+
+describe("the reviews a run's finish left out", () => {
+  const leftOut = (scenario: Extract<WhatsNextScenario, { kind: "review_open" }>) =>
+    runStatesOf(scenario);
+
+  it("add their state beside the run without a pull request, which still offers publish-pr", () => {
+    const states = leftOut({ ...review, leftOutReviews: ["compliance-review"] });
+    expect(states).toEqual({
+      "review_open/no-pull-request": RUN,
+      "review_open/left-out": { run: RUN, reviews: ["compliance-review"] },
+    });
+    expect(said(build({ ...review, leftOutReviews: ["compliance-review"] }).steps)).toEqual(
+      expect.arrayContaining([
+        [`phax publish-pr ${RUN}`, "operator"],
+        [`phax review-compliance ${RUN}`, "none"],
+      ]),
+    );
+  });
+
+  it("add their state beside a run with a pull request, or with findings", () => {
+    expect(leftOut({ ...review, prUrl: PR, leftOutReviews: ["code-review"] })).toEqual({
+      "review_open/pull-request": RUN,
+      "review_open/left-out": { run: RUN, reviews: ["code-review"] },
+    });
+    const findings = { ids: ["F1"], session: null };
+    expect(leftOut({ ...review, findings, leftOutReviews: ["code-review"] })).toMatchObject({
+      "review_open/left-out": { run: RUN, reviews: ["code-review"] },
+    });
+  });
+
+  it("add nothing for a run whose finish left no review out, or that has no finish", () => {
+    expect(leftOut({ ...review, leftOutReviews: [] })).toEqual({
+      "review_open/no-pull-request": RUN,
+    });
+    expect(leftOut(review)).toEqual({ "review_open/no-pull-request": RUN });
+    expect(build({ ...review, leftOutReviews: [] }).steps).toEqual(build(review).steps);
+  });
+
+  it("offer the code review without a person, as its command runs it", () => {
+    expect(said(leftOutReviewSteps({ run: RUN, reviews: ["code-review"] }))).toEqual([
+      [`phax review-code ${RUN} --headless`, "none"],
+    ]);
   });
 });
 

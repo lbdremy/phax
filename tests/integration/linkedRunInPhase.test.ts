@@ -269,6 +269,14 @@ describe("the review text of a run", () => {
       pullRequest: null,
       completions: null,
       finalReport: "/state/runs/proj.csv-export/final-report.md",
+      // A run without a finish: its text is today's.
+      finish: {
+        id: null,
+        complianceReview: { value: true, source: "project" },
+        codeReview: { value: true, source: "project" },
+        publish: { value: "none", source: "project" },
+        leftOut: [],
+      },
       next: [],
       ...extra,
     },
