@@ -1,10 +1,7 @@
 ---
-status: Approved
+status: Draft
 source-spec: docs/specs/2612291612-run-profiles.md
 completes-spec: true
-approved:
-  date: 2026-12-30
-  baseline: 9d6bd72
 ---
 # Finishes
 
