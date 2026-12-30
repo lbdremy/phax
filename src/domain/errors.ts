@@ -1536,6 +1536,19 @@ export class RecordedGateProfileUndefinedError extends Data.TaggedError(
   }
 }
 
+/**
+ * `phax resume --reload-config` of a run started under a finish that the reloaded phax.json no
+ * longer defines. Refused before anything is written, so the run's configuration snapshot stays
+ * as it was; its steps resume without the reload. Exit 2.
+ */
+export class FinishDroppedOnReloadError extends Data.TaggedError("FinishDroppedOnReloadError")<
+  {
+    id: string;
+    defined: readonly string[];
+    message: string;
+  } & Remedy
+> {}
+
 /** --skip-acceptance asked of a phase that has no acceptance step to skip, or of a stop whose
  *  close's authored step is never skipped. Exit 1. */
 export class SkipAcceptanceRefusedError extends Data.TaggedError("SkipAcceptanceRefusedError")<{

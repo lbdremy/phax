@@ -9,11 +9,12 @@ import { TERMINAL_PHASE_STATES } from "../domain/state.js";
 import type { PhaxState } from "../domain/state.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import type { RunHold, RunStatus, PhaseStatus } from "../schemas/status.js";
+import type { AppliedFinish } from "../domain/finish/resolveFinish.js";
 import { resolveRun, findCurrentPhase } from "./resolveRunInfo.js";
 import { composePhaxState } from "./phaxState.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import { committedHandoffIsValid } from "./handoffInjection.js";
-import { currentSchemaUrl } from "../schemas/persisted.js";
+import { currentSchemaUrl, withSchemaUrl } from "../schemas/persisted.js";
 import {
   ConfigSnapshotUnreadableError,
   type ConfigValidationError,
@@ -24,7 +25,7 @@ import {
 } from "../domain/errors.js";
 import { commandLine } from "../domain/nextSteps/render.js";
 import { phaxStep, type RunnableStep } from "../domain/nextSteps/step.js";
-import { readRunStatusForWrite } from "./runStatusStore.js";
+import { readRunStatusForWrite, writeRunStatus } from "./runStatusStore.js";
 import { runKey } from "../domain/runRef.js";
 import { profileOrigin } from "../domain/config/profileOrigin.js";
 import type { SecurityMode } from "../domain/security/types.js";
@@ -523,6 +524,25 @@ export function readRunHold(
   runPath: string,
 ): Effect.Effect<RunHold, FsError | LegacyRunRefusedError, FileSystem> {
   return readRunStatusForWrite(runPath).pipe(Effect.map((status) => status.hold));
+}
+
+/**
+ * Rewrites the finish run-status.json records: a resume with `--reload-config` re-applied the
+ * run's finish over the reloaded settings, and writes it once the resume is cleared, beside the
+ * reloaded snapshot. Read and written through the run-status store, so a run an earlier phax
+ * started is refused (LegacyRunRefusedError).
+ */
+export function recordResumedFinish(
+  runPath: string,
+  finish: AppliedFinish,
+): Effect.Effect<void, FsError | LegacyRunRefusedError, FileSystem> {
+  return Effect.gen(function* () {
+    const current = yield* readRunStatusForWrite(runPath);
+    const updated: RunStatus = { ...current, finish, updatedAt: new Date().toISOString() };
+    // Stamped `$schema` without a status encoder, as resetPhase writes it: the architectural
+    // guard reserves those for the dispatcher and the effect runner.
+    yield* writeRunStatus(runPath, withSchemaUrl("run-status", updated));
+  });
 }
 
 /** Where a resume's configuration comes from, as `phax resume` says it. */

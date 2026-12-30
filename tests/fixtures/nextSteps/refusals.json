@@ -1675,6 +1675,19 @@
               "because": null
             },
             {
+              "id": "finish-dropped",
+              "when": "--reload-config reads a phax.json that no longer defines the run's finish",
+              "next": [
+                {
+                  "argv": ["phax", "resume", "{run}", "--yes"],
+                  "missing": [],
+                  "approval": "none",
+                  "why": "Resume on the run's snapshot, without reloading the configuration."
+                }
+              ],
+              "because": null
+            },
+            {
               "id": "obsolete-providers",
               "when": "providers.json holds what phax no longer reads",
               "next": [
