@@ -1,8 +1,11 @@
 ---
-status: Draft
+status: Approved
 date: 2026-12-30
 audience: implementation planning with Claude Code
 scope: functional behavior and consumption surface
+approved:
+  date: 2026-12-30
+  baseline: 99f5934
 ---
 # Finding-fix runs: phax do fixes the findings of a run in review
 

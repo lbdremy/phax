@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-approval-record/0.25.0.json",
+  "artifact": "docs/specs/2612301632-finding-fix-runs.md",
+  "specFingerprint": "fa1d5a0d6e5db4406aacaeb2ba5c0c28749146b41ab2f62ab8dbe2ee54dcb0fa",
+  "approvedAt": "2026-12-30T17:15:38.100Z",
+  "baseline": "99f593441a58931db6597afa3fa6aa30034c809d",
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
