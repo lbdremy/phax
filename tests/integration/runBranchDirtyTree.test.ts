@@ -19,6 +19,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
+import { NO_FINISH } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -129,6 +130,7 @@ describe("phax run — a dirty tree is refused by the fresh-run preflight, not a
           allowDirty: false,
           untrackedInput: null,
           hold: { kind: "none" },
+          finish: NO_FINISH,
         }).pipe(
           Effect.provide(makeFakeFileSystem().layer),
           Effect.provide(fakeGit.layer),

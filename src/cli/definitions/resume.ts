@@ -567,39 +567,42 @@ function runResumeCommand(
 
     const program = withRunLock(
       runKey(namespace, shortName),
-      Effect.flatMap(readReviewInstructionsForRun(config, out), (reviewInstructions) =>
-        executePlan({
-          reviewInstructions,
-          cleared,
-          shortName,
-          branch: plan.run.branch,
-          namespace,
-          config,
-          home,
-          runPath,
-          runId,
-          skipAcceptance: call.skipAcceptance,
-          phaxVersion: readPackageVersion(),
-          output: out,
-          // Every session, fix turn, handoff turn and run-end review runs with the recorded
-          // mode; `cleared.routing` already routes by the effective priority.
-          securityMode: recorded.security.mode,
-          priorityToRecord: recorded.priorityToRecord ?? undefined,
-          // Skill edit consent is given only at `phax run`; resume inherits it.
-          allowSkillEdits: runStatus.allowSkillEdits === true,
-          verbose: call.verbose,
-          // Re-supply the plan's repo-relative path recorded at run creation so the
-          // final phase carries artifact completion on resume too (spec 27). Runs
-          // created before this field, and loose plans, resume with completion
-          // skipped (the field is absent).
-          ...(runStatus.planRepoRelPath !== undefined
-            ? { planRepoRelPath: runStatus.planRepoRelPath }
-            : {}),
-          ...(isDoRun ? { runKind: "do" as const } : {}),
-          onStopClosed: (closed) => {
-            for (const line of renderStopClosed(closed)) out.log(line);
-          },
-        }),
+      Effect.flatMap(
+        // The placeholder finish the resume cleared with: the configuration's code review.
+        readReviewInstructionsForRun(cleared.finish.codeReview.value, out),
+        (reviewInstructions) =>
+          executePlan({
+            reviewInstructions,
+            cleared,
+            shortName,
+            branch: plan.run.branch,
+            namespace,
+            config,
+            home,
+            runPath,
+            runId,
+            skipAcceptance: call.skipAcceptance,
+            phaxVersion: readPackageVersion(),
+            output: out,
+            // Every session, fix turn, handoff turn and run-end review runs with the recorded
+            // mode; `cleared.routing` already routes by the effective priority.
+            securityMode: recorded.security.mode,
+            priorityToRecord: recorded.priorityToRecord ?? undefined,
+            // Skill edit consent is given only at `phax run`; resume inherits it.
+            allowSkillEdits: runStatus.allowSkillEdits === true,
+            verbose: call.verbose,
+            // Re-supply the plan's repo-relative path recorded at run creation so the
+            // final phase carries artifact completion on resume too (spec 27). Runs
+            // created before this field, and loose plans, resume with completion
+            // skipped (the field is absent).
+            ...(runStatus.planRepoRelPath !== undefined
+              ? { planRepoRelPath: runStatus.planRepoRelPath }
+              : {}),
+            ...(isDoRun ? { runKind: "do" as const } : {}),
+            onStopClosed: (closed) => {
+              for (const line of renderStopClosed(closed)) out.log(line);
+            },
+          }),
       ).pipe(
         Effect.flatMap(
           (

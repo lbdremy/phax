@@ -850,6 +850,13 @@ export class GateProfileUndefinedError extends Data.TaggedError("GateProfileUnde
   message: string;
 }> {}
 
+// `--finish` names a finish phax.json does not define; refused before anything is created. Exit 2.
+export class FinishUndefinedError extends Data.TaggedError("FinishUndefinedError")<{
+  id: string;
+  defined: readonly string[];
+  message: string;
+}> {}
+
 // A plan phase has no section in plan.md that `locatePlanSections` can find.
 export class PlanSectionsPreflightError extends Data.TaggedError("PlanSectionsPreflightError")<
   {

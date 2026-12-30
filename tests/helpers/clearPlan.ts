@@ -12,6 +12,7 @@ import {
   runPreflights,
 } from "../../src/app/runPreflight.js";
 import type { ConfigValidationError } from "../../src/domain/errors.js";
+import { type AppliedFinish, resolveFinish } from "../../src/domain/finish/resolveFinish.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
 import type { NonEmptyArray } from "../../src/domain/routing/priorityOverride.js";
 import type { ProviderId } from "../../src/domain/routing/types.js";
@@ -26,6 +27,18 @@ import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { planMdFor } from "./planMarkdown.js";
 import { testHome } from "./testHome.js";
 
+/** A call without `--finish` over a project with every post-gate step off: what a preflight test
+ *  whose configuration is partial hands runPreflights or freshRunPreflight, which carry it
+ *  unchanged. */
+export const NO_FINISH: AppliedFinish = resolveFinish({
+  project: {
+    complianceReview: false,
+    codeReview: false,
+    publish: { auto: false, pushBranch: false, createPullRequest: false },
+  },
+  finish: null,
+});
+
 /** The fake home's path, in the in-memory FileSystem. */
 const FAKE_HOME_PATH = "/phax-home";
 
@@ -33,6 +46,8 @@ interface ClearPlanCommon {
   readonly plan: PhaxPlan;
   readonly config: ResolvedConfig;
   readonly gateProfileId: string;
+  /** The finish the run applies after the gate; defaults to `config`'s settings without one. */
+  readonly finish?: AppliedFinish;
   /** The plan.md the phases are located in; defaults to `planMdFor(plan)`. */
   readonly planMd?: string;
   /** The path a refusal names; defaults to `plan.md`. */
@@ -97,6 +112,16 @@ export function clearPlan(
     planPath: input.planPath ?? "plan.md",
     config: input.config,
     gateProfileId: input.gateProfileId,
+    finish:
+      input.finish ??
+      resolveFinish({
+        project: {
+          complianceReview: input.config.complianceReview.enabled,
+          codeReview: input.config.codeReview.enabled,
+          publish: input.config.publish,
+        },
+        finish: null,
+      }),
     workspaceId: input.workspaceId,
     namespace: input.namespace ?? input.config.namespace,
     allowSkillEdits: input.allowSkillEdits ?? false,

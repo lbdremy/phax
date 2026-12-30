@@ -14,7 +14,6 @@ import {
 } from "../../domain/doctrine/kinds.js";
 import { FileSystem, type FsError } from "../../ports/fs.js";
 import type { OutputPort } from "../../ports/output.js";
-import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 // From the definition, not the kept run function's module: that one imports the bridge, which
 // imports phaxProgram, which holds the run and resume definitions that import this module.
 import { defaultBundleRoot } from "../definitions/skills.js";
@@ -106,15 +105,18 @@ function readBothContracts(
 }
 
 /**
- * The review instructions `executePlan` needs for the run-end code review, or
- * `undefined` when `review.code.enabled` is off or they could not be read (a
- * warning names why, so the run end does not repeat one).
+ * The review instructions `executePlan` needs for the run-end code review, read
+ * on the code review the run applies (`codeReview`, the applied finish's value,
+ * which a finish may turn on over a project that has it off). Off, it reads
+ * nothing, prints nothing and answers `undefined`. On, it answers the bundled
+ * instructions, or `undefined` when they could not be read, with a warning that
+ * names why, so the run end does not repeat one.
  */
 export function readReviewInstructionsForRun(
-  config: ResolvedConfig,
+  codeReview: boolean,
   out: OutputPort,
 ): Effect.Effect<ReviewInstructions | undefined, never, FileSystem> {
-  if (!config.codeReview.enabled) return Effect.succeed(undefined);
+  if (!codeReview) return Effect.succeed(undefined);
   const notRun = (why: string) =>
     Effect.sync(() => {
       out.warn(`[phax] Warning: code review not run: ${why}`);

@@ -53,6 +53,7 @@ import { resolveRunRef } from "./resolveRunRef.js";
 import { inspectResumeOfRun, type ResumeConfigProfile, type ResumeInspection } from "./resume.js";
 import { runStatusForWrite } from "./runStatusStore.js";
 import {
+  appliedWithoutFinish,
   type ClearedPlan,
   type RunPreflightError,
   runPreflights,
@@ -425,6 +426,8 @@ export function clearResumedRun(
       planPath: planMdPath,
       config: options.config,
       gateProfileId: resumable.gateProfileId,
+      // The run's configuration without a finish: a resume does not yet read the run's finish.
+      finish: appliedWithoutFinish(options.config),
       workspaceId: options.workspaceId,
       namespace: located.namespace,
       // Skill edit consent is given only at `phax run`; resume inherits it.

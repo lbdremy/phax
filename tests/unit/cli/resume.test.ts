@@ -45,12 +45,28 @@ vi.mock("../../../src/app/lock.js", () => ({
   withRunLock: vi.fn((_key: string, e: unknown) => e),
 }));
 // What the mocked shared run preflight set answers as its cleared plan. executePlan and the run
-// layers are mocked too, so nothing reads it: the test only follows it to executePlan.
-const clearedByPreflight = vi.hoisted(() => ({ clearedBy: "the mocked preflight" }));
-// The runsFrom check passes: the mocked config's run order declares no runsFrom.
-vi.mock("../../../src/app/runPreflight.js", async () => {
+// layers are mocked too, so only the resume's code-review switch reads it, from its finish (no
+// finish, both reviews and the publication off): the test follows it to executePlan.
+const clearedByPreflight = vi.hoisted(() => ({
+  clearedBy: "the mocked preflight",
+  finish: {
+    id: null,
+    complianceReview: { value: false, source: "project" },
+    codeReview: { value: false, source: "project" },
+    publish: { value: "none", source: "project" },
+    leftOut: [],
+  },
+}));
+// The runsFrom check passes: the mocked config's run order declares no runsFrom. The resume's
+// placeholder finish is the real one.
+vi.mock("../../../src/app/runPreflight.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../src/app/runPreflight.js")>();
   const effect = await import("effect");
-  return { runPreflights: vi.fn(), runsFromPreflight: vi.fn(() => effect.Effect.void) };
+  return {
+    appliedWithoutFinish: actual.appliedWithoutFinish,
+    runPreflights: vi.fn(),
+    runsFromPreflight: vi.fn(() => effect.Effect.void),
+  };
 });
 // The resume reads the home's model-routing.json to compare it with the recorded priority: it
 // serves the built-in table with the priority the runs here record, so no drift is reported.

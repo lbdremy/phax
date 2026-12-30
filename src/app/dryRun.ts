@@ -9,6 +9,7 @@ import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { PhaxPlan } from "../schemas/phaxPlan.js";
 import type { SecurityMode } from "../domain/security/types.js";
 import { resolveHold, type HoldFinding, type HoldRequest } from "../domain/hold.js";
+import type { AppliedFinish } from "../domain/finish/resolveFinish.js";
 
 interface DryRunPhase {
   readonly index: number;
@@ -47,12 +48,39 @@ export interface DryRunReport {
   readonly holdLine: string;
   /** The hold check's errors, printed under the hold line. */
   readonly holdFindings: readonly HoldFinding[];
+  /** The reviews and the publication the run would apply after the gate, each with its source. */
+  readonly finish: AppliedFinish;
+}
+
+/** The phax.json key each applied setting comes from when the finish does not set it. */
+const PROJECT_KEYS = {
+  complianceReview: "phax.json review.compliance.enabled",
+  codeReview: "phax.json review.code.enabled",
+  publish: "phax.json publish",
+} as const;
+
+/** Where an applied setting comes from, as a dry run names it: the finish, or phax.json's key. */
+const sourceLabel = (finish: AppliedFinish, setting: keyof typeof PROJECT_KEYS): string =>
+  finish[setting].source === "finish" ? `finish ${finish.id ?? ""}` : PROJECT_KEYS[setting];
+
+const onOff = (value: boolean): string => (value ? "on" : "off");
+
+/**
+ * The two lines a dry run shows under its finish line, unindented: the two reviews, then the
+ * publication level, each with its source (`finish <id>`, or the phax.json key it comes from).
+ */
+export function finishSettingLines(finish: AppliedFinish): readonly [string, string] {
+  return [
+    `compliance review: ${onOff(finish.complianceReview.value)} (${sourceLabel(finish, "complianceReview")}) · code review: ${onOff(finish.codeReview.value)} (${sourceLabel(finish, "codeReview")})`,
+    `publish: ${finish.publish.value} (${sourceLabel(finish, "publish")})`,
+  ];
 }
 
 export function buildDryRunReport(
   plan: PhaxPlan,
   config: ResolvedConfig,
   gateProfileId: string,
+  finish: AppliedFinish,
   providerPriorityOverride?: readonly string[],
   securityMode?: SecurityMode,
   allowSkillEdits = false,
@@ -122,6 +150,7 @@ export function buildDryRunReport(
     runPath: join(config.stateRoot, "runs", runKey(config.namespace, plan.run.shortName)),
     holdLine,
     holdFindings: resolved.findings,
+    finish,
     ...(providerPriorityOverride !== undefined ? { providerPriorityOverride } : {}),
   };
 }
@@ -134,6 +163,8 @@ export function formatDryRunReport(report: DryRunReport): string {
   lines.push(`  Project:      ${report.projectName}`);
   lines.push(`  Gate profile: ${report.gateProfileId}`);
   lines.push(`  Security:     ${report.securityMode}`);
+  lines.push(`  Finish:       ${report.finish.id ?? "none"}`);
+  for (const line of finishSettingLines(report.finish)) lines.push(`                ${line}`);
   lines.push(`  Run path:     ${report.runPath}`);
   if (report.providerPriorityOverride !== undefined) {
     lines.push(`  Priority:     ${report.providerPriorityOverride.join(" → ")} (override)`);

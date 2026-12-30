@@ -21,6 +21,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
+import { NO_FINISH } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 
@@ -125,6 +126,7 @@ async function preflight(hold: HoldRequest, plan: PhaxPlan = makePlan()) {
     allowDirty: false,
     untrackedInput: null,
     hold,
+    finish: NO_FINISH,
   };
   const result = await Effect.runPromise(
     Effect.result(

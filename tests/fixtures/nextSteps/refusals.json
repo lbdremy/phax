@@ -1266,6 +1266,12 @@
               "because": null
             },
             {
+              "id": "finish-undefined",
+              "when": "--finish names a finish that phax.json does not define",
+              "next": [],
+              "because": "The message lists the defined finishes, and phax does not know which one was meant."
+            },
+            {
               "id": "other",
               "when": "the call or the plan is refused for a cause that names no command",
               "next": [],
@@ -1451,6 +1457,12 @@
                 }
               ],
               "because": null
+            },
+            {
+              "id": "finish-undefined",
+              "when": "--finish names a finish that phax.json does not define",
+              "next": [],
+              "because": "The message lists the defined finishes, and phax does not know which one was meant."
             },
             {
               "id": "other",

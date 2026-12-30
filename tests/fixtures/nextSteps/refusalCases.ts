@@ -76,6 +76,7 @@ import {
   ConfigSnapshotUnreadableError,
   ConfigValidationError,
   DecideRefusedError,
+  FinishUndefinedError,
   PhaseMadeNoPlannedChangesError,
   PhaxContextRefusedError,
   PlanNotApprovedError,
@@ -824,8 +825,23 @@ const configCases = (command: "run" | "do" | "resume"): readonly RefusalCase[] =
     { situation: "other", error: runError(2, "the call is refused") },
   ].map((each) => ({ ...each, entry: `${command} RunInvalidError`, input: {}, values: {} }));
 
+/** `--finish tiny` over a phax.json that defines `light` and `push-only`. */
+const finishUndefined = new FinishUndefinedError({
+  id: "tiny",
+  defined: ["light", "push-only"],
+  message:
+    'finish "tiny" is not defined in phax.json (defined: light, push-only)\n  no worktree was created',
+});
+
 const runCases: readonly RefusalCase[] = [
   ...configCases("run"),
+  {
+    entry: "run RunInvalidError",
+    situation: "finish-undefined",
+    error: causeRefusal(finishUndefined, {}),
+    input: {},
+    values: {},
+  },
   ...[
     { situation: "invalid-config", error: configRefusal(2, invalidConfig) },
     {
@@ -878,6 +894,13 @@ const runCases: readonly RefusalCase[] = [
 
 const doCases: readonly RefusalCase[] = [
   ...configCases("do"),
+  {
+    entry: "do RunInvalidError",
+    situation: "finish-undefined",
+    error: causeRefusal(finishUndefined, {}, "phax do refused: "),
+    input: {},
+    values: {},
+  },
   {
     entry: "do RunInvalidError",
     situation: "invalid-config",

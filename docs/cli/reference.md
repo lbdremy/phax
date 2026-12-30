@@ -521,6 +521,7 @@ The run reads phax.json and phax.local.json from the repository's main checkout,
 - **`--security <mode>`** — Override the configured security mode: secure, unsafe or isolated
 - **`--refresh`** — Re-extract the plan even if a cached extraction exists
 - **`--allow-skill-edits`** — Allow phases to edit the .claude/skills files the plan declares
+- **`--finish <id>`** — Override reviews and publication with this phax.json finish
 - **`--hold [selection]`** — Stop for review once these headless phases commit: no value for every phase but the final one, acceptance, or phase ids such as phase-02,phase-04
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
@@ -537,22 +538,14 @@ phax run --plan plan.md
 ```
 
 ```
-phax run my-feature --plan plan.md
-```
-
-```
 phax run --plan plan.md --dry-run
-```
-
-```
-phax run --plan plan.md --refresh
 ```
 
 ## `phax do`
 
 - **Usage:** `phax do [FLAGS] [intent]`
 
-phax do runs one task as a gated one-phase run in its own Git worktree, and keeps it open for review.
+phax do runs one task in its own Git worktree, kept open for review.
 
 Exit codes:
 
@@ -579,7 +572,7 @@ The do-task document is JSON with these keys, every one required: $schema (the d
 
 ### refusals
 
-Before a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile and an invalid security mode or provider priority. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. A refused call creates nothing.
+Before a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile, an invalid security mode or provider priority, and a --finish that phax.json does not define. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. A refused call creates nothing.
 
 ### Arguments
 - **`[intent]`** — Give the task in words, or - for stdin
@@ -594,6 +587,7 @@ Before a run is named, phax do refuses with exit 64 a call it cannot read: no ta
 - **`--security <mode>`** — Override the configured security mode: secure, unsafe or isolated
 - **`--provider-priority <list>`** — Override the comma-separated provider priority
 - **`--allow-dirty`** — Start even with a dirty working tree
+- **`--finish <id>`** — Override reviews and publication with this phax.json finish
 - **`--dry-run`** — Preview the run, creating nothing
 - **`--task <file|->`** — Read the do-task document from this file, or - for stdin
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr

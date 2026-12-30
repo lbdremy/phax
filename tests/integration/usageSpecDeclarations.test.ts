@@ -416,6 +416,8 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   // authoring session.
   ["artifact new spec", "flag --doctrine "],
   ["artifact new plan", "flag --doctrine "],
+  // run-profiles: `run --finish <id>` applies a finish of phax.json.
+  ["run", "flag --finish "],
 ];
 
 /** q-security-bare (refuse-bare): `security` and `security status` no longer declare their own
@@ -462,6 +464,9 @@ const ALLOWED_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
   ...STAMPED_CONFIG_REWORDINGS,
   ...DOCS_REWRITE_RUN_FLAGS,
   ...DOCS_REWRITE_HELP,
+  // run-profiles: `run --help` keeps two examples, so that `--finish` fits its 300 words.
+  ["run", 'example "phax run my-feature --plan plan.md"'],
+  ["run", 'example "phax run --plan plan.md --refresh"'],
 ];
 
 /** agent-cli-ergonomics §5.15: every command's long help now holds its short help, so it carries

@@ -28,6 +28,7 @@ import {
 import { decodePhaxConfigFile } from "../../src/schemas/phaxConfigFormat.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
+import { NO_FINISH } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 
@@ -125,6 +126,7 @@ function makeInput(overrides: Partial<FreshRunPreflightInput> = {}): FreshRunPre
     untrackedInput: null,
     hold: { kind: "none" },
     home: testHome("/fake-home/.phax"),
+    finish: NO_FINISH,
     ...overrides,
   };
 }
