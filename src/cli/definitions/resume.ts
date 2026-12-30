@@ -39,6 +39,7 @@ import {
 } from "../../app/resume.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
+import { finishSettingLines } from "../../app/dryRun.js";
 import { withRunLock } from "../../app/lock.js";
 import { leftOutReviewsToRun } from "../../app/reviewResult.js";
 import { readOpenFindings, readProcessPlan } from "../../app/reviewWaits.js";
@@ -525,9 +526,15 @@ function runResumeCommand(
     // The resume runs with the recorded mode and priority: drift is warned, never followed.
     for (const warning of driftWarnings(recorded)) yield* call.progress(warning);
     for (const line of recordedLines(recorded)) yield* call.say(line);
-    // A run under a finish names it; a run without one says nothing more.
+    // A run under a finish names it; a run without one says nothing more. After a reload, only its
+    // id was recorded at start: its settings are the reloaded ones, so each is shown.
     if (resumable.finish.id !== null) {
-      yield* call.say(`finish: ${resumable.finish.id} (recorded at start)`);
+      if (resumable.finishToRecord === null) {
+        yield* call.say(`finish: ${resumable.finish.id} (recorded at start)`);
+      } else {
+        yield* call.say(`finish: ${resumable.finish.id} (as the reloaded phax.json defines it)`);
+        for (const line of finishSettingLines(resumable.finish)) yield* call.say(`  ${line}`);
+      }
     }
 
     if (call.confirmation === "dry-run") {
