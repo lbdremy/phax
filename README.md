@@ -388,8 +388,11 @@ phax run --plan <plan> --dry-run      # show what would run, change nothing
 | `--allow-dirty`             | run from a working tree with uncommitted changes             |
 | `--security <mode>`         | override the security mode for this run                      |
 | `--provider-priority <a,b>` | override which providers to prefer, for this run             |
+| `--finish <id>`             | override which reviews run and how the run is published      |
 | `--allow-skill-edits`       | let phases edit the `.claude/skills` files the plan declares |
 | `--refresh`                 | extract the plan again instead of using the cache            |
+
+Once the last gate is green, a run reviews and publishes its work as phax.json says. A finish is a named set of changes to those steps, which phax.json defines under `finishes`. `--finish <id>` applies one to a single call, so that a small run can skip a costly review or publish nothing, and without the flag the run follows the project's settings. See [Finishes](docs/finishes.md).
 
 A plan under `docs/plans/` must be Approved and fresh. phax refuses a Draft, Stale, Completed or Abandoned plan with exit 12, before anything runs. It also refuses a plan whose spec, own text or planned files changed since its approval. Before it names the run, phax checks everything that it can check without the run. That covers the commands the plan needs, each phase's model, the MCP and records settings, and a clean working tree. A refused run leaves nothing behind, and when you try again, the run gets the same name.
 
