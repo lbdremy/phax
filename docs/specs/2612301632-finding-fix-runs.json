@@ -30,13 +30,17 @@
     {
       "path": "docs/briefs/do-attempts.md",
       "note": "Also puts a test before the code in phax do; the two specs share one way to declare it."
+    },
+    {
+      "path": "src/domain/state.ts",
+      "note": "The run states that exist: running, review_open, completed, failed, stopped, archived; a failed run carries its cause."
     }
   ],
-  "context": "A run in `review_open` holds a final worktree on its final branch (for example `phax/gate-retry--phase-03`) and, once published, a pull request named by its publication.json. Its code review lists findings `F1`, `F2`, … each with a file, a line, a message, a severity, a lens, a criterion, a suggestion and an `escape` (why the tests missed it); its compliance review lists `C1`, `C2`, … located by phase and dimension.\n\nToday a finding is fixed by hand: the operator or an agent edits the final worktree, then `phax finding fix gate-retry F2 -- <paths>` commits the paths with the trailers `Short-Name`, `Finding-Run: <run id>` and `Finding: F2`, records the fate `fixed` on `phax/records/v1`, pushes the branch when `publish.auto` is on, and posts a fate comment such as:\n\n  F2 fixed — `src/app/retry.ts:77` — The backoff has no upper bound\n  Fixed by 3fa91c2 on main (tests) · gate-retry-1 F2\n\n`--commit <sha>` records a commit made otherwise. phax finds a fix again after a rewrite by its fate key (run id + finding id) or its patch id; two commits carrying one key are `ambiguous`. Every fate command is refused inside phax's own phase sessions.\n\n`phax do` runs one task as a one-phase run with the guarantees of a phase: its own worktree, a gate with the same-session fix loop, reconciliation against `plannedFilesToCreate`/`plannedFilesToEdit`/`optionalFilesToEdit`, a structured handoff, records, reviews per the project or the call's `--finish`, then review. It always branches from the checked-out branch and publishes as any run does (`--finish` can set `publish` to `none`, `push` or `pull-request`). It cannot declare an acceptance pair, which `phax run` plans can: a first phase writes tests marked as expected failures and a passing phase may only remove the marks, both judged by a configured `acceptance` provider.",
-  "problem": "Fixing a finding escapes the guarantees phax gives every other change, and doing it with `phax do` instead does not reach the pull request it is meant for.\n\n- By hand, no phase records the fix, no reconciliation compares it with what was stated, and the gate runs only if someone thinks of it. On one review twelve findings were fixed in one commit, so neither the pull request nor the records said which change answered which finding; the commit was recorded with `--commit` without trailers, a rebase changed its diff, phax lost it, and it was recorded again: twenty-four comments for twelve findings.\n- Nothing shows that a fix has a test that failed before it. On phax's own #373 an agent fixed five findings by hand and checked for only one that its test failed without the fix; one test computed its expected value with the code's own expression.\n- With `phax do` (ten runs for seven findings on 2026-12-29), each run started from the checked-out branch and targeted the default one. The caller built a worktree at the reviewed tip, cherry-picked each commit into the reviewed run's final worktree by hand, and moved the other worktree forward before the next run. With `publish.auto` on, the first run opened a second pull request holding the reviewed run's ten commits plus one, which had to be closed; the dry run had not said it would. Every task retold by hand the message, file and suggestion phax already held in `code-review.json`, and no fate was recorded by the runs.",
+  "context": "A run in `review_open` holds a final worktree on its final branch (for example `phax/gate-retry--phase-03`) and, once published, a pull request named by its publication.json. It stays in `review_open` after that pull request is merged or closed on GitHub, until somebody archives it. Its code review lists findings `F1`, `F2`, … each with a file, a line, a message, a severity, a lens, a criterion, a suggestion and an `escape` (why the tests missed it); its compliance review lists `C1`, `C2`, … located by phase and dimension.\n\nToday a finding is fixed by hand: the operator or an agent edits the final worktree, then `phax finding fix gate-retry F2 -- <paths>` commits the paths with the trailers `Short-Name`, `Finding-Run: <run id>` and `Finding: F2`, records the fate `fixed` on `phax/records/v1`, asks GitHub for the pull request's state, pushes the branch when `publish.auto` is on and the pull request is open, and posts a fate comment such as:\n\n  F2 fixed — `src/app/retry.ts:77` — The backoff has no upper bound\n  Fixed by 3fa91c2 on main (tests) · gate-retry-1 F2\n\nWhen the push or the comment fails, the commit and the fate stay, the command exits 1 and names the `phax finding post <run> <ids>` retry. `--commit <sha>` records a commit made otherwise. phax finds a fix again after a rewrite by its fate key (run id + finding id) or its patch id; two commits carrying one key are `ambiguous`. Every fate command is refused inside phax's own phase sessions.\n\n`phax do` runs one task as a one-phase run with the guarantees of a phase: its own worktree, a gate with the same-session fix loop, reconciliation against `plannedFilesToCreate`/`plannedFilesToEdit`/`optionalFilesToEdit`, a structured handoff, records, reviews per the project or the call's `--finish`, then review. It always branches from the checked-out branch and publishes as any run does (`--finish` can set `publish` to `none`, `push` or `pull-request`). It cannot declare an acceptance pair, which `phax run` plans can: a first phase writes tests marked as expected failures and a passing phase may only remove the marks, both judged by a configured `acceptance` provider.",
+  "problem": "Fixing a finding escapes the guarantees phax gives every other change, and doing it with `phax do` instead does not reach the pull request it is meant for.\n\n- By hand, no phase records the fix, no reconciliation compares it with what was stated, and the gate runs only if someone thinks of it. On one review twelve findings were fixed in one commit, so neither the pull request nor the records said which change answered which finding; the commit was recorded with `--commit` without trailers, a rebase changed its diff, phax lost it, and it was recorded again: twenty-four comments for twelve findings.\n- Nothing shows that a fix has a test that failed before it. On phax's own #373 an agent fixed five findings by hand and checked for only one that its test failed without the fix; one test computed its expected value with the code's own expression.\n- With `phax do` (ten runs for seven findings on 2026-12-29), each run started from the checked-out branch and targeted the default one. The caller built a worktree at the reviewed tip, cherry-picked each commit into the reviewed run's final worktree by hand, and moved the other worktree forward before the next run. With `publish.auto` on, the first run opened a second pull request holding the reviewed run's ten commits plus one, which had to be closed; the dry run had not said it would. Every task retold by hand the message, file and suggestion phax already held in `code-review.json`, and no fate was recorded by the runs. One fix passed the gate and made the problem worse; only its own review said so, and it was thrown away before anyone put it on the pull request.",
   "productGoal": {
-    "statement": "An operator or orchestrating agent names a run in review and one or more of its code-review findings, and `phax do` does the rest: it starts from that run's final branch, tells the agent what the review said, gates the change with the run's own profile, optionally proves a regression test fails before the fix, lands the commits on that run's branch and pull request, records each finding as fixed and comments it. A failed or abandoned fix leaves the pull request untouched, and no fix ever opens a pull request of its own.",
-    "guidingRule": "Naming the findings is enough: everything else about a fix run follows from the reviewed run, and nothing reaches that run's branch until the fix has passed the same gate any phase must pass."
+    "statement": "An operator or orchestrating agent names a run in review and one or more of its code-review findings, and `phax do` does the rest: it starts from that run's final branch, tells the agent what the review said, gates the change with the run's own profile, optionally proves a regression test fails before the fix, lands the commits on that run's branch and pull request unless the fix's own code review finds a bug in it, records each finding as fixed and comments it. A failed, abandoned or held fix leaves the pull request untouched, a landing that stops can be resumed, and no fix ever opens a pull request of its own.",
+    "guidingRule": "Naming the findings is enough: everything else about a fix run follows from the reviewed run, and nothing reaches that run's branch until the fix has passed the same gate any phase must pass and its own review has found no bug in it, unless a person lands it anyway."
   },
   "terminology": [
     {
@@ -53,7 +57,15 @@
     },
     {
       "term": "landing",
-      "definition": "phax moving the reviewed run's final branch forward to the fix run's commits, after the fix run's gate is green and its reviews have run. Nothing else changes that branch on the fix run's behalf."
+      "definition": "phax moving the reviewed run's final branch forward to the fix run's commits, after the fix run's gate is green and its reviews have run and its code review reports no `bug`, or on `phax resume` of the fix run. Nothing else changes that branch on the fix run's behalf."
+    },
+    {
+      "term": "held landing",
+      "definition": "A landing that waits because the fix run's own code review reported a finding of severity `bug`. The fix run stays in `review_open` until `phax resume` lands it as it is or `phax archive` gives it up."
+    },
+    {
+      "term": "stopped landing",
+      "definition": "A landing that could not happen: a rebase conflict, a red gate after a rebase, an uncommitted change in the final worktree, or a pull request merged or closed meanwhile. The fix run keeps its commits on its own branch and stays in `review_open`."
     },
     {
       "term": "start tip",
@@ -106,6 +118,18 @@
       "statement": "IF the named run is not in `review_open`, or a named id is unknown to its reviews or is a compliance finding, THEN the system SHALL refuse the call before any run folder, branch or worktree exists, naming the run or the id."
     },
     {
+      "id": "r-pr-closed-start",
+      "title": "A merged or closed pull request at the start",
+      "pattern": "unwanted",
+      "statement": "IF the reviewed run's pull request is merged or closed when a fix run is called THEN the system SHALL refuse the call before any run folder, branch or worktree exists, naming the pull request and its state."
+    },
+    {
+      "id": "r-pr-unknown-start",
+      "title": "A pull request whose state cannot be read at the start",
+      "pattern": "unwanted",
+      "statement": "IF GitHub cannot be asked for the state of the reviewed run's pull request when a fix run is called THEN the system SHALL warn, naming the pull request, and go on with the call."
+    },
+    {
       "id": "r-acceptance-test",
       "title": "A finding about an acceptance test",
       "pattern": "unwanted",
@@ -113,9 +137,15 @@
     },
     {
       "id": "r-land",
-      "title": "Land after a green gate and the reviews",
+      "title": "Land after a green gate and a review without a bug",
       "pattern": "event",
-      "statement": "WHEN a fix run's gate is green and the reviews that apply to it have run THE system SHALL fast-forward the reviewed run's final branch, and its final worktree, to the fix run's commits."
+      "statement": "WHEN a fix run's gate is green, the reviews that apply to it have run, and its own code review, when one applies, reports no finding of severity `bug` THE system SHALL fast-forward the reviewed run's final branch, and its final worktree, to the fix run's commits."
+    },
+    {
+      "id": "r-hold-on-bug",
+      "title": "A bug in the fix holds the landing",
+      "pattern": "unwanted",
+      "statement": "IF a fix run's own code review reports a finding of severity `bug` THEN the system SHALL land nothing, record no fate, and leave the fix run in `review_open` naming that finding."
     },
     {
       "id": "r-no-pr",
@@ -148,6 +178,24 @@
       "statement": "IF landing would overwrite an uncommitted change in the reviewed run's final worktree THEN the system SHALL land nothing and name the paths, leaving the change as it was."
     },
     {
+      "id": "r-pr-closed-landing",
+      "title": "A pull request merged or closed before the landing",
+      "pattern": "unwanted",
+      "statement": "IF the reviewed run's pull request was merged or closed between the fix run's start and its landing THEN the system SHALL land nothing, record no fate, keep the fix run's commits on its own branch, and stop naming the pull request's state."
+    },
+    {
+      "id": "r-stop-steps",
+      "title": "A stopped or held landing says how to go on",
+      "pattern": "event",
+      "statement": "WHEN a fix run's landing stops or is held THE system SHALL offer as next steps `phax resume <fix run>` to try the landing again, preceded for a rebase conflict by rebasing onto the named tip in the fix run's own worktree, and `phax archive <fix run>` to give the fix up."
+    },
+    {
+      "id": "r-resume-landing",
+      "title": "Resume tries the landing again",
+      "pattern": "event",
+      "statement": "WHEN `phax resume` names a fix run whose gate is green and whose landing stopped or was held THE system SHALL try the landing again, checking the tip, rebasing, running the gate when the tree changed and landing, and run no agent phase and no review again, nor hold again on the code review's findings."
+    },
+    {
       "id": "r-one-landing",
       "title": "One landing at a time",
       "pattern": "state",
@@ -166,6 +214,12 @@
       "statement": "WHEN the findings of a landed fix run are recorded and the applied publication level is `push` or `pull-request` THE system SHALL push the reviewed run's final branch and post one fate comment per finding on the reviewed run's pull request."
     },
     {
+      "id": "r-push-fail",
+      "title": "A push or a comment that fails after the landing",
+      "pattern": "unwanted",
+      "statement": "IF the push or a comment fails after a fix run has landed and recorded its fates THEN the system SHALL keep the landing and the fates, exit 1, and name the `phax finding post <run> <ids>` retry for the ids not posted, as `phax finding fix` does."
+    },
+    {
       "id": "r-publish-none",
       "title": "Nothing leaves the machine under none",
       "pattern": "optional",
@@ -175,7 +229,13 @@
       "id": "r-comment-proof",
       "title": "The comment says what was proved",
       "pattern": "ubiquitous",
-      "statement": "The system shall state in the fate comment of a finding fixed by a fix run whether a test failed first, naming that test and quoting its failure when one did."
+      "statement": "The system shall state in the fate comment of a finding fixed by a fix run whether a test failed first, naming that test and quoting its failure, taken from the test phase's handoff, when one did."
+    },
+    {
+      "id": "r-comment-review",
+      "title": "The comment says what the fix's review left open",
+      "pattern": "ubiquitous",
+      "statement": "The system shall state in the fate comment of a finding fixed by a fix run how many findings the fix run's own code review left open, naming the fix run."
     },
     {
       "id": "r-test-first",
@@ -197,9 +257,15 @@
     },
     {
       "id": "r-not-reproduced",
-      "title": "A finding that cannot be reproduced",
+      "title": "A finding that cannot be reproduced ends the whole run",
       "pattern": "unwanted",
-      "statement": "IF the test phase's handoff declares a named finding not reproduced THEN the system SHALL end the fix run before its fix phase, land nothing, record no fate, and offer `phax finding dismiss` for that finding as a step a person must agree to."
+      "statement": "IF the test phase's handoff declares any named finding not reproduced THEN the system SHALL end the fix run in `failed` before its fix phase, with the not-reproduced findings as its cause, landing nothing and recording no fate for any named finding."
+    },
+    {
+      "id": "r-not-reproduced-steps",
+      "title": "What to do after a finding was not reproduced",
+      "pattern": "event",
+      "statement": "WHEN a fix run ends because a named finding was not reproduced THE system SHALL offer as next steps `phax finding dismiss` for each such finding, as a step a person must agree to, and the same `phax do --fixes` call without those findings."
     },
     {
       "id": "r-own-change",
@@ -268,7 +334,14 @@
       "summary": "You can name a run in review and its findings, and phax do fixes them on that run's branch and pull request without a task document.",
       "binding": "indicative",
       "before": "phax do --task task.json --by machine:orchestrator\n# starts from the checked-out branch, targets the default branch,\n# may open a pull request of its own; the caller copies each finding into task.json",
-      "after": "phax do --fixes gate-retry F2 F5 --by machine:orchestrator\nphax do --fixes gate-retry F2 --files src/app/retry.ts,tests/retry.test.ts --gate standard --by operator\nphax do --fixes gate-retry F2 --task extra.json --by machine:orchestrator   # the document adds intent, files or commit text\n\n[phax] fixes F2, F5 of acme.gate-retry · lands on phax/gate-retry--phase-03 · updates https://github.com/acme/shop/pull/42 · opens no pull request\nfix(review): F2, F5 of gate-retry     phase-01, gate green\n✓ landed 2 commits on phax/gate-retry--phase-03 (fast-forward)\n✓ recorded F2, F5 fixed by 7c1e0a9 on phax/records/v1\n✓ pushed phax/gate-retry--phase-03 to origin\n✓ commented F2, F5 on https://github.com/acme/shop/pull/42"
+      "after": "phax do --fixes gate-retry F2 F5 --by machine:orchestrator\nphax do --fixes gate-retry F2 --files src/app/retry.ts,tests/retry.test.ts --gate standard --by operator\nphax do --fixes gate-retry F2 --task extra.json --by machine:orchestrator   # the document adds intent, files or commit text\n\n[phax] fixes F2, F5 of acme.gate-retry · lands on phax/gate-retry--phase-03 · updates https://github.com/acme/shop/pull/42 · opens no pull request\nfix(review): F2, F5 of gate-retry     phase-01, gate green · code review: 0 bug, 1 concern\n✓ landed 2 commits on phax/gate-retry--phase-03 (fast-forward)\n✓ recorded F2, F5 fixed by 7c1e0a9 on phax/records/v1\n✓ pushed phax/gate-retry--phase-03 to origin\n✓ commented F2, F5 on https://github.com/acme/shop/pull/42\n\n$ phax do --fixes gate-retry F2 --by operator    # #42 was merged\nphax do refused: pull request https://github.com/acme/shop/pull/42 of gate-retry is merged\n  no worktree was created\n\n✗ pull request not updated: git push refused (the remote branch has moved); F2 not posted\n  Retry with: phax finding post gate-retry F2"
+    },
+    {
+      "surface": "cli: phax resume <fix run>",
+      "summary": "When a fix's landing stops or is held, you are told why and can land it with one resume, without the agent or the review running again.",
+      "binding": "indicative",
+      "before": null,
+      "after": "✗ landing stopped: rebasing onto 9d0c3e7 conflicts in src/app/retry.ts\n  nothing landed; the fix stays on phax/fix-gate-retry-f5--phase-01\nhelp: rebase onto 9d0c3e7 in the fix run's worktree, then `phax resume fix-gate-retry-f5 --yes`\nhelp: or give the fix up with `phax archive fix-gate-retry-f5`\n\n✗ landing stopped: an uncommitted change in gate-retry's final worktree would be overwritten: src/app/retry.ts\n✗ landing stopped: pull request https://github.com/acme/shop/pull/42 is merged\n✗ landing held: the fix's code review reports F1 bug — `src/app/retry.ts:80` — The backoff now overflows\n\n$ phax resume fix-gate-retry-f5 --yes\n✓ tip 9d0c3e7 · tree changed: gate standard green\n✓ landed 1 commit on phax/gate-retry--phase-03 (fast-forward)\n✓ recorded F5 fixed by 2a7f4c8\n✓ commented F5 on https://github.com/acme/shop/pull/42"
     },
     {
       "surface": "cli: phax do --test-first <paths>",
@@ -282,21 +355,21 @@
       "summary": "The dry run of a fix tells you which branch and pull request will receive the commits and which findings will be recorded, before anything is spent.",
       "binding": "indicative",
       "before": "Would run: acme.export-invoices-as-csv (phax do, 1 phase, from the arguments)\ngate standard: typecheck, test, lint (every phase) · check:full (terminal)\nfinish: none\n  compliance review: on (phax.json review.compliance.enabled) · code review: on (phax.json review.code.enabled)\n  publish: pull-request (phax.json publish)",
-      "after": "Would run: acme.fix-gate-retry-f2 (phax do, 2 phases, test first, fixes F2 of acme.gate-retry)\nstarts from: phax/gate-retry--phase-03 at 3e8a1b0\nlands on: phax/gate-retry--phase-03 · pull request https://github.com/acme/shop/pull/42 · opens no pull request\ngate standard: typecheck, test, lint (every phase) · check:full (terminal) (the reviewed run's profile)\nfinish: none\n  compliance review: on (phax.json review.compliance.enabled) · code review: on (phax.json review.code.enabled)\n  publish: pull-request (phax.json publish) → pushes phax/gate-retry--phase-03 and comments\nrecords when landed: F2 fixed (bug, src/app/retry.ts:77)\nfiles: edit src/app/retry.ts · acceptance tests/gate.test.ts (2 of 8 allowed, the default bound, as phax.json do.maxFiles is unset)"
+      "after": "Would run: acme.fix-gate-retry-f2 (phax do, 2 phases, test first, fixes F2 of acme.gate-retry)\nstarts from: phax/gate-retry--phase-03 at 3e8a1b0\nlands on: phax/gate-retry--phase-03 · pull request https://github.com/acme/shop/pull/42 · opens no pull request\nlands when: the gate is green and the fix's code review reports no bug\ngate standard: typecheck, test, lint (every phase) · check:full (terminal) (the reviewed run's profile)\nfinish: none\n  compliance review: on (phax.json review.compliance.enabled) · code review: on (phax.json review.code.enabled)\n  publish: pull-request (phax.json publish) → pushes phax/gate-retry--phase-03 and comments\nrecords when landed: F2 fixed (bug, src/app/retry.ts:77)\nfiles: edit src/app/retry.ts · acceptance tests/gate.test.ts (2 of 8 allowed, the default bound, as phax.json do.maxFiles is unset)"
     },
     {
       "surface": "file: fate comment on the reviewed run's pull request",
-      "summary": "A reviewer reading a fixed finding's comment sees whether a test failed before the fix, and which.",
+      "summary": "A reviewer reading a fixed finding's comment sees whether a test failed before the fix, and what the fix's own review left open.",
       "binding": "indicative",
       "before": "F2 fixed — `src/app/retry.ts:77` — The backoff has no upper bound\nFixed by 3fa91c2 on main (tests) · gate-retry-1 F2",
-      "after": "F2 fixed — `src/app/retry.ts:77` — The backoff has no upper bound\nFixed by 4b9d2f1 on phax/gate-retry--phase-03 (code) · gate-retry-1 F2\nTest first: tests/gate.test.ts › keeps the exit code of a retried step failed before the fix (expected 3, received 0), by fix-gate-retry-f2\n\n# a one-phase fix run:\nNo test failed first: fixed in one phase by fix-gate-retry-f2"
+      "after": "F2 fixed — `src/app/retry.ts:77` — The backoff has no upper bound\nFixed by 4b9d2f1 on phax/gate-retry--phase-03 (code) · gate-retry-1 F2\nTest first: tests/gate.test.ts › keeps the exit code of a retried step failed before the fix (expected 3, received 0), by fix-gate-retry-f2\nIts own review left 1 finding open: see `phax finding list fix-gate-retry-f2`\n\n# a one-phase fix run whose review found nothing:\nNo test failed first: fixed in one phase by fix-gate-retry-f5\nIts own review left no finding open"
     },
     {
       "surface": "file: commit trailers of a fix run",
-      "summary": "The fix commit carries its findings' fate key, so phax finds it after a rebase, and the test commit names the finding it proves.",
+      "summary": "The fix commit carries its findings' fate key, so phax finds it after a rebase, and the test commit shares the fix's run id.",
       "binding": "indicative",
       "before": "Run-Id: export-invoices-as-csv-1765100000000\nShort-Name: export-invoices-as-csv\nPhase-Id: phase-01\nRun-Kind: do",
-      "after": "# phase-02, the fix\nRun-Id: fix-gate-retry-f2-1767000000000\nShort-Name: gate-retry\nPhase-Id: phase-02\nRun-Kind: do\nFinding-Run: gate-retry-1\nFinding: F2\n\n# phase-01, the test\nRun-Id: fix-gate-retry-f2-1767000000000\nShort-Name: gate-retry\nPhase-Id: phase-01\nRun-Kind: do\nFinding-Test-Run: gate-retry-1\nFinding-Test: F2"
+      "after": "# phase-02, the fix\nRun-Id: fix-gate-retry-f2-1767000000000\nShort-Name: gate-retry\nPhase-Id: phase-02\nRun-Kind: do\nFinding-Run: gate-retry-1\nFinding: F2\n\n# phase-01, the test\nRun-Id: fix-gate-retry-f2-1767000000000\nShort-Name: gate-retry\nPhase-Id: phase-01\nRun-Kind: do"
     },
     {
       "surface": "file: do-request.json",
@@ -385,6 +458,26 @@
       ]
     },
     {
+      "id": "ac-pr-merged-start",
+      "name": "A merged pull request is refused at the start",
+      "given": "`gate-retry` is in `review_open` and GitHub reports its pull request #42 as merged",
+      "when": "`phax do --fixes gate-retry F2 --by operator` runs",
+      "then": "the call exits non-zero naming #42 and `merged`, and no run folder, registry entry, branch or worktree appears",
+      "refs": [
+        "r-pr-closed-start"
+      ]
+    },
+    {
+      "id": "ac-pr-unknown-start",
+      "name": "An unreadable pull request state warns and goes on",
+      "given": "`gate-retry` has pull request #42 and GitHub cannot be asked for its state",
+      "when": "`phax do --fixes gate-retry F2 --by operator` runs",
+      "then": "a warning naming #42 is printed and the fix run starts",
+      "refs": [
+        "r-pr-unknown-start"
+      ]
+    },
+    {
       "id": "ac-acceptance-test-finding",
       "name": "A finding about an acceptance test is sent back to the spec",
       "given": "F3 of `gate-retry` points at `tests/e2e/gate.test.ts`, an acceptance test file of `gate-retry`'s plan",
@@ -398,13 +491,46 @@
       "id": "ac-land-and-record",
       "name": "A green fix lands, is recorded and commented",
       "given": "`gate-retry` has pull request #42 open, the project's publication level is `pull-request`, and its tip has not moved",
-      "when": "`phax do --fixes gate-retry F2 --by operator` reaches a green gate and its reviews have run",
+      "when": "`phax do --fixes gate-retry F2 --by operator` reaches a green gate and its code review reports no `bug`",
       "then": "`phax/gate-retry--phase-03` and its final worktree fast-forward to the fix commit, which carries `Short-Name: gate-retry`, `Finding-Run: gate-retry-1` and `Finding: F2`; `phax finding list gate-retry` shows F2 `fixed` by that commit; the branch is pushed; exactly one F2 comment is posted on #42; and no other pull request is opened",
       "refs": [
         "r-land",
         "r-record",
         "r-comment",
         "r-no-pr"
+      ]
+    },
+    {
+      "id": "ac-concern-lands",
+      "name": "A concern in the fix's review does not hold the landing",
+      "given": "a fix run of F2 whose own code review reports one `concern` and no `bug`, with #42 open",
+      "when": "its reviews have run",
+      "then": "the fix lands, F2 is recorded fixed, and F2's comment says its own review left 1 finding open and names `fix-gate-retry-f2`",
+      "refs": [
+        "r-land",
+        "r-comment-review"
+      ]
+    },
+    {
+      "id": "ac-no-code-review",
+      "name": "Without a code review the fix lands after the gate",
+      "given": "phax.json defines finish `no-review` with `codeReview: false`",
+      "when": "`phax do --fixes gate-retry F2 --finish no-review --by operator` reaches a green gate",
+      "then": "the fix lands without any code review having run",
+      "refs": [
+        "r-land"
+      ]
+    },
+    {
+      "id": "ac-hold-on-bug",
+      "name": "A bug in the fix holds the landing until a person resumes",
+      "given": "a fix run of F2 whose own code review reports F1 of severity `bug`",
+      "when": "its reviews have run, and later `phax resume fix-gate-retry-f2 --yes` runs",
+      "then": "after the reviews nothing has landed, F2 is `open`, the fix run is in `review_open` naming F1, and the next steps offer `phax resume fix-gate-retry-f2` and `phax archive fix-gate-retry-f2`; after the resume the fix lands as it is and F2 is recorded fixed, with no agent phase and no review having run again",
+      "refs": [
+        "r-hold-on-bug",
+        "r-stop-steps",
+        "r-resume-landing"
       ]
     },
     {
@@ -426,6 +552,16 @@
       "then": "the final branch holds the fix commit and F2 is recorded fixed, but the remote branch is unchanged and #42 has no new comment",
       "refs": [
         "r-publish-none"
+      ]
+    },
+    {
+      "id": "ac-push-fails",
+      "name": "A failed push keeps the landing and names the retry",
+      "given": "a fix run of F2 with #42 open, and the remote refuses the push",
+      "when": "the fix lands and records F2",
+      "then": "the final branch holds the fix commit, F2 is recorded fixed, the command exits 1, and its message names `phax finding post gate-retry F2`",
+      "refs": [
+        "r-push-fail"
       ]
     },
     {
@@ -462,12 +598,13 @@
     },
     {
       "id": "ac-rebase-conflict",
-      "name": "A conflicting rebase lands nothing",
+      "name": "A conflicting rebase lands nothing and says how to go on",
       "given": "two fix runs from tip T that edit the same line of `src/app/retry.ts`, and the first has landed",
       "when": "the second reaches a green gate",
-      "then": "the final branch keeps only the first fix, the second fix run's commits remain on its own branch, its finding stays `open`, and the stop names the new tip",
+      "then": "the final branch keeps only the first fix, the second fix run's commits remain on its own branch, its finding stays `open`, the stop names the new tip, and the next steps offer rebasing onto that tip in the fix run's worktree followed by `phax resume <fix run>`, or `phax archive <fix run>`",
       "refs": [
-        "r-rebase-stop"
+        "r-rebase-stop",
+        "r-stop-steps"
       ]
     },
     {
@@ -478,6 +615,27 @@
       "then": "nothing lands, the uncommitted change is byte-identical, and the message names `src/app/retry.ts`",
       "refs": [
         "r-dirty"
+      ]
+    },
+    {
+      "id": "ac-resume-after-dirty",
+      "name": "Resume lands once the uncommitted change is out of the way",
+      "given": "a fix run of F2 whose landing stopped on an uncommitted change to `src/app/retry.ts` in `gate-retry`'s final worktree",
+      "when": "the change is moved away (or committed) and `phax resume fix-gate-retry-f2 --yes` runs",
+      "then": "no agent phase and no review runs, the gate runs again only when the tip moved, the fix lands on `phax/gate-retry--phase-03`, and F2 is recorded fixed",
+      "refs": [
+        "r-resume-landing",
+        "r-stop-steps"
+      ]
+    },
+    {
+      "id": "ac-pr-merged-landing",
+      "name": "A pull request merged meanwhile stops the landing",
+      "given": "a fix run of F2 started while #42 was open, and #42 is merged before its gate turns green",
+      "when": "the fix run would land",
+      "then": "nothing lands, F2 stays `open`, the fix commits remain on the fix run's own branch, and the stop names #42 and `merged`",
+      "refs": [
+        "r-pr-closed-landing"
       ]
     },
     {
@@ -495,7 +653,7 @@
       "name": "The test is written first and only its mark is removed",
       "given": "an `acceptance` provider is configured",
       "when": "`phax do --fixes gate-retry F2 --test-first tests/gate.test.ts --by operator` runs to green",
-      "then": "the run has two phases; the acceptance provider judged phase-01's test as marked and phase-02's change to `tests/gate.test.ts` as only removing the mark; phase-01's commit carries `Finding-Test: F2` and no `Finding` trailer; and F2's fate names phase-02's commit",
+      "then": "the run has two phases; the acceptance provider judged phase-01's test as marked and phase-02's change to `tests/gate.test.ts` as only removing the mark; phase-01's commit carries neither `Finding-Run` nor `Finding` and has the same `Run-Id` as phase-02's; and F2's fate names phase-02's commit",
       "refs": [
         "r-test-first",
         "r-record"
@@ -543,12 +701,13 @@
     },
     {
       "id": "ac-not-reproduced",
-      "name": "A finding that cannot be reproduced ends the run",
-      "given": "a test-first fix run of F2 whose phase-01 handoff declares F2 not reproduced",
+      "name": "A finding that cannot be reproduced ends the whole run",
+      "given": "a test-first fix run of F2 and F5 whose phase-01 handoff shows a failing test for F5 and declares F2 not reproduced",
       "when": "phase-01 ends",
-      "then": "phase-02 never starts, nothing lands, F2 stays `open`, and the next steps offer `phax finding dismiss gate-retry F2 --by operator --why <reason>` marked as needing a person's agreement",
+      "then": "phase-02 never starts, the fix run is `failed` with F2 named as the cause, nothing lands, F2 and F5 both stay `open`, and the next steps offer `phax finding dismiss gate-retry F2 --by operator --why <reason>` marked as needing a person's agreement and `phax do --fixes gate-retry F5 --test-first tests/gate.test.ts --by <who>`",
       "refs": [
-        "r-not-reproduced"
+        "r-not-reproduced",
+        "r-not-reproduced-steps"
       ]
     },
     {
@@ -624,7 +783,7 @@
     {
       "id": "ac-after-land",
       "name": "A landed fix run completes and its findings chain back",
-      "given": "a fix run `fix-gate-retry-f2` has landed and its own code review reported F1",
+      "given": "a fix run `fix-gate-retry-f2` has landed and its own code review reported F1 of severity `concern`",
       "when": "`phax finding list fix-gate-retry-f2` and then `phax do --fixes fix-gate-retry-f2 F1 --by operator` run",
       "then": "the fix run is completed and lists F1 under its own name, and the new fix run starts from and lands on `phax/gate-retry--phase-03`",
       "refs": [
@@ -807,6 +966,42 @@
       ],
       "recommendation": "complete-and-chain",
       "rationale": "The landed branch is the only place a further fix belongs; chaining keeps that true, and archiving together keeps `phax ls` from filling with landed fixes."
+    },
+    {
+      "id": "q-land-hold",
+      "question": "q-land-when recommends `after-review`, but under it nobody reads the fix's own review before the landing. Does a `bug` in the fix run's own code review hold the landing?",
+      "options": [
+        {
+          "id": "hold-on-bug",
+          "label": "Land automatically after the reviews, except when the fix run's own code review reports a `bug`: then land nothing, stay in review naming that finding, and offer `phax resume <fix run>` to land it as it is or `phax archive <fix run>` to give it up",
+          "abandons": "One call per fix when the review reports a bug, a false one included."
+        },
+        {
+          "id": "never-hold",
+          "label": "Never hold: land after the reviews whatever they report, as `after-review` says",
+          "abandons": "A truthful record: the fix of 2026-12-29 that passed the gate and made the problem worse would be on the pull request with its finding recorded as fixed."
+        }
+      ],
+      "recommendation": "hold-on-bug",
+      "rationale": "The reviewed run's record should not say that a finding is fixed when the review of the fix says that it is not, and a false alarm costs one command. A `concern` or an `info` does not hold the landing, and the fate comment says how many findings the fix's own review left open; with no code review applying, the fix lands right after the gate. Choosing it means deciding q-land-when as `other` (or revisiting it) with `phax artifact decide`; the requirements are written to this recommendation."
+    },
+    {
+      "id": "q-test-trailer",
+      "question": "q-fix-commit's recommended option gives the test commit `Finding-Test-Run`/`Finding-Test` trailers. Does the test commit carry any finding trailer at all?",
+      "options": [
+        {
+          "id": "no-test-trailer",
+          "label": "The fix commit alone carries `Finding-Run` and `Finding`; the test commit carries neither and is tied to the fix by their shared `Run-Id`, phax taking the test's name and failure from the handoff for the comment",
+          "abandons": "Reading on the test commit itself which finding it proves."
+        },
+        {
+          "id": "test-trailer",
+          "label": "The test commit carries `Finding-Test-Run`/`Finding-Test`, as q-fix-commit's option says",
+          "abandons": "One trailer vocabulary: a second trailer pair that readers of the comment and the records must know, for a tie the shared `Run-Id` already gives."
+        }
+      ],
+      "recommendation": "no-test-trailer",
+      "rationale": "The shared `Run-Id` already ties the two commits and the handoff already holds the test and its failure, so a new trailer adds vocabulary without adding a fact; the fate key stays unique either way. The body is written to this recommendation, which keeps `fix-carries-key` for which commit the fate names."
     }
   ],
   "arbitratedQuestions": [],
@@ -817,13 +1012,17 @@
       "The test first reuses the acceptance pair and its provider; there is no second mechanism, and it is available to every `phax do`. It is refused without an `acceptance` provider before anything is created.",
       "Only code-review findings (`F<n>`) can be named; compliance findings stay fixable with `phax finding fix`.",
       "Uncommitted changes in the reviewed run's final worktree are never overwritten; `phax finding fix` and `phax publish-pr` remain usable on the reviewed run during a fix run, and a commit they add counts as a moved tip.",
+      "A reviewed run whose pull request is merged or closed takes no fix run: refused at the call, and a landing stops when it happened meanwhile; an unreadable state at the call only warns.",
+      "A landing that stops or is held leaves the fix run in `review_open` with its commits; `phax resume <fix run>` retries only the landing (tip check, rebase, gate when the tree changed), never an agent phase or a review.",
+      "A push or comment failure after the landing behaves as in `phax finding fix`: landing and fates stay, exit 1, `phax finding post` retry.",
+      "A not-reproduced finding ends the whole fix run in `failed`, whatever the other named findings showed.",
       "The fix run's reviews compare its own change from its start tip.",
       "do-request.json gains required `fixes` and `testFirst` fields (`null` when absent) at a new stamp; no optional back-compat field.",
       "The work may be two plans: first the fix run that lands and records (one phase), which is useful alone; then `--test-first` with the comment's proof line and the not-reproduced ending."
     ],
     "open": [
-      "q-naming, q-files, q-land-when, q-moved-tip, q-acceptance-test, q-fix-commit, q-publish and q-after-land, each with a recommendation in §9; the requirements are written to the recommendations.",
-      "The exact spellings of `--fixes`, `--test-first`, the dry-run lines, the trailers and the do-request fields are indicative.",
+      "q-naming, q-files, q-land-when, q-moved-tip, q-acceptance-test, q-fix-commit, q-publish, q-after-land, q-land-hold and q-test-trailer, each with a recommendation in §9. The requirements are written to the recommendations, with q-land-hold's `hold-on-bug` over q-land-when's `after-review` and q-test-trailer's `no-test-trailer` over the trailer half of q-fix-commit's `fix-carries-key`; deciding those questions with `phax artifact decide` reconciles them.",
+      "The exact spellings of `--fixes`, `--test-first`, the dry-run lines, the stop and hold messages, the trailers and the do-request fields are indicative.",
       "How the test phase's handoff carries the per-finding failing test and message (a new handoff field for fix runs, or an existing one) is the plan's choice, as long as an incomplete one is refused."
     ],
     "constraints": [
@@ -838,6 +1037,6 @@
     "kind": "page",
     "page": "docs/fixing-findings.md (new), linked from docs/phax-do.md and from the Fixing a finding section of docs/findings.md",
     "reader": "An operator or orchestrating agent with a run in review whose code-review findings they have decided to fix, who wants each fix gated, landed on the run's pull request and recorded.",
-    "example": "phax do --fixes gate-retry F2 --test-first tests/gate.test.ts --by machine:orchestrator --dry-run, then the same call without --dry-run: the two phases, the landing on phax/gate-retry--phase-03, `recorded F2 fixed`, and the fate comment naming the test that failed first; then what a moved tip, a conflicting rebase, a not-reproduced finding and `--finish light` each do."
+    "example": "phax do --fixes gate-retry F2 --test-first tests/gate.test.ts --by machine:orchestrator --dry-run, then the same call without --dry-run: the two phases, the landing on phax/gate-retry--phase-03, `recorded F2 fixed`, and the fate comment naming the test that failed first and what the fix's own review left open; then what a moved tip, a conflicting rebase resolved and resumed with `phax resume`, a landing held by a `bug` in the fix's review, a merged pull request, a not-reproduced finding and `--finish light` each do."
   }
 }
