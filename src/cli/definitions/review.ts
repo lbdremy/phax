@@ -326,7 +326,7 @@ export interface ReviewDeps {
   readonly githubLayer?: Layer.Layer<GitHub>;
 }
 
-/** The compliance review is off in phax.json. */
+/** The compliance review is off in phax.json, and the run's finish does not turn it on. */
 class ReviewDisabledError extends Data.TaggedError("ReviewDisabledError")<{
   readonly message: string;
 }> {}
@@ -410,14 +410,20 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
       Effect.gen(function* () {
         const home = yield* usableHomeOf(preflight, "review-compliance");
         const config = yield* reviewConfigured(home);
-        if (!config.complianceReview.enabled) {
-          return yield* Effect.fail(new ReviewDisabledError({ message: COMPLIANCE_DISABLED }));
-        }
         const { namespace, shortName, info, crossProject } = yield* reviewResolved(
           input.args[0],
           config,
           effectiveStateRoot(config, home),
         );
+        // On for the project, or for this run by its finish: a review the finish turned on that
+        // failed at the run's end is run again here.
+        const complianceReview = {
+          ...config.complianceReview,
+          enabled: config.complianceReview.enabled || info.finish?.complianceReview.value === true,
+        };
+        if (!complianceReview.enabled) {
+          return yield* Effect.fail(new ReviewDisabledError({ message: COMPLIANCE_DISABLED }));
+        }
         const qualifiedName = runKey(namespace, shortName);
         const target = { qualifiedName, crossProject };
         const fail = (problem: string, again?: RunnableStep) =>
@@ -443,7 +449,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
         }
         const { routing, providerConfig } = routingResult.success;
         const routed = resolveModel(
-          { model: config.complianceReview.model, effort: config.complianceReview.effort },
+          { model: complianceReview.model, effort: complianceReview.effort },
           routing,
           providerConfig,
           securityFilterFor(
@@ -470,7 +476,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
         const result = yield* Effect.result(
           reviewComplianceAndRecord(
             info,
-            config.complianceReview,
+            complianceReview,
             resolution,
             { mode: config.security.profile, config: config.security },
             reviewRecordTargetFor({ config, namespace, info, crossProject, home }),

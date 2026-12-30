@@ -145,6 +145,19 @@ function makeInfo(shortName = FAKE_SHORT_NAME): RunReviewInfo {
   };
 }
 
+/** The run reference resolves to `info`, a run of this project. */
+async function resolvesTo(info: RunReviewInfo): Promise<void> {
+  const { resolveRunRef } = vi.mocked(await import("../../../src/app/resolveRunRef.js"));
+  resolveRunRef.mockReturnValue(
+    Result.succeed({
+      namespace: info.namespace,
+      shortName: info.shortName,
+      info,
+      crossProject: false,
+    }),
+  );
+}
+
 describe("runReviewCompliance", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -153,22 +166,45 @@ describe("runReviewCompliance", () => {
   it("returns 1 when compliance review is not enabled", async () => {
     const { loadConfig } = vi.mocked(await import("../../../src/app/loadConfig.js"));
     loadConfig.mockReturnValue(Result.succeed(makeConfig(false)));
+    await resolvesTo(makeInfo());
+    const { reviewComplianceAndRecord } = vi.mocked(
+      await import("../../../src/app/reviewCompliance.js"),
+    );
 
     const { out, errors } = makeOutput();
     const code = await runReviewCompliance(FAKE_SHORT_NAME, {}, out);
     expect(code).toBe(1);
     expect(errors.join("")).toContain("`review.compliance` is not enabled");
+    expect(reviewComplianceAndRecord).not.toHaveBeenCalled();
   });
 
-  it("does not call resolveRunRef when compliance is disabled", async () => {
+  it("runs the review the run's finish turned on over a project that has it off", async () => {
     const { loadConfig } = vi.mocked(await import("../../../src/app/loadConfig.js"));
     loadConfig.mockReturnValue(Result.succeed(makeConfig(false)));
+    await resolvesTo({
+      ...makeInfo(),
+      finish: {
+        id: "reviewed",
+        complianceReview: { value: true, source: "finish" },
+        codeReview: { value: false, source: "project" },
+        publish: { value: "none", source: "project" },
+        leftOut: [],
+      },
+    });
+    const { reviewComplianceAndRecord } = vi.mocked(
+      await import("../../../src/app/reviewCompliance.js"),
+    );
+    reviewComplianceAndRecord.mockReturnValue(noEntry(GENERATED));
+    const { loadModelRouting, loadProviderConfig } = vi.mocked(
+      await import("../../../src/app/loadRouting.js"),
+    );
+    loadModelRouting.mockReturnValue(Effect.succeed(DEFAULT_MODEL_ROUTING));
+    loadProviderConfig.mockReturnValue(Effect.succeed(DEFAULT_PROVIDER_CONFIG));
 
-    const { resolveRunRef } = vi.mocked(await import("../../../src/app/resolveRunRef.js"));
-
-    const { out } = makeOutput();
-    await runReviewCompliance(FAKE_SHORT_NAME, {}, out);
-    expect(resolveRunRef).not.toHaveBeenCalled();
+    const { out, errors } = makeOutput();
+    const code = await runReviewCompliance(FAKE_SHORT_NAME, {}, out);
+    expect(code, errors.join("\n")).toBe(0);
+    expect(reviewComplianceAndRecord.mock.calls[0]?.[1]).toMatchObject({ enabled: true });
   });
 
   it("regression: accepts qualified namespace.shortName without Invalid short name error", async () => {
