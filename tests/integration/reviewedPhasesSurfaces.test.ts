@@ -208,6 +208,7 @@ describe("the review surfaces of a run with stops", () => {
       })),
       verifiedSurfaces: [],
       compliance: { kind: "not-reviewed" },
+      codeReviewed: false,
       findings: { kind: "read", records: "read", findings: [] },
       phaseHandoffs: [],
       reviewNoteGroups: [],

@@ -49,6 +49,7 @@ import {
   makeArtifactGeneratedTelemetryEvent,
 } from "../domain/telemetry/events.js";
 import { resolvePlanLink } from "./planLink.js";
+import { reviewHasResult } from "./reviewResult.js";
 import { newerRunFileMessage } from "./newerRunFile.js";
 import { writeFinalReport } from "./finalReport.js";
 import { aggregateVerifiedSurfaces } from "./gateAttribution.js";
@@ -717,6 +718,7 @@ export function publishRun(
       phases,
       verifiedSurfaces,
       compliance,
+      codeReviewed: yield* reviewHasResult(info.runPath, "code-review"),
       findings,
       phaseHandoffs,
       reviewNoteGroups,

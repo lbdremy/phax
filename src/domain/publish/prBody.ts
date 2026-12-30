@@ -99,6 +99,8 @@ export interface ShortPrBodyInput {
   readonly compliance:
     | { readonly kind: "reviewed"; readonly review: AnyShapeComplianceReview }
     | { readonly kind: "not-reviewed" };
+  // Whether the headless code review wrote its result, with or without findings.
+  readonly codeReviewed: boolean;
   // Every finding of the run as `phax finding list` reads it, or why it could not be read.
   readonly findings: PrFindings;
   // Each phase's handoff facts; a phase not listed has none.
@@ -292,26 +294,21 @@ function renderSummary(input: ShortPrBodyInput): string {
   return lines.join("\\\n");
 }
 
-/** Whether the body already shows the result of the review: a compliance review that ran, or a
- *  code review finding it lists. */
-function bodyShowsReview(input: ShortPrBodyInput, review: LeftOutReview): boolean {
-  if (review === "compliance-review") return input.compliance.kind === "reviewed";
-  return (
-    input.findings.kind === "read" &&
-    input.findings.findings.some(({ source }) => source === "code-review")
-  );
+/** Whether the review ran since, by hand: a code review that found nothing ran too. */
+function reviewRan(input: ShortPrBodyInput, review: LeftOutReview): boolean {
+  return review === "compliance-review" ? input.compliance.kind === "reviewed" : input.codeReviewed;
 }
 
 /**
- * One quoted note per review the run's finish left out whose result the body does not show, with
- * the command that runs it; null for a run without a finish, or whose finish left no review out.
+ * One quoted note per review the run's finish left out that has not run since, with the command
+ * that runs it; null for a run without a finish, or whose finish left no review out.
  */
 function renderNotReviewed(input: ShortPrBodyInput): string | null {
   const finish = input.finish;
   if (finish === undefined || finish.id === null) return null;
   const id = finish.id;
   const notes = leftOutReviews(finish.leftOut)
-    .filter((review) => !bodyShowsReview(input, review))
+    .filter((review) => !reviewRan(input, review))
     .map(
       (review) =>
         `> Not reviewed: ${LEFT_OUT_LABELS[review]} (finish ${codeSpan(id)} turned it off). ` +
