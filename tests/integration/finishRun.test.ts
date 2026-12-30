@@ -324,6 +324,21 @@ describe("--finish on phax run and phax do", { timeout: 120_000 }, () => {
     expect(result.stderr).not.toContain("code review not run");
   });
 
+  it("runs the compliance review a finish turns on over a project that has it off", async () => {
+    world.setConfig(
+      finishKeys({
+        review: { compliance: { enabled: false }, code: { enabled: false } },
+        publish: { auto: false },
+        finishes: { reviewed: { complianceReview: true } },
+      }),
+    );
+
+    const result = await doUnder("reviewed");
+    expect(result.code, result.stderr).toBe(0);
+    expect(outcomeKind(result.stdout)).toBe("review_open");
+    expect(ranComplianceReview()).toBe(true);
+  });
+
   it("reads no review instructions and runs no code review a finish turns off", async () => {
     world.setConfig(
       finishKeys({

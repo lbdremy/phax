@@ -3454,9 +3454,11 @@ export function executePlan(
               ),
             );
           } else {
+            // `enabled` is the applied value: the project's would skip, saying nothing, a review
+            // that the finish turns on.
             yield* reviewComplianceAndRecord(
               infoResult.success,
-              config.complianceReview,
+              { ...config.complianceReview, enabled: cleared.finish.complianceReview.value },
               reviewOutcome.resolution,
               { mode: securityMode, config: config.security },
               runEndReviewRecordTarget(config, namespace),
