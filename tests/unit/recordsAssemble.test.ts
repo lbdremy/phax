@@ -14,6 +14,7 @@ const baseInput: AssembleRecordInput = {
   model: "claude-sonnet-5",
   effort: "high",
   gateProfile: "standard",
+  finish: { id: null },
   provider: "claude-code",
   outcome: "committed",
   usage: UNAVAILABLE_TOKEN_USAGE,

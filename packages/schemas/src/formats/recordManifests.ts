@@ -133,6 +133,11 @@ import {
   decodePhaseRecordManifestV0_34_0,
   type PhaseRecordManifestV0_34_0,
 } from "../../../../src/schemas/history/phase-record-manifest/0.34.0.js";
+import {
+  PhaseRecordManifestV0_43_0Schema,
+  decodePhaseRecordManifestV0_43_0,
+  type PhaseRecordManifestV0_43_0,
+} from "../../../../src/schemas/history/phase-record-manifest/0.43.0.js";
 import { liftRecordRole, liftVerifiedSurfaces } from "../../../../src/schemas/acceptanceLift.js";
 import {
   PhaseRecordManifestPreSchemaSchema,
@@ -144,6 +149,7 @@ import {
   decodeRunRecordManifestFile,
   liftFrozenTokenUsage,
   withLoadedUserConfig,
+  withUnrecordedFinish,
   withUnrecordedGateProfile,
   type RunRecordManifest,
   type RunRecordManifestFile,
@@ -180,6 +186,7 @@ export type PhaseRecordManifestShapes = {
   "0.30.0": PhaseRecordManifestV0_30_0;
   "0.33.0": PhaseRecordManifestV0_33_0;
   "0.34.0": PhaseRecordManifestV0_34_0;
+  "0.43.0": PhaseRecordManifestV0_43_0;
 } & {
   [K in CurrentShapeName<"phase-record-manifest">]: PhaseRecordManifest;
 };
@@ -215,6 +222,10 @@ export const phaseRecordManifestFormat = defineFormat<PhaseRecordManifestShapes>
       "0.34.0",
       { schema: PhaseRecordManifestV0_34_0Schema, decode: decodePhaseRecordManifestV0_34_0 },
     ],
+    [
+      "0.43.0",
+      { schema: PhaseRecordManifestV0_43_0Schema, decode: decodePhaseRecordManifestV0_43_0 },
+    ],
   ],
   current: {
     name: CURRENT_SHAPES["phase-record-manifest"],
@@ -241,7 +252,9 @@ export type LatestPhaseRecordManifest = RunRecordManifest;
  * because every phax that wrote one loaded the user layer for every provider.
  * No shape older than the current one recorded the run's gate profile: every
  * one gets `gateProfile: null` (not recorded) after `userConfig`, as phax's
- * reader gives it, never a guessed id. A Vibe usage a shape older than 0.30.0
+ * reader gives it, never a guessed id. No shape older than the current one
+ * recorded the run's finish: every one gets `finish: null` (not recorded)
+ * after `gateProfile`. A Vibe usage a shape older than 0.30.0
  * recorded counted a whole session from the session's `meta.json`: it becomes
  * `{ available: false }`.
  */
@@ -253,11 +266,16 @@ export function toLatestPhaseRecordManifest(
     | PhaseRecordManifestV0_30_0
     | PhaseRecordManifestV0_33_0
     | PhaseRecordManifestV0_34_0
+    | PhaseRecordManifestV0_43_0
     | PhaseRecordManifest,
 ): LatestPhaseRecordManifest {
-  if ("gateProfile" in value) {
+  if ("finish" in value) {
     const { $schema: _schema, ...recorded } = value;
     return recorded;
+  }
+  if ("gateProfile" in value) {
+    const { $schema: _schema, ...recorded } = value;
+    return withUnrecordedFinish(recorded);
   }
   if ("userConfig" in value) {
     const { $schema: _schema, ...recorded } = value;
@@ -300,10 +318,10 @@ export function toLatestPhaseRecordManifest(
 
 /**
  * A manifest of a shape older than 0.34.0: `userConfig: "loaded"` after
- * `provider`, then `gateProfile: null` after it.
+ * `provider`, then `gateProfile: null` and `finish: null` after it.
  */
 function liftUnconfigured(
-  manifest: Omit<RunRecordManifest, "userConfig" | "gateProfile">,
+  manifest: Omit<RunRecordManifest, "userConfig" | "gateProfile" | "finish">,
 ): LatestPhaseRecordManifest {
   return withUnrecordedGateProfile(withLoadedUserConfig(manifest));
 }

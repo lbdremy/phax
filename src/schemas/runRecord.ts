@@ -229,15 +229,37 @@ const GateProfileSchema = Schema.NullOr(Schema.NonEmptyString).annotate({
 });
 
 /**
- * A phase manifest of a frozen shape, which recorded no `gateProfile`, with
- * `gateProfile: null` (not recorded) right after `userConfig`: phax did not
- * record the profile then, and none is ever guessed.
+ * The finish the phase's run applied: its id, null for a run without
+ * `--finish`. The whole value is null for a record written before phax
+ * recorded it. phax always writes an object.
  */
-export function withUnrecordedGateProfile(
-  manifest: Omit<RunRecordManifest, "gateProfile">,
+const RecordFinishSchema = Schema.NullOr(
+  Schema.Struct({ id: Schema.NullOr(Schema.NonEmptyString) }),
+).annotate({
+  description:
+    "The finish the phase's run applied: its id, or null for a run without --finish. Null for a record written before phax recorded it; phax always writes an object.",
+});
+
+/**
+ * A phase manifest of the frozen 0.43.0 shape, which recorded no `finish`,
+ * with `finish: null` (not recorded) right after `gateProfile`: phax did not
+ * record the finish then, and none is ever guessed.
+ */
+export function withUnrecordedFinish(
+  manifest: Omit<RunRecordManifest, "finish">,
 ): RunRecordManifest {
-  const { runId, phaseId, shape, sourceSha, model, effort, provider, userConfig, ...tail } =
-    manifest;
+  const {
+    runId,
+    phaseId,
+    shape,
+    sourceSha,
+    model,
+    effort,
+    provider,
+    userConfig,
+    gateProfile,
+    ...tail
+  } = manifest;
   return {
     runId,
     phaseId,
@@ -247,9 +269,23 @@ export function withUnrecordedGateProfile(
     effort,
     provider,
     userConfig,
-    gateProfile: null,
+    gateProfile,
+    finish: null,
     ...tail,
   };
+}
+
+/**
+ * A phase manifest of a frozen shape below 0.43.0, which recorded neither
+ * `gateProfile` nor `finish`, with `gateProfile: null` and `finish: null`
+ * (not recorded) right after `userConfig`: phax did not record them then, and
+ * none is ever guessed.
+ */
+export function withUnrecordedGateProfile(
+  manifest: Omit<RunRecordManifest, "gateProfile" | "finish">,
+): RunRecordManifest {
+  // withUnrecordedFinish rebuilds the keys in order, `gateProfile` right after `userConfig`.
+  return withUnrecordedFinish({ ...manifest, gateProfile: null });
 }
 
 /**
@@ -287,6 +323,7 @@ const runRecordManifestFields = {
   provider: ProviderIdSchema,
   userConfig: UserConfigSchema,
   gateProfile: GateProfileSchema,
+  finish: RecordFinishSchema,
   outcome: RecordPhaseOutcomeSchema,
   usage: TokenUsageSchema,
   verifiedSurfaces: Schema.Array(RecordedSurfaceSchema),

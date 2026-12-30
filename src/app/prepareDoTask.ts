@@ -510,6 +510,7 @@ export function prepareDoTask(
         priorityOverride === undefined
           ? { providers: clearance.cleared.routing.providerPriority, source: "model-routing" }
           : { providers: priorityOverride, source: "flag" },
+      finish: finish.success,
     };
 
     return {

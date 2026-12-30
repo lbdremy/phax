@@ -269,6 +269,7 @@ describe("explain's address: which trailers name a record", () => {
       provider: "claude-code",
       userConfig: "loaded",
       gateProfile: "standard",
+      finish: { id: null },
       outcome: "committed",
       usage: { available: false },
       verifiedSurfaces: [],

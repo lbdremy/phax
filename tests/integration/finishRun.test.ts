@@ -261,6 +261,53 @@ describe("--finish on phax run and phax do", { timeout: 120_000 }, () => {
     }
   });
 
+  // no-profile-is-base
+  it("records a do run without --finish as a null finish, every setting from the project", async () => {
+    world.setConfig(finishKeys());
+    world.addOrigin();
+    world.repo.writeTask(world.repo.taskDocument(TASK));
+    world.agentWrites({ create: [EXPORT], edit: [EXPORT_DOC] });
+
+    const result = await world.call(
+      ["do", "--task", "task.json", "--by", "operator", "--json"],
+      headless,
+    );
+    expect(result.code, result.stderr).toBe(0);
+
+    const run = runOf(result);
+    expect(world.runJson(run, "run-status.json")["finish"]).toEqual({
+      id: null,
+      complianceReview: { value: true, source: "project" },
+      codeReview: { value: true, source: "project" },
+      publish: { value: "pull-request", source: "project" },
+      leftOut: [],
+    });
+    const manifest = JSON.parse(world.recordFiles(run)["record.json"] ?? "{}");
+    expect(manifest["finish"]).toEqual({ id: null });
+  });
+
+  it("records a run under light with the settings it sets and the steps it leaves out", async () => {
+    world.setConfig(finishKeys());
+    world.addOrigin();
+
+    const result = await doUnder("light");
+    expect(result.code, result.stderr).toBe(0);
+
+    const run = runOf(result);
+    expect(world.runJson(run, "run-status.json")["finish"]).toEqual({
+      id: "light",
+      complianceReview: { value: false, source: "finish" },
+      codeReview: { value: true, source: "project" },
+      publish: { value: "none", source: "finish" },
+      leftOut: ["compliance-review", "pull-request"],
+    });
+    // The phase record names the finish, and only its id.
+    const manifest = JSON.parse(world.recordFiles(run)["record.json"] ?? "{}");
+    expect(manifest["finish"]).toEqual({ id: "light" });
+    const keys = Object.keys(manifest);
+    expect(keys[keys.indexOf("gateProfile") + 1]).toBe("finish");
+  });
+
   it("runs the code review a finish turns on over a project that has it off", async () => {
     world.setConfig(
       finishKeys({

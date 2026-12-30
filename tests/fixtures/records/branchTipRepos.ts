@@ -435,6 +435,7 @@ function worldAt(
             model: "claude-opus-5-5",
             effort: "high",
             gateProfile: "standard",
+            finish: { id: null },
             outcome: "committed",
             acceptance: null,
             mode: "headless",

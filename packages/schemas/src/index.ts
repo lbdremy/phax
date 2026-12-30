@@ -1033,6 +1033,10 @@ export {
   type RunStatusV0_33_0,
 } from "../../../src/schemas/history/run-status/0.33.0.js";
 export {
+  RunStatusV0_47_0Schema,
+  type RunStatusV0_47_0,
+} from "../../../src/schemas/history/run-status/0.47.0.js";
+export {
   RegistryV0_17_0Schema,
   type RegistryV0_17_0,
 } from "../../../src/schemas/history/registry/0.17.0.js";
@@ -1096,6 +1100,10 @@ export {
   PhaseRecordManifestV0_34_0Schema,
   type PhaseRecordManifestV0_34_0,
 } from "../../../src/schemas/history/phase-record-manifest/0.34.0.js";
+export {
+  PhaseRecordManifestV0_43_0Schema,
+  type PhaseRecordManifestV0_43_0,
+} from "../../../src/schemas/history/phase-record-manifest/0.43.0.js";
 export {
   BriefRecordV0_20_0Schema,
   type BriefRecordV0_20_0,

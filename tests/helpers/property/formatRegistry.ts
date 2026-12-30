@@ -189,6 +189,7 @@ import { PhaseRecordManifestV0_26_0Schema } from "../../../src/schemas/history/p
 import { PhaseRecordManifestV0_30_0Schema } from "../../../src/schemas/history/phase-record-manifest/0.30.0.js";
 import { PhaseRecordManifestV0_33_0Schema } from "../../../src/schemas/history/phase-record-manifest/0.33.0.js";
 import { PhaseRecordManifestV0_34_0Schema } from "../../../src/schemas/history/phase-record-manifest/0.34.0.js";
+import { PhaseRecordManifestV0_43_0Schema } from "../../../src/schemas/history/phase-record-manifest/0.43.0.js";
 import { PhaseRecordManifestPreSchemaSchema } from "../../../src/schemas/history/phase-record-manifest/pre-schema.js";
 import { PhaseStatusV0_17_0Schema } from "../../../src/schemas/history/phase-status/0.17.0.js";
 import { PhaseStatusV0_20_0Schema } from "../../../src/schemas/history/phase-status/0.20.0.js";
@@ -229,6 +230,7 @@ import { FindingListV0_44_0Schema } from "../../../src/schemas/history/finding-l
 import { RunStatusV0_17_0Schema } from "../../../src/schemas/history/run-status/0.17.0.js";
 import { RunStatusV0_26_0Schema } from "../../../src/schemas/history/run-status/0.26.0.js";
 import { RunStatusV0_33_0Schema } from "../../../src/schemas/history/run-status/0.33.0.js";
+import { RunStatusV0_47_0Schema } from "../../../src/schemas/history/run-status/0.47.0.js";
 import { RunStatusPreSchemaSchema } from "../../../src/schemas/history/run-status/pre-schema.js";
 import { SpecApprovalRecordV0_19_0Schema } from "../../../src/schemas/history/spec-approval-record/0.19.0.js";
 import { SpecApprovalsPreSchemaSchema } from "../../../src/schemas/history/spec-approvals/pre-schema.js";
@@ -1038,6 +1040,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
     shape("0.17.0", RunStatusV0_17_0Schema),
     shape("0.26.0", RunStatusV0_26_0Schema),
     shape("0.33.0", RunStatusV0_33_0Schema),
+    shape("0.47.0", RunStatusV0_47_0Schema),
   ],
   "phase-status": [
     shape("pre-schema", PhaseStatusPreSchemaSchema, { packageOnly: NEVER_RECORDED_BASE }),
@@ -1090,6 +1093,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
     shape("0.30.0", PhaseRecordManifestV0_30_0Schema),
     shape("0.33.0", PhaseRecordManifestV0_33_0Schema),
     shape("0.34.0", PhaseRecordManifestV0_34_0Schema),
+    shape("0.43.0", PhaseRecordManifestV0_43_0Schema),
   ],
   "authoring-record-manifest": [
     shape("pre-schema", AuthoringRecordManifestPreSchemaSchema),

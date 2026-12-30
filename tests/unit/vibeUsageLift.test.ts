@@ -77,24 +77,27 @@ const USAGES: ReadonlyArray<readonly [provider: string, usage: Doc, lifted: Doc]
 type Frozen = (stamp: string, usage: Doc) => Doc;
 
 // A frozen phase manifest carries the `oracle` role and, being older than 0.34.0, no `userConfig`
-// and no `gateProfile`.
+// no `gateProfile` and no `finish`.
 const phase: Frozen = (stamp, usage) =>
   withoutKey(
     withoutKey(
-      withOracleRole(
-        withKey(
+      withoutKey(
+        withOracleRole(
           withKey(
-            validDocuments["phase-record-manifest"],
-            "$schema",
-            schemaUrl("phase-record-manifest", stamp),
+            withKey(
+              validDocuments["phase-record-manifest"],
+              "$schema",
+              schemaUrl("phase-record-manifest", stamp),
+            ),
+            "usage",
+            usage,
           ),
-          "usage",
-          usage,
         ),
+        "userConfig",
       ),
-      "userConfig",
+      "gateProfile",
     ),
-    "gateProfile",
+    "finish",
   );
 
 // No frozen authoring shape of this table records the session's routing or doctrine.
@@ -182,8 +185,9 @@ function currentOf(format: FormatId): Doc {
 
 function expectedValue(format: FormatId, usageKey: string, lifted: Doc): Doc {
   const { $schema: _schema, ...recorded } = currentOf(format) as Doc & { $schema: unknown };
-  // A frozen phase manifest recorded no gate profile: it lifts to null, never a guessed id.
-  const profile = format === "phase-record-manifest" ? { gateProfile: null } : {};
+  // A frozen phase manifest recorded no gate profile and no finish: each lifts to null, never a
+  // guessed id.
+  const profile = format === "phase-record-manifest" ? { gateProfile: null, finish: null } : {};
   // A frozen authoring manifest recorded no routing and no doctrine: it lifts to null, never a
   // guessed route or source.
   const routing = format === "authoring-record-manifest" ? { routing: null, doctrine: null } : {};

@@ -319,7 +319,8 @@ describe("phase records name the run's gate profile", { timeout: 120_000 }, () =
       expect(keys[keys.indexOf("userConfig") + 1]).toBe("gateProfile");
     }
 
-    // records explain: the profile line just before the gates line, and --json's gateProfile.
+    // records explain: the profile line, then the run's finish beside it, then the gates line,
+    // and --json's gateProfile.
     const phaseSha = String(readJson(join(runPath, "phase-01", "status.json"))["commitHash"]);
     const text = await phaxCall(["records", "explain", phaseSha]);
     expect(text.code).toBe(0);
@@ -328,7 +329,9 @@ describe("phase records name the run's gate profile", { timeout: 120_000 }, () =
     expect(lines[0]).toBe("profile  light");
     expect(lines[1]).toMatch(/^gates {4}committed after/);
     const outLines = text.out.split("\n");
-    expect(outLines.indexOf(lines[1] ?? "")).toBe(outLines.indexOf("profile  light") + 1);
+    const profileAt = outLines.indexOf("profile  light");
+    expect(outLines[profileAt + 1]).toMatch(/^finish {3}/);
+    expect(outLines.indexOf(lines[1] ?? "")).toBe(profileAt + 2);
 
     const json = await phaxCall(["records", "explain", phaseSha, "--json"]);
     expect(json.code).toBe(0);

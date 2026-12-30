@@ -67,12 +67,13 @@ describe("toLatestPhaseRecordManifest (ac-to-latest)", () => {
     const result = parsePhaseRecordManifest(preSchema);
     if (!result.ok) throw new Error("expected a pre-schema manifest");
     const latest = toLatestPhaseRecordManifest(result.value);
-    // Older than the role, `mode`, `stop`, `userConfig` and `gateProfile`: lifted with the
-    // only values true of it, the gate profile not recorded.
+    // Older than the role, `mode`, `stop`, `userConfig`, `gateProfile` and `finish`: lifted with
+    // the only values true of it, the gate profile and the finish not recorded.
     expect(latest).toEqual({
       ...withoutKey(preSchema, "version"),
       userConfig: "loaded",
       gateProfile: null,
+      finish: null,
       acceptance: null,
       mode: "headless",
       stop: null,
@@ -84,10 +85,13 @@ describe("toLatestPhaseRecordManifest (ac-to-latest)", () => {
     const stamped = withKey(
       withoutKey(
         withoutKey(
-          withoutKey(withoutKey(withoutKey(written, "acceptance"), "mode"), "stop"),
-          "userConfig",
+          withoutKey(
+            withoutKey(withoutKey(withoutKey(written, "acceptance"), "mode"), "stop"),
+            "userConfig",
+          ),
+          "gateProfile",
         ),
-        "gateProfile",
+        "finish",
       ),
       "$schema",
       schemaUrl("phase-record-manifest", "0.17.0"),
@@ -100,13 +104,15 @@ describe("toLatestPhaseRecordManifest (ac-to-latest)", () => {
       ...withoutKey(stamped, "$schema"),
       userConfig: "loaded",
       gateProfile: null,
+      finish: null,
       acceptance: null,
       mode: "headless",
       stop: null,
     });
   });
 
-  const unprofiled = withoutKey(written, "gateProfile");
+  const unfinished = withoutKey(written, "finish");
+  const unprofiled = withoutKey(unfinished, "gateProfile");
   it.each([
     ["0.26.0", withOracleRole(withoutKey(unprofiled, "userConfig"))],
     ["0.30.0", withOracleRole(withoutKey(unprofiled, "userConfig"))],
@@ -123,6 +129,7 @@ describe("toLatestPhaseRecordManifest (ac-to-latest)", () => {
         ...withoutKey(written, "$schema"),
         userConfig: "loaded",
         gateProfile: null,
+        finish: null,
       });
       const keys = Object.keys(latest);
       expect(keys[keys.indexOf("provider") + 1]).toBe("userConfig");
@@ -142,14 +149,41 @@ describe("toLatestPhaseRecordManifest (ac-to-latest)", () => {
       if (!result.ok) throw new Error("expected a 0.34.0 manifest");
       expect(result.shape).toBe("0.34.0");
       const latest = toLatestPhaseRecordManifest(result.value);
-      expect(latest).toEqual({ ...withoutKey(stamped, "$schema"), gateProfile: null });
+      expect(latest).toEqual({
+        ...withoutKey(stamped, "$schema"),
+        gateProfile: null,
+        finish: null,
+      });
       const keys = Object.keys(latest);
       expect(keys[keys.indexOf("userConfig") + 1]).toBe("gateProfile");
     },
   );
 
+  it.each(["light", null])(
+    "lifts a manifest stamped 0.43.0 with gateProfile %s to finish null right after it",
+    (gateProfile) => {
+      const stamped = withKey(
+        withKey(unfinished, "gateProfile", gateProfile),
+        "$schema",
+        schemaUrl("phase-record-manifest", "0.43.0"),
+      );
+      const result = parsePhaseRecordManifest(stamped);
+      if (!result.ok) throw new Error("expected a 0.43.0 manifest");
+      expect(result.shape).toBe("0.43.0");
+      const latest = toLatestPhaseRecordManifest(result.value);
+      expect(latest).toEqual({ ...withoutKey(stamped, "$schema"), finish: null });
+      const keys = Object.keys(latest);
+      expect(keys[keys.indexOf("gateProfile") + 1]).toBe("finish");
+    },
+  );
+
   it("refuses a gateProfile in a manifest stamped 0.34.0, where it was never written", () => {
-    const stamped = withKey(written, "$schema", schemaUrl("phase-record-manifest", "0.34.0"));
+    const stamped = withKey(unfinished, "$schema", schemaUrl("phase-record-manifest", "0.34.0"));
+    expect(parsePhaseRecordManifest(stamped).ok).toBe(false);
+  });
+
+  it("refuses a finish in a manifest stamped 0.43.0, where it was never written", () => {
+    const stamped = withKey(written, "$schema", schemaUrl("phase-record-manifest", "0.43.0"));
     expect(parsePhaseRecordManifest(stamped).ok).toBe(false);
   });
 
@@ -169,18 +203,20 @@ describe("toLatestPhaseRecordManifest (ac-to-latest)", () => {
     }
   });
 
-  it("refuses a manifest stamped at the current release without mode, stop, userConfig or gateProfile", () => {
-    for (const key of ["mode", "stop", "userConfig", "gateProfile"]) {
+  it("refuses a manifest stamped at the current release without mode, stop, userConfig, gateProfile or finish", () => {
+    for (const key of ["mode", "stop", "userConfig", "gateProfile", "finish"]) {
       expect(parsePhaseRecordManifest(withoutKey(written, key)).ok).toBe(false);
     }
   });
 
-  it("gives the same value for the pre-schema manifest and the one phax writes, but its gate profile", () => {
+  it("gives the same value for the pre-schema manifest and the one phax writes, but its gate profile and its finish", () => {
     const before = parsePhaseRecordManifest(preSchema);
     const after = parsePhaseRecordManifest(written);
     if (!before.ok || !after.ok) throw new Error("expected both manifests to parse");
     const latest = toLatestPhaseRecordManifest(after.value);
-    expect({ ...latest, gateProfile: null }).toEqual(toLatestPhaseRecordManifest(before.value));
+    expect({ ...latest, gateProfile: null, finish: null }).toEqual(
+      toLatestPhaseRecordManifest(before.value),
+    );
     expect(latest).not.toHaveProperty("$schema");
   });
 

@@ -108,6 +108,7 @@ export async function buildJsonContractsRepo(): Promise<JsonContractsRepo> {
     provider: "claude-code",
     userConfig: "loaded",
     gateProfile: "standard",
+    finish: { id: null },
     outcome: "committed",
     usage: { available: false },
     verifiedSurfaces: ["local"],

@@ -238,6 +238,7 @@ describe("records explain and list (real git)", () => {
       provider: "claude-code",
       userConfig: "loaded",
       gateProfile: "standard",
+      finish: { id: null },
       outcome: "committed",
       usage: {
         available: true,
@@ -321,6 +322,7 @@ describe("records explain and list (real git)", () => {
       provider: "claude-code",
       userConfig: "loaded",
       gateProfile: "standard",
+      finish: { id: null },
       outcome: "committed",
       usage: { available: false },
       verifiedSurfaces: ["local"],
@@ -444,6 +446,7 @@ describe("records explain and list (real git)", () => {
       provider: "mistral-vibe",
       userConfig: "loaded",
       gateProfile: "standard",
+      finish: { id: null },
       outcome: "committed",
       usage: {
         available: true,
@@ -493,6 +496,7 @@ describe("records explain and list (real git)", () => {
       provider: "claude-code",
       userConfig: "loaded",
       gateProfile: "standard",
+      finish: { id: null },
       outcome: "failed",
       usage: { available: false },
       verifiedSurfaces: [],
@@ -654,6 +658,7 @@ describe("records explain and list (real git)", () => {
         provider: "claude-code",
         userConfig: "loaded",
         gateProfile: "standard",
+        finish: { id: null },
         outcome: "committed",
         usage: { available: false },
         verifiedSurfaces: ["local"],
@@ -702,6 +707,7 @@ describe("records explain and list (real git)", () => {
         provider: "claude-code",
         userConfig: "loaded",
         gateProfile: "standard",
+        finish: { id: null },
         outcome: "committed",
         usage: { available: false },
         verifiedSurfaces: ["local"],
@@ -715,6 +721,67 @@ describe("records explain and list (real git)", () => {
       expect(plain.logs.join("\n")).not.toContain("briefs ");
       const withBriefs = await records(["explain", sha, "--briefs"]);
       expect(withBriefs.logs).toContain("(no brief records in this record)");
+    });
+
+    it("prints the run's finish right after the profile line, and answers it under --json", async () => {
+      const base = (runId: string, sha: string): RunRecordManifest => ({
+        runId,
+        phaseId: "phase-01",
+        shape: "skeleton",
+        sourceSha: sha,
+        model: "claude-sonnet-5",
+        effort: "high",
+        provider: "claude-code",
+        userConfig: "loaded",
+        gateProfile: "standard",
+        finish: { id: "light" },
+        outcome: "committed",
+        usage: { available: false },
+        verifiedSurfaces: ["local"],
+        acceptance: null,
+        mode: "headless",
+        stop: null,
+      });
+      const lineAfterProfile = (logs: ReadonlyArray<string>) =>
+        logs[logs.indexOf("profile  standard") + 1];
+
+      // A run under a finish names it.
+      const lightSha = commitWithTrailers(repoDir, "run-finish-1786800000020", "phase-01");
+      await writeFullRecordCommit(repoDir, base("run-finish-1786800000020", lightSha), {});
+      const light = await records(["explain", lightSha]);
+      expect(light.code).toBe(0);
+      expect(lineAfterProfile(light.logs)).toBe("finish   light");
+      const lightJson = await records(["explain", lightSha, "--json"]);
+      expect(lightJson.code).toBe(0);
+      expect(JSON.parse(lightJson.text)).toHaveProperty("finish", { id: "light" });
+
+      // A run without --finish says none.
+      const noneSha = commitWithTrailers(repoDir, "run-finish-1786800000021", "phase-01");
+      await writeFullRecordCommit(
+        repoDir,
+        { ...base("run-finish-1786800000021", noneSha), finish: { id: null } },
+        {},
+      );
+      const none = await records(["explain", noneSha]);
+      expect(lineAfterProfile(none.logs)).toBe("finish   none");
+      const noneJson = await records(["explain", noneSha, "--json"]);
+      expect(JSON.parse(noneJson.text)).toHaveProperty("finish", { id: null });
+
+      // A record of the frozen 0.43.0 shape recorded no finish: not recorded, never guessed.
+      const frozenSha = commitWithTrailers(repoDir, "run-finish-1786800000022", "phase-01");
+      const { finish: _finish, ...frozen } = base("run-finish-1786800000022", frozenSha);
+      await writeRecordDocumentCommit(
+        repoDir,
+        "run-finish-1786800000022/phase-01",
+        { $schema: schemaUrl("phase-record-manifest", "0.43.0"), ...frozen },
+        phaseRecordMessage("run-finish-1786800000022", "phase-01", "committed", "skeleton"),
+        {},
+      );
+      const older = await records(["explain", frozenSha]);
+      expect(older.code).toBe(0);
+      expect(lineAfterProfile(older.logs)).toBe("finish   (not recorded)");
+      const olderJson = await records(["explain", frozenSha, "--json"]);
+      expect(JSON.parse(olderJson.text)).toHaveProperty("finish", null);
     });
 
     it("prints each attempt's gate request directly after its log, in attempt order", async () => {
@@ -731,6 +798,7 @@ describe("records explain and list (real git)", () => {
         provider: "claude-code",
         userConfig: "loaded",
         gateProfile: "standard",
+        finish: { id: null },
         outcome: "committed",
         usage: { available: false },
         verifiedSurfaces: ["local"],
@@ -801,6 +869,7 @@ describe("records explain and list (real git)", () => {
             provider: "claude-code",
             userConfig: "loaded",
             gateProfile: "standard",
+            finish: { id: null },
             outcome: "committed",
             usage: { available: false },
             verifiedSurfaces: ["local", "structural"],
@@ -1256,6 +1325,7 @@ describe("records explain and list (real git)", () => {
             provider: "claude-code",
             userConfig: "loaded",
             gateProfile: "standard",
+            finish: { id: null },
             outcome: "committed",
             usage: { available: false },
             verifiedSurfaces: ["local"],
@@ -1391,6 +1461,7 @@ describe("records explain and list (real git)", () => {
             provider: "claude-code",
             userConfig: "loaded",
             gateProfile: "standard",
+            finish: { id: null },
             outcome: "committed",
             usage: { available: false },
             verifiedSurfaces: ["local"],
@@ -1491,6 +1562,7 @@ describe("records explain and list (real git)", () => {
         provider: "claude-code" as const,
         userConfig: "loaded" as const,
         gateProfile: "standard" as const,
+        finish: { id: null },
         outcome: "committed" as const,
         usage: { available: false as const },
         verifiedSurfaces: ["acceptance", "local"] as const,
@@ -1636,6 +1708,7 @@ describe("records explain and list (real git)", () => {
         provider: "claude-code",
         userConfig: "loaded",
         gateProfile: "standard",
+        finish: { id: null },
         outcome: "committed",
         usage: { available: false },
         verifiedSurfaces: ["local"],
@@ -1713,6 +1786,7 @@ describe("records explain and list (real git)", () => {
         provider: "claude-code",
         userConfig: "loaded",
         gateProfile: "standard",
+        finish: { id: null },
         outcome: "committed",
         usage: { available: false },
         verifiedSurfaces: ["local"],
@@ -2013,6 +2087,7 @@ describe("records explain and list (real git)", () => {
           provider: "claude-code",
           userConfig: "loaded",
           gateProfile: "standard",
+          finish: { id: null },
           outcome: "committed",
           usage: { available: false },
           verifiedSurfaces: ["local"],
@@ -2670,6 +2745,7 @@ describe("records explain and list (real git)", () => {
           provider: "claude-code",
           userConfig: "loaded",
           gateProfile: "standard",
+          finish: { id: null },
           outcome: "committed",
           usage: { available: false },
           verifiedSurfaces: ["local"],

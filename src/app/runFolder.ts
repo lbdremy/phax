@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { join } from "node:path";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import type { ShortName, RunId } from "../domain/branded.js";
+import type { AppliedFinish } from "../domain/finish/resolveFinish.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { withSchemaUrl } from "../schemas/persisted.js";
 import { type DoRequestFile, encodeDoRequestFile } from "../schemas/doRequest.js";
@@ -33,11 +34,13 @@ export interface RunFolderResult {
 
 /**
  * What a new run records in its run-status.json about how it started: the effective security
- * mode and provider priority, each with its source. `phax run` gives both.
+ * mode and provider priority, each with its source, and the finish it applies after the gate.
+ * `phax run` and `phax do` give all three.
  */
 export interface RunRecording {
   readonly security: RecordedSecurity;
   readonly providerPriority: RecordedPriority;
+  readonly finish: AppliedFinish;
 }
 
 /** The file a `phax do` run keeps its task in, as received: its presence marks a do run. */
@@ -108,6 +111,7 @@ export function createRunFolder(
       hold,
       security: recording.security,
       providerPriority: recording.providerPriority,
+      finish: recording.finish,
     };
 
     yield* fs.writeAtomic(

@@ -131,6 +131,7 @@ import { decodePhaseRecordManifestV0_26_0 } from "../../src/schemas/history/phas
 import { decodePhaseRecordManifestV0_30_0 } from "../../src/schemas/history/phase-record-manifest/0.30.0.js";
 import { decodePhaseRecordManifestV0_33_0 } from "../../src/schemas/history/phase-record-manifest/0.33.0.js";
 import { decodePhaseRecordManifestV0_34_0 } from "../../src/schemas/history/phase-record-manifest/0.34.0.js";
+import { decodePhaseRecordManifestV0_43_0 } from "../../src/schemas/history/phase-record-manifest/0.43.0.js";
 import { decodePhaseRecordManifestPreSchema } from "../../src/schemas/history/phase-record-manifest/pre-schema.js";
 import { decodePhaseStatusV0_17_0 } from "../../src/schemas/history/phase-status/0.17.0.js";
 import { decodePhaseStatusV0_20_0 } from "../../src/schemas/history/phase-status/0.20.0.js";
@@ -168,6 +169,7 @@ import { decodeRunListV0_30_0 } from "../../src/schemas/history/run-list/0.30.0.
 import { decodeRunStatusV0_17_0 } from "../../src/schemas/history/run-status/0.17.0.js";
 import { decodeRunStatusV0_26_0 } from "../../src/schemas/history/run-status/0.26.0.js";
 import { decodeRunStatusV0_33_0 } from "../../src/schemas/history/run-status/0.33.0.js";
+import { decodeRunStatusV0_47_0 } from "../../src/schemas/history/run-status/0.47.0.js";
 import { decodeRunStatusPreSchema } from "../../src/schemas/history/run-status/pre-schema.js";
 import { decodeSpecApprovalRecordV0_19_0 } from "../../src/schemas/history/spec-approval-record/0.19.0.js";
 import { decodeSpecApprovalsPreSchema } from "../../src/schemas/history/spec-approvals/pre-schema.js";
@@ -646,6 +648,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("phase-record-manifest/0.30.0", decodePhaseRecordManifestV0_30_0, "first"),
   frozen("phase-record-manifest/0.33.0", decodePhaseRecordManifestV0_33_0, "first"),
   frozen("phase-record-manifest/0.34.0", decodePhaseRecordManifestV0_34_0, "first"),
+  frozen("phase-record-manifest/0.43.0", decodePhaseRecordManifestV0_43_0, "first"),
   frozen("phase-record-manifest/pre-schema", decodePhaseRecordManifestPreSchema, "first"),
   frozen("phase-status/0.17.0", decodePhaseStatusV0_17_0, "package"),
   frozen("phase-status/0.20.0", decodePhaseStatusV0_20_0, "first"),
@@ -687,6 +690,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("run-status/0.17.0", decodeRunStatusV0_17_0, "first"),
   frozen("run-status/0.26.0", decodeRunStatusV0_26_0, "first"),
   frozen("run-status/0.33.0", decodeRunStatusV0_33_0, "first"),
+  frozen("run-status/0.47.0", decodeRunStatusV0_47_0, "first"),
   frozen("run-status/pre-schema", decodeRunStatusPreSchema, "first"),
   frozen("spec-approval-record/0.19.0", decodeSpecApprovalRecordV0_19_0, "first"),
   frozen("spec-approvals/pre-schema", decodeSpecApprovalsPreSchema, "first"),

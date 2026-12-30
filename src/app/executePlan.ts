@@ -771,6 +771,8 @@ export function executePlan(
         // The run's gate profile: the one `phax run` resolved, or the one
         // `phax resume` read from run-status.json.
         gateProfile: gateProfileId,
+        // The finish the run applies, as the cleared plan carries it.
+        finish: { id: cleared.finish.id },
         outcome: args.outcome,
         acceptance: recordAcceptanceRole(acceptanceRoleOf(plan.phases, args.phaseId)),
         mode: args.mode,

@@ -65,6 +65,7 @@ describe("Vibe model ids in records and cost ledgers", () => {
       model,
       effort: "high",
       gateProfile: "standard",
+      finish: { id: null },
       outcome: "committed",
       acceptance: null,
       mode: "headless",

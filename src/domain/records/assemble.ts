@@ -31,6 +31,8 @@ export interface AssembleRecordInput {
   readonly provider: ProviderId;
   /** The id of the gate profile that gated the phase's run. */
   readonly gateProfile: string;
+  /** The finish the phase's run applies: its id, or null for a run without `--finish`. */
+  readonly finish: { readonly id: string | null };
   readonly outcome: RecordPhaseOutcome;
   readonly usage: TokenUsage;
   readonly verifiedSurfaces: readonly RecordedSurface[];
@@ -117,6 +119,7 @@ export function assembleRecord(input: AssembleRecordInput): AssembledRecord {
     provider: input.provider,
     userConfig: userConfigOf(input.provider),
     gateProfile: input.gateProfile,
+    finish: { id: input.finish.id },
     outcome: input.outcome,
     usage: input.usage,
     verifiedSurfaces: input.verifiedSurfaces,

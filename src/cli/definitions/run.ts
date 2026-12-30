@@ -622,7 +622,8 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
 
     // What the run records about how it starts: the effective security mode and provider
     // priority, each from its flag or else from the configuration and the home's routing table
-    // (cleared.routing carries the flag's priority when one was given).
+    // (cleared.routing carries the flag's priority when one was given), and the finish the
+    // preflight cleared.
     const recording: RunRecording = {
       security: {
         mode: effectiveSecurityMode,
@@ -632,6 +633,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         priorityOverride === undefined
           ? { providers: cleared.routing.providerPriority, source: "model-routing" }
           : { providers: priorityOverride, source: "flag" },
+      finish: cleared.finish,
     };
 
     setRunInterruptContext(shortName, namespace, config.stateRoot, (text) => out.warn(text));
