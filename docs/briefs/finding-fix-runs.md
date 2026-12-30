@@ -59,7 +59,7 @@ What naming the findings decides by default:
 | Which gate judges it | the reviewed run's gate profile |
 | How it proceeds | one phase; two when the caller asks for the test first |
 | Where it works | a worktree of its own, so several tasks can run at once |
-| What runs after the gate | the reviews that the project's settings ask for, as for any run, or what the finish named by the call says (`docs/briefs/archive/run-profiles.md`) |
+| What runs after the gate | the reviews that the project's settings ask for, as for any run, or what the finish named by the call says (`docs/finishes.md`) |
 | What is recorded | each named finding as fixed, with its comment on the pull request, once the gate is green |
 
 1. **The fix run writes the regression test, not the review.** The review stays a judge that changes no code. If it
@@ -232,6 +232,10 @@ spec and say how.
   green. Say whether phax rebases and runs the gate again, or stops and hands the commit to the caller. The gate proved
   the first tree, not the second.
 - **What the reviews of a fix run compare.** The task's own change, and not the whole pull request.
+- **What publishing means for such a task.** `--finish` is on main since 2026-12-30, and its `publish` is `none`, `push`
+  or `pull-request`, over the project's own setting. A task that fixes findings opens no pull request of its own, so say
+  what each value does to it: whether the commits still reach the reviewed run's branch, whether they are pushed, and
+  whether the finding is recorded as fixed and commented when nothing is pushed.
 - **What the release notes show.** A fix run should fold into the reviewed run, not appear as a task of its own.
 - **What the fix run becomes once its commits have landed.** It has its own review and its own findings. Say whether it
   stays in review or completes, where the findings of its review are read and fixed, and what `phax archive` and
