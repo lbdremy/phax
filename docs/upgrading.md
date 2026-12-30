@@ -24,6 +24,14 @@ This section lists only the releases that ask you for a step. phax never asks fo
 
 A run is finished with the phax release that started it. Some releases change what a run's state must hold. Such a release does not write the state of a run that an earlier release started, so every command that would write it refuses with exit 2 and names the run. Those commands include `phax resume`, `phax reset-phase` and `phax archive`. `phax ls` and the other reading commands still show the run, and `phax prune` still deletes it. Finish or archive such a run with the last release before the upgrade, or start its plan again. The section of each release says when this applies.
 
+### 0.54.0
+
+- **phax.json can name finishes, at the `phax-config` stamp 0.54.0.** A finish turns the compliance review, the code review or the publication on or off for one `phax run` or `phax do` call that names it with `--finish <id>`. See [Finishes](finishes.md). Only a phax.json at the 0.54.0 stamp takes the `finishes` key. A phax.json with an older stamp keeps loading as before, but when it carries `finishes`, every command refuses it with exit 2, and the refusal names `phax schema upgrade`. So run `phax schema upgrade` before you add `finishes`, then commit phax.json. The upgrade restamps the file and changes nothing else.
+- **A run started by 0.53 and still paused cannot be resumed.** run-status.json now records the run's finish in a required `finish` field, under the stamp 0.54.0. A run that 0.53 started has no such field, so this release reads it as a legacy run, and `phax resume` refuses it with exit 2. Finish such a run with 0.53, or start it again.
+- **The phase record holds the run's finish.** The phase record manifest gains `finish`, under the stamp 0.54.0, which holds the finish id, or `null` for a run without `--finish`. A record that an earlier release wrote did not record it, so `phax records explain` prints `(not recorded)` on its `finish` line, and `--json` answers `finish: null`. See [Machine answers](json-output.md#answers-on-stdout).
+- **`@lbdremy/phax-schemas` reads the new stamps.** An older package refuses a phax.json, a run-status.json or a phase record manifest stamped 0.54.0, so upgrade the package. The new package still reads the older documents.
+- **Several answers have a new `finish` key.** It is in the dry-run reports of `phax run` and `phax do`, in the `review_open` outcome, and in `phax records explain --json`. A script that refuses unknown keys in these answers must accept it.
+
 ### 0.53.0
 
 - **A `paused` outcome no longer answers `resumeCommand`.** A script that ran it must run the `argv` of a step in the outcome's `next`, where the recommended step comes first. See [Next steps](json-output.md#next-steps).

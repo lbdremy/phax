@@ -28,6 +28,7 @@ const SOURCE_FILES = [
   "docs/acceptance-provider.md",
   "docs/assignment-bounds.md",
   "docs/gate-profiles.md",
+  "docs/finishes.md",
   "docs/upgrading.md",
   "docs/agent-session-failures.md",
   "docs/structured-answers.md",
