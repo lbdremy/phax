@@ -9,7 +9,11 @@ import * as Schema from "effect/Schema";
 import { archive } from "../../app/archive.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { decodeShortName } from "../../domain/branded.js";
-import { ArchiveRefusedError, LegacyRunRefusedError } from "../../domain/errors.js";
+import {
+  ArchiveBlockedByFixRunError,
+  ArchiveRefusedError,
+  LegacyRunRefusedError,
+} from "../../domain/errors.js";
 import { archivedSteps } from "../../domain/nextSteps/lifecycleSteps.js";
 import { stepList } from "../../domain/nextSteps/render.js";
 import { stepRef } from "../../domain/nextSteps/runRef.js";
@@ -37,23 +41,24 @@ import {
   ShortNameArg,
   defineHomeCommand,
 } from "./shared.js";
-import { archiveConfigRefused, ArchiveFailed, archiveFailed } from "./lifecycleErrors.js";
+import {
+  archiveConfigRefused,
+  ArchiveFailed,
+  archiveFailed,
+  type ArchiveRefused,
+  archiveRefused,
+} from "./lifecycleErrors.js";
 
 /** The run reference was refused: the resolver's sentence. */
 class ArchiveRunRefError extends Data.TaggedError("ArchiveRunRefError")<{
   readonly message: string;
 }> {}
 
-/** The run may not be archived now: the use case's refusal. */
-class ArchiveRefused extends Data.TaggedError("ArchiveRefused")<{
-  readonly message: string;
-  readonly qualifiedName: string;
-  readonly crossProject: boolean;
-}> {}
-
 const ArchiveOutput = Schema.Struct({
   qualifiedName: Schema.String,
   crossProject: Schema.Boolean,
+  /** The completed fix runs archived with the run, by qualified name. */
+  fixRuns: Schema.Array(Schema.String),
   next: Schema.Array(NextStep),
 });
 
@@ -74,7 +79,7 @@ function targeted(error: ArchiveRefused | ArchiveFailed, sentence: string) {
 export const archiveCommand = defineHomeCommand({
   name: "archive",
   summary: "Archive a run that is not running, with --force when it is unfinished",
-  help: "phax archive moves a run's worktrees under ~/.phax/archive/<namespace>.<short-name>/ and marks the run archived in the registry. Nothing is destructively deleted, so every phase's working state is preserved, and the run's stoppedReason and lastError survive archival intact.\n\nA finished run, in review_open or completed, archives by default, but its final worktree must be clean. An unfinished run, in created, failed, interrupted, rate_limited, stopped or awaiting_review, is refused unless --force is set, and the refusal names the run's current state and the flag. With --force, no cleanliness check runs. On a run in awaiting_review, --force removes its review-stop.json and moves its worktrees to the archive with their uncommitted corrections. A running, locked or already-archived run is never archivable, whatever --force says.\n\nIt moves worktrees on the filesystem and updates ~/.phax/runs/.",
+  help: "phax archive moves a run's worktrees under ~/.phax/archive/<namespace>.<short-name>/ and marks the run archived in the registry. Nothing is destructively deleted, so every phase's working state is preserved, and the run's stoppedReason and lastError survive archival intact.\n\nA finished run, in review_open or completed, archives by default, but its final worktree must be clean. An unfinished run, in created, failed, interrupted, rate_limited, stopped or awaiting_review, is refused unless --force is set, and the refusal names the run's current state and the flag. With --force, no cleanliness check runs. On a run in awaiting_review, --force removes its review-stop.json and moves its worktrees to the archive with their uncommitted corrections. A run that is running, locked or already archived is never archivable, whatever --force says. The same holds while a fix run targets the run and has not landed, and the refusal names that fix run. When the archive succeeds, it also archives each completed fix run of the run.\n\nIt moves worktrees on the filesystem and updates ~/.phax/runs/.",
   examples: [
     "phax archive usage-cli",
     "phax archive usage-cli --force",
@@ -95,7 +100,7 @@ export const archiveCommand = defineHomeCommand({
   },
   output: reject(ArchiveOutput),
   answers: archiveAnswers,
-  run: ({ input, nextFor, preflight }) =>
+  run: ({ input, nextFor, say, preflight }) =>
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "archive");
       const config = yield* configured(home).pipe(Effect.mapError(archiveConfigRefused));
@@ -110,7 +115,14 @@ export const archiveCommand = defineHomeCommand({
         return yield* Effect.die(`Internal error: resolved shortName "${shortName}" is invalid.`);
       }
       const options = input.flags.force === true ? { force: true } : {};
-      yield* archive(namespace, decoded.success, config.stateRoot, config.repoRoot, options).pipe(
+      const target = { qualifiedName, crossProject };
+      const archived = yield* archive(
+        namespace,
+        decoded.success,
+        config.stateRoot,
+        config.repoRoot,
+        options,
+      ).pipe(
         Effect.provide(
           Layer.mergeAll(
             makeRepoRootedFileSystemLayer(config),
@@ -124,20 +136,18 @@ export const archiveCommand = defineHomeCommand({
           // A run an earlier phax started keeps its own refusal: exit 2, its sentence.
           error instanceof LegacyRunRefusedError
             ? error
-            : error instanceof ArchiveRefusedError
-              ? new ArchiveRefused({
-                  message: `archive refused: ${error.message}`,
-                  qualifiedName,
-                  crossProject,
-                })
-              : archiveFailed({ qualifiedName, crossProject }, input.args[0], error),
+            : error instanceof ArchiveRefusedError || error instanceof ArchiveBlockedByFixRunError
+              ? archiveRefused(target, error)
+              : archiveFailed(target, input.args[0], error),
         ),
       );
+      for (const warning of archived.warnings) yield* say(`warning: ${warning}`);
       const run = stepRef({ shortName, qualifiedName, crossProject });
       const elsewhere = crossProject ? namespace : undefined;
       return {
         qualifiedName,
         crossProject,
+        fixRuns: archived.fixRuns,
         next: archiveAnswers.steps({ archived: { run, elsewhere } }, nextFor),
       };
     }).pipe(Effect.mapError(exposeMessage)),
@@ -158,19 +168,23 @@ export const archiveCommand = defineHomeCommand({
   next: {
     ArchiveConfigError: ownNext,
     ArchiveRunRefError: noSteps,
-    ArchiveRefused: noSteps,
+    ArchiveRefused: ownNext,
     ArchiveFailed: ownNext,
     ...legacyRunNext,
   },
   texts: {
     ArchiveConfigError: problemText,
     ArchiveRunRefError: (error) => error.message,
-    ArchiveRefused: (error) => targeted(error, error.message),
+    ArchiveRefused: (error) => targeted(error, problemText(error)),
     ArchiveFailed: (error) => targeted(error, problemText(error)),
     ...legacyRunTexts,
   },
   render: (value) => {
     const target = value.crossProject ? `Target: ${value.qualifiedName}\n` : "";
-    return `${target}Run "${value.qualifiedName}" archived successfully.\n${stepList(value.next)}`;
+    const done =
+      value.fixRuns.length === 0
+        ? `Run "${value.qualifiedName}" archived successfully.`
+        : `✓ archived ${value.qualifiedName} with its fix runs ${value.fixRuns.join(", ")}`;
+    return `${target}${done}\n${stepList(value.next)}`;
   },
 });

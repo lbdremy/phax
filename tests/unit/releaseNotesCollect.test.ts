@@ -122,6 +122,20 @@ describe("parseLog", { timeout: 30_000 }, () => {
         "",
       ].join("\n"),
     });
+    const fixCommit = repo.commit("fix(gate): retry once", {
+      message: [
+        "fix(gate): retry once",
+        "",
+        "---",
+        "",
+        "Run-Id: run-3",
+        "Short-Name: table",
+        "Run-Kind: do",
+        "Finding-Run: run-1",
+        "Finding: F2",
+        "",
+      ].join("\n"),
+    });
 
     const log = repo.git(
       "log",
@@ -131,7 +145,7 @@ describe("parseLog", { timeout: 30_000 }, () => {
       `v${PREVIOUS}..HEAD`,
     );
 
-    const none = { runKind: null };
+    const none = { runKind: null, findingRun: null };
     expect(parseLog(log)).toEqual([
       { hash: plain, subject: "feat: no trailer", runId: null, shortName: null, ...none },
       { hash: run, subject: "feat: a run commit", runId: "run-1", shortName: "table", ...none },
@@ -144,7 +158,22 @@ describe("parseLog", { timeout: 30_000 }, () => {
         shortName: "one",
         ...none,
       },
-      { hash: task, subject: "feat: a task", runId: "run-2", shortName: "task", runKind: "do" },
+      {
+        hash: task,
+        subject: "feat: a task",
+        runId: "run-2",
+        shortName: "task",
+        runKind: "do",
+        findingRun: null,
+      },
+      {
+        hash: fixCommit,
+        subject: "fix(gate): retry once",
+        runId: "run-3",
+        shortName: "table",
+        runKind: "do",
+        findingRun: "run-1",
+      },
     ]);
   });
 
@@ -192,6 +221,7 @@ describe("collectReleaseNotes", { timeout: 30_000 }, () => {
               guidingRule: "Read it, never guess it.",
               surface: TABLE_SURFACE,
             },
+            fixes: [],
           },
         ],
         tasks: [],
@@ -228,9 +258,76 @@ describe("collectReleaseNotes", { timeout: 30_000 }, () => {
 
     expect(input.plans.map((plan) => plan.title)).toEqual(["Table data"]);
     expect(input.tasks).toEqual([
-      { shortName: "export-invoices-as-csv", subject: "feat(billing): export invoices as CSV" },
+      {
+        shortName: "export-invoices-as-csv",
+        subject: "feat(billing): export invoices as CSV",
+        fixes: [],
+      },
     ]);
     expect(input.commits).toEqual([{ hash: plain, subject: "chore: tidy" }]);
+    expect(warnings).toEqual([]);
+  });
+
+  /** A fix run's commit: the Short-Name of the run it lands on, its own Run-Id, and, on its phase
+   *  commit, Run-Kind: do and Finding-Run. */
+  const fixRunMessage = (subject: string, shortName: string, phase: boolean): string =>
+    [
+      subject,
+      "",
+      "---",
+      "",
+      "Run-Id: run-fix",
+      `Short-Name: ${shortName}`,
+      ...(phase ? ["Phase-Id: phase-01", "Run-Kind: do", "Finding-Run: run-1", "Finding: F2"] : []),
+      "",
+    ].join("\n");
+
+  // ac-release-notes
+  it("folds a fix run's commits under the plan's run it landed on, and lists no task", () => {
+    const repo = track(releasedRepo());
+    writePlan(repo, planOf("table-data", "Table data", { lede: "A table, read by tools." }));
+    repo.commit("feat: table", { runId: "run-1", shortName: "table-data" });
+    repo.commit("style: format", { message: fixRunMessage("style: format", "table-data", false) });
+    repo.commit("fix(table): keep the last row", {
+      message: fixRunMessage("fix(table): keep the last row", "table-data", true),
+    });
+    const plain = repo.commit("chore: tidy");
+
+    const { input, warnings } = collectReleaseNotes(repo.root, OPENED);
+
+    expect(input.plans.map(({ title, fixes }) => ({ title, fixes }))).toEqual([
+      { title: "Table data", fixes: ["fix(table): keep the last row"] },
+    ]);
+    expect(input.tasks).toEqual([]);
+    expect(input.commits).toEqual([{ hash: plain, subject: "chore: tidy" }]);
+    expect(warnings).toEqual([]);
+  });
+
+  // ac-release-notes
+  it("folds a fix run's commits under the task it landed on", () => {
+    const repo = track(releasedRepo());
+    repo.commit("feat: export", {
+      message: [
+        "feat: export",
+        "",
+        "---",
+        "",
+        "Run-Id: run-1",
+        "Short-Name: export",
+        "Run-Kind: do",
+        "",
+      ].join("\n"),
+    });
+    repo.commit("fix(export): quote the cells", {
+      message: fixRunMessage("fix(export): quote the cells", "export", true),
+    });
+
+    const { input, warnings } = collectReleaseNotes(repo.root, OPENED);
+
+    expect(input.tasks).toEqual([
+      { shortName: "export", subject: "feat: export", fixes: ["fix(export): quote the cells"] },
+    ]);
+    expect(input.commits).toEqual([]);
     expect(warnings).toEqual([]);
   });
 
@@ -320,6 +417,7 @@ describe("collectReleaseNotes", { timeout: 30_000 }, () => {
         title: "Loose plan",
         firstParagraph: "It *does* a thing.",
         spec: null,
+        fixes: [],
       },
     ]);
   });

@@ -29,6 +29,7 @@ export interface ReleaseNotesInput {
 export interface ReleaseTask {
   readonly shortName: string; // the run's short name
   readonly subject: string; // the subject of its commit carrying Run-Kind: do
+  readonly fixes: ReadonlyArray<string>; // the subjects of the fix runs' commits that landed on it, in order
 }
 
 export interface ReleasePlan {
@@ -36,6 +37,7 @@ export interface ReleasePlan {
   readonly title: string; // the plan's # heading, plain text
   readonly firstParagraph: string; // the first paragraph under the title, raw Markdown
   readonly spec: ReleaseSpec | null; // the spec this plan completes; null: the plan has no source spec
+  readonly fixes: ReadonlyArray<string>; // the subjects of the fix runs' commits that landed on its run, in order
 }
 
 export interface ReleaseSpec {
@@ -282,6 +284,14 @@ interface AnnouncedSpec {
   readonly spec: ReleaseSpec;
   readonly text: SpecText;
   readonly links: (text: string) => string;
+  readonly fixes: ReadonlyArray<string>;
+}
+
+/** The fix runs' subjects of a plan's run, under a lead that keeps the list apart from any list
+ *  before it; none when no fix run landed on it. */
+function fixBlocks(fixes: ReadonlyArray<string>): string[] {
+  if (fixes.length === 0) return [];
+  return ["Fixed after its review:", fixes.map((fix) => `- ${escapeSubject(fix)}`).join("\n")];
 }
 
 function surfaceItem(surface: ReleaseSurface, links: (text: string) => string): string {
@@ -296,7 +306,7 @@ function surfaceItem(surface: ReleaseSurface, links: (text: string) => string): 
   return listItem("-", parts.join("\n\n"));
 }
 
-function specBlocks({ spec, text, links }: AnnouncedSpec): string[] {
+function specBlocks({ spec, text, links, fixes }: AnnouncedSpec): string[] {
   const items = spec.surface
     .filter((e) => KEPT_SURFACE.test(e.surface))
     .map((e) => surfaceItem(e, links));
@@ -312,6 +322,7 @@ function specBlocks({ spec, text, links }: AnnouncedSpec): string[] {
             .join("\n"),
         ]),
     ...(items.length === 0 ? [] : [items.join("\n\n")]),
+    ...fixBlocks(fixes),
   ];
 }
 
@@ -326,8 +337,12 @@ function commitItem(commit: ReleaseCommit, repository: string): string {
   return `- ${escapeSubject(commit.subject)} ([${commit.hash.slice(0, 7)}](${repository}/commit/${commit.hash}))`;
 }
 
+/** A task, then the fixes that landed on it as an indented list. */
 function taskItem(task: ReleaseTask): string {
-  return `- ${task.shortName} — ${escapeSubject(task.subject)}`;
+  return [
+    `- ${task.shortName} — ${escapeSubject(task.subject)}`,
+    ...task.fixes.map((fix) => `  - ${escapeSubject(fix)}`),
+  ].join("\n");
 }
 
 export function renderReleaseNotes(input: ReleaseNotesInput): ReleaseNotes {
@@ -360,7 +375,7 @@ export function renderReleaseNotes(input: ReleaseNotesInput): ReleaseNotes {
       lede: lede === null ? null : links(lede),
       guidingRule: spec.guidingRule === null ? null : links(spec.guidingRule),
     };
-    return [{ spec, text, links }];
+    return [{ spec, text, links, fixes: plan.fixes }];
   });
 
   if (announced.length > 0) blocks.push("## Highlights", announced.map(highlight).join("\n"));
@@ -384,6 +399,7 @@ export function renderReleaseNotes(input: ReleaseNotesInput): ReleaseNotes {
           warnings,
           livePath(plan.path),
         ),
+        ...fixBlocks(plan.fixes),
       );
     }
   }

@@ -22,6 +22,7 @@ import {
 import {
   archiveConfigRefused,
   archiveFailed,
+  archiveRefused,
   closeInProgressRefused,
   failedFor,
   handoverConfigRefused,
@@ -1514,6 +1515,41 @@ const lifecycleCases: readonly RefusalCase[] = [
     values: {},
   },
   ...ownTagConfigCases("archive ArchiveConfigError", archiveConfigRefused),
+  {
+    entry: "archive ArchiveRefused",
+    situation: "state",
+    error: archiveRefused(resolvedRun, { message: "run `acme.plan-prune` is running" }),
+    input: {},
+    values: {},
+  },
+  {
+    entry: "archive ArchiveRefused",
+    situation: "live-fix-run",
+    error: archiveRefused(resolvedRun, {
+      message: "fix run `acme.fix-plan-prune-f2` targets `acme.plan-prune` and has not landed",
+      fixRuns: [
+        { qualifiedName: "acme.fix-plan-prune-f2", shortName: "fix-plan-prune-f2", finished: true },
+      ],
+    }),
+    input: {},
+    values: { fix: "fix-plan-prune-f2" },
+  },
+  {
+    entry: "archive ArchiveRefused",
+    situation: "unfinished-fix-run",
+    error: archiveRefused(resolvedRun, {
+      message: "fix run `acme.fix-plan-prune-f2` targets `acme.plan-prune` and has not landed",
+      fixRuns: [
+        {
+          qualifiedName: "acme.fix-plan-prune-f2",
+          shortName: "fix-plan-prune-f2",
+          finished: false,
+        },
+      ],
+    }),
+    input: {},
+    values: {},
+  },
   {
     entry: "archive ArchiveFailed",
     situation: "locked",

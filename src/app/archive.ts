@@ -8,16 +8,23 @@ import { Shell, type ShellError } from "../ports/shell.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
 import {
   ArchiveBlockedByDirtyWorktreeError,
+  ArchiveBlockedByFixRunError,
   ArchiveRefusedError,
+  type PendingFixRun,
   type LegacyRunRefusedError,
   RegistryCorruptionError,
   LockConflictError,
   SetupCommandFailedError,
 } from "../domain/errors.js";
-import type { RunId, ShortName, WorktreePath } from "../domain/branded.js";
+import {
+  decodeShortName,
+  type RunId,
+  type ShortName,
+  type WorktreePath,
+} from "../domain/branded.js";
 import { resolveRun } from "./resolveRunInfo.js";
 import { patchAgentBindingStatus } from "./agentBinding.js";
-import { setRunStatus } from "./registry.js";
+import { fixRunsOf, setRunStatus } from "./registry.js";
 import { dispatch } from "./dispatcher.js";
 import { refuseLegacyRun } from "./runStatusStore.js";
 import { runKey } from "../domain/runRef.js";
@@ -26,12 +33,96 @@ export interface ArchiveOptions {
   force?: boolean;
 }
 
+/** What an archive did besides the run: the fix runs archived with it, and a warning for each one
+ *  whose archive failed. */
+interface Archived {
+  /** The qualified names of the completed fix runs archived with the run, in registry order. */
+  readonly fixRuns: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+/** The refusal of a run that fix runs still target: a line and its help for each. */
+function blockedByFixRuns(root: string, fixRuns: readonly PendingFixRun[]) {
+  const lines = fixRuns.flatMap((fixRun) => [
+    `fix run \`${fixRun.qualifiedName}\` targets \`${root}\` and has not landed`,
+    `help: wait for it, or archive it first with \`phax archive ${fixRun.shortName}${fixRun.finished ? "" : " --force"}\``,
+  ]);
+  return new ArchiveBlockedByFixRunError({ message: lines.join("\n"), shortName: root, fixRuns });
+}
+
+/**
+ * Archive the run `<namespace>.<shortName>`, then each of its completed fix runs the same way. A
+ * run that a fix run neither completed nor archived targets is refused before anything moves,
+ * whatever `--force` says. A fix run whose archive fails is a warning, and the run stays archived.
+ */
 export function archive(
   namespace: string,
   shortName: ShortName,
   stateRoot: string,
   repoRoot: string,
   opts: ArchiveOptions,
+): Effect.Effect<
+  Archived,
+  | FsError
+  | GitError
+  | ShellError
+  | SetupCommandFailedError
+  | RegistryCorruptionError
+  | ArchiveBlockedByDirtyWorktreeError
+  | ArchiveBlockedByFixRunError
+  | ArchiveRefusedError
+  | LockConflictError
+  | LegacyRunRefusedError,
+  FileSystem | Git | Shell | Lock | SystemTelemetry
+> {
+  return Effect.gen(function* () {
+    const fixRuns = yield* fixRunsOf(stateRoot, namespace, shortName);
+    yield* archiveRun(namespace, shortName, stateRoot, repoRoot, opts, () => {
+      const pending = fixRuns.flatMap(({ entry, state }): PendingFixRun[] =>
+        state === "completed" || state === "archived"
+          ? []
+          : [
+              {
+                qualifiedName: runKey(entry.namespace, entry.shortName),
+                shortName: entry.shortName,
+                finished: state === "review_open",
+              },
+            ],
+      );
+      return pending.length === 0
+        ? Effect.void
+        : Effect.fail(blockedByFixRuns(runKey(namespace, shortName), pending));
+    });
+
+    const archived: string[] = [];
+    const warnings: string[] = [];
+    for (const { entry, state } of fixRuns) {
+      if (state !== "completed") continue;
+      const qualified = runKey(entry.namespace, entry.shortName);
+      const decoded = decodeShortName(entry.shortName);
+      const done = Result.isFailure(decoded)
+        ? Result.fail({ message: `\`${entry.shortName}\` is no short name` })
+        : yield* Effect.result(
+            archiveRun(namespace, decoded.success, stateRoot, repoRoot, opts, () => Effect.void),
+          );
+      if (Result.isSuccess(done)) archived.push(qualified);
+      else {
+        const first = done.failure.message.split("\n", 1)[0] ?? "";
+        warnings.push(`fix run \`${qualified}\` was not archived with it: ${first}`);
+      }
+    }
+    return { fixRuns: archived, warnings };
+  });
+}
+
+/** Archive one run. `guard` runs once the lock is checked, before anything is moved. */
+function archiveRun(
+  namespace: string,
+  shortName: ShortName,
+  stateRoot: string,
+  repoRoot: string,
+  opts: ArchiveOptions,
+  guard: () => Effect.Effect<void, ArchiveBlockedByFixRunError>,
 ): Effect.Effect<
   void,
   | FsError
@@ -40,6 +131,7 @@ export function archive(
   | SetupCommandFailedError
   | RegistryCorruptionError
   | ArchiveBlockedByDirtyWorktreeError
+  | ArchiveBlockedByFixRunError
   | ArchiveRefusedError
   | LockConflictError
   | LegacyRunRefusedError,
@@ -70,6 +162,9 @@ export function archive(
         }),
       );
     }
+
+    // 1b. Refuse a run that a fix run still targets, whatever --force says.
+    yield* guard();
 
     // 2. Find the final worktree path from phase statuses
     const infoResult = yield* Effect.sync(() => resolveRun(namespace, shortName, stateRoot));

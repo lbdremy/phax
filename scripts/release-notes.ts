@@ -6,7 +6,10 @@
 // progress, announced nowhere and its spec never read, though its run's commits
 // still stay out of the commit lists. A run any of whose commits carries the
 // Run-Kind: do trailer is a phax do task: it names no plan, so it is listed once
-// as a task and its commits stay out of the commit lists. scripts/releaseNotes.ts
+// as a task and its commits stay out of the commit lists. A fix run's commits
+// carry the Short-Name of the run they land on, and its phase commit carries
+// both Run-Kind: do and Finding-Run: they fold under that run, plan or task,
+// whose item lists the fix's subject, and never make it a task. scripts/releaseNotes.ts
 // renders the facts gathered here.
 // Reads git and the files under the root and writes nothing; progress and
 // warnings go to stderr. Previews the opened version's notes:
@@ -45,9 +48,10 @@ export const REPOSITORY = "https://github.com/lbdremy/phax";
 const UPGRADING = "docs/upgrading.md";
 
 /**
- * One commit of the range; `runId`, `shortName` and `runKind` are the first
- * value of the trailer, if any. `runKind` is `do` on a `phax do` run's phase
- * commit.
+ * One commit of the range; `runId`, `shortName`, `runKind` and `findingRun`
+ * are the first value of the trailer, if any. `runKind` is `do` on a `phax do`
+ * run's phase commit. `findingRun` names the reviewed run on a fix run's phase
+ * commit, which carries the short name of the run it lands on.
  */
 export interface LogRecord {
   readonly hash: string;
@@ -55,11 +59,17 @@ export interface LogRecord {
   readonly runId: string | null;
   readonly shortName: string | null;
   readonly runKind: string | null;
+  readonly findingRun: string | null;
 }
 
 /** The `git log` format `parseLog` reads: git parses the trailers, the script never reads a body. */
 export const LOG_FORMAT =
-  "%H%x1f%s%x1f%(trailers:key=Run-Id,valueonly,separator=%x1d)%x1f%(trailers:key=Short-Name,valueonly,separator=%x1d)%x1f%(trailers:key=Run-Kind,valueonly,separator=%x1d)%x1e";
+  "%H%x1f%s%x1f%(trailers:key=Run-Id,valueonly,separator=%x1d)%x1f%(trailers:key=Short-Name,valueonly,separator=%x1d)%x1f%(trailers:key=Run-Kind,valueonly,separator=%x1d)%x1f%(trailers:key=Finding-Run,valueonly,separator=%x1d)%x1e";
+
+/** A fix run's phase commit: a `phax do` commit that names the run it fixes. */
+function isFixCommit(record: LogRecord): boolean {
+  return record.runKind === "do" && record.findingRun !== null;
+}
 
 function firstValue(field: string | undefined): string | null {
   const value = (field ?? "").split("\x1d")[0]?.trim() ?? "";
@@ -78,13 +88,14 @@ export function parseLog(text: string): ReadonlyArray<LogRecord> {
     .map((record, index) => (index === 0 ? record : record.replace(/^\n/, "")))
     .filter((record) => record !== "")
     .map((record) => {
-      const [hash = "", subject = "", runId, shortName, runKind] = record.split("\x1f");
+      const [hash = "", subject = "", runId, shortName, runKind, findingRun] = record.split("\x1f");
       return {
         hash,
         subject,
         runId: firstValue(runId),
         shortName: firstValue(shortName),
         runKind: firstValue(runKind),
+        findingRun: firstValue(findingRun),
       };
     });
 }
@@ -134,7 +145,7 @@ function readSidecarJson(repoRoot: string, mdPath: string): { path: string; json
 }
 
 interface CompletedPlan {
-  readonly plan: Omit<ReleasePlan, "spec">;
+  readonly plan: Omit<ReleasePlan, "spec" | "fixes">;
   readonly sourceSpec: { readonly path: string; readonly completesSpec: boolean } | null;
   /** The run short names that name it: its title's slug first, then its sidecar's when it differs. */
   readonly shortNames: readonly string[];
@@ -292,15 +303,28 @@ export function collectReleaseNotes(
       runNames.push(record.shortName);
     }
   }
-  // A run any of whose commits carries Run-Kind: do is a task: listed once,
-  // by the subject of that commit, and never read as a plan's run.
+  // A fix run's commits carry the Short-Name of the run they land on, so they
+  // fold under that run: its phase commit is listed under it, and none of them
+  // makes it a task.
+  const fixesOf = (shortName: string): string[] =>
+    log
+      .filter((record) => record.shortName === shortName && isFixCommit(record))
+      .map((record) => record.subject);
+  // A run any of whose commits carries Run-Kind: do, other than a fix run's,
+  // is a task: listed once, by the subject of that commit, and never read as a
+  // plan's run.
   const tasks: ReleaseTask[] = [];
   for (const shortName of runNames) {
     const doCommit = log.find(
       (record) =>
-        record.runId !== null && record.shortName === shortName && record.runKind === "do",
+        record.runId !== null &&
+        record.shortName === shortName &&
+        record.runKind === "do" &&
+        !isFixCommit(record),
     );
-    if (doCommit !== undefined) tasks.push({ shortName, subject: doCommit.subject });
+    if (doCommit !== undefined) {
+      tasks.push({ shortName, subject: doCommit.subject, fixes: fixesOf(shortName) });
+    }
   }
   const isTask = (name: string): boolean => tasks.some((task) => task.shortName === name);
   const matched = runNames
@@ -340,11 +364,18 @@ export function collectReleaseNotes(
   // Only the plans the release announces reach the builder: a plan with
   // completes-spec: false is work in progress, and its spec is never read.
   const specs = new Map<string, ReleaseSpec>();
-  const plans: ReleasePlan[] = matched.flatMap(({ plan, sourceSpec }): ReleasePlan[] => {
-    if (sourceSpec === null) return [{ ...plan, spec: null }];
-    if (!sourceSpec.completesSpec) return [];
-    return [{ ...plan, spec: readSpec(repoRoot, plan.path, sourceSpec.path, warnings, specs) }];
-  });
+  const plans: ReleasePlan[] = matched.flatMap(
+    ({ plan, sourceSpec, shortNames }): ReleasePlan[] => {
+      const fixes = log
+        .filter((record) => record.shortName !== null && shortNames.includes(record.shortName))
+        .filter(isFixCommit)
+        .map((record) => record.subject);
+      if (sourceSpec === null) return [{ ...plan, spec: null, fixes }];
+      if (!sourceSpec.completesSpec) return [];
+      const spec = readSpec(repoRoot, plan.path, sourceSpec.path, warnings, specs);
+      return [{ ...plan, spec, fixes }];
+    },
+  );
 
   if (!existsSync(join(repoRoot, UPGRADING))) throw new Error(`${UPGRADING} is missing`);
   const upgrading = readFileSync(join(repoRoot, UPGRADING), "utf8");

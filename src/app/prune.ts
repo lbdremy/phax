@@ -8,7 +8,8 @@
  * Before anything is deleted, the whole command is refused when a named run is
  * unknown, not archived or in another namespace (PruneRefusedError), or when a
  * selected run holds an active lock (LockConflictError). The git facts are
- * gathered once and each run is planned (prune, or keep).
+ * gathered once and each run is planned (prune, or keep). A named run brings its archived fix runs
+ * (those whose run-status.json names it as `fix.root`) into the selection.
  *
  * Prune never asks a person. A call with neither --yes nor --dry-run
  * (`required`) whose plan would prune a run answers `confirmation-required`
@@ -64,7 +65,7 @@ import {
 } from "../domain/prune.js";
 import { runKey } from "../domain/runRef.js";
 import { COST_LEDGER_FILE } from "./costLedger.js";
-import { readRegistry, removeRun } from "./registry.js";
+import { fixRunsOf, readRegistry, removeRun } from "./registry.js";
 
 /** Where prune keeps a pruned run's cost ledger, under the state root. */
 export const COST_LEDGERS_DIR = "cost-ledgers";
@@ -133,7 +134,16 @@ export function prune(
         }),
       );
     }
-    const entries = selected.success;
+    // A named run takes its archived fix runs with it, in the same preview and confirmation.
+    const entries = [...selected.success];
+    if (input.selection.kind === "names") {
+      for (const root of selected.success) {
+        for (const { entry } of yield* fixRunsOf(stateRoot, namespace, root.shortName)) {
+          const listed = entries.some(({ shortName }) => shortName === entry.shortName);
+          if (entry.state === "archived" && !listed) entries.push(entry);
+        }
+      }
+    }
     if (entries.length === 0) return { kind: "nothing-to-prune" } as const;
 
     const locked: { key: string; shortName: string; pid: number }[] = [];

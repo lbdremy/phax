@@ -1046,6 +1046,12 @@
           "when": "a code review finding is open, and the run is in review",
           "next": [
             {
+              "argv": ["phax", "do", "--fixes", "{run}", "{finding}", "--by", "{who}"],
+              "missing": ["who"],
+              "approval": "none",
+              "why": "Fix this finding under a gate, with a fix run that lands on the run. One step per open finding, before the next."
+            },
+            {
               "argv": [
                 "phax",
                 "finding",
@@ -1059,7 +1065,7 @@
               ],
               "missing": ["who", "paths"],
               "approval": "none",
-              "why": "Fix this finding, then commit and record it. One step per open finding."
+              "why": "Or fix it by hand, then commit and record it. One step per open finding, after the fix run's."
             }
           ],
           "because": null
@@ -1083,6 +1089,19 @@
               "missing": ["sha", "who"],
               "approval": "none",
               "why": "Record the commit that fixes this finding, once it is fixed: phax commits a fix only on a run in review. One step per open finding."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "open/code-review-fix-run",
+          "when": "a code review finding is open, and the run is a completed fix run",
+          "next": [
+            {
+              "argv": ["phax", "do", "--fixes", "{run}", "{finding}", "--by", "{who}"],
+              "missing": ["who"],
+              "approval": "none",
+              "why": "Fix this finding under a new fix run, which lands on the run the fix run landed on: phax finding fix takes only a run in review. One step per open finding."
             }
           ],
           "because": null

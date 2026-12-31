@@ -10,6 +10,7 @@ import {
 } from "../../domain/errors.js";
 import {
   archiveFirstStep,
+  archiveFixRunFirstStep,
   closeStopStep,
   HANDOFF_DEVIATIONS_STEP,
   resumeCloseStep,
@@ -111,6 +112,49 @@ export function archiveConfigRefused(error: ConfigValidationError): ArchiveConfi
   return withProblemText(
     new ArchiveConfigError({ message: configErrorText(error), next: configErrorSteps(error) }),
     configProblemText(error),
+  );
+}
+
+/** The run may not be archived now: the use case's refusal. */
+export class ArchiveRefused extends Data.TaggedError("ArchiveRefused")<{
+  readonly message: string;
+  readonly qualifiedName: string;
+  readonly crossProject: boolean;
+  readonly next: ReadonlyArray<NextStep>;
+}> {}
+
+/** The use case's refusal as the command's error. A run that fix runs still target has, for each
+ *  one in review, the step that archives it first; one that is not finished needs `--force`, which
+ *  no step carries, so its help line stays in the problem text. */
+export function archiveRefused(
+  target: Resolved,
+  error: {
+    readonly message: string;
+    readonly fixRuns?: ReadonlyArray<{
+      readonly qualifiedName: string;
+      readonly shortName: string;
+      readonly finished: boolean;
+    }>;
+  },
+): ArchiveRefused {
+  const finished = (error.fixRuns ?? []).filter((fixRun) => fixRun.finished);
+  const message = `archive refused: ${error.message}`;
+  const stepped = new Set(finished.map(({ shortName }) => `\`phax archive ${shortName}\``));
+  const problem = message
+    .split("\n")
+    .filter((line) => !(line.startsWith("help: ") && [...stepped].some((c) => line.endsWith(c))))
+    .join("\n");
+  return withProblemText(
+    new ArchiveRefused({
+      message,
+      qualifiedName: target.qualifiedName,
+      crossProject: target.crossProject,
+      // A fix run is of its root's project: another project's is named by its qualified name.
+      next: finished.map((fixRun) =>
+        archiveFixRunFirstStep(target.crossProject ? fixRun.qualifiedName : fixRun.shortName),
+      ),
+    }),
+    problem,
   );
 }
 

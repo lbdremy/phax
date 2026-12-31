@@ -102,6 +102,15 @@ export const closeStopStep = (run: string): NextStep =>
 export const archiveFirstStep = (run: string): NextStep =>
   phaxStep(["archive", run], "Archive the run first, then prune it.", "none");
 
+/** Giving up a fix run in review that blocks the archive of the run it targets: its findings stay
+ *  open, and a person decides. */
+export const archiveFixRunFirstStep = (fixRun: string): NextStep =>
+  phaxStep(
+    ["archive", fixRun],
+    "Give the fix run up first, unless it can still land; its findings stay open.",
+    "operator",
+  );
+
 /** Listing what `phax handoff justify` accepts. */
 export const HANDOFF_DEVIATIONS_STEP = phaxStep(
   ["handoff", "deviations"],
