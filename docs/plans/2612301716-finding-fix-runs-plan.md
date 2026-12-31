@@ -54,7 +54,7 @@ Every command is already in `security.agentCommands` of phax.json, so no phax.js
 - Publication: `executePlan` never opens a pull request for a run whose `fix` is not null (from phase-03). After a landing, the fix run's applied finish level governs: `none` pushes and posts nothing, while `push` and `pull-request` push the root's final branch plainly and comment on the root's pull request when it has one. The pull request's state is read again at the landing. Loss accepted: `pull-request` means `push` for a fix run, and the dry run says so.
 - Guard lifts the operator merges on main before `phax run` (`tests/unit/architecturalGuards.test.ts`): `CLOSURE_SRC_PENDING = ["src/schemas/history/do-request/0.51.0.ts"]`, with its filter on the closure check, as the guard-lifts skill writes it. No format id is added, so `BRIDGE_ONLY_DECODERS` needs no lift. No phase edits a protected path or `.claude/`, and the run needs no `--allow-skill-edits`. Besides the lift, the operator cuts no 0.54.0 release from the start of the run until its merge, because run-status's 0.54.0 shape changes in place; a release in between would need a frozen 0.54.0 run-status shape and a new stamp. Loss accepted: the closure guard is inexact until the restore after the merge.
 
-## Open questions
+## Arbitrated questions
 
 ### q-phase-count — The brief prefers about eight phases. This plan has nine: the two Git operations get a phase of their own (phase-02) instead of being written inside the landing phase. Keep nine?
 
@@ -62,6 +62,13 @@ Every command is already in `security.agentCommands` of phax.json, so no phax.js
 - eight-phases — Eight phases, phase-02 folded into the landing phase — abandons: A landing phase of reviewable size: that phase would design the landing, write a new Git adapter and its contract suite, and change the reducer, the do command and the fate comment in one diff.
 
 Recommendation: nine-phases — The landing is the hardest phase of the run. Its Git operations are adapter work with their own contract suite and no design choice left, so splitting them out keeps the landing phase reviewable. knip does not flag a port method that is not used yet.
+
+Decision: nine-phases — by operator (Rémy Loubradou), 2026-12-31
+Why: The landing is the hardest phase of the run. Its Git operations are adapter work with their own contract suite and no design choice left, so splitting them out keeps the landing phase reviewable. knip does not flag a port method that is not used yet. Advocate: The strongest case for eight phases: the two Git operations have one consumer, the landing, so writing them together lets that consumer shape their answers directly, keeps the run near the brief's preferred size and saves a whole phase of review and gate time. Principles: P8, C5. Reversibility: cheap. Revised: none. Phase: phase-02.
+
+## Decision log
+
+- 2026-12-31 q-phase-count decided nine-phases — operator (Rémy Loubradou)
 
 ---
 
