@@ -155,14 +155,18 @@ interface ListedFinding {
   readonly landed: { readonly status: "found" | "ambiguous" | "not-found" } | null;
 }
 
-/** Which builders give what follows the list of the run's findings. `inReview`: whether the run is
- *  in review, the only state in which phax commits a fix. `completedFixRun`: whether the run is a
- *  fix run that landed, whose findings a new fix run takes. */
+/**
+ * Where a run stands for its open findings: `in-review`, the only stage in which phax commits a
+ * fix; `fix-not-landed`, a fix run in review, which lands or is given up before anything fixes its
+ * findings; `fix-landed`, a fix run that landed, whose findings a new fix run takes; or `over`.
+ */
+export type FindingStage = "in-review" | "fix-not-landed" | "fix-landed" | "over";
+
+/** Which builders give what follows the list of the run's findings. */
 export function findingListStatesOf(
   run: string,
   findings: readonly ListedFinding[],
-  inReview: boolean,
-  completedFixRun = false,
+  stage: FindingStage,
 ) {
   const open = findings.filter(({ fate }) => fate === "open");
   const toFix = open.filter(({ source }) => source === "code-review").map(({ id }) => id);
@@ -172,13 +176,12 @@ export function findingListStatesOf(
     .map(({ id }) => id);
   if (toFix.length === 0 && !toSettle && lost.length === 0) return { "all-settled": true as const };
   const fixes = { run, ids: toFix };
-  const afterReview = !inReview && !completedFixRun;
+  const fixable = toFix.length > 0;
   return {
-    ...(toFix.length > 0 && inReview ? { "open/code-review": fixes } : {}),
-    ...(toFix.length > 0 && afterReview ? { "open/code-review-no-longer-in-review": fixes } : {}),
-    ...(toFix.length > 0 && !inReview && completedFixRun
-      ? { "open/code-review-fix-run": fixes }
-      : {}),
+    ...(fixable && stage === "in-review" ? { "open/code-review": fixes } : {}),
+    ...(fixable && stage === "fix-not-landed" ? { "open/code-review-fix-not-landed": run } : {}),
+    ...(fixable && stage === "fix-landed" ? { "open/code-review-fix-run": fixes } : {}),
+    ...(fixable && stage === "over" ? { "open/code-review-no-longer-in-review": fixes } : {}),
     ...(toSettle ? { "open/compliance": run } : {}),
     ...(lost.length > 0 ? { "fix-lost": { run, ids: lost } } : {}),
   };

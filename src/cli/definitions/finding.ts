@@ -29,6 +29,7 @@ import {
   type FateStates,
   fateStatesOf,
   findingListStatesOf,
+  fixHeldSteps,
   findingsOpenSteps,
   lostFixSteps,
   noFindingWaitsSteps,
@@ -189,6 +190,7 @@ const listAnswers = withSteps([
   ["open/code-review", openCodeReviewSteps],
   ["open/code-review-no-longer-in-review", openAfterReviewSteps],
   ["open/code-review-fix-run", openFixRunSteps],
+  ["open/code-review-fix-not-landed", fixHeldSteps],
   ["open/compliance", openComplianceSteps],
   ["fix-lost", lostFixSteps],
   ["all-settled", noFindingWaitsSteps],
@@ -237,15 +239,7 @@ const listCommand = defineHomeCommand({
       });
       return withSchemaUrl("finding-list", {
         ...answer.document,
-        next: listAnswers.steps(
-          findingListStatesOf(
-            runRef,
-            findings,
-            run.state === "review_open",
-            answer.completedFixRun,
-          ),
-          nextFor,
-        ),
+        next: listAnswers.steps(findingListStatesOf(runRef, findings, answer.stage), nextFor),
       });
     }).pipe(Effect.mapError(exposeMessage)),
   exits: {

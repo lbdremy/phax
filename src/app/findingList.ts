@@ -17,6 +17,7 @@ import {
   numberRunFindings,
   type RunFinding,
 } from "../domain/findings/runFindings.js";
+import type { FindingStage } from "../domain/nextSteps/findingSteps.js";
 import type { FindingFateEntry } from "../schemas/findingFateRecord.js";
 import { parseRunRef, runKey } from "../domain/runRef.js";
 import type { RegistryCorruptionError } from "../domain/errors.js";
@@ -68,8 +69,8 @@ export interface FindingListResult {
   readonly document: Omit<FindingListDocument, "next">;
   /** Message lines for stderr: records off or unreadable, or an archive folder that is gone. */
   readonly notes: readonly string[];
-  /** Whether the run is a completed fix run: its run-status.json names the run its fix landed on. */
-  readonly completedFixRun: boolean;
+  /** Where the run stands for its open findings. */
+  readonly stage: FindingStage;
 }
 
 /** The first line of a list refused by an unreadable review or fate record. */
@@ -145,6 +146,15 @@ function readFixRecord(
     const read = yield* Effect.fromResult(readRunStatusFile(path, parsed));
     return read.kind === "current" ? read.status.fix : null;
   }).pipe(Effect.orElseSucceed(() => null));
+}
+
+/** Where `run` stands for its open findings: in review, over, or a fix run and its landing. */
+function findingStageOf(run: ResolvedFindingRun): Effect.Effect<FindingStage, never, FileSystem> {
+  return Effect.gen(function* () {
+    const isFixRun = (yield* readFixRecord(run)) !== null;
+    if (run.state === "review_open") return isFixRun ? "fix-not-landed" : "in-review";
+    return run.state === "completed" && isFixRun ? "fix-landed" : "over";
+  });
 }
 
 /**
@@ -395,7 +405,7 @@ export function listRunFindings(input: {
         ),
         ...(run.startedAt === null && fixes.length > 0 ? [RUN_START_UNREADABLE_NOTE] : []),
       ],
-      completedFixRun: run.state === "completed" && (yield* readFixRecord(run)) !== null,
+      stage: yield* findingStageOf(run),
     };
   });
 }

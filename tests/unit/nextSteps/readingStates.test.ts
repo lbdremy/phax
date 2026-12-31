@@ -164,7 +164,7 @@ describe("what a list finds a run's findings to be", () => {
       },
     ],
   ])("%s", (_name, findings, states) => {
-    expect(findingListStatesOf(RUN, findings, true)).toEqual(states);
+    expect(findingListStatesOf(RUN, findings, "in-review")).toEqual(states);
   });
 
   it("records the fixes of a run no longer in review, which phax does not commit", () => {
@@ -172,8 +172,12 @@ describe("what a list finds a run's findings to be", () => {
       { id: "F1", ...open },
       { id: "C1", ...compliance },
     ];
-    expect(findingListStatesOf(RUN, findings, false)).toEqual({
+    expect(findingListStatesOf(RUN, findings, "over")).toEqual({
       "open/code-review-no-longer-in-review": { run: RUN, ids: ["F1"] },
+      "open/compliance": RUN,
+    });
+    expect(findingListStatesOf(RUN, findings, "fix-not-landed")).toEqual({
+      "open/code-review-fix-not-landed": RUN,
       "open/compliance": RUN,
     });
   });
