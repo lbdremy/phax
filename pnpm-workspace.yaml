@@ -14,5 +14,10 @@ minimumReleaseAgeExclude:
 # parse5 before 8.1.1 crashes on two consecutive low surrogates (GHSA-wp8c-jm64-5g84), and no 7.x
 # release has the fix. unhead 2.1.18 and later still ask for parse5 ^7.3.0, so the override gives
 # unhead 8.1.1. The docs site, which reaches unhead through @rspress/core, builds with it.
+#
+# ws before 8.23.4 can be crashed or made to run out of memory by what a peer sends it
+# (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). wrangler
+# reaches it through miniflare, which pins 8.23.1.
 overrides:
   "parse5@<8.1.1": "^8.1.1"
+  "ws@>=8.0.0 <8.23.4": "^8.23.4"
