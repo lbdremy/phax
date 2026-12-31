@@ -465,6 +465,20 @@ describe("a fix run whose landing is held or stopped", { timeout: 120_000 }, () 
     expect(status.fix?.landing).toEqual({ status: "held", cause: "bug", findings: ["F1"] });
   });
 
+  // F11 of fix-runs-that-land: the reviewed run plans the finding's file too.
+  it("warns about another open fix run of the same file, never about the run it lands on", async () => {
+    const w = await world({ pullRequest: PULL_REQUEST, review: [finding("bug")] });
+    const overlaps = (warnings: ReadonlyArray<string>) =>
+      warnings.filter((line) => line.includes("also plan"));
+
+    const first = await fix(w, ["F2"]);
+    expect(overlaps(first.warnings)).toEqual([]);
+
+    const second = await fix(w, ["F2"]);
+    expect(overlaps(second.warnings)).toHaveLength(1);
+    expect(overlaps(second.warnings)[0]).toContain(`acme.${FIX_RUN} also plan`);
+  });
+
   it("stops on an uncommitted change in the final worktree, naming its path and leaving it as it was", async () => {
     const w = await world({ pullRequest: PULL_REQUEST });
     const path = join(w.run.worktree, RETRY_FILE);
