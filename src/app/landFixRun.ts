@@ -107,7 +107,7 @@ interface HeldBug {
 
 /** The push of a root with no pull request failed, once the fix landed and its fates were
  *  recorded: `phax finding post` has no pull request to retry it on. */
-class FixBranchNotPushedError extends Data.TaggedError("FixBranchNotPushedError")<{
+export class FixBranchNotPushedError extends Data.TaggedError("FixBranchNotPushedError")<{
   readonly message: string;
   readonly branch: string;
   readonly remote: string;

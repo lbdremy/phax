@@ -18,7 +18,7 @@ import type { NextStep } from "../schemas/nextStep.js";
 import { readPhaxPlanFile, readRunStatusFile, runStatusView } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { RunStatus } from "../schemas/status.js";
-import { fateRecordDestination } from "./findingFateRecords.js";
+import { fateRecordDestination, FindingRecordsUnavailableError } from "./findingFateRecords.js";
 import { listRunFindings, resolveFindingRun, type ResolvedFindingRun } from "./findingList.js";
 import { readRunPullRequest } from "./findingPullRequest.js";
 import { unknownFindings } from "./findingRefusals.js";
@@ -53,10 +53,12 @@ const refusal = (
 const refused = (line: string) => refusal([`phax do refused: ${line}`]);
 
 /** A refusal's message, split into the lines of a `phax do` refusal. */
-const refusedWith = (message: string) => {
+const refusedLines = (message: string): ReadonlyArray<string> => {
   const [first = "", ...rest] = message.split("\n");
-  return refusal([`phax do refused: ${first}`, ...rest]);
+  return [`phax do refused: ${first}`, ...rest];
 };
+
+const refusedWith = (message: string) => refusal(refusedLines(message));
 
 const qualifiedOf = (run: Pick<ResolvedFindingRun, "namespace" | "shortName">): string =>
   runKey(run.namespace, run.shortName);
@@ -208,18 +210,14 @@ export function resolveFixTarget(input: {
     // The landing records each finding fixed: a project where it cannot is refused before the
     // agent, the gate and the reviews are paid for.
     yield* fateRecordDestination(named.target).pipe(
-      Effect.catch((error) => {
-        const lines = (text: string): ReadonlyArray<string> => {
-          const [first = "", ...rest] = text.split("\n");
-          return [`phax do refused: ${first}`, ...rest];
-        };
-        return refusal(
-          lines(error.message),
-          error._tag === "FindingRecordsUnavailableError" && error.next.length > 0
-            ? { problem: lines(problemTextOf(error)), steps: error.next }
+      Effect.catch((error) =>
+        refusal(
+          refusedLines(error.message),
+          error instanceof FindingRecordsUnavailableError && error.next.length > 0
+            ? { problem: refusedLines(problemTextOf(error)), steps: error.next }
             : undefined,
-        );
-      }),
+        ),
+      ),
     );
 
     const acceptanceFiles = yield* readAcceptanceFiles(root);
