@@ -53,7 +53,9 @@ whole gate step before finishing: the gate runs it." In the same 48 phases:
 3. **Fewer full runs by the agent.** Read the six heavy phases first: why did they run the whole suite again? The
    prompt's wording is phax's own, so a change there reaches every project and stays free of this repository's tools.
 4. **`knip` before the tests** in the gate profile. It failed 5 gates after a full suite had passed, which cost about
-   25 minutes.
+   25 minutes. It then stopped `fix-runs-that-land` at phase-03 on 2026-12-31, for five needless exports in a test
+   fixture. The agent said that `pnpm knip` needed an approval it did not have, so the gate was its first run. Say
+   also how the agent can check `knip` by itself, because the gate's step reads a report that only phax writes.
 5. **CI's second run of the unit files** in the release rehearsal: is it needed there?
 
 ## Constraints
