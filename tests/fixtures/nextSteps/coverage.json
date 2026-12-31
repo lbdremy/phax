@@ -1647,6 +1647,41 @@
           "id": "review_open/process-plan",
           "when": "in review, and the plan lives in a linked process repository",
           "sameAs": "run#review_open/process-plan"
+        },
+        {
+          "id": "fix-landed",
+          "when": "a fix run landed on its reviewed run, and posted all it had to",
+          "sameAs": "do#fix-landed"
+        },
+        {
+          "id": "fix-landed/not-posted",
+          "when": "a fix run landed and recorded its findings fixed, but its push or a comment failed",
+          "sameAs": "do#fix-landed/not-posted"
+        },
+        {
+          "id": "fix-held",
+          "when": "a fix run's landing is held by a bug in its own code review, or by a review that failed",
+          "sameAs": "do#fix-held"
+        },
+        {
+          "id": "fix-stopped/conflict",
+          "when": "a fix run's landing stopped: rebasing it onto the reviewed run's new tip conflicts",
+          "sameAs": "do#fix-stopped/conflict"
+        },
+        {
+          "id": "fix-stopped/dirty",
+          "when": "a fix run's landing stopped: an uncommitted change in the reviewed run's final worktree is in the way",
+          "sameAs": "do#fix-stopped/dirty"
+        },
+        {
+          "id": "fix-stopped/red-gate",
+          "when": "a fix run's landing stopped: the gate of the fix rebased onto a new tip is red",
+          "sameAs": "do#fix-stopped/red-gate"
+        },
+        {
+          "id": "fix-stopped/pull-request",
+          "when": "a fix run's landing stopped: the reviewed run's pull request is merged or closed",
+          "sameAs": "do#fix-stopped/pull-request"
         }
       ],
       "neverSuggested": null

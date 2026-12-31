@@ -31,7 +31,6 @@ import {
   AwaitingReviewStopError,
   ConfigValidationError,
   FinishUndefinedError,
-  problemTextOf,
   RecordsSyncRequiredError,
 } from "../../domain/errors.js";
 import { taskPreviewSteps } from "../../domain/whatsNext.js";
@@ -67,8 +66,7 @@ import {
   causeRefusal,
   completionsValue,
   configRefusal,
-  fixLandedLines,
-  fixLandingOutcome,
+  fixLandingAnswer,
   fixLandingStates,
   outcomeNotes,
   outputPortOf,
@@ -391,16 +389,13 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
     }
 
     if (landing !== null) {
-      // A fix run answers how its landing ended, not its review.
-      const landed = fixLandingOutcome(landing, { fixRun: shortName, runFolder }, steps);
-      if (landing.kind === "landed" && landing.failure !== null && landed.kind === "fix-landed") {
-        // The landing and the fates stay: its lines are said, then the push or the comment that
-        // failed exits 1 with the `phax finding post` retry.
-        yield* call.say(fixLandedLines(landed).join("\n"));
-        return yield* Effect.fail(
-          runError(1, landing.failure.message, landed.next, problemTextOf(landing.failure)),
-        );
-      }
+      // A fix run answers how its landing ended, not its review: a push or a comment that failed
+      // after it landed exits 1 with the `phax finding post` retry, once its lines are said.
+      const landed = yield* fixLandingAnswer(
+        landing,
+        { fixRun: shortName, runFolder, say: call.say },
+        steps,
+      );
       return { qualifiedName, crossProject: false, outcome: landed };
     }
 

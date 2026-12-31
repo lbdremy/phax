@@ -539,7 +539,7 @@ export const leftOutState = ["review_open/left-out", leftOutReviewSteps] as cons
 /** The steps of the states an answer reports, built through the command's own `answers`. */
 type StepsOf<States> = (states: States) => ReadonlyArray<NextStep>;
 
-/** The ends of a fix run's landing, as do declares them after its review states. */
+/** The ends of a fix run's landing, as do and resume declare them after their review states. */
 export const fixLandingStates = [
   ["fix-landed", fixLandedSteps],
   ["fix-landed/not-posted", fixNotPostedSteps],
@@ -566,7 +566,7 @@ interface FixLandingStates {
  * comments failed answers `fix-landed` with the `phax finding post` step: its caller raises the
  * failure once it has said the lines. A stop's gate log is named under `runFolder`.
  */
-export function fixLandingOutcome(
+function fixLandingOutcome(
   landing: LandingAnswer,
   call: { readonly fixRun: string; readonly runFolder: string },
   steps: StepsOf<FixLandingStates>,
@@ -640,6 +640,32 @@ export function fixLandingOutcome(
     default:
       return absurd(landing);
   }
+}
+
+/**
+ * What `phax do` and `phax resume` answer for a fix run's landing: its outcome, or, for a landed
+ * fix run whose push or a comment failed, its lines said through `say` and then the failure, exit
+ * 1 with the `phax finding post` step. The landing and the fates stay either way.
+ */
+export function fixLandingAnswer(
+  landing: LandingAnswer,
+  call: {
+    readonly fixRun: string;
+    readonly runFolder: string;
+    readonly say: (text: string) => Effect.Effect<void>;
+  },
+  steps: StepsOf<FixLandingStates>,
+): Effect.Effect<ReturnType<typeof fixLandingOutcome>, RunCommandError> {
+  return Effect.gen(function* () {
+    const landed = fixLandingOutcome(landing, call, steps);
+    if (landing.kind === "landed" && landing.failure !== null && landed.kind === "fix-landed") {
+      yield* call.say(fixLandedLines(landed).join("\n"));
+      return yield* Effect.fail(
+        runError(1, landing.failure.message, landed.next, problemTextOf(landing.failure)),
+      );
+    }
+    return landed;
+  });
 }
 
 /** The stop as the answer carries it, with its steps. */
@@ -810,7 +836,7 @@ const shortSha = (sha: string): string => sha.slice(0, 7);
 
 /** The lines of a fix run that landed: the fast-forward, the fates, then the push and the comments
  *  that happened. */
-export function fixLandedLines(
+function fixLandedLines(
   landed: Omit<typeof FixLandedSchema.Type, "kind" | "next">,
 ): ReadonlyArray<string> {
   const { commits, pushed, pullRequest } = landed;
