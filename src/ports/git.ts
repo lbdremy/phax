@@ -105,6 +105,20 @@ interface CommitOptions {
   readonly verbatim: boolean;
 }
 
+/** What `rebaseOnto` answers: the rebased branch's new tip, or the paths a conflict stopped on. */
+type RebaseOutcome =
+  | { readonly kind: "rebased"; readonly tip: string }
+  | { readonly kind: "conflict"; readonly paths: readonly string[] };
+
+/**
+ * What `fastForward` answers: the branch and files moved, the uncommitted paths
+ * a move would overwrite, or the commit HEAD stands at when it is not `from`.
+ */
+type FastForwardOutcome =
+  | { readonly kind: "moved" }
+  | { readonly kind: "blocked"; readonly paths: readonly string[] }
+  | { readonly kind: "not-at"; readonly head: string };
+
 export interface GitOps {
   /**
    * The working tree's changes, one entry per path (`git status --porcelain -z
@@ -425,6 +439,38 @@ export interface GitOps {
     subject: string,
     body: string,
   ): Effect.Effect<string, GitError>;
+  /**
+   * Rebase the branch checked out in `worktree` onto `onto`: the commits
+   * reachable from HEAD and not from `upstream` are replayed, in order, on
+   * `onto` (`git -c rebase.autoStash=false -c rebase.updateRefs=false rebase
+   * --no-autosquash --empty=keep --onto <onto> <upstream>`, no editor opened).
+   * Each message, its trailers included, is kept byte for byte. Answers the
+   * branch's new tip. On a conflict, it reads the unmerged paths, runs `git
+   * rebase --abort` and answers them sorted: branch, HEAD, index and files are
+   * then as before the call. Any other failure, a dirty worktree git refuses
+   * to rebase included, is a GitError carrying git's stderr.
+   */
+  rebaseOnto(
+    worktree: string,
+    upstream: string,
+    onto: string,
+  ): Effect.Effect<RebaseOutcome, GitError>;
+  /**
+   * Move the branch checked out in `worktree`, with its files, from `from` to
+   * its descendant `to` (`git -c merge.autoStash=false merge --ff-only
+   * --no-edit --no-stat <to>`). Answers `not-at` with HEAD's full sha when HEAD
+   * is not `from`. Answers `blocked` with the paths, sorted, that both differ
+   * between `from` and `to` (no rename detection) and hold an uncommitted
+   * change: a tracked change, staged or not, or an untracked file git does not
+   * ignore; nothing moves then. Otherwise every other uncommitted change and
+   * untracked file is kept, and it answers `moved`. A `to` that does not
+   * descend from `from` is a GitError, with nothing moved. Never forces.
+   */
+  fastForward(
+    worktree: string,
+    from: string,
+    to: string,
+  ): Effect.Effect<FastForwardOutcome, GitError>;
 }
 
 export class Git extends Context.Service<Git, GitOps>()("phax/Git") {}
