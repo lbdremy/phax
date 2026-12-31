@@ -4,7 +4,7 @@
 // provided as the do command provides its layers. It checks each refusal leaves nothing behind,
 // and that a fix run branches from the reviewed run's final tip, carries the findings verbatim,
 // takes its defaults from the reviewed run, writes the fate key, reviews from the start tip, opens
-// no pull request and waits in review.
+// no pull request of its own; its landing is tests/integration/fixRunLanding.test.ts's.
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { Effect, Layer, Result } from "effect";
@@ -313,7 +313,7 @@ describe("a fix run's start", { timeout: 120_000 }, () => {
     expect(w.run.created().runFolders).toContain(named.qualifiedName);
   });
 
-  it("branches from the final tip, carries the findings, writes the fate key, reviews from the start tip and waits in review", async () => {
+  it("branches from the final tip, carries the findings, writes the fate key, reviews from the start tip and opens no pull request", async () => {
     const w = await world({ pullRequest: PULL_REQUEST });
     const startTip = w.run.finalTip();
     // Whatever is checked out: main is behind the final branch.
@@ -341,21 +341,20 @@ describe("a fix run's start", { timeout: 120_000 }, () => {
       startTip,
     });
     expect(request.testFirst).toBeNull();
+    // The fix then lands, which tests/integration/fixRunLanding.test.ts checks: here, only what it
+    // started with.
     const status = runStatusOf(named.runFolder);
-    expect(status.state).toBe("review_open");
     const reviewed = {
       qualifiedName: "acme.gate-retry",
       shortName: "gate-retry",
       runId: w.run.runId,
     };
-    expect(status.fix).toEqual({
+    expect(status.fix).toMatchObject({
       reviewed,
       root: reviewed,
       findings: ["F2", "F5"],
       startTip,
       onto: startTip,
-      gates: [],
-      landing: { status: "waiting" },
     });
 
     // The branch starts at the start tip: the run branch is it, and the phase commit's first
@@ -408,8 +407,8 @@ describe("a fix run's start", { timeout: 120_000 }, () => {
         .filter((line) => line !== ""),
     ).toEqual([LOOP_FILE, RETRY_FILE].toSorted());
 
-    // No pull request of its own, and nothing pushed, though publish.auto is on.
-    expect(w.github.impl.calls.filter((call) => call.method !== "pullRequestState")).toEqual([]);
-    expect(w.run.git("ls-remote", "--heads", "origin").trim().split("\n")).toHaveLength(1);
+    // No pull request of its own, and its own branch never pushed, though publish.auto is on.
+    expect(w.github.impl.calls.filter((call) => call.method === "createPullRequest")).toEqual([]);
+    expect(w.run.git("ls-remote", "--heads", "origin")).not.toContain("phax/fix-gate-retry");
   });
 });

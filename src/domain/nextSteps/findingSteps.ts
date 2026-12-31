@@ -327,3 +327,64 @@ export const publishedSettledSteps = (run: string): readonly NextStep[] => [arch
 /** A compliance review that reported no finding: the run's own steps already cover a run in
  *  review. */
 export const complianceWithoutFindingSteps = (_run: string): readonly NextStep[] => [];
+
+// ── A fix run's landing ────────────────────────────────────────────────────
+
+/** A fix run that landed and posted all it had to: nothing waits. */
+export const fixLandedSteps = (_landed: true): readonly NextStep[] => [];
+
+/** A fix run that landed and recorded its fates, whose push or comments did not reach the
+ *  reviewed run's pull request: posting them, on the reviewed run `run`. */
+export const fixNotPostedSteps = ({ run, ids }: RunFindings): readonly NextStep[] => [
+  findingPostStep(run, ids),
+];
+
+/** Giving a fix run up: its branch and worktree leave with it, and its findings stay open. */
+const archiveFixStep = (fixRun: string): RunnableStep =>
+  phaxStep(["archive", fixRun], "Give the fix up; its findings stay open.", "operator");
+
+/** Landing a stopped fix run again once its cause is gone, which a caller may do alone. */
+const landAgainStep = (fixRun: string): RunnableStep =>
+  phaxStep(["resume", fixRun, "--yes"], "Land the fix again, once the cause is gone.", "none");
+
+/** A landing held by a `bug` in the fix's own code review, or by a review that failed: landing it
+ *  all the same is a person's call, since its review did not clear it. */
+export const fixHeldSteps = (fixRun: string): readonly NextStep[] => [
+  phaxStep(
+    ["resume", fixRun, "--yes"],
+    "Land the fix all the same, once a person has read its review.",
+    "operator",
+  ),
+  archiveFixStep(fixRun),
+];
+
+/** A landing stopped by a rebase that conflicts: rebasing by hand onto the reviewed run's tip
+ *  `tip`, in the fix run's worktree, then landing again. */
+export const fixConflictSteps = ({
+  fixRun,
+  tip,
+}: {
+  readonly fixRun: string;
+  readonly tip: string;
+}): readonly NextStep[] => [
+  {
+    argv: null,
+    why: `Rebase the fix onto ${tip} in the fix run's worktree, resolving the conflicts.`,
+    approval: "none",
+  },
+  landAgainStep(fixRun),
+  archiveFixStep(fixRun),
+];
+
+/** A landing stopped by an uncommitted change in the way or by a red gate: landing again once the
+ *  change is moved away or the gate is green. */
+export const fixStoppedSteps = (fixRun: string): readonly NextStep[] => [
+  landAgainStep(fixRun),
+  archiveFixStep(fixRun),
+];
+
+/** A landing stopped because the reviewed run's pull request is merged or closed: a resume would
+ *  stop again, so only giving the fix up is left. */
+export const fixPullRequestStoppedSteps = (fixRun: string): readonly NextStep[] => [
+  archiveFixStep(fixRun),
+];

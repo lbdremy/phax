@@ -1,6 +1,7 @@
 import type { ClaudeSessionId, PhaseId, RunId, WorktreePath } from "./branded.js";
 import type { AgentSessionFailedError, RateLimitError, UsageLimitError } from "./errors.js";
 import type { LastClose, ReviewStop } from "../schemas/reviewStop.js";
+import type { FixRecord } from "../schemas/status.js";
 import type { RunReviewInfo } from "./runReviewInfo.js";
 import type { NonEmptyArray } from "./routing/priorityOverride.js";
 import type { ProviderId } from "./routing/types.js";
@@ -381,6 +382,21 @@ interface StopRecordRefused extends PhaxEventBase {
   readonly reason: string;
 }
 
+// A fix run's landing reached a step (spec finding-fix-runs §5.10–§5.24): the run stays in
+// review_open and its run-status `fix` is written whole, with the step's landing status, the gates
+// its trees went through and the root tip it sits on. Every step is written before the next runs.
+interface FixLandingRecorded extends PhaxEventBase {
+  readonly type: "FixLandingRecorded";
+  readonly fix: FixRecord;
+}
+
+// A fix run landed: review_open → completed, its `fix` written with the `landed` status in the
+// same write as the state.
+interface FixRunLanded extends PhaxEventBase {
+  readonly type: "FixRunLanded";
+  readonly fix: FixRecord;
+}
+
 export type PhaxEvent =
   | RunStarted
   | RunResumeRequested
@@ -422,6 +438,8 @@ export type PhaxEvent =
   | StopCommitted
   | HeldStopClosed
   | HoldPointFailed
-  | StopRecordRefused;
+  | StopRecordRefused
+  | FixLandingRecorded
+  | FixRunLanded;
 
 export type PhaxEventType = PhaxEvent["type"];

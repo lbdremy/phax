@@ -199,6 +199,8 @@ export function postFindings(input: {
       recorded: [],
       commit: null,
       repoRoot,
+      config,
+      home,
     });
     return {
       run: {

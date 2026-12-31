@@ -263,7 +263,7 @@ describe("docs/findings.md examples", () => {
 
   it("shows each fate comment as it renders", () => {
     for (const finding of [F2_FIXED, F3, F4, F2_REWRITTEN, F4_LOST]) {
-      const comment = renderFateComment(finding, run.runId);
+      const comment = renderFateComment(finding, run.runId, null);
       expect(comment, finding.id).not.toBeNull();
       expect(PAGE, finding.id).toContain(textBlock(comment as string));
     }

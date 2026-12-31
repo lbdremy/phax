@@ -16,7 +16,7 @@ import { phaxDispositionMatrix } from "../../src/domain/matrix.js";
 import { interpret } from "../../src/domain/reducer.js";
 import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
 import type { PhaxState, PhaxStateName } from "../../src/domain/state.js";
-import type { RunStatus } from "../../src/schemas/status.js";
+import type { FixRecord, RunStatus } from "../../src/schemas/status.js";
 import { reviewStop } from "../helpers/phaseStatusFixture.js";
 import { runStatus } from "../helpers/runStatusFixture.js";
 
@@ -76,6 +76,33 @@ const sampleReviewInfo: RunReviewInfo = {
   stoppedReason: undefined,
   lastError: undefined,
 };
+
+const SHA_FROM = "a".repeat(40);
+const SHA_TO = "b".repeat(40);
+
+/** A fix run's `fix`, its landing held on a bug or landed. */
+function sampleFix(status: "held" | "landed"): FixRecord {
+  const root = { qualifiedName: "acme.gate-retry", shortName: "gate-retry", runId: "gate-retry-1" };
+  return {
+    reviewed: root,
+    root,
+    findings: ["F2"],
+    startTip: SHA_FROM,
+    onto: SHA_FROM,
+    gates: [{ tree: "c".repeat(40), outcome: "green", log: null }],
+    landing:
+      status === "held"
+        ? { status: "held", cause: "bug", findings: ["F1"] }
+        : {
+            status: "landed",
+            from: SHA_FROM,
+            to: SHA_TO,
+            commit: SHA_TO,
+            posted: ["F2"],
+            unposted: [],
+          },
+  };
+}
 
 /** Representative event of every variant — used by the consistency walker. */
 const sampleEvents: { readonly [K in PhaxEventType]: PhaxEvent & { type: K } } = {
@@ -299,6 +326,8 @@ const sampleEvents: { readonly [K in PhaxEventType]: PhaxEvent & { type: K } } =
     worktreePath,
     reason: "records destination refused",
   },
+  FixLandingRecorded: { ...base, type: "FixLandingRecorded", fix: sampleFix("held") },
+  FixRunLanded: { ...base, type: "FixRunLanded", fix: sampleFix("landed") },
 };
 
 /** Canonical PhaxState per run-state name — used by the matrix consistency walker. */
@@ -544,6 +573,69 @@ describe("interpret — ProviderPriorityRecorded (a resume's --provider-priority
       providerPriority: { providers: ["codex-cli", "claude-code"], source: "flag" },
     });
   });
+});
+
+describe("interpret — a fix run's landing (FixLandingRecorded, FixRunLanded)", () => {
+  const fixRunStatus = runStatus({
+    namespace: "acme",
+    shortName: "fix-gate-retry-f2",
+    runId: "fix-gate-retry-f2-1",
+    state: "review_open",
+    createdAt: "2026-12-30T10:00:00Z",
+    updatedAt: "2026-12-30T10:00:00Z",
+    phasesCount: 1,
+  });
+
+  /** The run status the reducer's PersistState commands write, as the effect runner merges them. */
+  function written(effects: ReadonlyArray<PhaxCommand>): RunStatus {
+    return effects.reduce<RunStatus>(
+      (status, effect) =>
+        effect.type === "PersistState" && effect.patch.run !== undefined
+          ? { ...status, ...effect.patch.run }
+          : status,
+      fixRunStatus,
+    );
+  }
+
+  const others = runStateNames.filter((name) => name !== "review_open" && name !== "completed");
+
+  it.each([
+    { name: "review_open", kind: "Handled" },
+    { name: "completed", kind: "Rejected" },
+    ...others.map((name) => ({ name, kind: "Rejected" as const })),
+  ] satisfies ReadonlyArray<{ name: PhaxStateName; kind: DispositionKind }>)(
+    "FixLandingRecorded on $name → $kind",
+    ({ name, kind }) => {
+      const state = representativeState[name];
+      const d = interpret(state, sampleEvents.FixLandingRecorded);
+      expect(d.kind).toBe(kind);
+      if (d.kind !== "Handled") return;
+      // The run stays in review: only its `fix` is written.
+      expect(d.nextState).toEqual(state);
+      expect(d.effects).toEqual([
+        { type: "PersistState", patch: { run: { fix: sampleFix("held") } } },
+      ]);
+      expect(written(d.effects)).toEqual({ ...fixRunStatus, fix: sampleFix("held") });
+    },
+  );
+
+  it.each([
+    { name: "review_open", kind: "Handled" },
+    { name: "completed", kind: "Ignored" },
+    ...others.map((name) => ({ name, kind: "Rejected" as const })),
+  ] satisfies ReadonlyArray<{ name: PhaxStateName; kind: DispositionKind }>)(
+    "FixRunLanded on $name → $kind",
+    ({ name, kind }) => {
+      const d = interpret(representativeState[name], sampleEvents.FixRunLanded);
+      expect(d.kind).toBe(kind);
+      if (d.kind !== "Handled") return;
+      // The fix run completes, its landing written as landed.
+      expect(d.nextState).toEqual({ run: "completed" });
+      expect(d.effects).toEqual([
+        { type: "PersistState", patch: { run: { fix: sampleFix("landed") } } },
+      ]);
+    },
+  );
 });
 
 describe("interpret — RunArchiveRequested with force consent", () => {

@@ -535,6 +535,7 @@ export function fixFindings(
       recorded: recorded.map((r) => r.finding),
       commit: input.commit === undefined ? sha : null,
       config,
+      home,
     }).pipe(Effect.mapError((error) => withFollowingSteps(error, rebased)));
     return {
       run: {

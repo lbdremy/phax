@@ -154,7 +154,19 @@ export function dispatch(
     }
 
     const stateAfter = disposition.nextState;
-    const patch = diffPatch(stateBefore, stateAfter);
+    const statePatch = diffPatch(stateBefore, stateAfter);
+    // A fix run's `fix` that comes with a change of the run's state is written in the same write
+    // as the state, so that no crash leaves a completed fix run with a landing that has not ended.
+    const fixWrite =
+      statePatch.run === undefined
+        ? undefined
+        : disposition.effects.find(
+            (cmd) => cmd.type === "PersistState" && cmd.patch.run?.fix !== undefined,
+          );
+    const patch: StatePatch =
+      fixWrite?.type === "PersistState"
+        ? { ...statePatch, run: { ...statePatch.run, ...fixWrite.patch.run } }
+        : statePatch;
 
     const runnerCtx: EffectRunnerContext = {
       runPath: ctx.runPath,
@@ -181,7 +193,8 @@ export function dispatch(
     // Execute reducer-emitted commands.
     const executed: PhaxCommandType[] = [];
     for (const cmd of disposition.effects) {
-      yield* runEffect(cmd, runnerCtx);
+      // The `fix` folded into the state write is already written.
+      if (cmd !== fixWrite) yield* runEffect(cmd, runnerCtx);
       executed.push(cmd.type);
     }
 

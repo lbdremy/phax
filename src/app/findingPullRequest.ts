@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { Data, Effect, Result } from "effect";
 import { decodeBranchName, decodeWorktreePath } from "../domain/branded.js";
 import { problemTextOf, withProblemText } from "../domain/errors.js";
-import { renderFateComment } from "../domain/findings/fateComment.js";
+import { type FixRunProof, renderFateComment } from "../domain/findings/fateComment.js";
 import { findingPostStep } from "../domain/nextSteps/findingSteps.js";
 import { commandLine } from "../domain/nextSteps/render.js";
 import type { PrFinding } from "../domain/publish/prFindings.js";
@@ -19,6 +19,8 @@ import type { NextStep } from "../schemas/nextStep.js";
 import { readPublicationFile } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { ResolvedFindingRun } from "./findingList.js";
+import { fixRunProof } from "./fixRunProof.js";
+import type { UsableHome } from "./phaxHome.js";
 import { gitFailureLine } from "./writeReviewRecord.js";
 
 /** The run's publication.json is stamped by a newer phax: its message names the file. */
@@ -143,11 +145,29 @@ export interface PushAndCommentInput {
   readonly recorded: readonly string[];
   /** The commit this call made, or null. */
   readonly commit: string | null;
-  /** Where gh runs when the run has no final worktree. */
+  /** Where gh runs when the run has no final worktree, and where a fix commit is read. */
   readonly repoRoot: string;
+  /** The command's configuration and phax home: a fixed finding's fix run is found through them. */
+  readonly config: ResolvedConfig;
+  readonly home: UsableHome;
 }
 
-function notUpdated(input: {
+/** What a fixed finding's fix proves, read from its fix commit; null for any other fate. */
+function proofOf(
+  finding: PrFinding,
+  repo: string,
+  context: { readonly config: ResolvedConfig; readonly home: UsableHome },
+): Effect.Effect<FixRunProof | null, never, FileSystem | Git> {
+  const latest = finding.history.at(-1);
+  if (latest?.fate !== "fixed" || finding.fate !== "fixed") return Effect.succeed(null);
+  return fixRunProof(repo, latest.commit, context);
+}
+
+/**
+ * The failure of a push or a comment once the fates are recorded: its problem names what failed
+ * and what stays, and its retry is `phax finding post <ref> <unposted>`.
+ */
+export function pullRequestNotUpdated(input: {
   readonly ref: string;
   readonly pullRequest: string;
   readonly what: string;
@@ -223,7 +243,7 @@ export function pushAndComment(
       );
       if (Result.isFailure(attempt)) {
         return yield* Effect.fail(
-          notUpdated({
+          pullRequestNotUpdated({
             ref: input.ref,
             pullRequest,
             what: `could not push ${branchName} to ${input.remote} (${failureLine(attempt.failure)})`,
@@ -243,7 +263,8 @@ export function pushAndComment(
     const unposted: string[] = [];
     let reason = "";
     for (const finding of input.findings) {
-      const body = renderFateComment(finding, run.runId);
+      const proof = yield* proofOf(finding, worktree ?? input.repoRoot, input);
+      const body = renderFateComment(finding, run.runId, proof);
       if (body === null) {
         unposted.push(finding.id);
         if (reason === "") reason = `${finding.id} has no fate record to post`;
@@ -261,7 +282,7 @@ export function pushAndComment(
     }
     if (unposted.length > 0) {
       return yield* Effect.fail(
-        notUpdated({
+        pullRequestNotUpdated({
           ref: input.ref,
           pullRequest,
           what: `could not comment ${unposted.join(", ")} (${reason})`,
@@ -306,7 +327,7 @@ export function pullRequestStateBeforeFix(input: {
     );
     if (Result.isSuccess(state)) return state.success;
     return yield* Effect.fail(
-      notUpdated({
+      pullRequestNotUpdated({
         ref: input.ref,
         pullRequest: input.pullRequest,
         what: `could not read its state (${failureLine(state.failure)})`,
@@ -351,6 +372,7 @@ export function pullRequestAfterFates(input: {
   readonly recorded: readonly string[];
   readonly commit: string | null;
   readonly config: ResolvedConfig;
+  readonly home: UsableHome;
 }): Effect.Effect<
   PullRequestOutcome,
   FindingPullRequestNotUpdatedError,
@@ -365,7 +387,7 @@ export function pullRequestAfterFates(input: {
     // pushed or posted, the fates and the commit stay, and the error names the file.
     const pullRequest = yield* readRunPullRequest(run.runFolder).pipe(
       Effect.mapError((newer) =>
-        notUpdated({
+        pullRequestNotUpdated({
           ref: input.ref,
           pullRequest: "publication.json",
           what: newer.message,
@@ -410,6 +432,8 @@ export function pullRequestAfterFates(input: {
       recorded: input.recorded,
       commit: input.commit,
       repoRoot,
+      config,
+      home: input.home,
     });
     return { kind: "posted", ...posted } as const;
   });

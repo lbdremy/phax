@@ -125,6 +125,17 @@ export interface ReviewedRunOptions {
   readonly gateProfile?: string | null;
   /** phax.json's `review.code.enabled`: true by default. */
   readonly codeReview?: boolean;
+  /** phax.json's `finishes`: none by default. */
+  readonly finishes?: Readonly<
+    Record<
+      string,
+      {
+        readonly complianceReview?: boolean;
+        readonly codeReview?: boolean;
+        readonly publish?: "none" | "push" | "pull-request";
+      }
+    >
+  >;
 }
 
 /** What phax keeps of a run, as `created()` reads it. */
@@ -139,6 +150,8 @@ interface Created {
 
 export interface ReviewedRun {
   readonly repoDir: string;
+  /** The bare repository the remote `origin` names. */
+  readonly originDir: string;
   readonly stateRoot: string;
   readonly namespace: string;
   readonly shortName: string;
@@ -219,6 +232,7 @@ export async function buildReviewedRun(options: ReviewedRunOptions = {}): Promis
           // On, so that a fix run's own publication would show: it must make none.
           publish: { auto: true },
           records: { transcript: false, destination: { kind: "in-repo" }, autoPush: false },
+          ...(options.finishes === undefined ? {} : { finishes: options.finishes }),
         },
         null,
         2,
@@ -391,6 +405,7 @@ export async function buildReviewedRun(options: ReviewedRunOptions = {}): Promis
 
     return {
       repoDir,
+      originDir,
       stateRoot,
       namespace: NAMESPACE,
       shortName: REVIEWED_SHORT_NAME,

@@ -239,6 +239,7 @@ function settle(
       recorded: recorded.map((r) => r.finding),
       commit: null,
       config,
+      home,
     });
     return {
       run: {
