@@ -122,6 +122,14 @@ phax refuses a call before any run folder, registry entry, branch or worktree ex
 - It exits 64 when it cannot read the call. That is the case for `--fixes` without an id, `--fixes` with an intent operand, and an id that is not spelled `F<n>` or `C<n>`.
 - It exits 11 when the run or a finding cannot be fixed. The run must be in `review_open`, or be a completed fix run. Every id must be a code-review finding of that run, so a `C<n>` compliance finding is refused and is fixed with `phax finding fix` instead. A finding at an acceptance test file of the reviewed run's plan is refused too, because such a finding goes back to the spec, not to a fix run.
 
+The project must also keep records, because the landing writes a [fate record](findings.md#fate-records) for each finding. When phax.json has no `records` key, or when the dedicated records clone is missing, the call exits 11 too:
+
+```text
+phax do refused: records are off for this project
+  a fate is a record on `phax/records/v1`
+help: add a `records` key to `phax.json` to set fates
+```
+
 phax reads the pull request's state from GitHub before it starts. When the pull request is merged or closed, the call exits 11, because a merged branch cannot take more commits:
 
 ```text
@@ -304,7 +312,7 @@ Land that fix run first, or give it up with `phax archive fix-gate-retry-f5`, th
 | ---- | --------------------------------------------------------------------------------------------------------- |
 | 0    | The fix landed and was recorded, and the pull request was updated when the finish allows it.              |
 | 1    | The fix landed and was recorded, but a push or a comment failed. The last lines name the retry.           |
-| 11   | The run or a finding cannot be fixed, or the pull request is merged or closed. Nothing was created.       |
+| 11   | The run or a finding cannot be fixed, records are off, or the pull request is merged or closed. Nothing was created. |
 | 13   | The landing was held or stopped. Nothing landed, and `phax resume <fix run> --yes` lands it again.        |
 | 64   | phax cannot read the call: `--fixes` without an id, with an intent, or with an id that is not an id.      |
 

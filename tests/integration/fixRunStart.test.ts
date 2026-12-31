@@ -267,6 +267,19 @@ describe("a fix run's refusals", { timeout: 60_000 }, () => {
       ids: ["F2"],
       says: [`the pull request ${PULL_REQUEST} of acme.gate-retry is closed`],
     },
+    // F7 of fix-runs-that-land: the landing would have no record to write each fate to.
+    {
+      name: "a project with no records",
+      options: { records: "off" },
+      ids: ["F2"],
+      says: ["records are off for this project", "add a `records` key to `phax.json`"],
+    },
+    {
+      name: "a project whose records clone is missing",
+      options: { records: "missing-clone" },
+      ids: ["F2"],
+      says: ["the records clone", "is missing", "phax records sync"],
+    },
     {
       name: "a run that recorded no gate profile, when the call names none",
       options: { gateProfile: null },
