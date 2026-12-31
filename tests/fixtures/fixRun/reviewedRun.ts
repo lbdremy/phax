@@ -9,21 +9,36 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { Effect, Result } from "effect";
+import { Effect, Layer, Result } from "effect";
 import * as Schema from "effect/Schema";
+import { vi } from "vitest";
+import { doRun } from "../../../src/app/doRun.js";
+import type { LandingAnswer } from "../../../src/app/landFixRun.js";
 import { loadConfigFromMainCheckout, type LoadedConfig } from "../../../src/app/loadConfig.js";
 import type { UsableHome } from "../../../src/app/phaxHome.js";
+import { prepareDoTask } from "../../../src/app/prepareDoTask.js";
 import { createRunFolder } from "../../../src/app/runFolder.js";
-import { decodeShortName } from "../../../src/domain/branded.js";
+import { provideRunLayers } from "../../../src/cli/commands/runLayers.js";
+import { decodeClaudeSessionId, decodeShortName } from "../../../src/domain/branded.js";
+import { makeFakeBackend } from "../../../src/infra/fakes/backend.js";
+import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
+import { makeFakeShell } from "../../../src/infra/fakes/shell.js";
+import { makeFakeTerminal } from "../../../src/infra/fakes/terminal.js";
 import { NodeFileSystemLayer } from "../../../src/infra/fs.js";
+import { makeNodeGitLayer } from "../../../src/infra/git.js";
+import { NoopSystemTelemetryLayer } from "../../../src/ports/systemTelemetry.js";
 import {
+  type CodeReviewFinding,
   codeReviewFileText,
   type PersistedCodeReviewFinding,
 } from "../../../src/schemas/codeReview.js";
 import { complianceReviewFileText } from "../../../src/schemas/complianceReview.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../../src/schemas/phaxPlan.js";
+import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
+import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
+import { reviewInstructions } from "../../helpers/doctrineRecord.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
 import { phaseStatusFile } from "../../helpers/phaseStatusFixture.js";
@@ -41,7 +56,9 @@ import { initTestRepo } from "../../helpers/testRepo.js";
 // phase pins an acceptance test file), its final worktree on its final branch one commit past
 // `main`, a code review holding F2, F3 (at the acceptance test file) and F5, a compliance review
 // holding C1, and, when asked, a publication.json naming a pull request. Nothing outside its
-// temporary directories is read or written.
+// temporary directories is read or written. `fixFakes` and `startFix` start a fix run of it below
+// the command, as `phax do --fixes` will: prepareDoTask with `fixes`, then doRun, over the fake
+// backend, GitHub and shell.
 //
 // A test file that builds it hoists the `node:os` mock of tests/helpers/isolatePhaxHome.ts, so
 // that the PHAX home paths phax computes follow the temporary home.
@@ -427,5 +444,142 @@ export async function buildReviewedRun(options: ReviewedRunOptions = {}): Promis
   } catch (error) {
     dispose();
     throw error;
+  }
+}
+
+// ── A fix run of the reviewed run, started below the command ──────────────────────
+
+/** The fakes a fix run runs with, and how many code-review sessions ran. */
+export interface FixFakes {
+  readonly backend: ReturnType<typeof makeFakeBackend>;
+  readonly github: ReturnType<typeof makeFakeGitHub>;
+  readonly shell: ReturnType<typeof makeFakeShell>;
+  readonly sessions: { codeReview: number };
+}
+
+interface FixFakesOptions {
+  /** The fix's own code review's findings: none by default. */
+  readonly review?: ReadonlyArray<CodeReviewFinding>;
+  /** The fix's phase turn, in its worktree: one line appended to `RETRY_FILE` by default. */
+  readonly edit?: (cwd: string) => void;
+  /** The GitHub the fix run publishes to: a fresh fake by default. */
+  readonly github?: ReturnType<typeof makeFakeGitHub>;
+}
+
+/** The fake backend (every phase turn runs `edit`, every review answers `review`), GitHub and
+ *  shell of a fix run. */
+export function fixFakes(options: FixFakesOptions = {}): FixFakes {
+  const backend = makeFakeBackend();
+  const answer = JSON.stringify({
+    $schema: schemaUrl("code-review-answer", CURRENT_STAMPS["code-review-answer"]),
+    findings: options.review ?? [],
+  });
+  for (let i = 0; i < 6; i++) {
+    backend.impl.addRunResponse({
+      sessionId: Result.getOrThrow(decodeClaudeSessionId(`session-run-${i}`)),
+      outputPath: "",
+      finalText: answer,
+    });
+  }
+  for (let i = 0; i < 12; i++) {
+    backend.impl.addResumeResponse({
+      sessionId: Result.getOrThrow(decodeClaudeSessionId(`session-resume-${i}`)),
+      outputPath: "",
+      finalText: "",
+    });
+  }
+  backend.impl.setAutoHandoffContent("The finding was fixed.");
+  const fakes: FixFakes = {
+    backend,
+    github: options.github ?? makeFakeGitHub(),
+    shell: makeFakeShell(),
+    sessions: { codeReview: 0 },
+  };
+  const edit =
+    options.edit ??
+    ((cwd: string) => {
+      const path = join(cwd, RETRY_FILE);
+      writeFileSync(path, `${readFileSync(path, "utf8")}// fixed\n`);
+    });
+  backend.impl.setOnRunAgent((_prompt, turn) => {
+    if ((turn.outputJsonlPath ?? "").endsWith("code-review.session.jsonl")) {
+      fakes.sessions.codeReview += 1;
+      return;
+    }
+    if (turn.phaseFolderPath !== undefined) edit(turn.cwd);
+  });
+  return fakes;
+}
+
+/**
+ * Prepares and runs the fix of `ids` of `run`, as `phax do --fixes` will, with `fakes`: the fix
+ * run's folder and short name, and how its first landing ended.
+ */
+export async function startFix(
+  run: ReviewedRun,
+  fakes: FixFakes,
+  ids: ReadonlyArray<string>,
+  flags: { readonly name?: string; readonly finish?: string } = {},
+): Promise<{ readonly runFolder: string; readonly shortName: string; landing: LandingAnswer }> {
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue(run.repoDir);
+  try {
+    const prepared = await Effect.runPromise(
+      prepareDoTask({
+        task: undefined,
+        intent: undefined,
+        fixes: { ref: run.shortName, ids },
+        flags: { by: "operator", ...flags },
+        config: run.loadConfig(),
+        home: run.home,
+        announceUnsafe: Effect.void,
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            NodeFileSystemLayer,
+            makeNodeGitLayer(),
+            fakes.github.layer,
+            fakes.shell.layer,
+            makeFakeTerminal(false).layer,
+          ),
+        ),
+      ),
+    );
+    const silent = { log: () => {}, warn: () => {}, error: () => {} };
+    const done = await Effect.runPromise(
+      provideRunLayers(
+        doRun(prepared, {
+          home: run.home,
+          output: silent,
+          reviewInstructions: reviewInstructions("# phax review\n"),
+          phaxVersion: "0.0.0-test",
+          verbose: false,
+          telemetryFor: () => NoopSystemTelemetryLayer,
+          onNamed: () => Effect.void,
+        }),
+        prepared.loaded.config,
+        NoopSystemTelemetryLayer,
+        prepared.clearance.cleared.providerConfig,
+        {},
+        {
+          backendLayer: fakes.backend.layer,
+          githubLayer: fakes.github.layer,
+          shellLayer: fakes.shell.layer,
+        },
+        () => {},
+      ),
+    );
+    if (Result.isFailure(done.outcome)) {
+      throw new Error(`the fix run ended in an error: ${done.outcome.failure.message}`, {
+        cause: done.outcome.failure,
+      });
+    }
+    if (done.landing === null) throw new Error("the fix run reached review but did not land");
+    return {
+      runFolder: done.named.runFolder,
+      shortName: done.named.shortName,
+      landing: done.landing,
+    };
+  } finally {
+    cwd.mockRestore();
   }
 }

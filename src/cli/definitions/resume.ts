@@ -5,8 +5,12 @@
 // `prompts`. With --yes (or -y) it runs the run from its next pending phase as `phax run` does,
 // the stop-closed lines said as they happen, and answers the outcome runOutcome.ts describes: a
 // run in review, a stop (13) or a pause, whose code a verdict reads from it. A run already in
-// review answers with an empty render and today's stderr lines as notes, whatever the flags. The
-// retired --skip-oracle is refused by the runner with its sentence, before anything is read.
+// review answers with an empty render and today's stderr lines as notes, whatever the flags, except
+// a fix run, whose landing is owed: with --yes, resume retries only that landing under the run's
+// lock (resumeLanding: no agent phase, no review, never held again) and answers it as `phax do`
+// does, and without --yes or --dry-run it exits 15. A fix run whose resumed phase reaches review
+// lands as `phax do` lands it. The retired --skip-oracle is refused by the runner with its
+// sentence, before anything is read.
 // `--verbose` and `--trace` are the program's options (q-local-trace-flags: drop-local).
 //
 // Where the run resumes, and whether it may, is the app's to decide (checkResume: the resume
@@ -31,6 +35,7 @@ import {
   isDoRunFolder,
   readDoHandoffAnswer,
 } from "../../app/doRun.js";
+import { resumeLanding } from "../../app/landFixRun.js";
 import { loadConfigFromMainCheckout } from "../../app/loadConfig.js";
 import {
   recordResumedFinish,
@@ -44,8 +49,8 @@ import { withRunLock } from "../../app/lock.js";
 import { leftOutReviewsToRun } from "../../app/reviewResult.js";
 import { readOpenFindings, readProcessPlan } from "../../app/reviewWaits.js";
 import { checkResume, isResumePreflightRefusal } from "../../app/resumeCheck.js";
-import type { ResumePreflightRefusal } from "../../app/resumePreflight.js";
-import type { RunId } from "../../domain/branded.js";
+import type { LocatedRun, ResumePreflightRefusal } from "../../app/resumePreflight.js";
+import { decodeRunId, type RunId } from "../../domain/branded.js";
 import { type Confirmation, confirmationOf } from "../../domain/confirmation.js";
 import {
   AwaitingReviewStopError,
@@ -79,6 +84,8 @@ import {
   stoppedSteps,
 } from "../../domain/whatsNext.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
+import { NodeGitHubLayer } from "../../infra/github.js";
+import { makeNodeLockLayer } from "../../infra/lock.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import type { Backend } from "../../ports/backend.js";
 import type { FileSystem } from "../../ports/fs.js";
@@ -112,6 +119,8 @@ import {
   closeRefusedPause,
   completionsValue,
   configRefusal,
+  fixLandingAnswer,
+  fixLandingStates,
   outcomeNotes,
   outputPortOf,
   pausedStates,
@@ -204,6 +213,7 @@ const resumeAnswers = withSteps([
   ...reviewStates,
   leftOutState,
   ["review_open/process-plan", processPlanSteps],
+  ...fixLandingStates,
 ]);
 
 interface ResumeCall {
@@ -333,6 +343,84 @@ const openFindingsOfRun = (
     Effect.provide(makeNodeGitLayer()),
   );
 
+/** The steps of the resume's answers, as `resumeAnswers` builds them. */
+type ResumeSteps = (
+  states: Parameters<typeof resumeAnswers.steps>[0],
+) => ReturnType<typeof resumeAnswers.steps>;
+
+/**
+ * The landing of a fix run in review, retried under its run lock: the answer of its landing, or
+ * null when the run, read again under the lock, owes none (it resumes as any run in review). Its
+ * layers are the run's, without a backend: no agent runs.
+ */
+function landOnResume(
+  call: ResumeCall,
+  deps: ResumeDeps,
+  run: {
+    readonly config: ResolvedConfig;
+    readonly located: LocatedRun;
+    readonly retry: ReturnType<typeof retryStep>;
+    readonly telemetryEnabled: boolean;
+    readonly steps: ResumeSteps;
+  },
+): Effect.Effect<RunAnswer | null, RunCommandError> {
+  return Effect.gen(function* () {
+    const { config, located } = run;
+    const { namespace, shortName, qualifiedName, crossProject, runPath } = located;
+    const out = outputPortOf(call);
+    const runRef = stepRef(located);
+    // The run's spans carry its short name as the run id, as the resumed phase's do.
+    const telemetryRun = decodeRunId(shortName);
+    const telemetryLayer =
+      run.telemetryEnabled && Result.isSuccess(telemetryRun)
+        ? buildSystemTelemetryLayer(
+            { verbose: call.verbose, trace: call.trace },
+            join(runPath, "semantic.jsonl"),
+            out,
+            telemetryRun.success,
+          )
+        : NoopSystemTelemetryLayer;
+    const resumed = yield* Effect.result(
+      withRunLock(
+        runKey(namespace, shortName),
+        resumeLanding({
+          runFolder: runPath,
+          config,
+          home: call.home,
+          reachedReview: null,
+          output: out,
+        }),
+      ).pipe(
+        Effect.provide(makeRepoRootedFileSystemLayer(config)),
+        Effect.provide(makeNodeGitLayer({ repoRoot: config.repoRoot })),
+        Effect.provide(deps.githubLayer ?? NodeGitHubLayer),
+        Effect.provide(deps.shellLayer ?? NodeShellLayer),
+        Effect.provide(makeNodeLockLayer(config.stateRoot)),
+        Effect.provide(telemetryLayer),
+      ),
+    );
+    if (Result.isFailure(resumed)) {
+      const ridden = splitFollowUps(resumed.failure);
+      return yield* Effect.fail(
+        runFailure(ridden.cause, ridden, {
+          prefix: "phax resume failed",
+          retry: run.retry,
+          shortName,
+          caller: { runRef },
+        }),
+      );
+    }
+    if (resumed.success.kind === "not-a-landing") return null;
+    const outcome = yield* fixLandingAnswer(
+      resumed.success.landing,
+      { fixRun: runRef, runFolder: runPath, say: call.say },
+      run.steps,
+    );
+    const answer: RunAnswer = { qualifiedName, crossProject, outcome };
+    return answer;
+  });
+}
+
 function runResumeCommand(
   call: ResumeCall,
   deps: ResumeDeps,
@@ -461,6 +549,26 @@ function runResumeCommand(
 
     if (checked.kind === "in-review") {
       const { located, runStatus } = checked;
+      // A fix run in review owes its landing: resume retries only that, under the run's lock, with
+      // no agent phase and no review. Any other run in review answers as it always has.
+      if (runStatus.fix !== null && call.confirmation !== "dry-run") {
+        if (call.confirmation === "required") {
+          return yield* Effect.fail(
+            confirmationRequired(
+              "resume",
+              `land the fix run "${located.qualifiedName}" on ${runStatus.fix.root.qualifiedName}`,
+            ),
+          );
+        }
+        const landed = yield* landOnResume(call, deps, {
+          config,
+          located,
+          retry,
+          telemetryEnabled,
+          steps,
+        });
+        if (landed !== null) return landed;
+      }
       const answer: RunAnswer = {
         qualifiedName: located.qualifiedName,
         crossProject: located.crossProject,
@@ -673,6 +781,25 @@ function runResumeCommand(
                 }))
               : Effect.succeed({ execResult, handoff: undefined }),
         ),
+        // A fix run the resume brought to review lands, under its lock still, as `phax do` lands
+        // it: held on a bug of its own code review.
+        Effect.flatMap((reviewed) =>
+          isDoRun
+            ? Effect.map(
+                resumeLanding({
+                  runFolder: runPath,
+                  config,
+                  home,
+                  reachedReview: { finalPhaseId: reviewed.execResult.finalPhaseId },
+                  output: out,
+                }),
+                (resumed) => ({
+                  ...reviewed,
+                  landing: resumed.kind === "landing" ? resumed.landing : null,
+                }),
+              )
+            : Effect.succeed({ ...reviewed, landing: null }),
+        ),
       ),
     );
 
@@ -738,7 +865,17 @@ function runResumeCommand(
       );
     }
 
-    const { execResult, handoff } = result.success;
+    const { execResult, handoff, landing } = result.success;
+    if (landing !== null) {
+      // A fix run answers how its landing ended, not its review.
+      const outcome = yield* fixLandingAnswer(
+        landing,
+        { fixRun: runRef, runFolder: runPath, say: call.say },
+        steps,
+      );
+      const answer: RunAnswer = { qualifiedName, crossProject, outcome };
+      return answer;
+    }
     const processPlan = yield* processPlanOfRun(call, config, runStatus.planRepoRelPath);
     const answer: RunAnswer = {
       qualifiedName,

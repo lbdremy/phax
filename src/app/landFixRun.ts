@@ -7,8 +7,9 @@
 //
 // Each step is written to run-status `fix.landing` before the next runs, through the
 // FixLandingRecorded and FixRunLanded events, so that a landing goes on from where it stopped
-// (`landingStart`): a fate is never written twice and a comment is posted at most once. Every read
-// and write goes through a port.
+// (`landingStart`): a fate is never written twice and a comment is posted at most once. `phax
+// resume` goes on through `resumeLanding`, which retries a held, stopped or cut-short landing and
+// never holds it again. Every read and write goes through a port.
 import { randomUUID } from "node:crypto";
 import { join, relative } from "node:path";
 import { Data, Effect, Result } from "effect";
@@ -375,7 +376,15 @@ export function landFixRun(
           }
         }
 
-        const start = landingStart(fix.landing, yield* rootTip, fix.findings);
+        const tipAtStart = yield* rootTip;
+        let start = landingStart(fix.landing, tipAtStart, fix.findings);
+        // A landing cut short after its fast-forward, on a root that moved on since: the root
+        // holds `to`, so the fast-forward happened and the landing goes on at the fates.
+        if (start.step === "moved" && fix.landing.status === "landing") {
+          const { from, to } = fix.landing;
+          const holdsTo = (yield* git.mergeBase(repo, tipAtStart, to)) === to;
+          if (holdsTo) start = { step: "record", from, to };
+        }
         if (start.step === "landed") {
           return yield* fail(`the fix run ${status.shortName} has already landed`);
         }
@@ -437,8 +446,15 @@ export function landFixRun(
           for (;;) {
             if (pending === null) {
               const tip = yield* rootTip;
+              // A fix that already sits on the tip (a person rebased it, resolving a conflict) is
+              // not rebased again: only its new base is recorded.
+              const sitsOnTip =
+                tip !== fix.onto &&
+                (yield* git.mergeBase(repo, tip, yield* git.headCommit(fixWorktree))) === tip;
               if (tip !== fix.onto) {
-                const rebased = yield* git.rebaseOnto(fixWorktree, fix.onto, tip);
+                const rebased = sitsOnTip
+                  ? ({ kind: "rebased" } as const)
+                  : yield* git.rebaseOnto(fixWorktree, fix.onto, tip);
                 if (rebased.kind === "conflict") {
                   const [path, ...paths] = rebased.paths;
                   if (path === undefined) {
@@ -652,6 +668,56 @@ export function landFixRun(
         } satisfies LandingAnswer;
       }),
     );
+  });
+}
+
+/** What `phax resume` asks of a run whose lock it holds. */
+interface ResumeLandingInput {
+  /** The run's run folder. */
+  readonly runFolder: string;
+  readonly config: ResolvedConfig;
+  readonly home: UsableHome;
+  /** Set when the resume has just run the fix run's phase to review: its landing is the first,
+   *  held on the fix's own code review as `phax do` holds it. Null when the resume finds the run
+   *  in review: the landing is retried, and never held again. */
+  readonly reachedReview: { readonly finalPhaseId: string } | null;
+  readonly output: OutputPort;
+}
+
+/** A landing `phax resume` ran, or a run whose resume is not a landing. */
+type ResumedLanding =
+  | { readonly kind: "landing"; readonly landing: LandingAnswer }
+  | { readonly kind: "not-a-landing" };
+
+/**
+ * The landing a `phax resume` runs, under the run's lock its caller holds: for a fix run in
+ * `review_open`, `landFixRun` from where its recorded landing says (`landingStart`), with no agent
+ * phase and no review. A landing that was held, stopped or cut short is retried and never held
+ * again; a fix run the resume has just brought to review lands as `phax do` lands it. Any other run
+ * (one with no `fix`, or a fix run that is not in review) answers `not-a-landing`, and resumes as
+ * any run does.
+ */
+export function resumeLanding(
+  input: ResumeLandingInput,
+): Effect.Effect<
+  ResumedLanding,
+  LandFixRunError | LockConflictError,
+  FileSystem | Git | GitHub | Shell | Lock | SystemTelemetry
+> {
+  return Effect.gen(function* () {
+    const status = yield* readRunStatusForWrite(input.runFolder);
+    if (status.fix === null || status.state !== "review_open") {
+      return { kind: "not-a-landing" } as const;
+    }
+    const landing = yield* landFixRun({
+      runFolder: input.runFolder,
+      config: input.config,
+      home: input.home,
+      hold: input.reachedReview === null ? "never" : "on-bug",
+      reachedReview: input.reachedReview,
+      output: input.output,
+    });
+    return { kind: "landing", landing } as const;
   });
 }
 
