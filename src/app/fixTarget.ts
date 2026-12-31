@@ -8,6 +8,7 @@
 import { join } from "node:path";
 import { Data, Effect, Result } from "effect";
 import type { FixTaskTarget } from "../domain/fixRun/fixTask.js";
+import { problemTextOf } from "../domain/errors.js";
 import { runKey } from "../domain/runRef.js";
 import { FileSystem } from "../ports/fs.js";
 import { Git, GitError } from "../ports/git.js";
@@ -17,6 +18,7 @@ import type { NextStep } from "../schemas/nextStep.js";
 import { readPhaxPlanFile, readRunStatusFile, runStatusView } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { RunStatus } from "../schemas/status.js";
+import { fateRecordDestination } from "./findingFateRecords.js";
 import { listRunFindings, resolveFindingRun, type ResolvedFindingRun } from "./findingList.js";
 import { readRunPullRequest } from "./findingPullRequest.js";
 import { unknownFindings } from "./findingRefusals.js";
@@ -136,7 +138,7 @@ function resolveRun(
 /**
  * Resolve the run `ref` names and the findings `ids` names, for a fix run, or refuse (exit 11):
  * a run neither in `review_open` nor a completed fix run whose root is in `review_open`, a
- * compliance id, an id the run's reviews do not hold, a finding at an acceptance test file of the
+ * compliance id, an id the run's reviews do not hold, a project whose records cannot take a fate, a finding at an acceptance test file of the
  * root's plan, a root with no recorded gate profile when the call names none (`gateGiven`), and a
  * root pull request GitHub reports merged or closed. A state GitHub cannot report is a warning.
  * Writes nothing.
@@ -202,6 +204,23 @@ export function resolveFixTarget(input: {
       });
     }
     const findings = ids.flatMap((id) => codeFindings.filter((finding) => finding.id === id));
+
+    // The landing records each finding fixed: a project where it cannot is refused before the
+    // agent, the gate and the reviews are paid for.
+    yield* fateRecordDestination(named.target).pipe(
+      Effect.catch((error) => {
+        const lines = (text: string): ReadonlyArray<string> => {
+          const [first = "", ...rest] = text.split("\n");
+          return [`phax do refused: ${first}`, ...rest];
+        };
+        return refusal(
+          lines(error.message),
+          error._tag === "FindingRecordsUnavailableError" && error.next.length > 0
+            ? { problem: lines(problemTextOf(error)), steps: error.next }
+            : undefined,
+        );
+      }),
+    );
 
     const acceptanceFiles = yield* readAcceptanceFiles(root);
     const atAcceptance = findings.filter((finding) => acceptanceFiles.has(finding.file));

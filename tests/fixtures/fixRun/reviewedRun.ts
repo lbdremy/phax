@@ -142,6 +142,9 @@ export interface ReviewedRunOptions {
   readonly gateProfile?: string | null;
   /** phax.json's `review.code.enabled`: true by default. */
   readonly codeReview?: boolean;
+  /** Where phax.json keeps the records: in the repository by default, nowhere, or in a dedicated
+   *  repository whose clone does not exist. */
+  readonly records?: "in-repo" | "off" | "missing-clone";
   /** phax.json's `finishes`: none by default. */
   readonly finishes?: Readonly<
     Record<
@@ -248,7 +251,18 @@ export async function buildReviewedRun(options: ReviewedRunOptions = {}): Promis
           review: { code: { enabled: options.codeReview ?? true } },
           // On, so that a fix run's own publication would show: it must make none.
           publish: { auto: true },
-          records: { transcript: false, destination: { kind: "in-repo" }, autoPush: false },
+          ...(options.records === "off"
+            ? {}
+            : {
+                records: {
+                  transcript: false,
+                  destination:
+                    options.records === "missing-clone"
+                      ? { kind: "repo", remote: "https://example.com/acme-records.git" }
+                      : { kind: "in-repo" },
+                  autoPush: false,
+                },
+              }),
           ...(options.finishes === undefined ? {} : { finishes: options.finishes }),
         },
         null,
