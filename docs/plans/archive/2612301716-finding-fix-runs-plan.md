@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612301632-finding-fix-runs.md
 completes-spec: false
 approved:
