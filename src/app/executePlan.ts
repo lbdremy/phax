@@ -1455,7 +1455,18 @@ export function executePlan(
     // A run `phax run` just created starts here. A resume that restarts at
     // phase-01 runs the same start only once its restart check has passed
     // (below), so a refused resume changes nothing.
-    const freshRun = (yield* readRunStatusForWrite(runPath)).state === "created";
+    const statusAtStart = yield* readRunStatusForWrite(runPath);
+    const freshRun = statusAtStart.state === "created";
+    // A fix run's fate key, read once: its commits carry the root's short name, and its phase
+    // commit the reviewed run and the findings.
+    const fixKey =
+      statusAtStart.fix === null
+        ? undefined
+        : {
+            rootShortName: statusAtStart.fix.root.shortName,
+            reviewedRunId: statusAtStart.fix.reviewed.runId,
+            findings: statusAtStart.fix.findings,
+          };
     const startRun = Effect.gen(function* () {
       yield* prepareRunBranch(shortName, runBranch, config.repoRoot);
       yield* dispatch({ ...eventBase(), type: "RunStarted" }, dispatchCtx());
@@ -3040,6 +3051,7 @@ export function executePlan(
           repoRoot: config.repoRoot,
           runPath,
           runKind: opts.runKind,
+          fix: fixKey,
         };
         const committed = yield* (
           commitSequence === null
@@ -3570,7 +3582,8 @@ export function executePlan(
         // failure details are recorded in publication.json / final-report.md.
         // The applied finish's level rewrites only the switches; remote, base and title stay.
         const publishConfig = publishConfigUnder(cleared.finish, config.publish);
-        if (publishConfig.auto && handoffRefusal === null) {
+        // A fix run pushes nothing and opens no pull request: its landing publishes on the root.
+        if (publishConfig.auto && handoffRefusal === null && fixKey === undefined) {
           const publicationResult = yield* publishRun(infoResult.success, publishConfig, {
             repoRoot: config.repoRoot,
             config,

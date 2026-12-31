@@ -162,6 +162,7 @@ const DO_TASK = {
     fixes: null,
     testFirst: null,
   },
+  fix: null,
 } as const;
 
 /** The files a do run's phase record carries beside a plan run's. */
