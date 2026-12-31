@@ -862,6 +862,156 @@ function commitTreeEffect(
   });
 }
 
+// No editor ever opens during a rebase: git takes the todo list and each
+// message as they are.
+const REBASE_EDITOR_ENV = { GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true" };
+
+function zList(stdout: string): string[] {
+  return stdout.split("\0").filter((p) => p.length > 0);
+}
+
+// A rebase already under way in the worktree: aborting it would throw away the
+// person's own rebase, so the call refuses before running git rebase.
+function rebaseInProgress(worktree: string): Effect.Effect<boolean, GitError> {
+  return Effect.gen(function* () {
+    const { stdout } = yield* gitRun(
+      [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-path",
+        "rebase-merge",
+        "--git-path",
+        "rebase-apply",
+      ],
+      worktree,
+    );
+    for (const dir of stdout.split("\n").filter((line) => line.length > 0)) {
+      const exists = yield* Effect.promise(() =>
+        lstat(dir).then(
+          () => true,
+          () => false,
+        ),
+      );
+      if (exists) return true;
+    }
+    return false;
+  });
+}
+
+function rebaseOntoEffect(
+  worktree: string,
+  upstream: string,
+  onto: string,
+): ReturnType<GitOps["rebaseOnto"]> {
+  const args = [
+    "-c",
+    "rebase.autoStash=false",
+    "-c",
+    "rebase.updateRefs=false",
+    "rebase",
+    "--no-autosquash",
+    "--empty=keep",
+    "--onto",
+    onto,
+    "--end-of-options",
+    upstream,
+  ];
+  return Effect.gen(function* () {
+    if (yield* rebaseInProgress(worktree)) {
+      return yield* Effect.fail(
+        new GitError({
+          message: `a rebase is already under way in \`${worktree}\``,
+          command: `git ${args.join(" ")}`,
+          args,
+        }),
+      );
+    }
+    const failure = yield* gitRun(args, worktree, { env: REBASE_EDITOR_ENV }).pipe(
+      Effect.as(null),
+      Effect.catch((err) => Effect.succeed(err)),
+    );
+    if (failure === null) {
+      const tip = yield* resolveRefEffect(worktree, "HEAD");
+      if (tip === null) {
+        return yield* Effect.fail(
+          new GitError({
+            message: "`HEAD` names no commit after the rebase",
+            command: "git rebase",
+          }),
+        );
+      }
+      return { kind: "rebased", tip } as const;
+    }
+    if (failure.refusal !== undefined || !(yield* rebaseInProgress(worktree))) {
+      return yield* Effect.fail(failure);
+    }
+    // The rebase stopped part-way: read what conflicts, then put everything back.
+    const { stdout } = yield* gitRun(["diff", "--name-only", "--diff-filter=U", "-z"], worktree);
+    const paths = [...new Set(zList(stdout))].toSorted();
+    yield* gitRun(["rebase", "--abort"], worktree, { env: REBASE_EDITOR_ENV });
+    if (paths.length === 0) return yield* Effect.fail(failure);
+    return { kind: "conflict", paths } as const;
+  });
+}
+
+// Whether an uncommitted path and a path the move changes meet: the same path,
+// or one a directory holding the other (git would refuse to replace either).
+function pathsMeet(dirty: string, changed: string): boolean {
+  return dirty === changed || changed.startsWith(`${dirty}/`) || dirty.startsWith(`${changed}/`);
+}
+
+function fastForwardEffect(
+  worktree: string,
+  from: string,
+  to: string,
+): ReturnType<GitOps["fastForward"]> {
+  return Effect.gen(function* () {
+    const head = yield* resolveRefEffect(worktree, "HEAD");
+    const fromSha = yield* resolveRefEffect(worktree, `${from}^{commit}`);
+    if (head === null || fromSha === null) {
+      return yield* Effect.fail(
+        new GitError({
+          message:
+            head === null
+              ? `\`HEAD\` of \`${worktree}\` names no commit`
+              : `\`${from}\` names no commit in \`${worktree}\``,
+          command: "git rev-parse --verify",
+        }),
+      );
+    }
+    if (head !== fromSha) return { kind: "not-at", head } as const;
+    const changed = zList(
+      (yield* gitRun(["diff-tree", "-r", "-z", "--name-only", "--no-renames", from, to], worktree))
+        .stdout,
+    );
+    // Without rename detection a staged rename lists both its paths.
+    const dirty = parseStatusZ(
+      (yield* gitRun(
+        ["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"],
+        worktree,
+      )).stdout,
+    ).map((entry) => entry.path);
+    const blocking = [
+      ...new Set(dirty.filter((path) => changed.some((c) => pathsMeet(path, c)))),
+    ].toSorted();
+    if (blocking.length > 0) return { kind: "blocked", paths: blocking } as const;
+    yield* gitRun(
+      [
+        "-c",
+        "merge.autoStash=false",
+        "merge",
+        "--ff-only",
+        "--no-edit",
+        "--no-stat",
+        "--end-of-options",
+        to,
+      ],
+      worktree,
+    );
+    return { kind: "moved" } as const;
+  });
+}
+
 // Rename both sides of a one-file diff's header (the `diff --git`, `---` and
 // `+++` lines before the first hunk) to `label`, so the diff never names the
 // scratch files it was computed from. Hunk lines are left as they are.
@@ -1707,6 +1857,10 @@ const nodeGitOps: GitOps = {
     ).pipe(Effect.map(({ stdout }) => stdout)),
 
   commitTree: (worktree, tree, subject, body) => commitTreeEffect(worktree, tree, subject, body),
+
+  rebaseOnto: (worktree, upstream, onto) => rebaseOntoEffect(worktree, upstream, onto),
+
+  fastForward: (worktree, from, to) => fastForwardEffect(worktree, from, to),
 };
 
 /**

@@ -125,7 +125,12 @@ export type GitCall =
   | { method: "observeWorktree"; path: string; base: string }
   | { method: "restorePaths"; path: string; tree: string; paths: readonly string[] }
   | { method: "diffTrees"; repo: string; fromTree: string; toTree: string }
-  | { method: "commitTree"; worktree: string; tree: string; subject: string; body: string };
+  | { method: "commitTree"; worktree: string; tree: string; subject: string; body: string }
+  | { method: "rebaseOnto"; worktree: string; upstream: string; onto: string }
+  | { method: "fastForward"; worktree: string; from: string; to: string };
+
+type RebaseOntoAnswer = Effect.Success<ReturnType<GitOps["rebaseOnto"]>>;
+type FastForwardAnswer = Effect.Success<ReturnType<GitOps["fastForward"]>>;
 
 export class FakeGitImpl implements GitOps {
   readonly calls: GitCall[] = [];
@@ -1220,6 +1225,30 @@ export class FakeGitImpl implements GitOps {
     this.headTrees.set(worktree, tree);
     this.commitMessages.set(sha, `${subject}\n\n${body}\n`);
     return Effect.succeed(sha);
+  }
+
+  /** What `rebaseOnto` answers, first in first out; `{ kind: "rebased", tip: onto }` once empty. */
+  readonly rebaseOntoAnswers: RebaseOntoAnswer[] = [];
+
+  rebaseOnto(
+    worktree: string,
+    upstream: string,
+    onto: string,
+  ): Effect.Effect<RebaseOntoAnswer, GitError> {
+    this.calls.push({ method: "rebaseOnto", worktree, upstream, onto });
+    return Effect.succeed(this.rebaseOntoAnswers.shift() ?? { kind: "rebased", tip: onto });
+  }
+
+  /** What `fastForward` answers, first in first out; `{ kind: "moved" }` once empty. */
+  readonly fastForwardAnswers: FastForwardAnswer[] = [];
+
+  fastForward(
+    worktree: string,
+    from: string,
+    to: string,
+  ): Effect.Effect<FastForwardAnswer, GitError> {
+    this.calls.push({ method: "fastForward", worktree, from, to });
+    return Effect.succeed(this.fastForwardAnswers.shift() ?? { kind: "moved" });
   }
 }
 
