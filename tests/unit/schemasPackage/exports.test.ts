@@ -144,6 +144,7 @@ describe("schemas package entry", () => {
       "DecisionRecordManifestV0_30_0Schema",
       "DecisionRecordManifestV0_34_0Schema",
       "DoRequestSchema",
+      "DoRequestV0_51_0Schema",
       "DoTaskSchema",
       "FindingFateEntrySchema",
       "FindingFateRecordManifestSchema",

@@ -61,6 +61,7 @@ function seedFs(opts: {
         ...runStatusBase,
         hold: { selection: "none" },
         ...RECORDED_RUN,
+        fix: null,
         state: opts.runState,
         ...(opts.lastError !== undefined ? { lastError: opts.lastError } : {}),
       }),

@@ -21,6 +21,7 @@
   "src/schemas/history/decision-record-manifest/0.28.0.ts": "93529fff5cfc139222d949372d0411b3c4ca2f76304565d515b522d16861de80",
   "src/schemas/history/decision-record-manifest/0.30.0.ts": "d3186a9089b414cff9bbe1d88be23fca3671211967cf264bda2e0d3b6c6ff517",
   "src/schemas/history/decision-record-manifest/0.34.0.ts": "d303f99922e61deec82aaa49581477847226d7510f37a0361c50ec3460074276",
+  "src/schemas/history/do-request/0.51.0.ts": "2956efc2f4055871c6f06c3fe729389525ba0dc5281c0777b7c4c0c9248338b1",
   "src/schemas/history/finding-list/0.40.0.ts": "a86dfc7f4ff9eae5424822a6cab6ce9e951d776fc6e5503694c95757cfe983af",
   "src/schemas/history/finding-list/0.44.0.ts": "e7b8516d61a310683ea980adf37a5d4e8418959f72720646954d5d7daf8bbee1",
   "src/schemas/history/first-reading/0.26.0.ts": "ea0d1b25f1702f34507f448dab086e22b2b4dc4781731a0967932e38b51d53a9",

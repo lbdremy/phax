@@ -42,50 +42,52 @@
             "source": "project"
           },
           "leftOut": []
-        }
+        },
+        "fix": null
       },
       "expected": {
         "ok": true,
         "value": {
           "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
-          "namespace": "example",
-          "shortName": "example-run",
-          "runId": "run-0001",
-          "state": "running",
           "createdAt": "2026-01-01T09:00:00.000Z",
-          "updatedAt": "2026-01-01T09:30:00.000Z",
-          "phasesCount": 2,
           "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "project",
+              "value": true
+            },
+            "id": null,
+            "leftOut": [],
+            "publish": {
+              "source": "project",
+              "value": "pull-request"
+            }
+          },
+          "fix": null,
           "gateProfileId": "standard",
           "hold": {
             "selection": "none"
           },
-          "security": {
-            "mode": "secure",
-            "source": "config"
-          },
+          "namespace": "example",
+          "phasesCount": 2,
           "providerPriority": {
             "providers": [
               "claude-code"
             ],
             "source": "model-routing"
           },
-          "finish": {
-            "id": null,
-            "complianceReview": {
-              "value": true,
-              "source": "project"
-            },
-            "codeReview": {
-              "value": true,
-              "source": "project"
-            },
-            "publish": {
-              "value": "pull-request",
-              "source": "project"
-            },
-            "leftOut": []
-          }
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "config"
+          },
+          "shortName": "example-run",
+          "state": "running",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
         }
       }
     },
@@ -140,60 +142,62 @@
             "compliance-review",
             "pull-request"
           ]
-        }
+        },
+        "fix": null
       },
       "expected": {
         "ok": true,
         "value": {
           "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
-          "namespace": "example",
-          "shortName": "example-run",
-          "runId": "run-0001",
-          "state": "running",
-          "createdAt": "2026-01-01T09:00:00.000Z",
-          "updatedAt": "2026-01-01T09:30:00.000Z",
-          "phasesCount": 2,
-          "currentPhaseIndex": 0,
-          "gateProfileId": "standard",
-          "stoppedReason": "text-7",
-          "lastError": "text-8",
-          "planRepoRelPath": "text-9",
           "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": null,
+          "gateProfileId": "standard",
           "hold": {
-            "selection": "all",
             "phases": [
               "phase-01"
-            ]
+            ],
+            "selection": "all"
           },
-          "security": {
-            "mode": "secure",
-            "source": "config"
-          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
           "providerPriority": {
             "providers": [
               "claude-code"
             ],
             "source": "model-routing"
           },
-          "finish": {
-            "id": "light",
-            "complianceReview": {
-              "value": false,
-              "source": "finish"
-            },
-            "codeReview": {
-              "value": true,
-              "source": "project"
-            },
-            "publish": {
-              "value": "push",
-              "source": "finish"
-            },
-            "leftOut": [
-              "compliance-review",
-              "pull-request"
-            ]
-          }
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "config"
+          },
+          "shortName": "example-run",
+          "state": "running",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
         }
       }
     },
@@ -239,51 +243,53 @@
             "source": "project"
           },
           "leftOut": []
-        }
+        },
+        "fix": null
       },
       "expected": {
         "ok": true,
         "value": {
           "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
-          "namespace": "example",
-          "shortName": "example-run",
-          "runId": "run-0001",
-          "state": "running",
           "createdAt": "2026-01-01T09:00:00.000Z",
-          "updatedAt": "2026-01-01T09:30:00.000Z",
-          "phasesCount": 2,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "project",
+              "value": true
+            },
+            "id": null,
+            "leftOut": [],
+            "publish": {
+              "source": "project",
+              "value": "pull-request"
+            }
+          },
+          "fix": null,
           "hold": {
-            "selection": "all",
             "phases": [
               "phase-01"
-            ]
+            ],
+            "selection": "all"
           },
-          "security": {
-            "mode": "secure",
-            "source": "config"
-          },
+          "namespace": "example",
+          "phasesCount": 2,
           "providerPriority": {
             "providers": [
               "claude-code"
             ],
             "source": "model-routing"
           },
-          "finish": {
-            "id": null,
-            "complianceReview": {
-              "value": true,
-              "source": "project"
-            },
-            "codeReview": {
-              "value": true,
-              "source": "project"
-            },
-            "publish": {
-              "value": "pull-request",
-              "source": "project"
-            },
-            "leftOut": []
-          }
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "config"
+          },
+          "shortName": "example-run",
+          "state": "running",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
         }
       }
     },
@@ -329,50 +335,52 @@
           },
           "leftOut": []
         },
-        "unexpectedKey": 1
+        "unexpectedKey": 1,
+        "fix": null
       },
       "expected": {
         "ok": true,
         "value": {
           "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
-          "namespace": "example",
-          "shortName": "example-run",
-          "runId": "run-0001",
-          "state": "running",
           "createdAt": "2026-01-01T09:00:00.000Z",
-          "updatedAt": "2026-01-01T09:30:00.000Z",
-          "phasesCount": 2,
           "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "project",
+              "value": true
+            },
+            "id": null,
+            "leftOut": [],
+            "publish": {
+              "source": "project",
+              "value": "pull-request"
+            }
+          },
+          "fix": null,
           "gateProfileId": "standard",
           "hold": {
             "selection": "none"
           },
-          "security": {
-            "mode": "secure",
-            "source": "config"
-          },
+          "namespace": "example",
+          "phasesCount": 2,
           "providerPriority": {
             "providers": [
               "claude-code"
             ],
             "source": "model-routing"
           },
-          "finish": {
-            "id": null,
-            "complianceReview": {
-              "value": true,
-              "source": "project"
-            },
-            "codeReview": {
-              "value": true,
-              "source": "project"
-            },
-            "publish": {
-              "value": "pull-request",
-              "source": "project"
-            },
-            "leftOut": []
-          }
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "config"
+          },
+          "shortName": "example-run",
+          "state": "running",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
         }
       }
     },
@@ -419,28 +427,38 @@
             "source": "project"
           },
           "leftOut": []
-        }
+        },
+        "fix": null
       },
       "expected": {
         "ok": true,
         "value": {
           "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
-          "namespace": "example",
-          "shortName": "example-run",
-          "runId": "run-0001",
-          "state": "running",
           "createdAt": "2026-01-01T09:00:00.000Z",
-          "updatedAt": "2026-01-01T09:30:00.000Z",
-          "phasesCount": 2,
           "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "project",
+              "value": true
+            },
+            "id": null,
+            "leftOut": [],
+            "publish": {
+              "source": "project",
+              "value": "pull-request"
+            }
+          },
+          "fix": null,
           "gateProfileId": "standard",
           "hold": {
             "selection": "none"
           },
-          "security": {
-            "mode": "unsafe",
-            "source": "flag"
-          },
+          "namespace": "example",
+          "phasesCount": 2,
           "providerPriority": {
             "providers": [
               "codex-cli",
@@ -449,22 +467,2034 @@
             ],
             "source": "flag"
           },
-          "finish": {
-            "id": null,
-            "complianceReview": {
-              "value": true,
-              "source": "project"
+          "runId": "run-0001",
+          "security": {
+            "mode": "unsafe",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "running",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's waiting landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
             },
-            "codeReview": {
-              "value": true,
-              "source": "project"
-            },
-            "publish": {
-              "value": "pull-request",
-              "source": "project"
-            },
-            "leftOut": []
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "waiting"
           }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "status": "waiting"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's held landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "held",
+            "cause": "bug",
+            "findings": [
+              "F1"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "cause": "bug",
+              "findings": [
+                "F1"
+              ],
+              "status": "held"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's review-failed landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "held",
+            "cause": "review-failed"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "cause": "review-failed",
+              "status": "held"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's conflict landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "stopped",
+            "reason": "conflict",
+            "tip": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "paths": [
+              "src/app/retry.ts"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "paths": [
+                "src/app/retry.ts"
+              ],
+              "reason": "conflict",
+              "status": "stopped",
+              "tip": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's red-gate landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "stopped",
+            "reason": "red-gate",
+            "tip": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "log": "landing/gate-01.log"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "log": "landing/gate-01.log",
+              "reason": "red-gate",
+              "status": "stopped",
+              "tip": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's dirty landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "stopped",
+            "reason": "dirty",
+            "paths": [
+              "src/app/retry.ts"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "paths": [
+                "src/app/retry.ts"
+              ],
+              "reason": "dirty",
+              "status": "stopped"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's pull-request landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "stopped",
+            "reason": "pull-request",
+            "url": "https://github.com/acme/app/pull/42",
+            "state": "merged"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "reason": "pull-request",
+              "state": "merged",
+              "status": "stopped",
+              "url": "https://github.com/acme/app/pull/42"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's landing landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "landing",
+            "from": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "to": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "from": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+              "status": "landing",
+              "to": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's recorded landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "recorded",
+            "from": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "to": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f",
+            "commit": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "commit": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f",
+              "from": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+              "status": "recorded",
+              "to": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's publishing landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "publishing",
+            "from": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "to": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f",
+            "commit": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f",
+            "pushed": true,
+            "posted": [
+              "F2"
+            ],
+            "current": "F5"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "commit": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f",
+              "current": "F5",
+              "from": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+              "posted": [
+                "F2"
+              ],
+              "pushed": true,
+              "status": "publishing",
+              "to": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f"
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a fix run's landed landing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "review_open",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true,
+        "finish": {
+          "id": "light",
+          "complianceReview": {
+            "value": false,
+            "source": "finish"
+          },
+          "codeReview": {
+            "value": true,
+            "source": "project"
+          },
+          "publish": {
+            "value": "push",
+            "source": "finish"
+          },
+          "leftOut": [
+            "compliance-review",
+            "pull-request"
+          ]
+        },
+        "fix": {
+          "reviewed": {
+            "qualifiedName": "acme.gate-retry-fix",
+            "shortName": "gate-retry-fix",
+            "runId": "gate-retry-fix-1798700100000"
+          },
+          "root": {
+            "qualifiedName": "acme.gate-retry",
+            "shortName": "gate-retry",
+            "runId": "gate-retry-1798700000000"
+          },
+          "findings": [
+            "F2",
+            "F5"
+          ],
+          "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c",
+          "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+          "gates": [
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "green",
+              "log": null
+            },
+            {
+              "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70",
+              "outcome": "red",
+              "log": "landing/gate-01.log"
+            }
+          ],
+          "landing": {
+            "status": "landed",
+            "from": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "to": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f",
+            "commit": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f",
+            "posted": [
+              "F2"
+            ],
+            "unposted": [
+              "F5"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.54.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "finish": {
+            "codeReview": {
+              "source": "project",
+              "value": true
+            },
+            "complianceReview": {
+              "source": "finish",
+              "value": false
+            },
+            "id": "light",
+            "leftOut": [
+              "compliance-review",
+              "pull-request"
+            ],
+            "publish": {
+              "source": "finish",
+              "value": "push"
+            }
+          },
+          "fix": {
+            "findings": [
+              "F2",
+              "F5"
+            ],
+            "gates": [
+              {
+                "log": null,
+                "outcome": "green",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              },
+              {
+                "log": "landing/gate-01.log",
+                "outcome": "red",
+                "tree": "4d5e6f708192a3b44d5e6f708192a3b44d5e6f70"
+              }
+            ],
+            "landing": {
+              "commit": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f",
+              "from": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+              "posted": [
+                "F2"
+              ],
+              "status": "landed",
+              "to": "3c4d5e6f708192a33c4d5e6f708192a33c4d5e6f",
+              "unposted": [
+                "F5"
+              ]
+            },
+            "onto": "2a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d",
+            "reviewed": {
+              "qualifiedName": "acme.gate-retry-fix",
+              "runId": "gate-retry-fix-1798700100000",
+              "shortName": "gate-retry-fix"
+            },
+            "root": {
+              "qualifiedName": "acme.gate-retry",
+              "runId": "gate-retry-1798700000000",
+              "shortName": "gate-retry"
+            },
+            "startTip": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c"
+          },
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "review_open",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
         }
       }
     }

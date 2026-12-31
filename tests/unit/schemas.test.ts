@@ -394,6 +394,7 @@ describe("decodeRunStatusFile", () => {
       publish: { value: "pull-request", source: "project" },
       leftOut: [],
     },
+    fix: null,
   };
 
   it("accepts a valid run status", () => {

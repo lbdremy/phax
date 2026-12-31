@@ -38,6 +38,7 @@ beforeEach(() => {
     currentPhaseIndex: 0,
     hold: { selection: "none" },
     ...RECORDED_RUN,
+    fix: null,
   };
   writeFileSync(
     join(runPath, "run-status.json"),

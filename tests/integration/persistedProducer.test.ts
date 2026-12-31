@@ -490,6 +490,8 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
           effort: doAssignment.effort,
           modelSource: doAssignment.modelSource,
           effortSource: doAssignment.effortSource,
+          fixes: null,
+          testFirst: null,
         },
       },
     ),

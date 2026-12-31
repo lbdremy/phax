@@ -325,6 +325,7 @@ describe("run status readers", () => {
     const status = {
       ...runStatus,
       ...RECORDED_RUN,
+      fix: null,
       state: "awaiting_review",
       stoppedReason: "awaiting_review",
     };

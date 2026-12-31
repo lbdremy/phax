@@ -124,6 +124,192 @@ export const AppliedFinishSchema = closed(
   }),
 );
 
+/** A commit's full object name: 40 hex digits (SHA-1) or 64 (SHA-256). */
+export const FullCommitShaSchema = Schema.String.check(
+  isExportedPattern(/^[0-9a-f]{40}([0-9a-f]{24})?$/, refusalLabel("CommitSha")),
+).pipe(
+  Schema.annotate({
+    description: "A commit's full object name: 40 lowercase hex digits (SHA-1) or 64 (SHA-256).",
+  }),
+);
+
+/** A tree's full object name: 40 hex digits (SHA-1) or 64 (SHA-256). */
+const FullTreeShaSchema = Schema.String.check(
+  isExportedPattern(/^[0-9a-f]{40}([0-9a-f]{24})?$/),
+).pipe(
+  Schema.annotate({
+    description: "A tree's full object name: 40 lowercase hex digits (SHA-1) or 64 (SHA-256).",
+  }),
+);
+
+const FindingIdSchema = Schema.String.check(isExportedPattern(/^F[1-9][0-9]*$/)).annotate({
+  description: "A code review finding's id, F<n>.",
+});
+
+const RepoPathsSchema = Schema.NonEmptyArray(Schema.NonEmptyString).annotate({
+  description: "Repo-relative paths.",
+});
+
+/** A run a fix run names: its qualified name, its short name and its run id. */
+const FixRunRefSchema = closed(
+  Schema.Struct({
+    qualifiedName: Schema.NonEmptyString,
+    shortName: Schema.NonEmptyString,
+    runId: Schema.NonEmptyString,
+  }).annotate({ description: "A run named by its qualified name, short name and run id." }),
+);
+
+/** One gate a fix run's tree went through before its landing. */
+const FixGateSchema = closed(
+  Schema.Struct({
+    tree: FullTreeShaSchema,
+    outcome: Schema.Literals(["green", "red"]),
+    log: Schema.NullOr(Schema.NonEmptyString).annotate({
+      description: "The gate's log, relative to the run folder; null when none was kept.",
+    }),
+  }).annotate({ description: "A tree the fix run gated, with its outcome and its log." }),
+);
+
+/**
+ * Where a fix run's landing on its root run stands: one closed struct per
+ * status, and per cause or reason. `from` is the root tip before the move,
+ * `to` the fix branch tip landed, and `commit` the landed commit carrying the
+ * fate key. `status` is the one tag: a `cause` or a `reason` is a
+ * one-literal `Literals`, which the refusal adapter's tag search does not
+ * register, so a landing that declares neither is never refused for missing
+ * one, and a refusal names the key at fault.
+ */
+const FixLandingSchema = Schema.Union([
+  closed(
+    Schema.Struct({ status: Schema.Literal("waiting") }).annotate({
+      description: "The landing has not started: the fix run has not reached its review.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("held"),
+      cause: Schema.Literals(["bug"]),
+      findings: Schema.NonEmptyArray(FindingIdSchema),
+    }).annotate({
+      description: "The landing is held: the fix run's own code review reported these bugs.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("held"),
+      cause: Schema.Literals(["review-failed"]),
+    }).annotate({
+      description: "The landing is held: the fix run's own code review failed or answered nothing.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("stopped"),
+      reason: Schema.Literals(["conflict"]),
+      tip: FullCommitShaSchema,
+      paths: RepoPathsSchema,
+    }).annotate({
+      description: "The landing stopped: rebasing onto the root tip conflicted at these paths.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("stopped"),
+      reason: Schema.Literals(["red-gate"]),
+      tip: FullCommitShaSchema,
+      log: Schema.NonEmptyString,
+    }).annotate({
+      description: "The landing stopped: the gate of the tree to land was red, its log named.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("stopped"),
+      reason: Schema.Literals(["dirty"]),
+      paths: RepoPathsSchema,
+    }).annotate({
+      description:
+        "The landing stopped: uncommitted changes in the root's final worktree block these paths.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("stopped"),
+      reason: Schema.Literals(["pull-request"]),
+      url: Schema.NonEmptyString,
+      state: Schema.Literals(["merged", "closed"]),
+    }).annotate({
+      description: "The landing stopped: the root's pull request is merged or closed.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("landing"),
+      from: FullCommitShaSchema,
+      to: FullCommitShaSchema,
+    }).annotate({
+      description: "The root's final branch is being fast-forwarded from one tip to the other.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("recorded"),
+      from: FullCommitShaSchema,
+      to: FullCommitShaSchema,
+      commit: FullCommitShaSchema,
+    }).annotate({
+      description: "The fix landed and each finding's fate is recorded; nothing is published yet.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("publishing"),
+      from: FullCommitShaSchema,
+      to: FullCommitShaSchema,
+      commit: FullCommitShaSchema,
+      pushed: Schema.Boolean,
+      posted: Schema.Array(FindingIdSchema),
+      current: Schema.NullOr(FindingIdSchema),
+    }).annotate({
+      description:
+        "The landing is publishing: whether the branch was pushed, the findings posted, and the one being posted.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("landed"),
+      from: FullCommitShaSchema,
+      to: FullCommitShaSchema,
+      commit: FullCommitShaSchema,
+      posted: Schema.Array(FindingIdSchema),
+      unposted: Schema.Array(FindingIdSchema),
+    }).annotate({
+      description:
+        "The fix landed: the findings whose comment was posted, and those left unposted.",
+    }),
+  ),
+]);
+
+/**
+ * What a fix run records: the run whose findings it fixes, the root run whose
+ * final branch receives its commits, the findings, the root tip it started
+ * from and the one it sits on now, the gates of its trees, and its landing.
+ */
+const FixRecordSchema = closed(
+  Schema.Struct({
+    reviewed: FixRunRefSchema,
+    root: FixRunRefSchema,
+    findings: Schema.NonEmptyArray(FindingIdSchema),
+    startTip: FullCommitShaSchema,
+    onto: FullCommitShaSchema,
+    gates: Schema.Array(FixGateSchema),
+    landing: FixLandingSchema,
+  }).annotate({
+    description:
+      "A fix run's reviewed and root runs, its findings, start tip, current base, gates and landing.",
+  }),
+);
+
 const runStatusFields = {
   namespace: Schema.NonEmptyString,
   shortName: Schema.NonEmptyString,
@@ -161,6 +347,10 @@ const runStatusFields = {
   // changed. Required: a run written before it is read by its own frozen
   // shape and never written by this phax.
   finish: AppliedFinishSchema,
+  // What a fix run fixes and where its landing stands, null for every run
+  // that is not a fix run. Required: an older shape is read by its own frozen
+  // decoder, and lifts with `fix: null`, since no fix run predates it.
+  fix: Schema.NullOr(FixRecordSchema),
 };
 
 /** A run's status in memory: never a `version`, never a `$schema`. */
@@ -178,15 +368,6 @@ export const decodeRunStatusFile = Schema.decodeUnknownResult(RunStatusFileSchem
   reportInput: true,
 });
 export const encodeRunStatus = Schema.encodeSync(RunStatusFileSchema);
-
-/** A commit's full object name: 40 hex digits (SHA-1) or 64 (SHA-256). */
-export const FullCommitShaSchema = Schema.String.check(
-  isExportedPattern(/^[0-9a-f]{40}([0-9a-f]{24})?$/, refusalLabel("CommitSha")),
-).pipe(
-  Schema.annotate({
-    description: "A commit's full object name: 40 lowercase hex digits (SHA-1) or 64 (SHA-256).",
-  }),
-);
 
 // A stop refuses any key it does not name, although the rest of status.json
 // allows unknown keys: every other name is a rest of `never`, refused as the

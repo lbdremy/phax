@@ -248,6 +248,8 @@ export function doRun(
         effort: prepared.assignment.effort,
         modelSource: prepared.assignment.modelSource,
         effortSource: prepared.assignment.effortSource,
+        fixes: null,
+        testFirst: null,
       },
     };
 

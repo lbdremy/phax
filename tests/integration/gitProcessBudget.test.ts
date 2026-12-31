@@ -159,6 +159,8 @@ const DO_TASK = {
     effort: "medium",
     modelSource: "task",
     effortSource: "catalog",
+    fixes: null,
+    testFirst: null,
   },
 } as const;
 

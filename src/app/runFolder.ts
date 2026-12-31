@@ -112,6 +112,7 @@ export function createRunFolder(
       security: recording.security,
       providerPriority: recording.providerPriority,
       finish: recording.finish,
+      fix: null,
     };
 
     yield* fs.writeAtomic(

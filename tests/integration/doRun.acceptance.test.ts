@@ -441,7 +441,10 @@ describe("a phax do run", { timeout: 120_000 }, () => {
       effort: PHASE_MODEL_POLICY.defaultAssignment.effort,
       modelSource: "catalog",
       effortSource: "catalog",
+      fixes: null,
+      testFirst: null,
     });
+    expect(world.runJson(run, "run-status.json")).toMatchObject({ fix: null });
     expect(atFirstTurn[0]).toBe(world.runFile(run, "do-request.json"));
     expect(world.recordFiles(run)["do-request.json"]).toBe(world.runFile(run, "do-request.json"));
   });

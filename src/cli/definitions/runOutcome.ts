@@ -574,6 +574,7 @@ const DO_INPUT_LABELS: Readonly<Record<DoDryRunReport["input"], string>> = {
   "task-file": "from a task file",
   "task-stdin": "from stdin",
   arguments: "from the arguments",
+  fixes: "from the findings named by --fixes",
 };
 
 const listOrNone = (paths: ReadonlyArray<string>): string =>

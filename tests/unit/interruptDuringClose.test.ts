@@ -52,6 +52,7 @@ function runStatus(state: RunStatus["state"]): RunStatus {
     lastError: "Close of the stop refused: gate-failed (exit 4)",
     hold: { selection: "none" },
     ...RECORDED_RUN,
+    fix: null,
   };
 }
 

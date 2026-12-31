@@ -43,14 +43,15 @@ function latest(format: LiftFormat, input: unknown): unknown {
 
 /**
  * The package's latest value of a case: its expected value, and for a run status, which every
- * case's shape predates, the mode, priority and finish it never recorded as `Unknown`.
+ * case's shape predates, the mode, priority and finish it never recorded as `Unknown`, and
+ * `fix` null: no fix run predates it.
  */
 function packageLatest(
   format: LiftFormat,
   expected: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> {
   return format === "run-status"
-    ? { ...expected, security: UNKNOWN, providerPriority: UNKNOWN, finish: UNKNOWN }
+    ? { ...expected, security: UNKNOWN, providerPriority: UNKNOWN, finish: UNKNOWN, fix: null }
     : expected;
 }
 

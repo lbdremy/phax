@@ -222,7 +222,7 @@ const PhaseExplained = Schema.Struct({
       kind: Schema.Literal("do"),
       title: Schema.String,
       files: Schema.Number,
-      input: Schema.Literals(["task-file", "task-stdin", "arguments"]),
+      input: Schema.Literals(["task-file", "task-stdin", "arguments", "fixes"]),
       requester: Schema.Union([
         Schema.Struct({
           kind: Schema.Literal("operator"),
@@ -779,6 +779,7 @@ const ORIGIN_INPUT_LABELS = {
   "task-file": "from a task file",
   "task-stdin": "from stdin",
   arguments: "from the arguments",
+  fixes: "from the findings named by --fixes",
 } as const;
 
 /** The origin line: a do task's, `unreadable`, or none for a plan's run. */

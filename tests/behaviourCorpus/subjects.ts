@@ -282,6 +282,7 @@ import { decodeAdjustPlanSessionPreSchema } from "../../src/schemas/history/adju
 import { decodePhaxConfigPreSchema } from "../../src/schemas/history/phax-config/pre-schema.js";
 import { decodePhaxConfigV0_48_0 } from "../../src/schemas/history/phax-config/0.48.0.js";
 import { decodePhaxConfigV0_51_0 } from "../../src/schemas/history/phax-config/0.51.0.js";
+import { decodeDoRequestV0_51_0 } from "../../src/schemas/history/do-request/0.51.0.js";
 import { decodePhaxUserOverlayPreSchema } from "../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import { decodePhaxConfigFile, encodePhaxConfigFile } from "../../src/schemas/phaxConfigFormat.js";
 import { decodeFindingListFile, encodeFindingListFile } from "../../src/schemas/findingList.js";
@@ -614,6 +615,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("phax-config/pre-schema", decodePhaxConfigPreSchema, "config"),
   frozen("phax-config/0.48.0", decodePhaxConfigV0_48_0, "config"),
   frozen("phax-config/0.51.0", decodePhaxConfigV0_51_0, "config"),
+  frozen("do-request/0.51.0", decodeDoRequestV0_51_0, "first"),
   frozen("phax-user-overlay/pre-schema", decodePhaxUserOverlayPreSchema, "config"),
   frozen("compliance-review/0.17.0", decodeComplianceReviewV0_17_0, "first"),
   frozen("compliance-review/0.32.0", decodeComplianceReviewV0_32_0, "first"),

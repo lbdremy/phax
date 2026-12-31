@@ -1,14 +1,21 @@
 // The two documents of a `phax do` run: the task the caller gives and the
 // request phax records beside it. Each is born with `$schema`: no pre-schema
-// shape, no frozen release, and a document without `$schema` is unreadable.
-// Each refuses a key it does not name. The current shape, named by
-// `CURRENT_SHAPES`, is phax's own file schema and decoder. The task is a strict
-// input: its const `$schema` reads only its own stamp.
+// shape, and a document without `$schema` is unreadable. Each refuses a key
+// it does not name. The current shape, named by `CURRENT_SHAPES`, is phax's
+// own file schema and decoder. The task is a strict input: its const
+// `$schema` reads only its own stamp, and it has no frozen release. The
+// request lists its 0.51.0 shape, written before `fixes` and `testFirst`, as
+// a release, and lifts it with both null.
 import {
   DoRequestFileSchema,
   decodeDoRequestFile,
   type DoRequestFile,
 } from "../../../../src/schemas/doRequest.js";
+import {
+  DoRequestV0_51_0Schema,
+  decodeDoRequestV0_51_0,
+  type DoRequestV0_51_0,
+} from "../../../../src/schemas/history/do-request/0.51.0.js";
 import {
   DoTaskFileSchema,
   decodeDoTaskFile,
@@ -53,6 +60,8 @@ export function toLatestDoTask(value: DoTaskFile): LatestDoTask {
 // ── task request
 
 export type DoRequestShapes = {
+  "0.51.0": DoRequestV0_51_0;
+} & {
   [K in CurrentShapeName<"do-request">]: DoRequestFile;
 };
 
@@ -63,7 +72,7 @@ export const doRequestFormat = defineFormat<DoRequestShapes>({
   id: "do-request",
   label: "task request",
   preSchema: null,
-  releases: [],
+  releases: [["0.51.0", { schema: DoRequestV0_51_0Schema, decode: decodeDoRequestV0_51_0 }]],
   current: {
     name: CURRENT_SHAPES["do-request"],
     shape: { schema: DoRequestFileSchema, decode: decodeDoRequestFile },
@@ -77,8 +86,16 @@ export const parseDoRequest: (input: unknown) => ParsedShape<DoRequestShapes> =
 /** The latest task request: phax's in-memory value, with no `$schema`. */
 export type LatestDoRequest = Omit<DoRequestFile, "$schema">;
 
-/** Upgrades a parsed task request in memory: drops `$schema`, keeps every other fact. */
-export function toLatestDoRequest(value: DoRequestFile): LatestDoRequest {
+/**
+ * Upgrades a parsed task request in memory: drops `$schema` and keeps every
+ * other fact. A 0.51.0 request predates `fixes` and `testFirst`, which no call
+ * could name then, so it lifts with both null.
+ */
+export function toLatestDoRequest(value: DoRequestV0_51_0 | DoRequestFile): LatestDoRequest {
+  if ("fixes" in value) {
+    const { $schema: _schema, ...recorded } = value;
+    return recorded;
+  }
   const { $schema: _schema, ...recorded } = value;
-  return recorded;
+  return { ...recorded, fixes: null, testFirst: null };
 }

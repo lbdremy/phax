@@ -65,6 +65,7 @@ function makeRunStatus(state: string, extra: Record<string, unknown> = {}): obje
     phasesCount: 1,
     hold: { selection: "none" },
     ...RECORDED_RUN,
+    fix: null,
     ...extra,
   };
 }
