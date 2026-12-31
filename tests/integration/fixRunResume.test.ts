@@ -476,6 +476,21 @@ describe("phax resume of a landing cut short", { timeout: 120_000 }, () => {
     expect([commentsOn(fakes, "F2"), commentsOn(fakes, "F5")]).toEqual([1, 1]);
   });
 
+  // F10 of fix-runs-that-land
+  it("stops at the fast-forward when the pull request was merged meanwhile", async () => {
+    const { w, fakes, fix, from } = await heldPair();
+    setLanding(fix.runFolder, { status: "landing", from, to: fix.tip });
+    fakes.github.impl.setPullRequestState("merged");
+
+    const resumed = await phax(w, fakes, ["resume", fix.shortName, "--yes"]);
+
+    expect(resumed.code).toBe(13);
+    expect(resumed.stdout).toContain(`✗ landing stopped: pull request ${PULL_REQUEST} is merged`);
+    expect(w.finalTip()).toBe(from);
+    expect((await fatesOf(w))["F2"]).toEqual({ fate: "open", fixed: 0 });
+    expect([commentsOn(fakes, "F2"), commentsOn(fakes, "F5")]).toEqual([0, 0]);
+  });
+
   it("goes on at the fates from `landing` with the root already at `to`", async () => {
     const { w, fakes, fix, from } = await heldPair();
     setLanding(fix.runFolder, { status: "landing", from, to: fix.tip });

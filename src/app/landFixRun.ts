@@ -414,7 +414,13 @@ export function landFixRun(
             }),
           ),
         );
-        if (start.step === "from-start" || start.step === "moved") {
+        // Nothing has moved yet at the fast-forward either: a landing cut short there may resume long
+        // after, once the pull request was merged.
+        if (
+          start.step === "from-start" ||
+          start.step === "moved" ||
+          start.step === "fast-forward"
+        ) {
           if (pullRequest !== null) {
             const state = yield* Effect.result(
               (yield* GitHub).pullRequestState({ pullRequest, repo: rootWorktree }),
