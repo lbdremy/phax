@@ -267,9 +267,10 @@ A finish that sets `publish` to `none` lands and records the fix, and nothing le
 publishes when landed: pushes and comments nothing (none from the finish)
 ```
 
-The run then lands and records, and it neither pushes nor comments:
+The run then lands and records, and it neither pushes nor comments. Its first line says that it updates no pull request:
 
 ```text
+fixes F2 of acme.gate-retry · lands on phax/gate-retry--phase-03 · updates no pull request (publishes nothing) · opens no pull request
 [phax] finish: light — publishing nothing
 [phax] Code review: 0 findings
 ✓ landed 1 commit on phax/gate-retry--phase-03 (fast-forward)

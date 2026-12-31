@@ -273,7 +273,7 @@ export function doRun(
     const target = prepared.fixes;
     if (target !== null) {
       for (const warning of target.warnings) output.warn(warning);
-      output.log(fixStartLine(target));
+      output.log(fixStartLine(target, prepared.finish.publish.value));
     }
     yield* context.onNamed(named);
 
