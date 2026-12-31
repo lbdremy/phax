@@ -8,8 +8,10 @@
 // Each step is written to run-status `fix.landing` before the next runs, through the
 // FixLandingRecorded and FixRunLanded events, so that a landing goes on from where it stopped
 // (`landingStart`): a fate is never written twice and a comment is posted at most once. `phax
-// resume` goes on through `resumeLanding`, which retries a held, stopped or cut-short landing and
-// never holds it again. Every read and write goes through a port.
+// resume` goes on through `resumeLanding`, which retries a held, stopped or cut-short landing. The
+// fix's own code review is asked while the landing is `waiting`, whoever lands it: past that
+// status it was asked already, so a landing that was held or stopped is never held again. Every
+// read and write goes through a port.
 import { randomUUID } from "node:crypto";
 import { join, relative } from "node:path";
 import { Data, Effect, Result } from "effect";
@@ -84,8 +86,6 @@ interface LandFixRunInput {
   readonly config: ResolvedConfig;
   /** The command's phax home (resolveFindingRun's). */
   readonly home: UsableHome;
-  /** `on-bug` holds the landing on the fix's own code review; `never` lands without asking it. */
-  readonly hold: "on-bug" | "never";
   /** Set when the fix run has just reached review: the tree of its tip is recorded green, the
    *  gate log of its final phase with it, before anything else. */
   readonly reachedReview: { readonly finalPhaseId: string } | null;
@@ -390,8 +390,9 @@ export function landFixRun(
           return yield* fail(`the fix run ${status.shortName} has already landed`);
         }
 
-        // 1. The hold, on a landing that starts.
-        if (start.step === "from-start" && input.hold === "on-bug") {
+        // 1. The hold, while nothing recorded says that the fix's review was asked. A run cut short
+        // in review, before or while its reviews ran, still waits: it is held as a first landing.
+        if (fix.landing.status === "waiting") {
           const read = yield* readFixReview(fixRun, status.finish.codeReview.value, context);
           const hold = landingHold(read.review);
           if (hold !== null) {
@@ -468,7 +469,8 @@ export function landFixRun(
                     paths: [path, ...paths],
                   });
                 }
-                yield* record({ ...fix, onto: tip, landing: { status: "waiting" } });
+                // The landing keeps its status: `waiting` would ask the review again.
+                yield* record({ ...fix, onto: tip });
               }
               const to = yield* git.headCommit(fixWorktree);
               const tree = yield* git.headTree(fixWorktree);
@@ -678,9 +680,8 @@ interface ResumeLandingInput {
   readonly runFolder: string;
   readonly config: ResolvedConfig;
   readonly home: UsableHome;
-  /** Set when the resume has just run the fix run's phase to review: its landing is the first,
-   *  held on the fix's own code review as `phax do` holds it. Null when the resume finds the run
-   *  in review: the landing is retried, and never held again. */
+  /** Set when the resume has just run the fix run's phase to review. Null when the resume finds
+   *  the run in review. */
   readonly reachedReview: { readonly finalPhaseId: string } | null;
   readonly output: OutputPort;
 }
@@ -693,8 +694,8 @@ type ResumedLanding =
 /**
  * The landing a `phax resume` runs, under the run's lock its caller holds: for a fix run in
  * `review_open`, `landFixRun` from where its recorded landing says (`landingStart`), with no agent
- * phase and no review. A landing that was held, stopped or cut short is retried and never held
- * again; a fix run the resume has just brought to review lands as `phax do` lands it. Any other run
+ * phase and no review. A landing that was held or stopped is retried and never held again; one
+ * still `waiting` lands as `phax do` lands it, held on the fix's own code review. Any other run
  * (one with no `fix`, or a fix run that is not in review) answers `not-a-landing`, and resumes as
  * any run does.
  */
@@ -714,7 +715,6 @@ export function resumeLanding(
       runFolder: input.runFolder,
       config: input.config,
       home: input.home,
-      hold: input.reachedReview === null ? "never" : "on-bug",
       reachedReview: input.reachedReview,
       output: input.output,
     });

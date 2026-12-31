@@ -363,7 +363,6 @@ export function doRun(
                         runFolder,
                         config,
                         home: context.home,
-                        hold: "on-bug",
                         reachedReview: { finalPhaseId: review.result.finalPhaseId },
                         output,
                       }),
