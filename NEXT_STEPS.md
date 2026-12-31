@@ -398,8 +398,8 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       the project had it off, although the record said that it applied.
       Left over: an interactive `phax review-code <run>` writes no `code-review.json`, so phax does
       not count it as the code review that a finish left out.
-- [ ] **`finding-fix-runs`** — `docs/briefs/finding-fix-runs.md`, spec to author, next
-      in line and before `inbox`. `phax do` is given one or more findings of a run in review,
+- [ ] **`finding-fix-runs`** — spec `2612301632-finding-fix-runs`, in two plans. The first, a fix that
+      lands, runs since 2026-12-31 as `fix-runs-that-land`; the second adds `--test-first`. `phax do` is given one or more findings of a run in review,
       and everything else follows from them: the task starts from that run's final branch, lands on
       its pull request, and phax records the fates. The caller can ask for a failing test first.
       Ten `phax do` runs in one day on another project, and the five findings of #373 fixed by
@@ -408,6 +408,11 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       spec is Approved, but it must be revised before its plan: it still offers a machine's
       `artifact decide`, which phax always refuses, and it names the next-steps spec at the path
       that spec had before it was archived.
+- [ ] **`test-suite-time`** — `docs/briefs/test-suite-time.md` (2026-12-31), to measure once
+      `fix-runs-that-land` is over; its place against `inbox` is the operator's to choose. Tests take
+      nearly 60% of a run's time, and 50 of the 1,038 test files hold 60% of the suite's. The brief
+      also covers `pnpm test --changed`, which runs up to two thirds of the files here, and the
+      phases where the agent runs the whole suite again and again.
 
 - [ ] **phax adopts the `command-contract` package** — the package first takes the next steps from
       phax's copy, directly and without a brief, in its 0.3.0; its 0.2.0 has the control characters
