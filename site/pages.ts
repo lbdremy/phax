@@ -38,7 +38,12 @@ export default definePageMap({
     {
       text: "Review and land",
       about: "Two reviews, findings to settle, a pull request, and a record that stays.",
-      routes: ["/guide/review-and-land", "/guide/findings", "/guide/records"],
+      routes: [
+        "/guide/review-and-land",
+        "/guide/findings",
+        "/guide/fixing-findings",
+        "/guide/records",
+      ],
     },
     {
       text: "Set your rules",
@@ -367,6 +372,13 @@ export default definePageMap({
       source: "docs/finishes.md",
       description:
         "Name finishes in phax.json that turn the reviews and the publication on or off for one phax run or phax do call, and run by hand what a finish left out.",
+    },
+    {
+      route: "/guide/fixing-findings",
+      title: "Fixing findings with phax do",
+      source: "docs/fixing-findings.md",
+      description:
+        "Fix a run's code-review findings in a gated run with phax do --fixes, which lands on the run's branch and pull request and records each one fixed.",
     },
     {
       route: "/reference/model-catalog",

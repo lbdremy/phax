@@ -30,7 +30,7 @@ A finding's fate says what became of it:
 | `deferred`   | You decided to leave it for later.                                               |
 | `unrecorded` | Its review was persisted before ids existed, so no record can name it. See below. |
 
-A finding is `open` until a command sets its fate, which is `phax finding fix`, `dismiss` or `defer`. Each of these commands writes a [fate record](#fate-records). The latest record decides the fate, and every record stays in the finding's `history`. So when you change your mind about a dismissal, a later fix supersedes it. A finding is `unrecorded` when its review was persisted before ids existed, and a fate command can still settle it.
+A finding is `open` until something sets its fate. That is either a command, `phax finding fix`, `dismiss` or `defer`, or the landing of a fix run that `phax do --fixes` started. Each of them writes a [fate record](#fate-records). The latest record decides the fate, and every record stays in the finding's `history`. So when you change your mind about a dismissal, a later fix supersedes it. A finding is `unrecorded` when its review was persisted before ids existed, and a fate command can still settle it.
 
 ## Older reviews
 
@@ -64,7 +64,7 @@ C1  deviation  open       phase-02 files       src/gate.ts was edited and not pl
 
 The list has one row per finding, with its id, severity, fate, location and message. A fixed finding adds a line for each fix, with the commit and the path classes. A dismissed finding adds its operator and reason, and a deferred one adds its pointer. The location of a code-review finding is `<file>:<line>`, and the location of a compliance finding is its phase and dimension. The `F` findings come before the `C` findings, and each kind is ordered by number. The command takes a short name in the current project, or `<namespace>.<short-name>`.
 
-The next steps come after the rows, and phax writes `<…>` for each value that it cannot know. Each open code-review finding has a step of its own that fixes it. When the run is no longer in review, phax cannot commit a fix there, so the step records the commit that fixes the finding instead. The open compliance findings share two steps, because you decide which ones to dismiss and which ones to defer. A fix that phax finds on no branch, or finds twice, has a step that names its commit (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)). When none of these cases applies, no step follows the list.
+The next steps come after the rows, and phax writes `<…>` for each value that it cannot know. Each open code-review finding has two steps of its own. The first fixes it under a gate with `phax do --fixes`, and the second fixes it by hand with `phax finding fix`. On a fix run that has landed, only the `phax do --fixes` step is offered, as [After the landing](fixing-findings.md#after-the-landing) explains. When the run is no longer in review, phax cannot commit a fix there, so the step records the commit that fixes the finding instead. The open compliance findings share two steps, because you decide which ones to dismiss and which ones to defer. A fix that phax finds on no branch, or finds twice, has a step that names its commit (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)). When none of these cases applies, no step follows the list.
 
 With `--json`, the command prints a `finding-list` document. Here it is shortened to one finding:
 
@@ -114,9 +114,9 @@ The command reads only local files and git.
 
 ## Fixing a finding
 
-When a code review reports findings, phax suggests one `phax finding fix` step for each of them. It cannot know who fixes a finding or which paths they change, so the step writes those two values as `<who>` and `<paths>`. The last step offers the other way, which is to fix the findings in the review session. You read these steps after `phax review-code --headless`, or when a run reaches review with a code review at its end. See [Next steps](json-output.md#next-steps).
+There are two ways to fix a code-review finding, and `phax finding list` offers both for each open one. The first step is `phax do --fixes <run> <id> --by <who>`, which fixes the finding in a gated run of its own. phax lands that run's commits on the run's final branch, records the finding `fixed`, and comments on the pull request. [Fix a run's findings with phax do --fixes](fixing-findings.md) describes it. The second step is `phax finding fix`, for a fix that you make by hand, and the rest of this section describes it. phax cannot know who fixes a finding or which paths they change, so the steps write those values as `<who>` and `<paths>`. After `phax review-code --headless`, or when a run reaches review with a code review at its end, the steps offer one more way, which is to fix the findings in the review session. See [Next steps](json-output.md#next-steps).
 
-Change the files, then name the finding and the paths:
+To fix a finding by hand, change the files, then name the finding and the paths:
 
 ```bash
 phax finding fix gate-retry F2 -- tests/gate.test.ts
