@@ -11,7 +11,7 @@ import { Data, Effect, absurd } from "effect";
 import * as Schema from "effect/Schema";
 import { finishSettingLines, formatDryRunReport, type DryRunReport } from "../../app/dryRun.js";
 import type { RunCompletionReport } from "../../app/completeRunArtifacts.js";
-import type { LandingAnswer } from "../../app/landFixRun.js";
+import { FixBranchNotPushedError, type LandingAnswer } from "../../app/landFixRun.js";
 import {
   AgentInvocationError,
   type AwaitingReviewStopError,
@@ -630,7 +630,7 @@ function fixLandingOutcome(
         next: steps(
           failure === null
             ? { "fix-landed": true }
-            : failure._tag === "FixBranchNotPushedError"
+            : failure instanceof FixBranchNotPushedError
               ? {
                   "fix-landed/not-pushed": {
                     run: failure.root,
