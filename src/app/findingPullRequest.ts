@@ -131,6 +131,40 @@ function existingWorktree(
   });
 }
 
+/** A push that failed: what went wrong, and what brings the remote's commits in. */
+export class RunBranchNotPushedError extends Data.TaggedError("RunBranchNotPushedError")<{
+  readonly message: string;
+  readonly hint: string;
+}> {}
+
+/** Pushes the run branch to `remote`, plain, from the run's final worktree; null when the run has
+ *  no branch or no worktree on disk. */
+export function pushRunBranch(
+  run: ResolvedFindingRun,
+  remote: string,
+): Effect.Effect<PullRequestPosted["pushed"], RunBranchNotPushedError, FileSystem | Git> {
+  return Effect.gen(function* () {
+    const worktree = yield* existingWorktree(run);
+    if (run.runBranch === null || worktree === null) return null;
+    const branch = decodeBranchName(run.runBranch);
+    const cwd = decodeWorktreePath(worktree);
+    if (Result.isFailure(branch) || Result.isFailure(cwd)) return null;
+    const git = yield* Git;
+    return yield* Effect.gen(function* () {
+      yield* git.pushBranch(branch.success, remote, cwd.success);
+      return { remote, branch: branch.success, sha: yield* git.headCommit(cwd.success) };
+    }).pipe(
+      Effect.mapError(
+        (error) =>
+          new RunBranchNotPushedError({
+            message: `could not push ${branch.success} to ${remote} (${failureLine(error)})`,
+            hint: `if ${remote} has moved on, run \`git pull --no-rebase ${remote} ${branch.success}\` in ${cwd.success} to bring its commits in without rewriting the fix`,
+          }),
+      ),
+    );
+  });
+}
+
 export interface PushAndCommentInput {
   /** The run as given on the command line: the retry names it. */
   readonly ref: string;
@@ -216,47 +250,28 @@ export function pushAndComment(
   input: PushAndCommentInput,
 ): Effect.Effect<PullRequestPosted, FindingPullRequestNotUpdatedError, FileSystem | Git | GitHub> {
   return Effect.gen(function* () {
-    const git = yield* Git;
     const github = yield* GitHub;
     const { run, pullRequest } = input;
     const ids = input.findings.map((finding) => finding.id);
 
     const worktree = yield* existingWorktree(run);
-    const branch = run.runBranch === null ? null : decodeBranchName(run.runBranch);
-    const worktreePath = worktree === null ? null : decodeWorktreePath(worktree);
-
     let pushed: PullRequestPosted["pushed"] = null;
-    if (
-      input.push &&
-      branch !== null &&
-      Result.isSuccess(branch) &&
-      worktreePath !== null &&
-      Result.isSuccess(worktreePath)
-    ) {
-      const branchName = branch.success;
-      const cwd = worktreePath.success;
-      const attempt = yield* Effect.result(
-        Effect.gen(function* () {
-          yield* git.pushBranch(branchName, input.remote, cwd);
-          return yield* git.headCommit(cwd);
-        }),
-      );
-      if (Result.isFailure(attempt)) {
-        return yield* Effect.fail(
+    if (input.push) {
+      pushed = yield* pushRunBranch(run, input.remote).pipe(
+        Effect.mapError(({ message, hint }) =>
           pullRequestNotUpdated({
             ref: input.ref,
             pullRequest,
-            what: `could not push ${branchName} to ${input.remote} (${failureLine(attempt.failure)})`,
+            what: message,
             recorded: input.recorded,
             commit: input.commit,
             pushed: false,
             posted: [],
             unposted: ids,
-            hint: `if ${input.remote} has moved on, run \`git pull --no-rebase ${input.remote} ${branchName}\` in ${cwd} to bring its commits in without rewriting the fix`,
+            hint,
           }),
-        );
-      }
-      pushed = { remote: input.remote, branch: branchName, sha: attempt.success };
+        ),
+      );
     }
 
     const posted: { finding: string; url: string }[] = [];

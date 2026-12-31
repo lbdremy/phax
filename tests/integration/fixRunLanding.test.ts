@@ -337,6 +337,44 @@ describe("a fix run that lands", { timeout: 120_000 }, () => {
     expectNoPullRequestOpened(w);
   });
 
+  // F5 of fix-runs-that-land
+  it.each(["push", "pull-request"] as const)(
+    "pushes the final branch of a run with no pull request under `publish: %s`",
+    async (publish) => {
+      const w = await world({ finishes: { given: { publish } } });
+
+      const { landing } = await fix(w, ["F2"], { finish: "given" });
+
+      expect(landing).toMatchObject({
+        kind: "landed",
+        pushed: { remote: "origin", branch: w.run.finalBranch },
+        failure: null,
+      });
+      expect(w.run.git("ls-remote", "origin", `refs/heads/${w.run.finalBranch}`)).toContain(
+        w.run.finalTip(),
+      );
+      expect(callsOf(w, "commentOnPullRequest")).toEqual([]);
+      expectNoPullRequestOpened(w);
+    },
+  );
+
+  it("says how to push when the push of a run with no pull request is refused", async () => {
+    const w = await world();
+    const hook = join(w.run.originDir, "hooks", "pre-receive");
+    writeFileSync(hook, "#!/bin/sh\necho 'refused by the test' >&2\nexit 1\n");
+    chmodSync(hook, 0o755);
+
+    const { named, landing } = await fix(w, ["F2"]);
+
+    expect(landing).toMatchObject({
+      kind: "landed",
+      pushed: null,
+      failure: { _tag: "FixBranchNotPushedError", branch: w.run.finalBranch, remote: "origin" },
+    });
+    expect(w.run.finalTip()).toBe(fixTip(w));
+    expect(runStatusOf(named.runFolder).state).toBe("completed");
+  });
+
   it("lands and records on a run with no pull request, and comments nothing", async () => {
     const w = await world();
 
@@ -366,7 +404,7 @@ describe("a fix run that lands", { timeout: 120_000 }, () => {
       commit: fixTip(w),
     });
     expect(landing.failure).not.toBeNull();
-    expect(landing.failure?.unposted).toEqual(["F2"]);
+    expect(landing.failure).toMatchObject({ unposted: ["F2"] });
     expect(landing.failure?.message).toContain("Retry with: phax finding post gate-retry F2");
     expect(callsOf(w, "commentOnPullRequest")).toEqual([]);
     // The fix run completes all the same: what is missing is `phax finding post`'s.

@@ -116,6 +116,12 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
     input: { run: RUN, ids: ["F2"] },
     values: { run: RUN, findings: "F2" },
   },
+  {
+    command: "do",
+    state: "fix-landed/not-pushed",
+    input: { run: RUN, branch: "phax/gate-retry--phase-02", remote: "origin" },
+    values: { run: RUN },
+  },
   { command: "do", state: "fix-held", input: FIX_RUN, values: FIX_VALUES },
   {
     command: "do",

@@ -362,6 +362,20 @@ export const fixNotPostedSteps = ({ run, ids }: RunFindings): readonly NextStep[
   findingPostStep(run, ids),
 ];
 
+/** A fix run that landed on a run with no pull request, whose push failed: phax has no command that
+ *  pushes the final branch alone. */
+export const fixNotPushedSteps = (push: {
+  readonly run: string;
+  readonly branch: string;
+  readonly remote: string;
+}): readonly NextStep[] => [
+  {
+    argv: null,
+    why: `Push the final branch from the final worktree of ${push.run} with \`git push ${push.remote} ${push.branch}\`, once the cause is fixed.`,
+    approval: "none",
+  },
+];
+
 /** Giving a fix run up: its branch and worktree leave with it, and its findings stay open. */
 const archiveFixStep = (fixRun: string): RunnableStep =>
   phaxStep(["archive", fixRun], "Give the fix up; its findings stay open.", "operator");

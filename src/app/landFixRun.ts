@@ -66,6 +66,7 @@ import {
   type PullRequestPosted,
   pullRequestNotUpdated,
   pushAndComment,
+  pushRunBranch,
   readRunPullRequest,
 } from "./findingPullRequest.js";
 import { resolveGateProfile, runGates, serializeGateRequest } from "./gates.js";
@@ -104,6 +105,19 @@ interface HeldBug {
   readonly message: string;
 }
 
+/** The push of a root with no pull request failed, once the fix landed and its fates were
+ *  recorded: `phax finding post` has no pull request to retry it on. */
+class FixBranchNotPushedError extends Data.TaggedError("FixBranchNotPushedError")<{
+  readonly message: string;
+  readonly branch: string;
+  readonly remote: string;
+  /** The root run's short name: the branch is pushed from its final worktree. */
+  readonly root: string;
+}> {}
+
+/** What failed after a landing: its landing and its fates stay. */
+type LandingFailure = FindingPullRequestNotUpdatedError | FixBranchNotPushedError;
+
 /** How a landing ended. */
 export type LandingAnswer =
   | {
@@ -131,7 +145,7 @@ export type LandingAnswer =
       readonly posted: ReadonlyArray<{ readonly finding: string; readonly url: string }>;
       readonly unposted: ReadonlyArray<string>;
       /** The push or a comment that failed after the landing: raised once the run is completed. */
-      readonly failure: FindingPullRequestNotUpdatedError | null;
+      readonly failure: LandingFailure | null;
     }
   | {
       readonly kind: "held";
@@ -406,9 +420,11 @@ export function landFixRun(
         }
 
         // 2. The root's pull request, read again.
+        let pullRequestKnown = true;
         const pullRequest = yield* readRunPullRequest(root.runFolder).pipe(
           Effect.catch((newer) =>
             Effect.sync(() => {
+              pullRequestKnown = false;
               output.warn(`[phax] Warning: ${newer.message}; no pull request is updated`);
               return null;
             }),
@@ -586,7 +602,39 @@ export function landFixRun(
         const posted: { finding: string; url: string }[] = [];
         let done: ReadonlyArray<string> = start.step === "publish" ? start.posted : [];
         const unposted: string[] = start.step === "publish" ? [...start.notAgain] : [];
-        let failure: FindingPullRequestNotUpdatedError | null = null;
+        let failure: LandingFailure | null = null;
+        const publishing = (current: string | null) =>
+          recordLanding({
+            status: "publishing",
+            from,
+            to,
+            commit,
+            pushed: true,
+            posted: [...done],
+            current,
+          });
+        // A root with no pull request still gets its branch pushed; there is nothing to comment on.
+        // A pull request phax cannot read may be merged: its branch is left alone.
+        if (
+          publication !== "none" &&
+          pullRequest === null &&
+          pullRequestKnown &&
+          start.step !== "publish"
+        ) {
+          const push = yield* Effect.result(pushRunBranch(root, config.publish.remote));
+          if (Result.isFailure(push)) {
+            const { message, hint } = push.failure;
+            failure = new FixBranchNotPushedError({
+              message: `✗ final branch not pushed: ${message}; the fates of ${fix.findings.join(", ")} are recorded; ${hint}`,
+              branch: rootBranch,
+              remote: config.publish.remote,
+              root: first.root.shortName,
+            });
+          } else {
+            pushed = push.success;
+            yield* publishing(null);
+          }
+        }
         if (publication !== "none" && pullRequest !== null) {
           const ref = reviewedRef;
           const base = {
@@ -599,16 +647,6 @@ export function landFixRun(
             config,
             home,
           };
-          const publishing = (current: string | null) =>
-            recordLanding({
-              status: "publishing",
-              from,
-              to,
-              commit,
-              pushed: true,
-              posted: [...done],
-              current,
-            });
           let firstFailure: FindingPullRequestNotUpdatedError | null = null;
           let toPost: ReadonlyArray<string> = start.step === "publish" ? start.post : fix.findings;
           if (start.step !== "publish") {
