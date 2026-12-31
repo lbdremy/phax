@@ -293,6 +293,48 @@ describe("phax resume of a fix run whose landing was held or stopped", { timeout
     expect(backendCalls(fakes)).toBe(calls);
   });
 
+  // F4 of fix-runs-that-land: a second commit reaches the root once the conflict is resolved.
+  it("lands only the fix's own commit when the root moved again after a person's rebase", async () => {
+    run = await buildReviewedRun({ pullRequest: PULL_REQUEST });
+    const w = run;
+    let first = "";
+    const fakes = fixFakes({
+      edit: (cwd) => {
+        const fixed = join(cwd, RETRY_FILE);
+        writeFileSync(fixed, `${readFileSync(fixed, "utf8")}// fixed\n`);
+        const root = join(w.worktree, RETRY_FILE);
+        writeFileSync(root, `${readFileSync(root, "utf8")}// fixed otherwise\n`);
+        gitIn(w.worktree, "commit", "-q", "-am", "chore: fixed otherwise");
+        first = w.finalTip();
+      },
+    });
+    const fix = await startFix(w, fakes, ["F2"]);
+    expect(fix.landing).toMatchObject({ kind: "stopped", stop: { reason: "conflict" } });
+    const fixWorktree = fixWorktreeOf(fix.runFolder);
+    boundedSpawn("git", ["rebase", first], { boundMs: GIT_BOUND_MS, cwd: fixWorktree });
+    writeFileSync(
+      join(fixWorktree, RETRY_FILE),
+      `${readFileSync(join(w.worktree, RETRY_FILE), "utf8")}// fixed\n`,
+    );
+    gitIn(fixWorktree, "add", RETRY_FILE);
+    gitIn(fixWorktree, "-c", "core.editor=true", "rebase", "--continue");
+    // Before the resume, another commit lands, at a file the fix never touched.
+    writeFileSync(join(w.worktree, "README.md"), "# Acme\n\nAnother commit.\n");
+    gitIn(w.worktree, "commit", "-q", "-am", "chore: another commit");
+    const second = w.finalTip();
+
+    const resumed = await phax(w, fakes, ["resume", fix.shortName, "--yes"]);
+
+    expect(resumed.code).toBe(0);
+    expect(resumed.stdout).toContain(`✓ landed 1 commit on ${w.finalBranch} (fast-forward)`);
+    const tip = w.finalTip();
+    expect(
+      w.git("log", "--first-parent", "--format=%H", "-3", w.finalBranch).trim().split("\n"),
+    ).toEqual([tip, second, first]);
+    expect(w.git("log", "--format=%s", w.finalBranch).match(/fixed otherwise/g)).toHaveLength(1);
+    expect((await fatesOf(w))["F2"]).toEqual({ fate: "fixed", fixed: 1 });
+  });
+
   // F2 of fix-runs-that-land: the gate reads the worktree's files, the landing takes its HEAD.
   it("never lands the red commit when its correction is not committed, and lands the correction once it is", async () => {
     run = await buildReviewedRun({ pullRequest: PULL_REQUEST });

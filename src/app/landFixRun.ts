@@ -462,13 +462,16 @@ export function landFixRun(
               const tip = yield* rootTip;
               // A fix that already sits on the tip (a person rebased it, resolving a conflict) is
               // not rebased again: only its new base is recorded.
-              const sitsOnTip =
-                tip !== fix.onto &&
-                (yield* git.mergeBase(repo, tip, yield* git.headCommit(fixWorktree))) === tip;
               if (tip !== fix.onto) {
-                const rebased = sitsOnTip
-                  ? ({ kind: "rebased" } as const)
-                  : yield* git.rebaseOnto(fixWorktree, fix.onto, tip);
+                const base = yield* ownCommitsBase(repo, {
+                  onto: fix.onto,
+                  tip,
+                  head: yield* git.headCommit(fixWorktree),
+                });
+                const rebased =
+                  base === tip
+                    ? ({ kind: "rebased" } as const)
+                    : yield* git.rebaseOnto(fixWorktree, base, tip);
                 if (rebased.kind === "conflict") {
                   const [path, ...paths] = rebased.paths;
                   if (path === undefined) {
@@ -755,6 +758,26 @@ function whatFailed(error: FindingPullRequestNotUpdatedError): string {
   const problem = problemTextOf(error);
   const prefix = `✗ pull request not updated: ${error.pullRequest}: `;
   return problem.startsWith(prefix) ? problem.slice(prefix.length) : problem;
+}
+
+/**
+ * The commit a fix's own commits start after, on `head`: the recorded `onto`, unless a person
+ * rebased the fix onto a later commit of the root's branch, whose tip is `tip` now. The root's own
+ * commits up to that one are then in `head` too, and replaying them would land them twice.
+ */
+function ownCommitsBase(
+  repo: string,
+  at: { readonly onto: string; readonly tip: string; readonly head: string },
+) {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    const shared = yield* git.mergeBase(repo, at.tip, at.head);
+    if (shared === null) return at.onto;
+    // A root rewritten since shares only an older commit with the fix: `onto` is the later one.
+    const ontoInHead = (yield* git.mergeBase(repo, at.onto, at.head)) === at.onto;
+    if (!ontoInHead) return shared;
+    return (yield* git.mergeBase(repo, at.onto, shared)) === at.onto ? shared : at.onto;
+  });
 }
 
 /** The commit of `from..to` that carries the fix's fate key, the newest when several do. */
