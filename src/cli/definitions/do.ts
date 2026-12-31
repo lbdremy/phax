@@ -36,6 +36,7 @@ import {
 import { taskPreviewSteps } from "../../domain/whatsNext.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
+import { makeNodeGitHubLayer } from "../../infra/github.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { makeNodeTerminalLayer } from "../../infra/terminal.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
@@ -286,6 +287,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
                   : null,
             },
       intent: call.intent,
+      fixes: null,
       flags: call.flags,
       config,
       home: call.home,
@@ -295,6 +297,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
         Layer.mergeAll(
           makeRootedNodeFileSystemLayer(root),
           makeNodeGitLayer(),
+          deps.githubLayer ?? makeNodeGitHubLayer(),
           deps.shellLayer ?? NodeShellLayer,
           makeNodeTerminalLayer(process.stdin),
         ),

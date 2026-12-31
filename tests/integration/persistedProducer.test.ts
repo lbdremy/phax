@@ -493,6 +493,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
           fixes: null,
           testFirst: null,
         },
+        fix: null,
       },
     ),
   );

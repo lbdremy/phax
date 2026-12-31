@@ -310,6 +310,9 @@ const FixRecordSchema = closed(
   }),
 );
 
+/** What a fix run records in its run-status.json, as `FixRecordSchema` decodes it. */
+export type FixRecord = Schema.Schema.Type<typeof FixRecordSchema>;
+
 const runStatusFields = {
   namespace: Schema.NonEmptyString,
   shortName: Schema.NonEmptyString,

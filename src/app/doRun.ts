@@ -1,7 +1,8 @@
 /**
  * What `phax do` does once its task is cleared (prepareDoTask.ts): it warns about each open run of
  * the project that plans one of the task's files, names the run (its short name bumped past the
- * names its namespace holds), says `Run: <qualified name>`, then runs exactly `phax run`'s path:
+ * names its namespace holds), says `Run: <qualified name>` (and for a fix run its warnings and its
+ * start line, then creates its run branch at the root's final tip), then runs exactly `phax run`'s path:
  * `withRunLock(createRunFolder(…, task) then executePlan({ …, runKind: "do" }))`, the run loose
  * (no plan path). createRunFolder keeps do-task.json and do-request.json in the run folder and the
  * phase folder before the phase starts. On review it reads the phase's accepted handoff and its
@@ -18,7 +19,7 @@ import { taskFiles } from "../domain/doTask/footprint.js";
 import { runKey } from "../domain/runRef.js";
 import type { Backend } from "../ports/backend.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
-import type { Git } from "../ports/git.js";
+import { Git } from "../ports/git.js";
 import type { GitHub } from "../ports/github.js";
 import type { Lock } from "../ports/lock.js";
 import type { OutputPort } from "../ports/output.js";
@@ -36,7 +37,9 @@ import {
 } from "../schemas/persisted.js";
 import type { PhaseHandoffFile } from "../schemas/phaseHandoff.js";
 import type { PhaxPlan } from "../schemas/phaxPlan.js";
+import { fixStartLine } from "../domain/fixRun/fixTask.js";
 import { type ExecutePlanError, type ExecutePlanResult, executePlan } from "./executePlan.js";
+import type { FixTarget } from "./fixTarget.js";
 import type { UsableHome } from "./phaxHome.js";
 import { withRunLock } from "./lock.js";
 import { availableShortName, type PreparedTask } from "./prepareDoTask.js";
@@ -146,6 +149,37 @@ function overlapWarnings(
   });
 }
 
+/**
+ * What a fix run writes of its target: do-request `fixes` (the reviewed run, its findings and the
+ * start tip) and run-status `fix`, which starts on the start tip with no gate and its landing
+ * waiting.
+ */
+function fixedBy(target: FixTarget) {
+  const [first, ...rest] = target.findings.map((finding) => finding.id);
+  if (first === undefined) {
+    // resolveFixTarget answers a finding for each id, and a fix names one at least.
+    return Effect.die(new Error("phax do: a fix run fixes one finding at least"));
+  }
+  const findings: readonly [string, ...string[]] = [first, ...rest];
+  return Effect.succeed({
+    request: {
+      run: target.reviewed.qualifiedName,
+      runId: target.reviewed.runId,
+      findings,
+      startTip: target.startTip,
+    },
+    record: {
+      reviewed: target.reviewed,
+      root: target.root,
+      findings,
+      startTip: target.startTip,
+      onto: target.startTip,
+      gates: [],
+      landing: { status: "waiting" as const },
+    },
+  });
+}
+
 /** Whether `runFolder` is a do run's: it holds do-task.json. */
 export function isDoRunFolder(runFolder: string): Effect.Effect<boolean, never, FileSystem> {
   return Effect.flatMap(FileSystem, (fs) =>
@@ -231,6 +265,11 @@ export function doRun(
     const runFolder = join(stateRoot, "runs", qualifiedName);
     const named: DoRunNamed = { shortName, qualifiedName, runFolder };
     output.log(`Run: ${qualifiedName}`);
+    const target = prepared.fixes;
+    if (target !== null) {
+      for (const warning of target.warnings) output.warn(warning);
+      output.log(fixStartLine(target));
+    }
     yield* context.onNamed(named);
 
     const { requester } = prepared;
@@ -238,6 +277,7 @@ export function doRun(
       // prepareDoTask leaves the requester unresolved for a dry run only.
       return yield* Effect.die(new Error("phax do: a run's requester is always resolved"));
     }
+    const fixed = target === null ? null : yield* fixedBy(target);
     const task = {
       text: prepared.taskText,
       request: {
@@ -248,10 +288,19 @@ export function doRun(
         effort: prepared.assignment.effort,
         modelSource: prepared.assignment.modelSource,
         effortSource: prepared.assignment.effortSource,
-        fixes: null,
+        fixes: fixed?.request ?? null,
         testFirst: null,
       },
+      fix: fixed?.record ?? null,
     };
+    // A fix run's branch starts at the root's final tip, whatever is checked out: phase-01
+    // branches from it, so the run's reviews compare from the start tip.
+    const startFixBranch =
+      target === null
+        ? Effect.void
+        : Effect.flatMap(Git, (git) =>
+            git.updateRef(config.repoRoot, `refs/heads/${plan.run.branch}`, target.startTip, null),
+          );
 
     const { cleared, hold } = prepared.clearance;
     const program = withRunLock(
@@ -268,6 +317,7 @@ export function doRun(
         prepared.loaded,
         task,
       ).pipe(
+        Effect.tap(() => startFixBranch),
         Effect.flatMap(({ runPath, runId }) =>
           executePlan({
             reviewInstructions: context.reviewInstructions,

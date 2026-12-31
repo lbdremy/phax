@@ -13,6 +13,7 @@ type DoCall = Parameters<typeof prepareDoTask>[0];
 import { RunAnswer } from "../../src/cli/definitions/runOutcome.js";
 import { UNSAFE_BANNER } from "../../src/cli/unsafeBanner.js";
 import { PHASE_MODEL_POLICY } from "../../src/domain/routing/phaseModelPolicy.js";
+import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { makeNodeGitLayer } from "../../src/infra/git.js";
@@ -34,11 +35,12 @@ afterEach(() => {
 });
 
 /** prepareDoTask over the world's repository, with no terminal and nothing on stdin. */
-function prepare(call: Omit<DoCall, "config" | "home" | "announceUnsafe">) {
+function prepare(call: Omit<DoCall, "config" | "home" | "announceUnsafe" | "fixes">) {
   const home = testHome(join(repo.stateRoot, "home"));
   return Effect.runPromise(
     prepareDoTask({
       ...call,
+      fixes: null,
       config: loadConfigFromMainCheckout(repo.repoDir, home),
       home,
       announceUnsafe: Effect.void,
@@ -48,6 +50,7 @@ function prepare(call: Omit<DoCall, "config" | "home" | "announceUnsafe">) {
           makeRootedNodeFileSystemLayer(repo.repoDir),
           makeNodeGitLayer(),
           makeFakeShell().layer,
+          makeFakeGitHub().layer,
           Layer.succeed(Terminal, {
             stdinIsTerminal: Effect.succeed(false),
             readStdin: Effect.succeed(""),

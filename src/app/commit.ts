@@ -43,7 +43,23 @@ export interface CommitPhaseOptions {
   readonly runPath: string;
   /** `do` for a `phax do` run: the body ends with a `Run-Kind: do` trailer. Absent for a plan's run. */
   readonly runKind?: "do" | undefined;
+  /**
+   * A fix run's fate key, as its run-status `fix` records it: every commit's `Short-Name` is the
+   * root run's, and the phase commit ends with `Finding-Run: <reviewed run id>` and one
+   * `Finding: <id>` per finding, in order. Absent for any other run.
+   */
+  readonly fix?:
+    | {
+        readonly rootShortName: string;
+        readonly reviewedRunId: string;
+        readonly findings: readonly string[];
+      }
+    | undefined;
 }
+
+/** The `Short-Name` trailer of a run's commits: the run's own, or a fix run's root's. */
+const shortNameTrailer = (opts: Pick<CommitPhaseOptions, "shortName" | "fix">): string =>
+  opts.fix?.rootShortName ?? opts.shortName;
 
 export interface CommitResult {
   readonly committed: true;
@@ -90,13 +106,19 @@ export function buildCommitBody(opts: CommitPhaseOptions): string {
     "---",
     "",
     `Run-Id: ${opts.runId}`,
-    `Short-Name: ${opts.shortName}`,
+    `Short-Name: ${shortNameTrailer(opts)}`,
     `Phase-Id: ${opts.phase.id}`,
     `Phase-Title: ${opts.phase.title}`,
     `Model: ${opts.phase.model}`,
     `Effort: ${opts.phase.effort}`,
     `Gate-Log: ${gateLogTrailerValue(opts.runPath, opts.gateLogPath)}`,
     ...(opts.runKind === "do" ? ["Run-Kind: do"] : []),
+    ...(opts.fix === undefined
+      ? []
+      : [
+          `Finding-Run: ${opts.fix.reviewedRunId}`,
+          ...opts.fix.findings.map((id) => `Finding: ${id}`),
+        ]),
   ];
   return lines.join("\n");
 }
@@ -574,7 +596,7 @@ export function commitPhaseSequence(
         stepId: step.id,
         phase: opts.phase,
         runId: opts.runId,
-        shortName: opts.shortName,
+        shortName: shortNameTrailer(opts),
         gateLog: gateLogTrailerValue(opts.runPath, opts.gateLogPath),
         written: step.written,
       });

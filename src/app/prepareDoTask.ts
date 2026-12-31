@@ -3,7 +3,9 @@
  * or the shorthand's values), checks it in the order the spec states, projects it into a
  * one-phase plan and clears that plan through the same fresh-run preflight as `phax run`. It
  * answers a PreparedTask, which a dry run reports and a run names, creates and runs; or the first
- * refusal, typed. It reads through the Git, Terminal and FileSystem ports, runs the architecture
+ * refusal, typed. A fix (`fixes`) resolves the reviewed run and its findings first
+ * (fixTarget.ts) and projects them into the task's document. It reads through the Git, Terminal
+ * and FileSystem ports, asks GitHub only for a fix's pull request state, runs the architecture
  * provider through the Shell port only when a part bound asks it, and writes nothing.
  */
 import { join } from "node:path";
@@ -33,6 +35,7 @@ import {
   readFilesFlag,
   readModelFlag,
 } from "../domain/doTask/shorthand.js";
+import { fixShortName, fixTaskDocument } from "../domain/fixRun/fixTask.js";
 import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
 import { displayStepCommand } from "../domain/gate/stepCommand.js";
 import { type NonEmptyArray, parseProviderPriority } from "../domain/routing/priorityOverride.js";
@@ -43,6 +46,7 @@ import type { SecurityMode } from "../domain/security/types.js";
 import { repositoryPath } from "../domain/workingTree.js";
 import { FileSystem } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
+import type { GitHub } from "../ports/github.js";
 import type { Shell } from "../ports/shell.js";
 import { Terminal, type StdinReadError } from "../ports/terminal.js";
 import type { DoRequestFile } from "../schemas/doRequest.js";
@@ -50,6 +54,7 @@ import type { DoTaskFile } from "../schemas/doTask.js";
 import type { NextStep } from "../schemas/nextStep.js";
 import { readRegistryFile } from "../schemas/persisted.js";
 import type { PhaxPlan } from "../schemas/phaxPlan.js";
+import { type FixTarget, FixTargetRefusedError, resolveFixTarget } from "./fixTarget.js";
 import type { LoadConfigError, LoadedConfig } from "./loadConfig.js";
 import type { UsableHome } from "./phaxHome.js";
 import type { RunRecording } from "./runFolder.js";
@@ -88,6 +93,8 @@ interface DoCall {
   readonly task: TaskFromFlag | undefined;
   /** The shorthand's positional intent; `-` reads it on stdin through the Terminal port. */
   readonly intent: string | undefined;
+  /** The run and the code-review finding ids a fix run fixes, or null for an ordinary task. */
+  readonly fixes: { readonly ref: string; readonly ids: readonly string[] } | null;
   readonly flags: DoFlags;
   readonly config: Result.Result<LoadedConfig, LoadConfigError>;
   readonly home: UsableHome;
@@ -154,6 +161,8 @@ export interface PreparedTask {
   readonly clearance: FreshRunClearance;
   readonly loaded: LoadedConfig;
   readonly dryRun: DoDryRun;
+  /** What a fix run fixes and where it starts, or null for an ordinary task. */
+  readonly fixes: FixTarget | null;
 }
 
 /** A refusal before the run is named: its exit code and the lines a person reads. */
@@ -264,6 +273,92 @@ function readShorthand(
   });
 }
 
+/** A fix's flags, as read: each null when the call names none. */
+interface FixFlagsRead {
+  readonly files: ReadonlyArray<string> | null;
+  readonly gate: string | null;
+  readonly model: string | null;
+  readonly effort: TaskAssignment["effort"] | null;
+}
+
+/** A fix's `--files`, `--model` and `--effort`, each well formed when given (64 otherwise). */
+function readFixFlags(flags: DoFlags): Effect.Effect<FixFlagsRead, DoTaskRefusedError> {
+  return Effect.gen(function* () {
+    let files: ReadonlyArray<string> | null = null;
+    if (flags.files !== undefined) {
+      const read = readFilesFlag(flags.files);
+      if (Result.isFailure(read)) return yield* refuse(64, `phax do refused: ${read.failure}`);
+      files = read.success;
+    }
+    let model: string | null = null;
+    if (flags.model !== undefined) {
+      const read = readModelFlag(flags.model);
+      if (Result.isFailure(read)) return yield* refuse(64, `phax do refused: ${read.failure}`);
+      model = read.success;
+    }
+    let effort: TaskAssignment["effort"] | null = null;
+    if (flags.effort !== undefined) {
+      const read = readEffortFlag(flags.effort);
+      if (Result.isFailure(read)) return yield* refuse(64, `phax do refused: ${read.failure}`);
+      effort = read.success;
+    }
+    return { files, gate: flags.gate ?? null, model, effort };
+  });
+}
+
+/**
+ * The target of a fix and its do-task document: the target resolved (each refusal exits 11),
+ * then the document projected from it with the call's `--task` document or flags, `--files`
+ * split by what the start tip holds.
+ */
+function prepareFix(
+  fixes: NonNullable<DoCall["fixes"]>,
+  task: TaskFromFlag | undefined,
+  flags: DoFlags,
+  call: Pick<DoCall, "home">,
+  config: LoadedConfig["config"],
+): Effect.Effect<
+  { readonly target: FixTarget; readonly document: DoTaskFile },
+  DoTaskRefusedError | GitError,
+  FileSystem | Git | GitHub
+> {
+  return Effect.gen(function* () {
+    const read = yield* readFixFlags(flags);
+    const target = yield* resolveFixTarget({
+      ref: fixes.ref,
+      ids: fixes.ids,
+      config,
+      home: call.home,
+      gateGiven: read.gate ?? task?.document.gateProfile ?? null,
+    }).pipe(
+      Effect.mapError((error) =>
+        error instanceof FixTargetRefusedError
+          ? new DoTaskRefusedError({
+              code: 11,
+              lines: error.lines,
+              problem: error.problem,
+              steps: error.steps,
+            })
+          : error,
+      ),
+    );
+    // One git process: the blobs the start tip's tree holds at `--files`' paths.
+    const present =
+      read.files === null
+        ? {}
+        : yield* (yield* Git).blobIds(config.repoRoot, target.startTip, read.files);
+    const document = fixTaskDocument(target, {
+      task: task?.document ?? null,
+      files: read.files,
+      presentAtStart: new Set(Object.keys(present)),
+      gate: read.gate,
+      model: read.model,
+      effort: read.effort,
+    });
+    return { target, document };
+  });
+}
+
 /** Who asks, as `--by` and the terminal say; a dry run leaves it unresolved without either. */
 function resolveRequester(
   by: string | undefined,
@@ -352,11 +447,17 @@ export function doPreflightHelp(message: string): ReadonlyArray<string> {
  */
 export function prepareDoTask(
   call: DoCall,
-): Effect.Effect<PreparedTask, DoPrepareError, FileSystem | Git | Shell | Terminal> {
+): Effect.Effect<PreparedTask, DoPrepareError, FileSystem | Git | GitHub | Shell | Terminal> {
   return Effect.gen(function* () {
     const { flags } = call;
     const dryRun = flags.dryRun === true;
 
+    if (call.fixes !== null && call.intent !== undefined) {
+      return yield* refuse(
+        64,
+        "phax do refused: --fixes and an intent are two inputs: name the findings with --fixes, and add intent with --task",
+      );
+    }
     if (call.task !== undefined) {
       const other = beside(call);
       if (other !== undefined) {
@@ -365,7 +466,7 @@ export function prepareDoTask(
           `phax do refused: --task and ${other} are two inputs: give the task as a document with --task, or as an intent with --files and --gate`,
         );
       }
-    } else if (call.intent === undefined) {
+    } else if (call.intent === undefined && call.fixes === null) {
       return yield* refuse(64, [
         "phax do refused: no task: give a document with --task <file|->, or an intent with --files and --gate",
       ]);
@@ -378,12 +479,20 @@ export function prepareDoTask(
     const { config } = loaded;
     const defined = Object.keys(config.raw.gateProfiles ?? {});
 
+    // A fix resolves its target first: a refusal of the run or its findings comes before
+    // anything else is read.
+    const fix =
+      call.fixes === null ? null : yield* prepareFix(call.fixes, call.task, flags, call, config);
+
     const given:
       | { readonly kind: "task"; readonly task: TaskFromFlag }
-      | { readonly kind: "shorthand"; readonly read: ShorthandRead } =
-      call.task === undefined
-        ? { kind: "shorthand", read: yield* readShorthand(call.intent ?? "", flags, defined) }
-        : { kind: "task", task: call.task };
+      | { readonly kind: "shorthand"; readonly read: ShorthandRead }
+      | { readonly kind: "fix"; readonly document: DoTaskFile; readonly target: FixTarget } =
+      fix !== null
+        ? { kind: "fix", ...fix }
+        : call.task === undefined
+          ? { kind: "shorthand", read: yield* readShorthand(call.intent ?? "", flags, defined) }
+          : { kind: "task", task: call.task };
 
     const requester = yield* resolveRequester(flags.by, config.repoRoot, dryRun);
 
@@ -423,7 +532,11 @@ export function prepareDoTask(
     }
 
     const gateProfile =
-      given.kind === "task" ? given.task.document.gateProfile : given.read.gateProfile;
+      given.kind === "task"
+        ? given.task.document.gateProfile
+        : given.kind === "fix"
+          ? given.document.gateProfile
+          : given.read.gateProfile;
     const gate = resolveGateProfileById(config.raw, gateProfile, undefined);
     if (Result.isFailure(gate)) {
       return yield* refuse(2, `phax do refused: ${undefinedGateProfileMessage(gate.failure)}`);
@@ -438,6 +551,10 @@ export function prepareDoTask(
     let input: DoInput;
     if (given.kind === "task") {
       ({ document, text: taskText, input } = given.task);
+    } else if (given.kind === "fix") {
+      ({ document } = given);
+      taskText = encodeBuiltTask(document);
+      input = call.task?.input ?? "fixes";
     } else {
       const { read } = given;
       // One git process: the blobs HEAD's tree holds at the shorthand's paths.
@@ -474,7 +591,13 @@ export function prepareDoTask(
     const shortName = yield* availableShortName(
       config.stateRoot,
       config.namespace,
-      nameArg ?? deriveShortName(document.title),
+      nameArg ??
+        (given.kind === "fix"
+          ? fixShortName(
+              given.target.root.shortName,
+              given.target.findings.map((finding) => finding.id),
+            )
+          : deriveShortName(document.title)),
     );
     const { plan, planMd } = projectDoTask(document, assignment, shortName);
 
@@ -494,8 +617,8 @@ export function prepareDoTask(
       allowDirty: flags.allowDirty ?? false,
       // The task file is the caller's input: untracked in the repository, it leaves the tree clean.
       untrackedInput:
-        given.kind === "task" && given.task.file !== null
-          ? repositoryPath(config.repoRoot, given.task.file)
+        call.task !== undefined && call.task.file !== null
+          ? repositoryPath(config.repoRoot, call.task.file)
           : null,
       hold: { kind: "none" },
       priorityOverride,
@@ -528,6 +651,7 @@ export function prepareDoTask(
       finish: finish.success,
       clearance,
       loaded,
+      fixes: given.kind === "fix" ? given.target : null,
       dryRun: {
         qualifiedName: runKey(config.namespace, shortName),
         input,

@@ -8,6 +8,7 @@ import { withSchemaUrl } from "../schemas/persisted.js";
 import { type DoRequestFile, encodeDoRequestFile } from "../schemas/doRequest.js";
 import { encodePhaxPlanFile, type PhaxPlan } from "../schemas/phaxPlan.js";
 import {
+  type FixRecord,
   type RecordedPriority,
   type RecordedSecurity,
   type RunHold,
@@ -48,10 +49,12 @@ export const DO_TASK_FILE = "do-task.json";
 /** The file a `phax do` run keeps how the task came in, who asked and which model ran. */
 const DO_REQUEST_FILE = "do-request.json";
 
-/** What a `phax do` run keeps of its task: the do-task text as received, and the request. */
+/** What a `phax do` run keeps of its task: the do-task text as received, the request, and for a
+ *  fix run what it fixes, written as run-status `fix` (null for any other task). */
 interface RunTask {
   readonly text: string;
   readonly request: DoRequestFile;
+  readonly fix: FixRecord | null;
 }
 
 export function createRunFolder(
@@ -112,7 +115,7 @@ export function createRunFolder(
       security: recording.security,
       providerPriority: recording.providerPriority,
       finish: recording.finish,
-      fix: null,
+      fix: task?.fix ?? null,
     };
 
     yield* fs.writeAtomic(

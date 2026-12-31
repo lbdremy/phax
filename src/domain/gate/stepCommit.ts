@@ -14,6 +14,7 @@ export function stepCommitMessage(opts: {
   readonly stepId: string;
   readonly phase: { readonly id: string; readonly title: string };
   readonly runId: string;
+  /** The `Short-Name` trailer: the run's short name, or a fix run's root's. */
   readonly shortName: string;
   /** The `Gate-Log` trailer's value, as the phase commit writes it. */
   readonly gateLog: string;
