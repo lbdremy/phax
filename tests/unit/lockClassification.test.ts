@@ -1,5 +1,5 @@
 import { Effect, Result } from "effect";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -54,6 +54,19 @@ function statusOf(root: string, probe: ProcessProbe): Promise<LockStatus> {
       const lock = yield* Lock;
       return yield* lock.status(KEY);
     }).pipe(Effect.provide(makeNodeLockLayer(root, { probe }))),
+  );
+}
+
+/** Takes the lock as a process whose probe finds the other holder running, started at `t1`. */
+function acquireResult(root: string) {
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const lock = yield* Lock;
+      yield* lock.acquire(KEY);
+    }).pipe(
+      Effect.provide(makeNodeLockLayer(root, { probe: probeOf("running", "t1") })),
+      Effect.result,
+    ),
   );
 }
 
@@ -239,5 +252,39 @@ describe("run lock classification", () => {
     );
     expect(Result.isFailure(result)).toBe(true);
     expect(existsSync(lockPathOf(root))).toBe(true);
+  });
+
+  it("names the holder of a lock file it first read empty, before its holder had written it", async () => {
+    const root = freshRoot();
+    mkdirSync(join(root, "locks"), { recursive: true });
+    writeFileSync(lockPathOf(root), "", "utf8");
+    setTimeout(() => writeLock(root, currentLock("t1")), 60);
+    const result = await acquireResult(root);
+    expect(result).toMatchObject({ _tag: "Failure", failure: { lockingPid: OTHER_PID } });
+  });
+
+  it("takes a lock released while its file was still empty", async () => {
+    const root = freshRoot();
+    mkdirSync(join(root, "locks"), { recursive: true });
+    writeFileSync(lockPathOf(root), "", "utf8");
+    setTimeout(() => rmSync(lockPathOf(root)), 60);
+    const result = await acquireResult(root);
+    expect(Result.isSuccess(result)).toBe(true);
+    expect(JSON.parse(readFileSync(lockPathOf(root), "utf8"))).toMatchObject({ pid: process.pid });
+  });
+
+  it("refuses a lock file that stays unreadable, and leaves it in place", async () => {
+    const root = freshRoot();
+    mkdirSync(join(root, "locks"), { recursive: true });
+    writeFileSync(lockPathOf(root), "", "utf8");
+    const result = await acquireResult(root);
+    expect(result).toMatchObject({
+      _tag: "Failure",
+      failure: {
+        message: `run \`${KEY}\` is locked, and its lock file cannot be read`,
+        lockingPid: -1,
+      },
+    });
+    expect(readFileSync(lockPathOf(root), "utf8")).toBe("");
   });
 });

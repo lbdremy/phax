@@ -5,6 +5,7 @@
 // with fake layers (tests/fixtures/do/doRepo.ts).
 import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeDoCommand } from "../../src/cli/definitions/do.js";
 import { type DoRepo, makeDoRepo, NOTHING_CREATED } from "../fixtures/do/doRepo.js";
 
 // A temporary home for the modules that compute their ~/.phax paths.
@@ -124,6 +125,22 @@ describe("phax do's surface", () => {
       for (const value of named) expect(result.stderr, name).toContain(value);
       expect(repo.created(), name).toEqual(NOTHING_CREATED);
     }
+  });
+
+  it("says in its help what --fixes does and what it refuses, with an example", async () => {
+    const help = await repo.doCall(["do", "--help"], headless);
+    expect(help.code).toBe(0);
+    const text = help.stdout.replace(/\s+/g, " ");
+    expect(text).toContain("--fixes <run>");
+    expect(text).toContain("Fix this run's findings, named as operands");
+    expect(text).toContain("With --fixes, it fixes code-review findings of a run in review.");
+    expect(text).toContain("phax do --fixes gate-retry F2 F5 --by machine:orchestrator");
+
+    const topic = makeDoCommand().topics?.find(({ name }) => name === "refusals")?.text ?? "";
+    expect(topic).toContain(
+      "With --fixes, it refuses with exit 64 a call that names no finding id, that gives an intent, or whose operand is not an id such as F2 or C1.",
+    );
+    expect(topic).toContain("It refuses with exit 11 a fix that cannot be made");
   });
 
   // ac-autonomous (--hold)

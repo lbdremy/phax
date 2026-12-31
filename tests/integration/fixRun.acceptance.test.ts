@@ -108,7 +108,7 @@ const recordOf = (value: unknown): Record<string, unknown> =>
 
 describe("phax do --fixes starts a fix run", { timeout: 180_000 }, () => {
   // ac-start-from-tip
-  it.fails("starts from the final branch's tip while main is checked out, and records that tip", async () => {
+  it("starts from the final branch's tip while main is checked out, and records that tip", async () => {
     const world = await worldOf();
     const tip = world.finalTip();
     const main = world.git("rev-parse", "main").trim();
@@ -133,7 +133,7 @@ describe("phax do --fixes starts a fix run", { timeout: 180_000 }, () => {
   });
 
   // ac-intent-from-finding
-  it.fails("gives the agent F2 as the review recorded it", async () => {
+  it("gives the agent F2 as the review recorded it", async () => {
     const world = await worldOf();
 
     const result = await world.call(fixes(["F2"]));
@@ -155,7 +155,7 @@ describe("phax do --fixes starts a fix run", { timeout: 180_000 }, () => {
   });
 
   // ac-defaults
-  it.fails("defaults the gate, the files and the subject from the reviewed run in the dry run", async () => {
+  it("defaults the gate, the files and the subject from the reviewed run in the dry run", async () => {
     const world = await worldOf();
     const before = world.created();
 
@@ -170,7 +170,7 @@ describe("phax do --fixes starts a fix run", { timeout: 180_000 }, () => {
   });
 
   // ac-refusals
-  it.fails("refuses an archived run, an unknown id and a compliance id before anything exists", async () => {
+  it("refuses an archived run, an unknown id and a compliance id before anything exists", async () => {
     const world = await worldOf();
     const before = world.created();
 
@@ -188,7 +188,7 @@ describe("phax do --fixes starts a fix run", { timeout: 180_000 }, () => {
   });
 
   // ac-pr-merged-start
-  it.fails("refuses a run whose pull request is merged, naming #42 and merged", async () => {
+  it("refuses a run whose pull request is merged, naming #42 and merged", async () => {
     const world = await worldOf();
     world.pullRequestAnswers(["merged"]);
     const before = world.created();
@@ -202,7 +202,7 @@ describe("phax do --fixes starts a fix run", { timeout: 180_000 }, () => {
   });
 
   // ac-pr-unknown-start
-  it.fails("warns naming #42 when its state cannot be read, and starts the run", async () => {
+  it("warns naming #42 when its state cannot be read, and starts the run", async () => {
     const world = await worldOf();
     world.pullRequestAnswers(["unreadable", "open"]);
 
@@ -214,7 +214,7 @@ describe("phax do --fixes starts a fix run", { timeout: 180_000 }, () => {
   });
 
   // ac-acceptance-test-finding
-  it.fails("sends a finding about an acceptance test back to the spec, creating nothing", async () => {
+  it("sends a finding about an acceptance test back to the spec, creating nothing", async () => {
     const world = await worldOf();
     const before = world.created();
 
@@ -230,7 +230,7 @@ describe("phax do --fixes starts a fix run", { timeout: 180_000 }, () => {
 
 describe("a fix run that lands", { timeout: 180_000 }, () => {
   // ac-land-and-record
-  it.fails("fast-forwards the final branch and worktree, records F2, pushes and comments once, and opens no pull request", async () => {
+  it("fast-forwards the final branch and worktree, records F2, pushes and comments once, and opens no pull request", async () => {
     const world = await worldOf();
     const before = world.finalTip();
 
@@ -258,7 +258,7 @@ describe("a fix run that lands", { timeout: 180_000 }, () => {
   });
 
   // ac-concern-lands
-  it.fails("lands with a concern in the fix's own review, and the comment counts it and names the fix run", async () => {
+  it("lands with a concern in the fix's own review, and the comment counts it and names the fix run", async () => {
     const world = await worldOf();
     world.fixReview("concern");
 
@@ -272,7 +272,7 @@ describe("a fix run that lands", { timeout: 180_000 }, () => {
   });
 
   // ac-no-code-review
-  it.fails("lands right after the gate when the finish runs no code review", async () => {
+  it("lands right after the gate when the finish runs no code review", async () => {
     const world = await worldOf();
 
     const result = await world.call(fixes(["F2"], "--finish", "no-review"));
@@ -284,7 +284,7 @@ describe("a fix run that lands", { timeout: 180_000 }, () => {
   });
 
   // ac-no-new-pr
-  it.fails("lands on a run with no pull request, records F2, comments nothing and opens none", async () => {
+  it("lands on a run with no pull request, records F2, comments nothing and opens none", async () => {
     const world = await worldOf({ pullRequest: false });
 
     const result = await world.call(fixes(["F2"]));
@@ -297,7 +297,7 @@ describe("a fix run that lands", { timeout: 180_000 }, () => {
   });
 
   // ac-publish-none
-  it.fails("lands and records under publish none, and leaves origin and #42 as they were", async () => {
+  it("lands and records under publish none, and leaves origin and #42 as they were", async () => {
     const world = await worldOf();
     const origin = world.originTip();
 
@@ -312,7 +312,7 @@ describe("a fix run that lands", { timeout: 180_000 }, () => {
   });
 
   // ac-push-fails
-  it.fails("keeps the landing and the fate when the push is refused, exits 1 and names the retry", async () => {
+  it("keeps the landing and the fate when the push is refused, exits 1 and names the retry", async () => {
     const world = await worldOf();
     const before = world.finalTip();
     world.remoteRefusesNextPush();
@@ -328,7 +328,7 @@ describe("a fix run that lands", { timeout: 180_000 }, () => {
   });
 
   // ac-review-own-change
-  it.fails("gives the fix's code review its own change from the start tip", async () => {
+  it("gives the fix's code review its own change from the start tip", async () => {
     const world = await worldOf();
     const tip = world.finalTip();
     const TEST_FILE = "tests/retry.test.ts";
@@ -352,7 +352,7 @@ describe("a fix run that lands", { timeout: 180_000 }, () => {
 
 describe("a fix run whose landing is held or stopped", { timeout: 180_000 }, () => {
   // ac-hold-on-bug
-  it.fails("holds on a bug in its own review until a resume the operator approves lands it with no agent", async () => {
+  it("holds on a bug in its own review until a resume the operator approves lands it with no agent", async () => {
     const world = await worldOf();
     world.fixReview("bug");
     const before = world.finalTip();
@@ -382,7 +382,7 @@ describe("a fix run whose landing is held or stopped", { timeout: 180_000 }, () 
   });
 
   // ac-failure-leaves-pr
-  it.fails("leaves the final branch, origin, #42 and F2 as they were when a fix pauses or is given up", async () => {
+  it("leaves the final branch, origin, #42 and F2 as they were when a fix pauses or is given up", async () => {
     const world = await worldOf();
     const tip = world.finalTip();
     const origin = world.originTip();
@@ -410,7 +410,7 @@ describe("a fix run whose landing is held or stopped", { timeout: 180_000 }, () 
   });
 
   // ac-moved-tip
-  it.fails("rebases a fix whose tip moved, gates it again and lands it after the other fix", async () => {
+  it("rebases a fix whose tip moved, gates it again and lands it after the other fix", async () => {
     const world = await worldOf();
 
     world.agentWrites([F5_EDIT]);
@@ -444,7 +444,7 @@ describe("a fix run whose landing is held or stopped", { timeout: 180_000 }, () 
   });
 
   // ac-rebase-conflict
-  it.fails("lands nothing when the rebase conflicts, keeps the fix on its branch and says how to go on", async () => {
+  it("lands nothing when the rebase conflicts, keeps the fix on its branch and says how to go on", async () => {
     const world = await worldOf();
     const theirs = { path: RETRY_FILE, line: F2_LINE, text: "export const step77 = 60; // F5" };
 
@@ -484,7 +484,7 @@ describe("a fix run whose landing is held or stopped", { timeout: 180_000 }, () 
   });
 
   // ac-dirty-worktree
-  it.fails("lands nothing over an uncommitted change in the final worktree, leaving it byte for byte", async () => {
+  it("lands nothing over an uncommitted change in the final worktree, leaving it byte for byte", async () => {
     const world = await worldOf();
     const before = world.finalTip();
     const path = join(world.finalWorktree, RETRY_FILE);
@@ -501,7 +501,7 @@ describe("a fix run whose landing is held or stopped", { timeout: 180_000 }, () 
   });
 
   // ac-resume-after-dirty
-  it.fails("lands on resume once the uncommitted change is out of the way, with no agent", async () => {
+  it("lands on resume once the uncommitted change is out of the way, with no agent", async () => {
     const world = await worldOf();
     const path = join(world.finalWorktree, RETRY_FILE);
     world.writeInFinalWorktree(RETRY_FILE, `${readFileSync(path, "utf8")}// mine\n`);
@@ -520,7 +520,7 @@ describe("a fix run whose landing is held or stopped", { timeout: 180_000 }, () 
   });
 
   // ac-pr-merged-landing
-  it.fails("stops when #42 was merged meanwhile, and offers only to give the fix up", async () => {
+  it("stops when #42 was merged meanwhile, and offers only to give the fix up", async () => {
     const world = await worldOf();
     world.pullRequestAnswers(["open", "merged"]);
     const before = world.finalTip();
@@ -542,7 +542,7 @@ describe("a fix run whose landing is held or stopped", { timeout: 180_000 }, () 
 
 describe("what a fix run says before it works", { timeout: 180_000 }, () => {
   // ac-dry-run-outside
-  it.fails("names in the dry run the start tip, where it lands, #42, the publication and F2, creating nothing", async () => {
+  it("names in the dry run the start tip, where it lands, #42, the publication and F2, creating nothing", async () => {
     const world = await worldOf();
     const tip = world.finalTip();
     const before = world.created();
@@ -566,7 +566,7 @@ describe("what a fix run says before it works", { timeout: 180_000 }, () => {
   });
 
   // ac-first-lines
-  it.fails("says where it lands, #42, that it opens none, and F2 before its phase works", async () => {
+  it("says where it lands, #42, that it opens none, and F2 before its phase works", async () => {
     const world = await worldOf();
 
     const result = await world.call(fixes(["F2"]));

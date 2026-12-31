@@ -133,6 +133,78 @@ interface DoDryRun {
   readonly requester: DoRequester;
   /** The settings the call applies after the gate, each with its source. */
   readonly finish: AppliedFinish;
+  /** What a fix run fixes and where it lands, or null for an ordinary task. */
+  readonly fixes: DoDryRunFix | null;
+}
+
+/** What a fix run's dry run says of its fix: where it starts and lands, the pull request it
+ *  updates, the findings it would record fixed, and what its publication does there. */
+interface DoDryRunFix {
+  /** The qualified names of the run whose findings are named and of the run it lands on. */
+  readonly reviewed: string;
+  readonly root: string;
+  /** The full sha of the root's final branch the fix starts from. */
+  readonly startTip: string;
+  /** The root's final branch, which the fix starts from and lands on. */
+  readonly landsOn: string;
+  readonly pullRequest: string | null;
+  readonly findings: ReadonlyArray<{
+    readonly id: string;
+    readonly severity: string;
+    /** `file:line`, or the file alone when the review named no line. */
+    readonly location: string;
+  }>;
+  /** The commit subject of the fix. */
+  readonly subject: string;
+  /** Where the gate profile comes from: the reviewed run's, or the call's. */
+  readonly gateFrom: "reviewed-run" | "call";
+  /** The applied publication level, its source, and what it does after the landing. */
+  readonly publication: {
+    readonly level: AppliedFinish["publish"]["value"];
+    readonly source: AppliedFinish["publish"]["source"];
+    readonly does: string;
+  };
+}
+
+/** What a fix run's publication does after it lands: `pull-request` pushes as `push` does, and
+ *  comments go to the root's pull request when it has one. */
+function publicationDoes(
+  level: AppliedFinish["publish"]["value"],
+  branch: string,
+  pullRequest: string | null,
+): string {
+  if (level === "none") return "pushes and comments nothing";
+  return pullRequest === null
+    ? `pushes ${branch}, with no pull request to comment on`
+    : `pushes ${branch} and comments on ${pullRequest}`;
+}
+
+/** The dry run's view of a fix. */
+function dryRunFix(
+  target: FixTarget,
+  document: DoTaskFile,
+  gateFrom: DoDryRunFix["gateFrom"],
+  finish: AppliedFinish,
+): DoDryRunFix {
+  return {
+    reviewed: target.reviewed.qualifiedName,
+    root: target.root.qualifiedName,
+    startTip: target.startTip,
+    landsOn: target.finalBranch,
+    pullRequest: target.pullRequest,
+    findings: target.findings.map((finding) => ({
+      id: finding.id,
+      severity: finding.severity,
+      location: finding.line === null ? finding.file : `${finding.file}:${finding.line}`,
+    })),
+    subject: document.commit.subject,
+    gateFrom,
+    publication: {
+      level: finish.publish.value,
+      source: finish.publish.source,
+      does: publicationDoes(finish.publish.value, target.finalBranch, target.pullRequest),
+    },
+  };
 }
 
 /**
@@ -677,6 +749,15 @@ export function prepareDoTask(
         providerPriority: recording.providerPriority,
         requester,
         finish: finish.success,
+        fixes:
+          given.kind === "fix"
+            ? dryRunFix(
+                given.target,
+                document,
+                flags.gate === undefined && call.task === undefined ? "reviewed-run" : "call",
+                finish.success,
+              )
+            : null,
       },
     };
   });

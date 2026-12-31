@@ -20,6 +20,9 @@ import { FsError } from "../ports/fs.js";
 import { PRIVATE_FILE_MODE, mkdirPrivate } from "./privateFiles.js";
 import { nodeProcessProbe } from "./processProbe.js";
 
+const UNREADABLE_RETRIES = 25;
+const UNREADABLE_WAIT = "20 millis";
+
 function lockFilePath(stateRoot: string, key: string): string {
   return join(stateRoot, "locks", `${key}.lock`);
 }
@@ -100,6 +103,30 @@ function refuse(message: string, key: string, lockPath: string, pid: number): Lo
   return new LockConflictError({ message, shortName: key, lockPath, lockingPid: pid });
 }
 
+/**
+ * Creates the lock file, and answers null, or answers the lock that is already there. Another
+ * process creates its lock file and then writes it, so a file read between the two is empty: an
+ * unreadable lock is tried again for half a second before it is refused.
+ */
+function createOrReadHolder(create: Effect.Effect<void, unknown>, key: string, path: string) {
+  return Effect.gen(function* () {
+    for (let left = UNREADABLE_RETRIES; ; left -= 1) {
+      const created = yield* Effect.result(create);
+      if (Result.isSuccess(created)) return null;
+      if (errnoCode(created.failure) !== "EEXIST") return yield* Effect.fail(created.failure);
+
+      const existing = yield* Effect.promise(() => readLockFile(path));
+      if (existing.format !== "unreadable") return existing;
+      if (left === 0) {
+        return yield* Effect.fail(
+          refuse(`run \`${key}\` is locked, and its lock file cannot be read`, key, path, -1),
+        );
+      }
+      yield* Effect.sleep(UNREADABLE_WAIT);
+    }
+  });
+}
+
 export function makeNodeLockLayer(
   stateRoot: string,
   options?: { readonly probe?: ProcessProbe },
@@ -127,16 +154,8 @@ export function makeNodeLockLayer(
           catch: (err) => err,
         });
 
-        const first = yield* Effect.result(create);
-        if (Result.isFailure(first)) {
-          if (errnoCode(first.failure) !== "EEXIST") return yield* Effect.fail(first.failure);
-
-          const existing = yield* Effect.promise(() => readLockFile(path));
-          if (existing.format === "unreadable") {
-            return yield* Effect.fail(
-              refuse(`run \`${key}\` is locked, and its lock file cannot be read`, key, path, -1),
-            );
-          }
+        const existing = yield* createOrReadHolder(create, key, path);
+        if (existing !== null) {
           const classified = yield* classifyLock(probe, existing);
           if (classified.kind === "active") {
             const message =

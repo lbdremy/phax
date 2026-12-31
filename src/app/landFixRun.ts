@@ -187,9 +187,10 @@ function withRootLock<A, E, R>(
       let taken = yield* Effect.result(lock.acquire(key));
       while (Result.isFailure(taken) && taken.failure instanceof LockConflictError) {
         if (!said) {
-          output.warn(
-            `[phax] waiting for the landing on ${key}: its lock is held by pid ${taken.failure.lockingPid}`,
-          );
+          // -1 is a lock whose holder could not be read: the refusal says so.
+          const { lockingPid, message } = taken.failure;
+          const why = lockingPid === -1 ? message : `its lock is held by pid ${lockingPid}`;
+          output.warn(`[phax] waiting for the landing on ${key}: ${why}`);
           said = true;
         }
         yield* Effect.sleep(WAIT);

@@ -93,10 +93,11 @@ import { defineHomeCommand, exposeMessage, usableHomeOf } from "./shared.js";
 
 const optional = <S extends Schema.Top>(schema: S) => Schema.optionalKey(schema);
 
-/** The shorthand's intent: the task in one line, or `-` to read it on stdin. */
-const IntentArg = Schema.NonEmptyString.annotate({
-  identifier: "intent",
-  description: "Give the task in words, or - for stdin",
+/** The shorthand's intent (the task in one line, or `-` to read it on stdin), or with `--fixes`
+ *  the ids of the findings to fix. */
+const OperandArg = Schema.NonEmptyString.annotate({
+  identifier: "intent-or-id",
+  description: "The task in words, or - for stdin",
 });
 
 /** `--task <file|->`: a do-task document, read by the runner from the file named or from stdin,
@@ -111,34 +112,41 @@ const TaskStdin = reject(
 
 const DoFlags = reject(
   Schema.Struct({
+    fixes: optional(
+      Schema.String.annotate({
+        identifier: "run",
+        // The short help holds 300 words at most: the operands, the finding ids, are named here.
+        description: "Fix this run's findings, named as operands",
+      }),
+    ),
     files: optional(
       Schema.String.annotate({
         identifier: "paths",
-        description: "Plan these comma-separated paths, edited if committed, else created",
+        description: "Plan these comma-separated paths, created if not committed",
       }),
     ),
     gate: optional(
       Schema.String.annotate({
         identifier: "profile",
-        description: "Check the task with this profile of phax.json",
+        description: "Check the task with this phax.json profile",
       }),
     ),
     model: optional(
       Schema.String.annotate({
         identifier: "model",
-        description: "Run the task on this model, else the catalog default",
+        description: "Use this model, else the catalog default",
       }),
     ),
     effort: optional(
       Schema.String.annotate({
         identifier: "effort",
-        description: "Run the task at this effort, else the catalog default",
+        description: "Use this effort, else the catalog default",
       }),
     ),
     name: optional(
       Schema.String.annotate({
         identifier: "short-name",
-        description: "Call the run this, else the title's first four words",
+        description: "Call the run this, else from the title",
       }),
     ),
     by: optional(
@@ -150,23 +158,21 @@ const DoFlags = reject(
     security: optional(
       Schema.String.annotate({
         identifier: "mode",
-        description: "Override the configured security mode: secure, unsafe or isolated",
+        description: "Override the security mode: secure, unsafe or isolated",
       }),
     ),
     providerPriority: optional(
       Schema.String.annotate({
         identifier: "list",
-        description: "Override the comma-separated provider priority",
+        description: "Override the provider priority",
       }),
     ),
-    allowDirty: optional(
-      Schema.Boolean.annotate({ description: "Start even with a dirty working tree" }),
-    ),
+    allowDirty: optional(Schema.Boolean.annotate({ description: "Start on a dirty tree" })),
     finish: optional(
       Schema.String.annotate({
         identifier: "id",
         // As `--security` overrides the configured mode; the short help holds 300 words at most.
-        description: "Override reviews and publication with this phax.json finish",
+        description: "Apply this phax.json finish's reviews and publication",
       }),
     ),
     dryRun: optional(
@@ -195,11 +201,57 @@ const doAnswers = withSteps([
   ...fixLandingStates,
 ]);
 
+/** A finding id as `--fixes` takes it: a code-review `F<n>` or a compliance `C<n>`. */
+const FINDING_ID = /^[FC][1-9][0-9]*$/;
+
+/**
+ * The operands of a call, read: without `--fixes`, one intent at most; with it, one finding id at
+ * least and no intent. A call that cannot be read is refused (exit 64) before anything else.
+ */
+function readOperands(
+  operands: ReadonlyArray<string>,
+  fixes: string | undefined,
+): Result.Result<
+  { readonly intent: string | undefined; readonly fixes: { ref: string; ids: string[] } | null },
+  DoCallRefusedError
+> {
+  const refused = (message: string) =>
+    Result.fail(exposeMessage(new DoCallRefusedError({ message: `phax do refused: ${message}` })));
+  if (fixes === undefined) {
+    if (operands.length > 1) {
+      return refused(
+        `phax do takes one intent, and was given ${operands.length} operands: quote the intent, or name the findings of a run with --fixes <run>`,
+      );
+    }
+    return Result.succeed({ intent: operands[0], fixes: null });
+  }
+  if (operands.length === 0) {
+    return refused(
+      `--fixes ${fixes} names no finding: add the ids of its code-review findings, such as F2`,
+    );
+  }
+  const intent = operands.find((operand) => /\s/.test(operand.trim()) || operand === "-");
+  if (intent !== undefined) {
+    return refused(
+      "--fixes and an intent are two inputs: name the findings with --fixes, and add intent with --task",
+    );
+  }
+  const malformed = operands.filter((operand) => !FINDING_ID.test(operand));
+  if (malformed.length > 0) {
+    return refused(
+      `${malformed.map((operand) => JSON.stringify(operand)).join(", ")} ${malformed.length === 1 ? "is not a finding id" : "are not finding ids"}: --fixes takes ids such as F2, as phax finding list shows them`,
+    );
+  }
+  return Result.succeed({ intent: undefined, fixes: { ref: fixes, ids: [...operands] } });
+}
+
 /** What the run reads of a call. */
 interface DoInvocation {
   /** The steps as the caller can run them. */
   readonly nextFor: NextFor;
   readonly intent: string | undefined;
+  /** The run and finding ids `--fixes` names, or null. */
+  readonly fixes: { readonly ref: string; readonly ids: readonly string[] } | null;
   readonly flags: DoFlagValues;
   /** `--task`'s document, decoded, and as read. */
   readonly task: DoTaskFile | undefined;
@@ -232,8 +284,14 @@ function doError(err: DoPrepareError): DoCommandError {
   return runError(exitCodeForError(err), `phax do failed: ${err.message}`);
 }
 
-/** The words of a call's options, all but `--task` and `--dry-run`. */
-const doOptions = (flags: DoFlagValues): ReadonlyArray<string> => [
+/** The words of a call's options, all but `--task` and `--dry-run`: `--fixes <run>` and its ids
+ *  first. */
+const doOptions = (call: Pick<DoInvocation, "flags" | "fixes">): ReadonlyArray<string> => [
+  ...(call.fixes === null ? [] : ["--fixes", call.fixes.ref, ...call.fixes.ids]),
+  ...flagOptions(call.flags),
+];
+
+const flagOptions = (flags: DoFlagValues): ReadonlyArray<string> => [
   ...(flags.files === undefined ? [] : ["--files", flags.files]),
   ...(flags.gate === undefined ? [] : ["--gate", flags.gate]),
   ...(flags.model === undefined ? [] : ["--model", flags.model]),
@@ -258,11 +316,13 @@ const dryRunAnswer = (prepared: PreparedTask, call: DoInvocation): RunAnswer => 
         "dry-run": {
           task:
             call.intent === undefined
-              ? { kind: "read", as: "document" }
+              ? call.fixes !== null && call.task === undefined
+                ? { kind: "fixes" }
+                : { kind: "read", as: "document" }
               : call.intent === "-"
                 ? { kind: "read", as: "intent" }
                 : { kind: "given", intent: call.intent },
-          options: doOptions(call.flags),
+          options: doOptions(call),
           requester: prepared.dryRun.requester.kind === "unresolved" ? "missing" : "known",
         },
       },
@@ -290,7 +350,7 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
                   : null,
             },
       intent: call.intent,
-      fixes: null,
+      fixes: call.fixes,
       flags: call.flags,
       config,
       home: call.home,
@@ -422,16 +482,17 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
   });
 }
 
-const DO_HELP = "phax do runs one task in its own Git worktree, kept open for review.";
+const DO_HELP =
+  "phax do runs one task in its own Git worktree, kept open for review. With --fixes, it fixes code-review findings of a run in review.";
 
 const DO_TOPICS = [
   {
     name: "task",
-    text: "The do-task document is JSON with these keys, every one required: $schema (the do-task format of this release), title, intent, gateProfile, model and effort (null for the routing catalog's default), plannedFilesToCreate, plannedFilesToEdit, optionalFilesToEdit and commit { subject, body }. `phax do --json-schema` prints its JSON Schema as the task input. A document that does not decode is refused with exit 64, naming the file or the field, and nothing is created. --task is exclusive with an intent, --files, --gate, --model and --effort.",
+    text: "The do-task document is JSON with these keys, every one required: $schema (the do-task format of this release), title, intent, gateProfile, model and effort (null for the routing catalog's default), plannedFilesToCreate, plannedFilesToEdit, optionalFilesToEdit and commit { subject, body }. `phax do --json-schema` prints its JSON Schema as the task input. A document that does not decode is refused with exit 64, naming the file or the field, and nothing is created. --task is exclusive with an intent, --files, --gate, --model and --effort. With --fixes, a --task document adds its intent, its files and its commit text to the fix.",
   },
   {
     name: "refusals",
-    text: "Before a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile, an invalid security mode or provider priority, and a --finish that phax.json does not define. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. A refused call creates nothing.",
+    text: "Before a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile, an invalid security mode or provider priority, and a --finish that phax.json does not define. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. With --fixes, it refuses with exit 64 a call that names no finding id, that gives an intent, or whose operand is not an id such as F2 or C1. It refuses with exit 11 a fix that cannot be made, which is a run that is neither in review nor a completed fix run, an unknown id, a compliance id, a finding about an acceptance test file of the run's plan, or a pull request that is merged or closed. A refused call creates nothing.",
   },
 ];
 
@@ -439,27 +500,32 @@ const DO_TOPICS = [
 export function makeDoCommand(deps: RunDeps = {}) {
   return defineHomeCommand({
     name: "do",
-    summary: "Run one task as a gated one-phase run, without a spec or a plan",
+    // The short help holds 300 words at most, so the summary and the examples stay short.
+    summary: "Run one task as a gated one-phase run, without a plan",
     help: DO_HELP,
     topics: DO_TOPICS,
     examples: [
-      "phax do --task task.json --by machine:orchestrator",
-      'phax do "Fix the typo in the export docs" --files docs/export.md --gate docs',
+      'phax do "Fix the docs typo" --files docs/export.md --gate docs',
+      "phax do --fixes gate-retry F2 F5 --by machine:orchestrator",
     ],
     input: {
-      args: reject(Schema.Tuple([Schema.optionalKey(IntentArg)])),
+      args: reject(Schema.Array(OperandArg)),
       flags: DoFlags,
       stdin: TaskStdin,
       env: strip(ProviderVariables),
     },
     output: reject(RunAnswer),
     answers: doAnswers,
-    run: ({ input, program, document, nextFor, say, progress, preflight }) =>
-      Effect.flatMap(usableHomeOf(preflight, "do"), (home) =>
+    run: ({ input, program, document, nextFor, say, progress, preflight }) => {
+      // The operands are read before anything else: a call phax cannot read exits 64.
+      const operands = readOperands(input.args, input.flags.fixes);
+      if (Result.isFailure(operands)) return Effect.fail(operands.failure);
+      return Effect.flatMap(usableHomeOf(preflight, "do"), (home) =>
         runDo(
           {
             nextFor,
-            intent: input.args[0],
+            intent: operands.success.intent,
+            fixes: operands.success.fixes,
             flags: input.flags,
             task: input.stdin,
             document,
@@ -472,7 +538,8 @@ export function makeDoCommand(deps: RunDeps = {}) {
           },
           deps,
         ),
-      ),
+      );
+    },
     exits: { ...runExits, DoCallRefusedError: 64 },
     errors: { ...runErrors, DoCallRefusedError: Schema.Struct({ message: Schema.String }) },
     // do has no plan and no artifact, so no refusal of its own lifts one.
