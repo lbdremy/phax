@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612301716-finding-fix-runs-plan.md",
+  "planFingerprint": "7d446b19e7a66333a9a5f57745d4f335e59c4d1792be9476385ec90c04454cfb",
+  "approvedAt": "2026-12-31T09:11:51.059Z",
+  "baseline": "6f0bc97ceb6cacff0f813d01283efdaf4ca0fc7c",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2612301632-finding-fix-runs.md",
+    "fingerprint": "fa1d5a0d6e5db4406aacaeb2ba5c0c28749146b41ab2f62ab8dbe2ee54dcb0fa"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}

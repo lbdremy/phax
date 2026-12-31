@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612301632-finding-fix-runs.md
 completes-spec: false
+approved:
+  date: 2026-12-31
+  baseline: 6f0bc97
 ---
 # Fix runs that land
 
