@@ -30,7 +30,7 @@ import type {
 } from "../schemas/findingList.js";
 import { readRunStatusFile, runStatusView } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
-import { RunStateSchema } from "../schemas/status.js";
+import { type FixRecord, RunStateSchema } from "../schemas/status.js";
 import { runFolderOf } from "./costBackfill.js";
 import { readRunFateRecords } from "./findingFateRecords.js";
 import { resolveRunLandings } from "./findingLanded.js";
@@ -130,19 +130,39 @@ function readRunStart(runFolder: string): Effect.Effect<string | null, never, Fi
   }).pipe(Effect.orElseSucceed(() => null));
 }
 
-/** Whether a completed run is a fix run: its run-status.json has a `fix`. False for a run in any
- *  other state, and when its run-status.json cannot be read. */
-function isCompletedFixRun(run: ResolvedFindingRun): Effect.Effect<boolean, never, FileSystem> {
+/** What a fix run records in its run-status.json, or null for any other run and for a
+ *  run-status.json that cannot be read. */
+function readFixRecord(
+  run: ResolvedFindingRun,
+): Effect.Effect<FixRecord | null, never, FileSystem> {
   const { runFolder } = run;
-  if (run.state !== "completed" || runFolder === null) return Effect.succeed(false);
+  if (runFolder === null) return Effect.succeed(null);
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const path = join(runFolder, RUN_STATUS_FILENAME);
     const text = yield* fs.readText(path);
     const parsed = yield* Effect.try((): unknown => JSON.parse(text));
     const read = yield* Effect.fromResult(readRunStatusFile(path, parsed));
-    return read.kind === "current" && read.status.fix !== null;
-  }).pipe(Effect.orElseSucceed(() => false));
+    return read.kind === "current" ? read.status.fix : null;
+  }).pipe(Effect.orElseSucceed(() => null));
+}
+
+/**
+ * The run whose final branch and pull request hold the fixes of `run`'s findings: `run` itself,
+ * except for a fix run that landed, whose findings are fixed on the run it landed on.
+ */
+export function resolveFixesHolder(
+  run: ResolvedFindingRun,
+  config: ResolvedConfig,
+  home: UsableHome,
+): Effect.Effect<ResolvedFindingRun, never, FileSystem> {
+  return Effect.gen(function* () {
+    const fix = yield* readFixRecord(run);
+    if (fix?.landing.status !== "landed") return run;
+    return yield* resolveFindingRun(fix.root.qualifiedName, config, home).pipe(
+      Effect.orElseSucceed(() => run),
+    );
+  });
 }
 
 const RUN_START_UNREADABLE_NOTE =
@@ -342,7 +362,7 @@ export function listRunFindings(input: {
     const landings = yield* resolveRunLandings({
       repo: run.target.kind === "project" ? run.target.repoRoot : input.config.repoRoot,
       runId: run.runId,
-      runBranch: run.runBranch,
+      runBranch: (yield* resolveFixesHolder(run, input.config, input.home)).runBranch,
       startedAt: run.startedAt,
       config: input.config,
       fixes,
@@ -375,7 +395,7 @@ export function listRunFindings(input: {
         ),
         ...(run.startedAt === null && fixes.length > 0 ? [RUN_START_UNREADABLE_NOTE] : []),
       ],
-      completedFixRun: yield* isCompletedFixRun(run),
+      completedFixRun: run.state === "completed" && (yield* readFixRecord(run)) !== null,
     };
   });
 }
