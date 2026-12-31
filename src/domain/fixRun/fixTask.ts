@@ -7,6 +7,7 @@ import type { DoTaskFile } from "../../schemas/doTask.js";
 import { currentSchemaUrl } from "../../schemas/persisted.js";
 import type { Effort } from "../../schemas/phaxPlan.js";
 import { decodeShortName, type ShortName } from "../branded.js";
+import type { AppliedFinish } from "../finish/resolveFinish.js";
 
 /** A run a fix run names: its qualified name, its short name and its run id. */
 interface FixRunName {
@@ -163,15 +164,21 @@ export function fixTaskDocument(target: FixTaskTarget, call: FixTaskCall): DoTas
 
 /**
  * The line a fix run says once it is named: the findings and the reviewed run, the final branch
- * it lands on, the pull request it updates (or none), and that it opens none.
+ * it lands on, the pull request it updates (none when the run has none, or when the fix run
+ * publishes nothing), and that it opens none.
  */
 export function fixStartLine(
   target: Pick<FixTaskTarget, "reviewed" | "findings" | "finalBranch" | "pullRequest">,
+  publication: AppliedFinish["publish"]["value"],
 ): string {
+  const updates =
+    publication === "none"
+      ? "no pull request (publishes nothing)"
+      : (target.pullRequest ?? "no pull request");
   return [
     `fixes ${idsOf(target).join(", ")} of ${target.reviewed.qualifiedName}`,
     `lands on ${target.finalBranch}`,
-    `updates ${target.pullRequest ?? "no pull request"}`,
+    `updates ${updates}`,
     "opens no pull request",
   ].join(" · ");
 }

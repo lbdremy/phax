@@ -107,7 +107,21 @@ describe("fixStartLine", () => {
       "fixes F2 of acme.fix-gate-retry-f2 · lands on phax/gate-retry--phase-02 · updates https://github.com/acme/app/pull/42 · opens no pull request",
     ],
   ])("%#: %s", (given, line) => {
-    expect(fixStartLine(given)).toBe(line);
+    expect(fixStartLine(given, "pull-request")).toBe(line);
+  });
+
+  // F9 of fix-runs-that-land
+  it.each([
+    ["pull-request", "updates https://github.com/acme/app/pull/42"],
+    ["push", "updates https://github.com/acme/app/pull/42"],
+    ["none", "updates no pull request (publishes nothing)"],
+  ] as const)("under the publication level %s, it says %s", (level, updates) => {
+    expect(fixStartLine(target(), level).split(" · ")).toEqual([
+      "fixes F2, F5 of acme.gate-retry",
+      "lands on phax/gate-retry--phase-02",
+      updates,
+      "opens no pull request",
+    ]);
   });
 });
 
