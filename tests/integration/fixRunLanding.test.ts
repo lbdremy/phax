@@ -449,6 +449,34 @@ describe("a fix run whose landing is held or stopped", { timeout: 120_000 }, () 
     expect(runStatusOf(named.runFolder).state).toBe("review_open");
   });
 
+  // F3 of fix-runs-that-land: an operator works in the final worktree.
+  it.each([
+    ["on no branch, at the final tip", ["checkout", "-q", "--detach"], null],
+    ["on no branch, at another commit", ["checkout", "-q", "--detach", "HEAD^"], null],
+    ["on another branch", ["checkout", "-q", "-b", "elsewhere"], "elsewhere"],
+  ] as const)(
+    "stops when the final worktree is %s: nothing moves, is recorded or is posted",
+    async (_label, args, checkedOut) => {
+      const w = await world({
+        pullRequest: PULL_REQUEST,
+        meanwhile: (each) => void inRoot(each, ...args),
+      });
+      const before = w.run.finalTip();
+
+      const { named, landing } = await fix(w, ["F2"]);
+
+      expect(landing).toMatchObject({
+        kind: "stopped",
+        stop: { reason: "off-branch", branch: w.run.finalBranch, checkedOut },
+      });
+      expect(w.run.finalTip()).toBe(before);
+      expect((await fatesOf(w, w.run.shortName))["F2"]?.fate).toBe("open");
+      expect(callsOf(w, "commentOnPullRequest")).toEqual([]);
+      expect(originHeads(w)).toEqual(["refs/heads/main"]);
+      expect(runStatusOf(named.runFolder).state).toBe("review_open");
+    },
+  );
+
   it("stops when the pull request was merged since the start: nothing lands", async () => {
     const w = await world({
       pullRequest: PULL_REQUEST,

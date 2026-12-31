@@ -127,7 +127,7 @@ export type GitCall =
   | { method: "diffTrees"; repo: string; fromTree: string; toTree: string }
   | { method: "commitTree"; worktree: string; tree: string; subject: string; body: string }
   | { method: "rebaseOnto"; worktree: string; upstream: string; onto: string }
-  | { method: "fastForward"; worktree: string; from: string; to: string };
+  | { method: "fastForward"; worktree: string; branch: string; from: string; to: string };
 
 type RebaseOntoAnswer = Effect.Success<ReturnType<GitOps["rebaseOnto"]>>;
 type FastForwardAnswer = Effect.Success<ReturnType<GitOps["fastForward"]>>;
@@ -1244,10 +1244,11 @@ export class FakeGitImpl implements GitOps {
 
   fastForward(
     worktree: string,
+    branch: string,
     from: string,
     to: string,
   ): Effect.Effect<FastForwardAnswer, GitError> {
-    this.calls.push({ method: "fastForward", worktree, from, to });
+    this.calls.push({ method: "fastForward", worktree, branch, from, to });
     return Effect.succeed(this.fastForwardAnswers.shift() ?? { kind: "moved" });
   }
 }

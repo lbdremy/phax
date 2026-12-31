@@ -48,6 +48,7 @@ import {
   fixHeldSteps,
   fixLandedSteps,
   fixNotPostedSteps,
+  fixOffBranchSteps,
   fixPullRequestStoppedSteps,
   fixRedGateSteps,
   fixStoppedSteps,
@@ -413,6 +414,11 @@ const FixStopSchema = Schema.Union([
   Schema.Struct({ reason: Schema.Literal("uncommitted"), paths: Schema.Array(Schema.String) }),
   Schema.Struct({ reason: Schema.Literal("dirty"), paths: Schema.Array(Schema.String) }),
   Schema.Struct({
+    reason: Schema.Literal("off-branch"),
+    branch: Schema.String,
+    checkedOut: Schema.NullOr(Schema.String),
+  }),
+  Schema.Struct({
     reason: Schema.Literal("pull-request"),
     url: Schema.String,
     state: Schema.Literals(["merged", "closed"]),
@@ -571,6 +577,7 @@ export const fixLandingStates = [
   ["fix-stopped/dirty", fixStoppedSteps],
   ["fix-stopped/red-gate", fixRedGateSteps],
   ["fix-stopped/uncommitted", fixUncommittedSteps],
+  ["fix-stopped/off-branch", fixOffBranchSteps],
   ["fix-stopped/pull-request", fixPullRequestStoppedSteps],
 ] as const;
 
@@ -583,6 +590,7 @@ interface FixLandingStates {
   readonly "fix-stopped/dirty"?: string;
   readonly "fix-stopped/red-gate"?: string;
   readonly "fix-stopped/uncommitted"?: string;
+  readonly "fix-stopped/off-branch"?: { readonly fixRun: string; readonly branch: string };
   readonly "fix-stopped/pull-request"?: string;
 }
 
@@ -657,6 +665,12 @@ function fixLandingOutcome(
             ...shared,
             stop: { reason: "dirty", paths: stop.paths },
             next: steps({ "fix-stopped/dirty": fixRun }),
+          };
+        case "off-branch":
+          return {
+            ...shared,
+            stop: { reason: "off-branch", branch: stop.branch, checkedOut: stop.checkedOut },
+            next: steps({ "fix-stopped/off-branch": { fixRun, branch: stop.branch } }),
           };
         case "pull-request":
           return {
@@ -931,6 +945,8 @@ function fixStopLine(stop: FixStop, root: string): string {
       return `the fix run's worktree holds changes that no commit holds: ${stop.paths.join(", ")}`;
     case "dirty":
       return `an uncommitted change in ${root}'s final worktree would be overwritten: ${stop.paths.join(", ")}`;
+    case "off-branch":
+      return `${root}'s final worktree is on ${stop.checkedOut ?? "no branch"}, not on ${stop.branch}`;
     case "pull-request":
       return `pull request ${stop.url} is ${stop.state}`;
     default:

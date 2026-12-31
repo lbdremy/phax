@@ -962,10 +962,20 @@ function pathsMeet(dirty: string, changed: string): boolean {
 
 function fastForwardEffect(
   worktree: string,
+  branch: string,
   from: string,
   to: string,
 ): ReturnType<GitOps["fastForward"]> {
   return Effect.gen(function* () {
+    // Exit 1 with nothing printed is a detached HEAD.
+    const { stdout: headRef } = yield* gitRunAllowFail(
+      ["symbolic-ref", "--quiet", "HEAD"],
+      worktree,
+    );
+    const checkedOut = headRef.trim().replace(/^refs\/heads\//, "");
+    if (checkedOut !== branch) {
+      return { kind: "off-branch", checkedOut: checkedOut === "" ? null : checkedOut } as const;
+    }
     const head = yield* resolveRefEffect(worktree, "HEAD");
     const fromSha = yield* resolveRefEffect(worktree, `${from}^{commit}`);
     if (head === null || fromSha === null) {
@@ -1860,7 +1870,7 @@ const nodeGitOps: GitOps = {
 
   rebaseOnto: (worktree, upstream, onto) => rebaseOntoEffect(worktree, upstream, onto),
 
-  fastForward: (worktree, from, to) => fastForwardEffect(worktree, from, to),
+  fastForward: (worktree, branch, from, to) => fastForwardEffect(worktree, branch, from, to),
 };
 
 /**

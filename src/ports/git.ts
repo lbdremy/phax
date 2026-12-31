@@ -112,12 +112,15 @@ type RebaseOutcome =
 
 /**
  * What `fastForward` answers: the branch and files moved, the uncommitted paths
- * a move would overwrite, or the commit HEAD stands at when it is not `from`.
+ * a move would overwrite, the commit the branch stands at when it is not
+ * `from`, or what the worktree has checked out when it is not the branch (null
+ * for a detached HEAD).
  */
 type FastForwardOutcome =
   | { readonly kind: "moved" }
   | { readonly kind: "blocked"; readonly paths: readonly string[] }
-  | { readonly kind: "not-at"; readonly head: string };
+  | { readonly kind: "not-at"; readonly head: string }
+  | { readonly kind: "off-branch"; readonly checkedOut: string | null };
 
 export interface GitOps {
   /**
@@ -456,10 +459,12 @@ export interface GitOps {
     onto: string,
   ): Effect.Effect<RebaseOutcome, GitError>;
   /**
-   * Move the branch checked out in `worktree`, with its files, from `from` to
-   * its descendant `to` (`git -c merge.autoStash=false merge --ff-only
-   * --no-edit --no-stat <to>`). Answers `not-at` with HEAD's full sha when HEAD
-   * is not `from`. Answers `blocked` with the paths, sorted, that both differ
+   * Move the branch `branch`, checked out in `worktree`, with its files, from
+   * `from` to its descendant `to` (`git -c merge.autoStash=false merge
+   * --ff-only --no-edit --no-stat <to>`). Answers `off-branch` when `worktree`
+   * has another branch or no branch checked out, as during a rebase, since the
+   * merge would then move something else than `branch`. Answers `not-at` with
+   * the branch's full sha when it is not `from`. Answers `blocked` with the paths, sorted, that both differ
    * between `from` and `to` (no rename detection) and hold an uncommitted
    * change: a tracked change, staged or not, or an untracked file git does not
    * ignore; nothing moves then. Otherwise every other uncommitted change and
@@ -468,6 +473,7 @@ export interface GitOps {
    */
   fastForward(
     worktree: string,
+    branch: string,
     from: string,
     to: string,
   ): Effect.Effect<FastForwardOutcome, GitError>;
