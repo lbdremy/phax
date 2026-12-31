@@ -29,6 +29,7 @@ const SOURCE_FILES = [
   "docs/assignment-bounds.md",
   "docs/gate-profiles.md",
   "docs/finishes.md",
+  "docs/fixing-findings.md",
   "docs/upgrading.md",
   "docs/agent-session-failures.md",
   "docs/structured-answers.md",

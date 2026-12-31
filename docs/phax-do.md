@@ -202,6 +202,10 @@ The release notes list every do run once, by its short name and its commit subje
 
 When another run of the project is neither archived nor completed and plans one of the task's files, `phax do` prints a warning naming that run and the shared paths, and runs the task anyway: two runs sharing a file are a conflict discovered at merge, as for two plans today, not a reason to refuse a quick task.
 
+## Fixing a run's findings
+
+`--fixes <run>` turns a task into a fix of code-review findings, which the operands name by id, as in `phax do --fixes gate-retry F2 F5`. The run must be in review, or be a fix run that has landed. The fix run starts from that run's final branch, and the agent reads each finding as the review recorded it. When the gate is green and the fix's own code review reports no `bug`, phax lands the commits on that branch by fast-forward and records each finding `fixed`. It then pushes the branch and comments on the run's pull request as the publication level allows, and it never opens a pull request of its own. With `--fixes`, no intent operand is accepted, while `--task` adds intent, files or commit text to what the findings give. [Fix a run's findings with phax do --fixes](fixing-findings.md) shows the dry run and the landing, and says what a moved tip, a conflict, a held landing and a merged pull request each do.
+
 ## Resuming a paused task
 
 A task never stops to ask: it takes no `--hold`, and its one phase is never interactive. Only a pause (a rate or usage limit, a lost network, exhausted gates, a refused handoff) or the review it reaches ends it. `phax resume <run> --yes` continues it from the run folder's one-phase plan, under its recorded gate profile, finish, mode and provider priority, and answers exactly as `phax do` would, the handoff document and its gaps included. Resume takes no `--finish`, so a task started under a finish keeps it, as [Finishes](finishes.md#resume-keeps-the-recorded-finish) explains.

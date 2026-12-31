@@ -461,6 +461,7 @@ A run at `review_open` has done its work on the last phase's branch, and nothing
 phax review-code <run>          # an agent session in the final worktree, primed to review the change
 phax review-code <run> --headless  # the same review without a person: findings in code-review.json
 phax finding list <run>          # every finding of the run's reviews with its id and fate (see docs/findings.md)
+phax do --fixes <run> <id>…      # fix the findings in a gated run that lands on the run's branch (see docs/fixing-findings.md)
 phax finding fix <run> <id>… -- <path>…  # commit the named paths and record the findings fixed (see docs/findings.md)
 phax finding dismiss <run> <id>… --why …  # record the findings dismissed (see docs/findings.md)
 phax finding defer <run> <id>… --to <path> --why …  # record the findings deferred (see docs/findings.md)
@@ -478,7 +479,7 @@ phax review-handoff <run>       # write review-handoff.md and the reconciliation
 
 The headless review records its session, so `phax review-code <run>` resumes that session on the provider that ran it, to ask for the fixes. `--new-session` starts a new session, which becomes the recorded one, and detaches it from `code-review.json`, which is left as it is. The review can end with a refused answer, a failed session, or a session that changed the worktree, whose changes are then put back. In each of these cases, `code-review.json` and the recorded session stay as they were, and the command exits 1 with the retry command. The session's cost entry and transcript are still kept.
 
-To get the headless review with every run, set `"review": { "code": { "enabled": true } }`. Then read the `## Review findings` section in the pull request, and fix each finding with `phax finding fix <run> <id> -- <path>…`, or settle it with `dismiss` or `defer`. A fate is written on `phax/records/v1`, so it needs records on. From a script, every fate names its arbiter with `--by`, and only the operator dismisses or defers. `fix --commit <sha>` records a commit that you already made.
+To get the headless review with every run, set `"review": { "code": { "enabled": true } }`. Then read the `## Review findings` section in the pull request, and settle each finding. `phax do --fixes <run> <id>…` fixes code-review findings in a gated run of their own, which lands on the run's branch and pull request, as [Fix a run's findings with phax do --fixes](docs/fixing-findings.md) describes. `phax finding fix <run> <id> -- <path>…` records a fix that you made by hand, and `dismiss` or `defer` settle a finding without a fix. A fate is written on `phax/records/v1`, so it needs records on. From a script, every fate names its arbiter with `--by`, and only the operator dismisses or defers. `fix --commit <sha>` records a commit that you already made.
 
 When a run reaches review, three steps run on their own if `phax.json` turns them on. You can also run them by hand. None of them can fail the run.
 
