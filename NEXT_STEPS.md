@@ -407,12 +407,17 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       that a lock file could be read before its holder had written it, for every run; #387 fixes it.
       Left over: `skillEditHookAllow.test.ts` compares two durations, and it failed once while other
       work loaded the machine.
+- [ ] **`agent-checks`** — `docs/briefs/agent-checks.md` (2026-12-31), small, first in line: a plan with no
+      spec. On a private project, half of the agents' own checks were refused and 9 of 13 `phax do`
+      runs failed their first gate, all on lint. phax warns when a gate step has no partial command, the
+      prompt lists what the agent may run, and the run counts the refused commands. It takes the prompt's
+      wording over from `test-suite-time`.
 - [ ] **`inbox`** — spec `2612221352-inbox`, from wave C below. The code it reuses is on main. The
       spec is Approved, but it must be revised before its plan: it still offers a machine's
       `artifact decide`, which phax always refuses, and it names the next-steps spec at the path
       that spec had before it was archived.
 - [ ] **`test-suite-time`** — `docs/briefs/test-suite-time.md` (2026-12-31), ready to
-      measure now that `fix-runs-that-land` is over; its place against `inbox` is the operator's to choose. Tests take
+      measure, after `agent-checks`; its place against `inbox` is the operator's to choose. Tests take
       nearly 60% of a run's time, and 50 of the 1,038 test files hold 60% of the suite's. The brief
       also covers `pnpm test --changed`, which runs up to two thirds of the files here, and the
       phases where the agent runs the whole suite again and again.
@@ -428,6 +433,17 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
 What a client's code needs before phax runs on it: a gate no agent can weaken, debt accepted by a
 recorded decision, safe publishing, a compliance file per release.
 
+- [ ] **`protected-path-exceptions`** — `docs/briefs/protected-path-exceptions.md` (2026-11-12),
+      spec to author: the operator lets one phase change a protected path, granted when the phase
+      is resumed and recorded with it. Keep it consistent with `gate-tolerances` (landed,
+      #297). A third case on
+      2026-11-26: a phase that removes debt dead-ends on the lint and knip baselines (accepted more
+      than the code has), and their prune is the operator's on a protected file; three PRs on
+      `main` for `plan-gate-profile`, and again for `finding-fix-identity` (#274). The brief weighs
+      a narrower answer for baselines.
+      It would replace the lift and restore pull requests (`CLOSURE_SRC_PENDING`).
+      Raised to the head of the wave on 2026-12-31: on a private project, one protected file cost a
+      restart and six finished phases redone, 1 h 46.
 - [ ] **`watched-paths`** — `docs/briefs/watched-paths.md` (2026-11-25), spec to author: the files
       that matter, declared in `phax.json`; every change a run makes to one is raised at review in a
       section of its own, planned or not. Touches the PR body and the review prompts; if the spec
@@ -449,15 +465,6 @@ recorded decision, safe publishing, a compliance file per release.
       Specced with `protected-path-exceptions` (2026-12-07), to decide one mechanism or two.
       Accepting a violation as debt, declared and recorded, is the debt ratchet of the
       debt-reduction offer, for holdline and steme alike.
-- [ ] **`protected-path-exceptions`** — `docs/briefs/protected-path-exceptions.md` (2026-11-12),
-      spec to author: the operator lets one phase change a protected path, granted when the phase
-      is resumed and recorded with it. Keep it consistent with `gate-tolerances` (landed,
-      #297). A third case on
-      2026-11-26: a phase that removes debt dead-ends on the lint and knip baselines (accepted more
-      than the code has), and their prune is the operator's on a protected file; three PRs on
-      `main` for `plan-gate-profile`, and again for `finding-fix-identity` (#274). The brief weighs
-      a narrower answer for baselines.
-      It would replace the lift and restore pull requests (`CLOSURE_SRC_PENDING`).
 - [ ] **Security phase 3, the rest** — to brief. SEC-11 (model text as plain text in PR bodies
       and comments) and SEC-21 (`phax report` previews and redacts), in `publishRun.ts`,
       `src/infra/github.ts` and `src/domain/publish/`. SEC-10, the adoption checks, landed with
@@ -476,19 +483,21 @@ recorded decision, safe publishing, a compliance file per release.
 
 An orchestrator calls phax and reads documents, not text.
 
-- [ ] **`run-detach`** — `docs/briefs/run-detach.md`, spec to author. Start a run and get its
-      id back at once, follow it as versioned events read from a log in the run folder, read
-      its end as one outcome document.
-- [ ] **`inbox`** — spec `2612221352-inbox`, to revise first (see wave A). One versioned document for the
-      current project: everything that waits, on whom, with its next steps.
 - [ ] **`phase-graph`** — `docs/briefs/phase-graph.md`, spec to author. A plan's phases
       declare what they depend on; disjoint independent phases run at the same time, each
       gated in its own worktree. Shares its merge question with `batch-execution`.
+      Raised to the head of the wave on 2026-12-31, with `machine-slots` right behind: in one 11-phase
+      plan, phases 1 to 4 (38 minutes) and phases 5 and 6 (17 minutes) share no planned file.
 - [ ] **`machine-slots`** — `docs/briefs/machine-slots.md`, spec to author. The steps phax runs
       itself (a phase's setup, its gate) take one of a bounded number of slots shared by every run
       of a state root; a step that finds none waits, says so, and its wait is recorded apart from
       its duration. Reads `gate-step-times`' data; matters more once `phase-graph` and
       `do-attempts` put several gates in flight inside one run.
+- [ ] **`run-detach`** — `docs/briefs/run-detach.md`, spec to author. Start a run and get its
+      id back at once, follow it as versioned events read from a log in the run folder, read
+      its end as one outcome document.
+- [ ] **`inbox`** — spec `2612221352-inbox`, to revise first (see wave A). One versioned document for the
+      current project: everything that waits, on whom, with its next steps.
 - [ ] **`do-attempts`** — `docs/briefs/do-attempts.md`, spec to author. A contract agreed
       first, then several attempts in parallel that may not touch it; the contract and the
       gates eliminate, declared measures rank.
@@ -523,10 +532,29 @@ An orchestrator calls phax and reads documents, not text.
 - [ ] **Security, the larger phases** — see §"Security roadmap": phase 1's rest (SEC-01 the
       implicit protected set, SEC-03 the brief's config root), phase 4's release split, and phase
       5's trust gate for repo-supplied security config (its confinement of gate and setup commands
-      moved to `secure-mode-sandbox`, now in Later). Two protected-path Small follow-ups go with
+      moved to `secure-mode-sandbox`, below). Two protected-path Small follow-ups go with
       SEC-01: `failedStep: "protected-paths"` missing from the records, and `plans lint` silent on a
       planned edit of a protected path. The submodule and Vibe `agent_paths` ones landed with
       `security-small-fixes`.
+- [ ] **`secure-mode-sandbox`** — `docs/briefs/secure-mode-sandbox.md` (2026-11-25), a spike first, then the
+      spec. In `secure` mode, gate steps and the shell commands Claude Code and Vibe start run under Anthropic's
+      sandbox-runtime (`srt`: Seatbelt on macOS, bubblewrap on Linux), writing only the worktree, a temporary
+      directory, the package caches and phax's state, never the repository's `.git`, and reading none of the
+      agents' credentials. Agreed with the operator on 2026-11-24 (q-git-pointer) and chosen on 2026-11-25 over a
+      VM, which would lose the agents' paid plans (the `isolated` mode below is postponed). The spike runs the whole
+      `standard` gate under `srt` on macOS and a CI runner, and checks Claude Code's native sandbox in `claude -p`.
+      Merges security phase 5's "gate and setup commands under the agent's confinement" and "allowed shell
+      commands run unconfined on Claude Code and Vibe" (the `git diff --output` of #176's review).
+      It also takes the main checkout from the run's state, not the invocation's directory (#265's
+      review, F3 and F6, named as residuals in `docs/security.md`): `phax enter-phase` on another
+      project's run builds an unrooted git layer, so its git calls in that phase worktree skip the
+      `.git` check and the `-c` settings; and `config.repoRoot` comes from `git rev-parse
+      --show-toplevel` in the current directory, so phax run from inside a phase worktree takes that
+      worktree for the main checkout (only the phase guard, keyed on `.phax-context`, stops it). Root
+      the layer at the run's recorded repository, or refuse a root whose git-dir is not its
+      common-dir.
+      Moved to Later by the operator on 2026-11-26 for lack of time, and back here on 2026-12-31, the spike
+      at least: confined commands need no exact allowlist, so it is a speed item too (`agent-checks`).
 - [ ] **`gate-every-red`, a gate runs every step and sends back every red** —
       `docs/briefs/gate-every-red.md` (2026-12-03), spec to author later. Today a gate stops at its
       first failing step and the fix turn sees that one. Fewer fix rounds against the time of steps
@@ -553,6 +581,9 @@ An orchestrator calls phax and reads documents, not text.
 
 Decisions that turn the rest into mechanical work an agent can run:
 
+- [ ] **A path between `phax do` and a full plan**, for one task over many files — to discuss, no brief.
+      `phax do` stops at 8 files by default, and a spec and a plan take about 20 minutes of agent time,
+      while direct changes of 60 to 150 files needed neither. Try a higher `do.maxFiles` first.
 - [ ] **knip** — the 339 entries used only by tests, scripts or the site, folder by folder (remove
       with their tests, or keep with a reason): `src/domain` 125, `src/cli` 71, `src/app` 62,
       `src/schemas` 52, `src/infra` 19, `packages/schemas` 7, `src/ports` 3. No spec; the
@@ -603,24 +634,6 @@ Decisions that turn the rest into mechanical work an agent can run:
 - [ ] **A wall-clock limit on a gate step** — to brief. Split out of `bounded-test-spawns`
       (q-gate-bound, 2026-11-20): a cap per step in `gateProfiles`; its default comes from
       `gate-step-times`' data. Moved to Later by the operator on 2026-11-22.
-- [ ] **`secure-mode-sandbox`** — `docs/briefs/secure-mode-sandbox.md` (2026-11-25), a spike first, then the
-      spec. In `secure` mode, gate steps and the shell commands Claude Code and Vibe start run under Anthropic's
-      sandbox-runtime (`srt`: Seatbelt on macOS, bubblewrap on Linux), writing only the worktree, a temporary
-      directory, the package caches and phax's state, never the repository's `.git`, and reading none of the
-      agents' credentials. Agreed with the operator on 2026-11-24 (q-git-pointer) and chosen on 2026-11-25 over a
-      VM, which would lose the agents' paid plans (the `isolated` mode below is postponed). The spike runs the whole
-      `standard` gate under `srt` on macOS and a CI runner, and checks Claude Code's native sandbox in `claude -p`.
-      Merges security phase 5's "gate and setup commands under the agent's confinement" and "allowed shell
-      commands run unconfined on Claude Code and Vibe" (the `git diff --output` of #176's review).
-      It also takes the main checkout from the run's state, not the invocation's directory (#265's
-      review, F3 and F6, named as residuals in `docs/security.md`): `phax enter-phase` on another
-      project's run builds an unrooted git layer, so its git calls in that phase worktree skip the
-      `.git` check and the `-c` settings; and `config.repoRoot` comes from `git rev-parse
-      --show-toplevel` in the current directory, so phax run from inside a phase worktree takes that
-      worktree for the main checkout (only the phase guard, keyed on `.phax-context`, stops it). Root
-      the layer at the run's recorded repository, or refuse a root whose git-dir is not its
-      common-dir.
-      Moved to Later by the operator on 2026-11-26: no time for it now.
 - [ ] **`freehand-harness`** — `docs/briefs/freehand-harness.md` (2026-12-07), an experiment first, then the
       spec. The harness an agent works in becomes a choice beside the model: the provider's CLI by default, or
       Freehand, a minimal harness (one bash tool, a ~200-word prompt), for frontier models only (Claude, Codex).

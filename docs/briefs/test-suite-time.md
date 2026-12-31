@@ -50,12 +50,12 @@ whole gate step before finishing: the gate runs it." In the same 48 phases:
    - Split a file whose tests run one after the other, when it holds a worker to the end of the suite.
 2. **A real "on your changes" command**, in `phax.json`: a form that stays short on a change to a shared module (the
    unit project alone, for example), or no `diff` form at all when none does.
-3. **Fewer full runs by the agent.** Read the six heavy phases first: why did they run the whole suite again? The
-   prompt's wording is phax's own, so a change there reaches every project and stays free of this repository's tools.
+3. **Fewer full runs by the agent.** Read the six heavy phases first: why did they run the whole suite again? What
+   this finds goes to `agent-checks`, which owns the prompt's wording.
 4. **`knip` before the tests** in the gate profile. It failed 5 gates after a full suite had passed, which cost about
    25 minutes. It then stopped `fix-runs-that-land` at phase-03 on 2026-12-31, for five needless exports in a test
-   fixture. The agent said that `pnpm knip` needed an approval it did not have, so the gate was its first run. Say
-   also how the agent can check `knip` by itself, because the gate's step reads a report that only phax writes.
+   fixture. The agent said that `pnpm knip` needed an approval it did not have, so the gate was its first run. How the agent
+   can check `knip` by itself is for `agent-checks` to settle.
 5. **CI's second run of the unit files** in the release rehearsal: is it needed there?
 
 ## Constraints
@@ -70,7 +70,6 @@ whole gate step before finishing: the gate runs it." In the same 48 phases:
 ## Settle before writing a plan
 
 - The target: a duration for the full suite, or a share of a run.
-- Whether item 3 belongs here or in a small task of its own, since it is the only one that changes phax itself.
 
 ## Out of scope
 

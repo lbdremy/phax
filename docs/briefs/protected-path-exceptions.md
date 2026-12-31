@@ -45,6 +45,10 @@ afterwards (#272): three pull requests on `main` for two lines of debt that went
 change is mechanical and its direction is checkable, so the spec may weigh a narrower answer for baselines (a prune
 that only lowers counts is let through and shown at review) beside the exception.
 
+A fourth case, on a private project (measured 2026-12-31), gives the cost of the first route. A phase needed a change
+to a protected file, the change was made on the base branch, and the run restarted: six finished phases were redone,
+which took 1 h 46.
+
 ## What phax has today, to read first
 
 - `docs/security.md`, "Protected paths"; the archived brief `docs/briefs/archive/protected-paths.md`.

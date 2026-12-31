@@ -11,6 +11,10 @@ as it goes. phax runs a plan's phases one after the other, so a plan of five pha
 takes the time of five. The fan-out is what subagents give and phax does not; the gate on every branch is what
 phax gives and subagents do not.
 
+A first estimate of the gain, from a private project's 11-phase plan (2026-12-31): phases 1 to 4 (38 minutes) and
+phases 5 and 6 (17 minutes) share no planned file. The gain is an estimate read from the planned files, since no
+parallel run was tried.
+
 It is also the engine of `do-attempts`: N attempts at the same task are N parallel branches of one graph, followed
 by a choice among them.
 

@@ -13,6 +13,10 @@ that phax's own git calls then read, or any file outside the worktree. `docs/sec
 ("Residual: config planted by gate code") and says an OS sandbox keeping `.git` read-only closes it; `chmod` and
 `chflags` stop nothing a process of the same user can undo.
 
+It may also save time. On a private project measured on 2026-12-31, Claude Code's exact allowlist refused 260 of 1,040
+shell commands, half of the agents' checks among them. Commands that a sandbox confines need no exact allowlist, as on
+Codex today. So the spike also says whether `secure` mode could then stop listing commands on Claude Code and Vibe.
+
 The choice of `srt` over a VM (operator, 2026-11-25), after a survey of the candidates:
 
 - **A VM (smol machines, Apple `container`, Docker Sandboxes, microsandbox) is postponed with the `isolated` mode.**
