@@ -1,5 +1,6 @@
 // `phax finding post <run> <id>…` (spec finding-ids-and-fates §5.23, §5.24): posts, on the pull
-// request the run's publication.json names, one comment per named finding naming its fate, after pushing
+// request the run's publication.json names (for a fix run that landed, the publication.json of the
+// run it landed on), one comment per named finding naming its fate, after pushing
 // the run branch when a named finding is fixed. It writes no record, so it is the retry when a
 // fate command could not update the pull request, and it never records a fate twice. It ignores
 // `publish.auto`: it is an explicit request to post. A call naming a fixed finding first asks
@@ -24,6 +25,7 @@ import {
   type FindingReviewUnreadableError,
   type FindingRunRefError,
   resolveFindingRun,
+  resolveFixesHolder,
   type ResolvedFindingRun,
 } from "./findingList.js";
 import {
@@ -127,13 +129,14 @@ export function postFindings(input: {
       }
     }
 
-    // 4. The pull request.
-    const pullRequest = yield* readRunPullRequest(run.runFolder).pipe(
+    // 4. The pull request: a landed fix run's is the one of the run it landed on.
+    const holder = yield* resolveFixesHolder(run, config, home);
+    const pullRequest = yield* readRunPullRequest(holder.runFolder).pipe(
       Effect.catch((newer) => refuse(newer.message)),
     );
     if (pullRequest === null) {
       return yield* refuse(
-        `${run.shortName} has no recorded pull request (no publication.json with its URL in the run folder): nothing to post`,
+        `${holder.shortName} has no recorded pull request (no publication.json with its URL in the run folder): nothing to post`,
       );
     }
 
@@ -145,7 +148,7 @@ export function postFindings(input: {
     if (fixed.length > 0) {
       const state = yield* pullRequestStateBeforeFix({
         ref: input.ref,
-        run,
+        run: holder,
         pullRequest,
         ids,
         recorded: [],
@@ -191,7 +194,8 @@ export function postFindings(input: {
     // 6. and 7. Push when a finding is fixed and the pull request is open, then comment.
     const posted = yield* pushAndComment({
       ref: input.ref,
-      run,
+      // The comment names the run whose findings they are.
+      run: { ...holder, runId: run.runId },
       pullRequest,
       findings,
       push: config.publish.pushBranch && pullRequestState === "open",

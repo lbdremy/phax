@@ -3,6 +3,9 @@
 // on the run in review. Each call runs through the runner in the world of
 // tests/fixtures/fixRun/fixRunWorld.ts: `gate-retry` in review with F2, F3 and F5 open, under the
 // fake backend, GitHub and shell over real git.
+import { mkdtempSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as Schema from "effect/Schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -10,9 +13,12 @@ import {
   FINAL_BRANCH,
   type FixRunWorld,
   makeFixRunWorld,
+  PULL_REQUEST,
   RETRY_FILE,
   REVIEWED,
 } from "../fixtures/fixRun/fixRunWorld.js";
+import { ghComments, installFakeGh } from "../fixtures/findings/prRunRepo.js";
+import { removeTempDir } from "../helpers/tempGit.js";
 
 // A temporary home for the modules that compute their ~/.phax paths.
 vi.mock("node:os", async (importOriginal) =>
@@ -20,8 +26,12 @@ vi.mock("node:os", async (importOriginal) =>
 );
 
 let current: FixRunWorld | undefined;
+let ghDir: string | undefined;
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  if (ghDir !== undefined) removeTempDir(ghDir);
+  ghDir = undefined;
   current?.dispose();
   current = undefined;
 });
@@ -71,6 +81,58 @@ describe("phax finding list offers fix runs", { timeout: 180_000 }, () => {
     const text = await world.call(["finding", "list", REVIEWED]);
     expect(text.code, text.stderr).toBe(0);
     expect(text.stdout).toContain(`\`phax do --fixes ${REVIEWED} F2 --by <who>\``);
+  });
+
+  // F6 of fix-runs-that-land: the chained fix lands on gate-retry, and so does its publication.
+  it("posts a chained fix's comment with the retry its failed push names, and finds the fix where it landed", async () => {
+    const world = (current = await makeFixRunWorld());
+    world.fixReview("concern");
+    const landed = await world.call(["do", "--fixes", REVIEWED, "F2", "--by", "operator"]);
+    expect(landed.code, landed.stderr).toBe(0);
+    world.fixReview("none");
+    world.agentWrites([
+      { path: RETRY_FILE, line: F5_LINE, text: "export const step20 = 20; // F1 of the fix" },
+    ]);
+    const posted = world.comments().length;
+    world.remoteRefusesNextPush();
+    const chained = await world.call(["do", "--fixes", FIX_F2, "F1", "--by", "operator"]);
+    expect(chained.code).toBe(1);
+    expect(chained.stderr).toContain(`phax finding post ${FIX_F2} F1`);
+    const tip = world.finalTip();
+
+    // The operator brings origin's commit in, as the message says, then posts.
+    world.gitIn(
+      world.finalWorktree,
+      "pull",
+      "-q",
+      "--no-rebase",
+      "--no-edit",
+      "origin",
+      FINAL_BRANCH,
+    );
+    // `phax finding` calls the `gh` on PATH: a made-up one that logs each call.
+    const gh = {
+      ghDir: realpathSync(mkdtempSync(join(tmpdir(), "phax-chained-gh-"))),
+      remoteDir: world.git("remote", "get-url", "origin").trim(),
+      runBranch: FINAL_BRANCH,
+    };
+    ghDir = gh.ghDir;
+    installFakeGh(gh, "answers");
+    const post = await world.call(["finding", "post", FIX_F2, "F1"]);
+
+    expect(post.code, post.stderr).toBe(0);
+    expect(world.originTip()).toBe(world.finalTip());
+    expect(world.comments()).toHaveLength(posted);
+    const comments = ghComments(gh);
+    expect(comments).toHaveLength(1);
+    expect(comments[0]?.pullRequest).toBe(PULL_REQUEST);
+    expect(comments[0]?.body).toContain("F1 fixed");
+    expect(comments[0]?.body).toContain(tip.slice(0, 7));
+
+    // The fix is on gate-retry's final branch: nothing of the fix run is lost.
+    const list = await world.call(["finding", "list", FIX_F2]);
+    expect(list.stdout).not.toContain("not found on");
+    expect((await listOf(world, FIX_F2)).next).toEqual([]);
   });
 
   // ac-after-land

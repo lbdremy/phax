@@ -119,6 +119,9 @@ export function writeComplianceFinding(repo: PrRunRepo, message: string): void {
 
 const LOG_DIR = "log";
 
+/** What the made-up `gh` needs of a repository. */
+type GhRepo = Pick<PrRunRepo, "ghDir" | "remoteDir" | "runBranch">;
+
 /**
  * Writes an executable `gh` into `repo.ghDir` and puts that directory first on PATH. The script
  * logs every call: its arguments, NUL-separated, to the next numbered file `log/<nnnn>.args`;
@@ -131,7 +134,7 @@ const LOG_DIR = "log";
  * `gh: rate limited` to stderr and exits 1. Paths are baked into the script.
  */
 export function installFakeGh(
-  repo: PrRunRepo,
+  repo: GhRepo,
   mode: "answers" | "fails" | "fails-first-comment",
   prState: "OPEN" | "MERGED" | "CLOSED" = "OPEN",
 ): void {
@@ -176,7 +179,7 @@ export function installFakeGh(
   vi.stubEnv("PATH", `${repo.ghDir}:${process.env["PATH"] ?? ""}`);
 }
 
-function logFiles(repo: PrRunRepo, extension: string): string[] {
+function logFiles(repo: GhRepo, extension: string): string[] {
   const logDir = join(repo.ghDir, LOG_DIR);
   if (!existsSync(logDir)) return [];
   return readdirSync(logDir)
@@ -184,7 +187,7 @@ function logFiles(repo: PrRunRepo, extension: string): string[] {
     .toSorted();
 }
 
-function readArgs(repo: PrRunRepo, name: string): string[] {
+function readArgs(repo: GhRepo, name: string): string[] {
   const text = readFileSync(join(repo.ghDir, LOG_DIR, name), "utf8");
   return text === "" ? [] : text.slice(0, -1).split("\0");
 }
@@ -195,7 +198,7 @@ export function ghCalls(repo: PrRunRepo): readonly (readonly string[])[] {
 }
 
 /** Each `pr comment` call: its pull request, its body and the bare remote's run-branch sha then. */
-export function ghComments(repo: PrRunRepo): readonly {
+export function ghComments(repo: GhRepo): readonly {
   readonly pullRequest: string | undefined;
   readonly body: string | undefined;
   readonly remoteHeadAtCall: string | null;
