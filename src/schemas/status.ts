@@ -246,6 +246,19 @@ const FixLandingSchema = Schema.Union([
   closed(
     Schema.Struct({
       status: Schema.Literal("stopped"),
+      reason: Schema.Literals(["off-branch"]),
+      branch: Schema.NonEmptyString,
+      checkedOut: Schema.NullOr(Schema.NonEmptyString).annotate({
+        description: "The branch the worktree is on instead; null for none, a detached HEAD.",
+      }),
+    }).annotate({
+      description:
+        "The landing stopped: the root's final worktree does not have its final branch checked out.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("stopped"),
       reason: Schema.Literals(["pull-request"]),
       url: Schema.NonEmptyString,
       state: Schema.Literals(["merged", "closed"]),

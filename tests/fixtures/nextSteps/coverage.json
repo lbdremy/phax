@@ -952,6 +952,31 @@
           "because": null
         },
         {
+          "id": "fix-stopped/off-branch",
+          "when": "a fix run's landing stopped: the reviewed run's final worktree is not on its final branch",
+          "next": [
+            {
+              "argv": null,
+              "missing": [],
+              "approval": "none",
+              "why": "Check out the final branch again in the reviewed run's final worktree, once any rebase there is over."
+            },
+            {
+              "argv": ["phax", "resume", "{fix-run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Land the fix again, once the cause is gone."
+            },
+            {
+              "argv": ["phax", "archive", "{fix-run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Give the fix up; its findings stay open."
+            }
+          ],
+          "because": null
+        },
+        {
           "id": "fix-stopped/pull-request",
           "when": "a fix run's landing stopped: the reviewed run's pull request is merged or closed",
           "next": [
@@ -1746,6 +1771,11 @@
           "id": "fix-stopped/uncommitted",
           "when": "a fix run's landing stopped: the fix run's worktree holds changes that no commit holds",
           "sameAs": "do#fix-stopped/uncommitted"
+        },
+        {
+          "id": "fix-stopped/off-branch",
+          "when": "a fix run's landing stopped: the reviewed run's final worktree is not on its final branch",
+          "sameAs": "do#fix-stopped/off-branch"
         },
         {
           "id": "fix-stopped/pull-request",

@@ -224,6 +224,21 @@ The fast-forward does not overwrite your work. A path blocks it when it has an u
 
 Commit or move the change, then run `phax resume fix-gate-retry-f2 --yes`. An ignored file at a path that the fix adds is overwritten, as git overwrites ignored files.
 
+### The final worktree is on another branch
+
+phax moves the final branch in the reviewed run's final worktree, so that worktree must have the final branch checked out. It does not while you rebase there, or when you checked out another branch or a commit. In that case, phax moves nothing:
+
+```text
+✗ landing stopped: gate-retry's final worktree is on no branch, not on phax/gate-retry--phase-03
+  nothing landed; the fix stays on phax/fix-gate-retry-f2--phase-01
+
+  • Check out phax/gate-retry--phase-03 again in the reviewed run's final worktree, once any rebase there is over.
+  • Land the fix again, once the cause is gone.
+    phax resume fix-gate-retry-f2 --yes
+  • Give the fix up; its findings stay open. A person must agree first.
+    phax archive fix-gate-retry-f2
+```
+
 ## One landing at a time
 
 Two fix runs of the same reviewed run never land at the same time. A landing takes the reviewed run's lock from the pull request check until it has commented, and a second landing waits for that lock. It checks again every 5 seconds, and it prints once:

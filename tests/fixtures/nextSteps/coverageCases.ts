@@ -126,6 +126,12 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
   { command: "do", state: "fix-stopped/dirty", input: FIX_RUN, values: FIX_VALUES },
   { command: "do", state: "fix-stopped/red-gate", input: FIX_RUN, values: FIX_VALUES },
   { command: "do", state: "fix-stopped/uncommitted", input: FIX_RUN, values: FIX_VALUES },
+  {
+    command: "do",
+    state: "fix-stopped/off-branch",
+    input: { fixRun: FIX_RUN, branch: "phax/gate-retry--phase-02" },
+    values: FIX_VALUES,
+  },
   { command: "do", state: "fix-stopped/pull-request", input: FIX_RUN, values: FIX_VALUES },
   {
     command: "resume",

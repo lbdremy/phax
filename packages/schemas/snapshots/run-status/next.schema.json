@@ -743,6 +743,58 @@
                         {
                           "type": "string",
                           "enum": [
+                            "off-branch"
+                          ]
+                        }
+                      ]
+                    },
+                    "branch": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "checkedOut": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The branch the worktree is on instead; null for none, a detached HEAD."
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "reason",
+                    "branch",
+                    "checkedOut"
+                  ],
+                  "additionalProperties": true,
+                  "propertyNames": {
+                    "enum": [
+                      "status",
+                      "reason",
+                      "branch",
+                      "checkedOut"
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "stopped"
+                      ]
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
                             "pull-request"
                           ]
                         }

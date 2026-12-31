@@ -423,6 +423,24 @@ export const fixUncommittedSteps = (fixRun: string): readonly NextStep[] => [
   archiveFixStep(fixRun),
 ];
 
+/** A landing stopped because the reviewed run's final worktree is not on its final branch
+ *  `branch`: checking it out there again, then landing again. */
+export const fixOffBranchSteps = ({
+  fixRun,
+  branch,
+}: {
+  readonly fixRun: string;
+  readonly branch: string;
+}): readonly NextStep[] => [
+  {
+    argv: null,
+    why: `Check out ${branch} again in the reviewed run's final worktree, once any rebase there is over.`,
+    approval: "none",
+  },
+  landAgainStep(fixRun),
+  archiveFixStep(fixRun),
+];
+
 /** A landing stopped by an uncommitted change in the way: landing again once the change is moved
  *  away. */
 export const fixStoppedSteps = (fixRun: string): readonly NextStep[] => [

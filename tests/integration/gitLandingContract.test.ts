@@ -218,7 +218,7 @@ describe("landing operations Git port contract: real git adapter", () => {
       repo.write(finalWt, "scratch/todo.txt", untracked);
       repo.write(finalWt, "ignored/cache.bin", "cache\n");
 
-      const answer = await repo.run((git) => git.fastForward(finalWt, repo.base, to));
+      const answer = await repo.run((git) => git.fastForward(finalWt, "final", repo.base, to));
 
       expect(answer).toEqual({ kind: "moved" });
       expect(repo.git(finalWt, "rev-parse", "HEAD").trim()).toBe(to);
@@ -239,7 +239,7 @@ describe("landing operations Git port contract: real git adapter", () => {
       repo.write(finalWt, "src/b.ts", "export const b = 9;\n");
       repo.git(finalWt, "add", "src/b.ts");
 
-      const answer = await repo.run((git) => git.fastForward(finalWt, repo.base, to));
+      const answer = await repo.run((git) => git.fastForward(finalWt, "final", repo.base, to));
 
       expect(answer).toEqual({ kind: "moved" });
       expect(repo.git(finalWt, "rev-parse", "HEAD").trim()).toBe(to);
@@ -274,7 +274,7 @@ describe("landing operations Git port contract: real git adapter", () => {
       const before = snapshot(repo, finalWt);
       const bytes = repo.read(finalWt, path);
 
-      const answer = await repo.run((git) => git.fastForward(finalWt, repo.base, to));
+      const answer = await repo.run((git) => git.fastForward(finalWt, "final", repo.base, to));
 
       expect(answer).toEqual({ kind: "blocked", paths: [path] });
       expect(snapshot(repo, finalWt)).toEqual(before);
@@ -287,18 +287,36 @@ describe("landing operations Git port contract: real git adapter", () => {
       const { finalWt, to } = setup();
       const before = snapshot(repo, finalWt);
 
-      const answer = await repo.run((git) => git.fastForward(finalWt, to, to));
+      const answer = await repo.run((git) => git.fastForward(finalWt, "final", to, to));
 
       expect(answer).toEqual({ kind: "not-at", head: repo.base });
       expect(snapshot(repo, finalWt)).toEqual(before);
     });
+
+    it.each([
+      ["a detached HEAD at the branch's tip", ["checkout", "-q", "--detach"], null],
+      ["another branch at the same tip", ["checkout", "-q", "-b", "elsewhere"], "elsewhere"],
+    ] as const)(
+      "answers off-branch over %s, and moves nothing",
+      async (_name, args, checkedOut) => {
+        const { finalWt, to } = setup();
+        repo.git(finalWt, ...args);
+
+        const answer = await repo.run((git) => git.fastForward(finalWt, "final", repo.base, to));
+
+        expect(answer).toEqual({ kind: "off-branch", checkedOut });
+        expect(repo.git(finalWt, "rev-parse", "HEAD").trim()).toBe(repo.base);
+        expect(repo.git(repo.main, "rev-parse", "refs/heads/final").trim()).toBe(repo.base);
+        expect(repo.read(finalWt, "src/new.ts")).toBeNull();
+      },
+    );
 
     it("fails when to does not descend from from, with nothing moved", async () => {
       const { finalWt, to } = setup();
       const from = repo.commit(finalWt, "docs: a note\n", { "NOTES.md": "a note\n" });
       const before = snapshot(repo, finalWt);
 
-      const error = await repo.failure((git) => git.fastForward(finalWt, from, to));
+      const error = await repo.failure((git) => git.fastForward(finalWt, "final", from, to));
 
       expect(error).toBeInstanceOf(GitError);
       expect(snapshot(repo, finalWt)).toEqual(before);
@@ -333,7 +351,9 @@ describe("landing operations Git port: fake git", () => {
 
     const answers = [];
     for (let i = 0; i < 3; i++) {
-      answers.push(await Effect.runPromise(fake.impl.fastForward("/wt/final", "from", "to")));
+      answers.push(
+        await Effect.runPromise(fake.impl.fastForward("/wt/final", "final", "from", "to")),
+      );
     }
 
     expect(answers).toEqual([
@@ -345,6 +365,7 @@ describe("landing operations Git port: fake git", () => {
       Array.from({ length: 3 }, () => ({
         method: "fastForward",
         worktree: "/wt/final",
+        branch: "final",
         from: "from",
         to: "to",
       })),

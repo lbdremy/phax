@@ -518,8 +518,21 @@ export function landFixRun(
               yield* recordLanding({ status: "landing", from: tip, to });
               pending = { from: tip, to };
             }
-            const moved = yield* git.fastForward(rootWorktree, pending.from, pending.to);
+            const moved = yield* git.fastForward(
+              rootWorktree,
+              rootBranch,
+              pending.from,
+              pending.to,
+            );
             if (moved.kind === "moved") break;
+            if (moved.kind === "off-branch") {
+              return yield* stopped({
+                status: "stopped",
+                reason: "off-branch",
+                branch: rootBranch,
+                checkedOut: moved.checkedOut,
+              });
+            }
             if (moved.kind === "blocked") {
               const [path, ...paths] = moved.paths;
               if (path === undefined)
