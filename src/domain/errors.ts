@@ -395,6 +395,22 @@ export class ArchiveRefusedError extends Data.TaggedError("ArchiveRefusedError")
   state: string;
 }> {}
 
+/** A fix run that targets a run and has not landed: neither completed nor archived. */
+export interface PendingFixRun {
+  readonly qualifiedName: string;
+  readonly shortName: string;
+  /** Whether the fix run is in `review_open`, so that its archive needs no `--force`. */
+  readonly finished: boolean;
+}
+
+/** `phax archive` of a run that a fix run still targets, refused whatever `--force` says: a line and
+ *  its help per fix run, in `message`. Exits as `ArchiveRefusedError`. */
+export class ArchiveBlockedByFixRunError extends Data.TaggedError("ArchiveBlockedByFixRunError")<{
+  message: string;
+  shortName: string;
+  fixRuns: ReadonlyArray<PendingFixRun>;
+}> {}
+
 /**
  * `phax prune` refused its whole selection before deleting anything: a named
  * run is unknown, not archived, or in another namespace. `message` lists every

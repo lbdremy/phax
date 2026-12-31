@@ -135,8 +135,12 @@ describe("renderReleaseNotes", () => {
 
   it("lists the tasks under Also in this release, after the plans without a spec and before the commits", () => {
     const tasks = [
-      { shortName: "export-invoices-as-csv", subject: "feat(billing): export invoices as CSV" },
-      { shortName: "fix-the-banner", subject: "fix: show the banner *once*" },
+      {
+        shortName: "export-invoices-as-csv",
+        subject: "feat(billing): export invoices as CSV",
+        fixes: [],
+      },
+      { shortName: "fix-the-banner", subject: "fix: show the banner *once*", fixes: [] },
     ];
     const notes = renderReleaseNotes(
       inputWith({ plans: [LOOSE_PLAN], tasks, commits: [onlyFixCommit] }),
@@ -161,7 +165,7 @@ describe("renderReleaseNotes", () => {
   });
 
   it("opens Also in this release for tasks alone, and writes no Tasks section without one", () => {
-    const tasks = [{ shortName: "tidy-up", subject: "chore: tidy up" }];
+    const tasks = [{ shortName: "tidy-up", subject: "chore: tidy up", fixes: [] }];
     expect(renderReleaseNotes(inputWith({ tasks })).markdown).toBe(
       [
         ...HEAD,
@@ -174,6 +178,59 @@ describe("renderReleaseNotes", () => {
       ].join("\n"),
     );
     expect(renderReleaseNotes(inputWith({})).markdown).not.toContain("Tasks");
+  });
+
+  // ac-release-notes
+  it("lists a fix run's subjects under the task it landed on, as an indented list", () => {
+    const tasks = [
+      {
+        shortName: "tidy-up",
+        subject: "chore: tidy up",
+        fixes: ["fix: keep the *last* line", "fix(do): name the file"],
+      },
+    ];
+    expect(renderReleaseNotes(inputWith({ tasks })).markdown).toBe(
+      [
+        ...HEAD,
+        "## Also in this release",
+        "",
+        "### Tasks",
+        "",
+        "- tidy-up — chore: tidy up",
+        "  - fix: keep the \\*last\\* line",
+        "  - fix(do): name the file",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  // ac-release-notes
+  it("lists a fix run's subjects under the plan it landed on, with or without a spec", () => {
+    const loose = { ...LOOSE_PLAN, fixes: ["fix: guard the empty table"] };
+    expect(renderReleaseNotes(inputWith({ plans: [loose] })).markdown).toBe(
+      [
+        ...HEAD,
+        "## Also in this release",
+        "",
+        "### Loose plan",
+        "",
+        loosePlanSection,
+        "",
+        "Fixed after its review:",
+        "",
+        "- fix: guard the empty table",
+        "",
+      ].join("\n"),
+    );
+    const completing = {
+      ...completingPlan("Titled plan", specNamed("Table", [])),
+      fixes: ["fix: guard the empty table"],
+    };
+    const { markdown } = renderReleaseNotes(inputWith({ plans: [completing] }));
+    expect(markdown).toContain(
+      "### Table\n\nFixed after its review:\n\n- fix: guard the empty table\n",
+    );
+    expect(markdown).not.toContain("Tasks");
   });
 
   it("(i) writes no Specs, Specs in progress or Plans heading", () => {

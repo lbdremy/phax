@@ -56,7 +56,8 @@ F4  concern    deferred   src/gate.ts:12       The gate reads the config twice
                → NEXT_STEPS.md
 C1  deviation  open       phase-02 files       src/gate.ts was edited and not planned
 
-  • Fix F2, then commit and record it with `phax finding fix gate-retry F2 --by <who> -- <paths>`: who fixes it and the paths.
+  • Fix F2 under a gate with `phax do --fixes gate-retry F2 --by <who>`: who fixes it.
+  • Or fix it by hand, then commit and record it with `phax finding fix gate-retry F2 --by <who> -- <paths>`: who fixes it and the paths.
   • Dismiss the compliance findings that need nothing with `phax finding dismiss gate-retry <findings> --by operator --why <reason>`: the ids of the findings and the reason. A person must agree first.
   • Or defer the ones to take up later with `phax finding defer gate-retry <findings> --by operator --to <file> --why <reason>`: the ids of the findings, the file that takes them over and the reason. A person must agree first.
 ```

@@ -323,7 +323,7 @@ phax ls --failed --json
 
 phax archive moves a run's worktrees under ~/.phax/archive/<namespace>.<short-name>/ and marks the run archived in the registry. Nothing is destructively deleted, so every phase's working state is preserved, and the run's stoppedReason and lastError survive archival intact.
 
-A finished run, in review_open or completed, archives by default, but its final worktree must be clean. An unfinished run, in created, failed, interrupted, rate_limited, stopped or awaiting_review, is refused unless --force is set, and the refusal names the run's current state and the flag. With --force, no cleanliness check runs. On a run in awaiting_review, --force removes its review-stop.json and moves its worktrees to the archive with their uncommitted corrections. A running, locked or already-archived run is never archivable, whatever --force says.
+A finished run, in review_open or completed, archives by default, but its final worktree must be clean. An unfinished run, in created, failed, interrupted, rate_limited, stopped or awaiting_review, is refused unless --force is set, and the refusal names the run's current state and the flag. With --force, no cleanliness check runs. On a run in awaiting_review, --force removes its review-stop.json and moves its worktrees to the archive with their uncommitted corrections. A run that is running, locked or already archived is never archivable, whatever --force says. The same holds while a fix run targets the run and has not landed, and the refusal names that fix run. When the archive succeeds, it also archives each completed fix run of the run.
 
 It moves worktrees on the filesystem and updates ~/.phax/runs/.
 

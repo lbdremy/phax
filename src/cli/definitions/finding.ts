@@ -34,6 +34,7 @@ import {
   noFindingWaitsSteps,
   openAfterReviewSteps,
   openCodeReviewSteps,
+  openFixRunSteps,
   openComplianceSteps,
   settledNoLongerInReviewSteps,
   settledPublishedSteps,
@@ -187,6 +188,7 @@ const fateNext = {
 const listAnswers = withSteps([
   ["open/code-review", openCodeReviewSteps],
   ["open/code-review-no-longer-in-review", openAfterReviewSteps],
+  ["open/code-review-fix-run", openFixRunSteps],
   ["open/compliance", openComplianceSteps],
   ["fix-lost", lostFixSteps],
   ["all-settled", noFindingWaitsSteps],
@@ -236,7 +238,12 @@ const listCommand = defineHomeCommand({
       return withSchemaUrl("finding-list", {
         ...answer.document,
         next: listAnswers.steps(
-          findingListStatesOf(runRef, findings, run.state === "review_open"),
+          findingListStatesOf(
+            runRef,
+            findings,
+            run.state === "review_open",
+            answer.completedFixRun,
+          ),
           nextFor,
         ),
       });

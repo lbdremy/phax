@@ -355,7 +355,7 @@ describe("phax archive", { timeout: 120_000 }, () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe(
-      `${JSON.stringify({ qualifiedName: "acme.ship-it", crossProject: false, next: declaredSteps("archive", { archived: { run: "ship-it" } }) }, null, 2)}\n`,
+      `${JSON.stringify({ qualifiedName: "acme.ship-it", crossProject: false, fixRuns: [], next: declaredSteps("archive", { archived: { run: "ship-it" } }) }, null, 2)}\n`,
     );
     expect(messageLines(result.stderr)).toEqual([]);
     expect(existsSync(join(roots.stateRoot, "archive", "acme.ship-it"))).toBe(true);

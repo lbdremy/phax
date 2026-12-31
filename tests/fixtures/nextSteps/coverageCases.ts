@@ -197,6 +197,12 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
     input: { run: RUN, ids: ["F1"] },
     values: { run: RUN, finding: "F1" },
   },
+  {
+    command: "finding list",
+    state: "open/code-review-fix-run",
+    input: { run: FIX_RUN, ids: ["F1"] },
+    values: { run: FIX_RUN, finding: "F1" },
+  },
   { command: "finding list", state: "open/compliance", input: RUN, values: RUN_VALUES },
   {
     command: "finding list",

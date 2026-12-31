@@ -26,12 +26,21 @@ const WHO = { missing: "who", named: "who fixes it" } as const;
 // ── A code review with findings ────────────────────────────────────────────
 
 /** Fixing one finding: phax knows neither who fixes it nor which paths they change. */
-const findingStep = (run: string, id: string): NextStep =>
+const findingStep = (
+  run: string,
+  id: string,
+  lead = `Fix ${id}, then commit and record it`,
+): NextStep =>
   unwrittenStep(
-    `Fix ${id}, then commit and record it`,
+    lead,
     ["finding", "fix", run, id, "--by", [WHO], "--", [{ missing: "paths" }]],
     "none",
   );
+
+/** Fixing one finding with a fix run, gated and landed on the run in review that `run` reviewed or
+ *  fixed: phax does not know who fixes it. */
+const fixRunStep = (run: string, id: string): NextStep =>
+  unwrittenStep(`Fix ${id} under a gate`, ["do", "--fixes", run, id, "--by", [WHO]], "none");
 
 const IN_THE_SESSION = "Or fix the findings in the review session";
 
@@ -79,9 +88,17 @@ interface RunFindings {
   readonly ids: readonly string[];
 }
 
-/** Open code review findings: one step to fix each. */
+/** Open code review findings of a run in review: for each, a fix run, then a fix by hand. */
 export const openCodeReviewSteps = ({ run, ids }: RunFindings): readonly NextStep[] =>
-  ids.map((id) => findingStep(run, id));
+  ids.flatMap((id) => [
+    fixRunStep(run, id),
+    findingStep(run, id, "Or fix it by hand, then commit and record it"),
+  ]);
+
+/** Open code review findings of a completed fix run: a new fix run for each, which lands on the
+ *  run in review the fix run landed on. `phax finding fix` takes only a run in review. */
+export const openFixRunSteps = ({ run, ids }: RunFindings): readonly NextStep[] =>
+  ids.map((id) => fixRunStep(run, id));
 
 /** Open code review findings of a run that is no longer in review: phax commits a fix only on a run
  *  in review, so each finding is recorded with the commit that fixed it. */
@@ -139,11 +156,13 @@ interface ListedFinding {
 }
 
 /** Which builders give what follows the list of the run's findings. `inReview`: whether the run is
- *  in review, the only state in which phax commits a fix. */
+ *  in review, the only state in which phax commits a fix. `completedFixRun`: whether the run is a
+ *  fix run that landed, whose findings a new fix run takes. */
 export function findingListStatesOf(
   run: string,
   findings: readonly ListedFinding[],
   inReview: boolean,
+  completedFixRun = false,
 ) {
   const open = findings.filter(({ fate }) => fate === "open");
   const toFix = open.filter(({ source }) => source === "code-review").map(({ id }) => id);
@@ -153,9 +172,13 @@ export function findingListStatesOf(
     .map(({ id }) => id);
   if (toFix.length === 0 && !toSettle && lost.length === 0) return { "all-settled": true as const };
   const fixes = { run, ids: toFix };
+  const afterReview = !inReview && !completedFixRun;
   return {
     ...(toFix.length > 0 && inReview ? { "open/code-review": fixes } : {}),
-    ...(toFix.length > 0 && !inReview ? { "open/code-review-no-longer-in-review": fixes } : {}),
+    ...(toFix.length > 0 && afterReview ? { "open/code-review-no-longer-in-review": fixes } : {}),
+    ...(toFix.length > 0 && !inReview && completedFixRun
+      ? { "open/code-review-fix-run": fixes }
+      : {}),
     ...(toSettle ? { "open/compliance": run } : {}),
     ...(lost.length > 0 ? { "fix-lost": { run, ids: lost } } : {}),
   };

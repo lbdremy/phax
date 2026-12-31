@@ -68,6 +68,8 @@ export interface FindingListResult {
   readonly document: Omit<FindingListDocument, "next">;
   /** Message lines for stderr: records off or unreadable, or an archive folder that is gone. */
   readonly notes: readonly string[];
+  /** Whether the run is a completed fix run: its run-status.json names the run its fix landed on. */
+  readonly completedFixRun: boolean;
 }
 
 /** The first line of a list refused by an unreadable review or fate record. */
@@ -126,6 +128,21 @@ function readRunStart(runFolder: string): Effect.Effect<string | null, never, Fi
     const status = runStatusView(yield* Effect.fromResult(readRunStatusFile(path, parsed)));
     return instantOrNull(status.createdAt);
   }).pipe(Effect.orElseSucceed(() => null));
+}
+
+/** Whether a completed run is a fix run: its run-status.json has a `fix`. False for a run in any
+ *  other state, and when its run-status.json cannot be read. */
+function isCompletedFixRun(run: ResolvedFindingRun): Effect.Effect<boolean, never, FileSystem> {
+  const { runFolder } = run;
+  if (run.state !== "completed" || runFolder === null) return Effect.succeed(false);
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = join(runFolder, RUN_STATUS_FILENAME);
+    const text = yield* fs.readText(path);
+    const parsed = yield* Effect.try((): unknown => JSON.parse(text));
+    const read = yield* Effect.fromResult(readRunStatusFile(path, parsed));
+    return read.kind === "current" && read.status.fix !== null;
+  }).pipe(Effect.orElseSucceed(() => false));
 }
 
 const RUN_START_UNREADABLE_NOTE =
@@ -358,6 +375,7 @@ export function listRunFindings(input: {
         ),
         ...(run.startedAt === null && fixes.length > 0 ? [RUN_START_UNREADABLE_NOTE] : []),
       ],
+      completedFixRun: yield* isCompletedFixRun(run),
     };
   });
 }

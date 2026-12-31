@@ -4178,10 +4178,29 @@
           "error": "ArchiveRefused",
           "situations": [
             {
-              "id": "any",
+              "id": "state",
               "when": "the run's state does not allow archiving",
               "next": [],
               "because": "The only remedy the message can name is --force, which no step carries."
+            },
+            {
+              "id": "live-fix-run",
+              "when": "a fix run in review targets the run and has not landed",
+              "next": [
+                {
+                  "argv": ["phax", "archive", "{fix}"],
+                  "missing": [],
+                  "approval": "operator",
+                  "why": "Give the fix run up first, unless it can still land; its findings stay open."
+                }
+              ],
+              "because": null
+            },
+            {
+              "id": "unfinished-fix-run",
+              "when": "a fix run that is not finished targets the run",
+              "next": [],
+              "because": "Archiving the fix run needs --force, which no step carries, and the message names it."
             }
           ]
         },

@@ -65,6 +65,7 @@ export function completingPlan(title: string, spec: ReleaseSpec): ReleasePlan {
     title,
     firstParagraph: "Not shown for a plan that has a spec.",
     spec,
+    fixes: [],
   };
 }
 
@@ -149,6 +150,7 @@ const BETA_FINAL_PLAN: ReleasePlan = {
   title: "Beta final step",
   firstParagraph: "The last step of the beta spec.",
   spec: BETA_SPEC,
+  fixes: [],
 };
 
 export const LOOSE_PLAN: ReleasePlan = {
@@ -159,6 +161,7 @@ export const LOOSE_PLAN: ReleasePlan = {
     "[the readme](/README.md#install) and [the docs](https://example.com/docs).",
   ].join("\n"),
   spec: null,
+  fixes: [],
 };
 
 const GAMMA_PLAN: ReleasePlan = {
@@ -166,6 +169,7 @@ const GAMMA_PLAN: ReleasePlan = {
   title: "Gamma plan",
   firstParagraph: "The only step of the gamma spec.",
   spec: GAMMA_SPEC,
+  fixes: [],
 };
 
 const hash = (pair: string): string => pair.repeat(20);
@@ -378,6 +382,7 @@ export const highlightsInput = inputWith({
         guidingRule: "First line of the rule.\nSecond line of the rule.",
         surface: [],
       },
+      fixes: [],
     },
     {
       path: "docs/plans/archive/2601010012-both-plan.md",
@@ -389,6 +394,7 @@ export const highlightsInput = inputWith({
         guidingRule: "The rule comes first.",
         surface: [],
       },
+      fixes: [],
     },
     {
       path: "docs/plans/archive/2601010013-lede-plan.md",
@@ -400,6 +406,7 @@ export const highlightsInput = inputWith({
         guidingRule: null,
         surface: [],
       },
+      fixes: [],
     },
     {
       path: "docs/plans/archive/2601010014-bare-plan.md",
@@ -411,6 +418,7 @@ export const highlightsInput = inputWith({
         guidingRule: null,
         surface: [],
       },
+      fixes: [],
     },
   ],
 });
@@ -866,6 +874,7 @@ export const joinedFinal: ReleasePlan = {
     guidingRule: null,
     surface: [],
   },
+  fixes: [],
 };
 
 export const DUPLICATE_SECOND_PLAN: ReleasePlan = {
