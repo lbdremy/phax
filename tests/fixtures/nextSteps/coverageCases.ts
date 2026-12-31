@@ -124,6 +124,8 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
     values: FIX_VALUES,
   },
   { command: "do", state: "fix-stopped/dirty", input: FIX_RUN, values: FIX_VALUES },
+  { command: "do", state: "fix-stopped/red-gate", input: FIX_RUN, values: FIX_VALUES },
+  { command: "do", state: "fix-stopped/uncommitted", input: FIX_RUN, values: FIX_VALUES },
   { command: "do", state: "fix-stopped/pull-request", input: FIX_RUN, values: FIX_VALUES },
   {
     command: "resume",

@@ -399,8 +399,32 @@ export const fixConflictSteps = ({
   archiveFixStep(fixRun),
 ];
 
-/** A landing stopped by an uncommitted change in the way or by a red gate: landing again once the
- *  change is moved away or the gate is green. */
+/** A landing stopped by a red gate: correcting the tree in the fix run's worktree in a commit, since
+ *  a landing takes commits only, then landing again. */
+export const fixRedGateSteps = (fixRun: string): readonly NextStep[] => [
+  {
+    argv: null,
+    why: "Correct the fix in the fix run's worktree, and commit the correction.",
+    approval: "none",
+  },
+  landAgainStep(fixRun),
+  archiveFixStep(fixRun),
+];
+
+/** A landing stopped by changes of the fix run's own worktree that no commit holds: committing or
+ *  removing them, then landing again. */
+export const fixUncommittedSteps = (fixRun: string): readonly NextStep[] => [
+  {
+    argv: null,
+    why: "Commit the changes in the fix run's worktree, or remove them.",
+    approval: "none",
+  },
+  landAgainStep(fixRun),
+  archiveFixStep(fixRun),
+];
+
+/** A landing stopped by an uncommitted change in the way: landing again once the change is moved
+ *  away. */
 export const fixStoppedSteps = (fixRun: string): readonly NextStep[] => [
   landAgainStep(fixRun),
   archiveFixStep(fixRun),

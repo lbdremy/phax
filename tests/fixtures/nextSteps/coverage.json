@@ -904,7 +904,52 @@
         {
           "id": "fix-stopped/red-gate",
           "when": "a fix run's landing stopped: the gate of the fix rebased onto a new tip is red",
-          "sameAs": "fix-stopped/dirty"
+          "next": [
+            {
+              "argv": null,
+              "missing": [],
+              "approval": "none",
+              "why": "Correct the fix in the fix run's worktree, and commit the correction."
+            },
+            {
+              "argv": ["phax", "resume", "{fix-run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Land the fix again, once the cause is gone."
+            },
+            {
+              "argv": ["phax", "archive", "{fix-run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Give the fix up; its findings stay open."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "fix-stopped/uncommitted",
+          "when": "a fix run's landing stopped: the fix run's worktree holds changes that no commit holds",
+          "next": [
+            {
+              "argv": null,
+              "missing": [],
+              "approval": "none",
+              "why": "Commit the changes in the fix run's worktree, or remove them."
+            },
+            {
+              "argv": ["phax", "resume", "{fix-run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Land the fix again, once the cause is gone."
+            },
+            {
+              "argv": ["phax", "archive", "{fix-run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Give the fix up; its findings stay open."
+            }
+          ],
+          "because": null
         },
         {
           "id": "fix-stopped/pull-request",
@@ -1696,6 +1741,11 @@
           "id": "fix-stopped/red-gate",
           "when": "a fix run's landing stopped: the gate of the fix rebased onto a new tip is red",
           "sameAs": "do#fix-stopped/red-gate"
+        },
+        {
+          "id": "fix-stopped/uncommitted",
+          "when": "a fix run's landing stopped: the fix run's worktree holds changes that no commit holds",
+          "sameAs": "do#fix-stopped/uncommitted"
         },
         {
           "id": "fix-stopped/pull-request",

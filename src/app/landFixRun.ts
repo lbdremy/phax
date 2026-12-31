@@ -443,6 +443,18 @@ export function landFixRun(
           start.step === "moved" ||
           start.step === "fast-forward"
         ) {
+          // A landing gates the files of the fix run's worktree and lands its HEAD: a change that no
+          // commit holds would be gated, then left behind.
+          const [uncommitted, ...others] = (yield* git.workingTreeStatus(fixWorktree)).map(
+            ({ path }) => path,
+          );
+          if (uncommitted !== undefined) {
+            return yield* stopped({
+              status: "stopped",
+              reason: "uncommitted",
+              paths: [uncommitted, ...others],
+            });
+          }
           let pending: { readonly from: string; readonly to: string } | null =
             start.step === "fast-forward" ? start : null;
           for (;;) {
