@@ -49,7 +49,9 @@ import {
   fixLandedSteps,
   fixNotPostedSteps,
   fixPullRequestStoppedSteps,
+  fixRedGateSteps,
   fixStoppedSteps,
+  fixUncommittedSteps,
   type ReviewFindings,
 } from "../../domain/nextSteps/findingSteps.js";
 import { commandLine, stepList } from "../../domain/nextSteps/render.js";
@@ -408,6 +410,7 @@ const FixStopSchema = Schema.Union([
     paths: Schema.Array(Schema.String),
   }),
   Schema.Struct({ reason: Schema.Literal("red-gate"), tip: Schema.String, log: Schema.String }),
+  Schema.Struct({ reason: Schema.Literal("uncommitted"), paths: Schema.Array(Schema.String) }),
   Schema.Struct({ reason: Schema.Literal("dirty"), paths: Schema.Array(Schema.String) }),
   Schema.Struct({
     reason: Schema.Literal("pull-request"),
@@ -566,7 +569,8 @@ export const fixLandingStates = [
   ["fix-held", fixHeldSteps],
   ["fix-stopped/conflict", fixConflictSteps],
   ["fix-stopped/dirty", fixStoppedSteps],
-  ["fix-stopped/red-gate", fixStoppedSteps],
+  ["fix-stopped/red-gate", fixRedGateSteps],
+  ["fix-stopped/uncommitted", fixUncommittedSteps],
   ["fix-stopped/pull-request", fixPullRequestStoppedSteps],
 ] as const;
 
@@ -578,6 +582,7 @@ interface FixLandingStates {
   readonly "fix-stopped/conflict"?: { readonly fixRun: string; readonly tip: string };
   readonly "fix-stopped/dirty"?: string;
   readonly "fix-stopped/red-gate"?: string;
+  readonly "fix-stopped/uncommitted"?: string;
   readonly "fix-stopped/pull-request"?: string;
 }
 
@@ -640,6 +645,12 @@ function fixLandingOutcome(
             ...shared,
             stop: { reason: "red-gate", tip: stop.tip, log: join(call.runFolder, stop.log) },
             next: steps({ "fix-stopped/red-gate": fixRun }),
+          };
+        case "uncommitted":
+          return {
+            ...shared,
+            stop: { reason: "uncommitted", paths: stop.paths },
+            next: steps({ "fix-stopped/uncommitted": fixRun }),
           };
         case "dirty":
           return {
@@ -916,6 +927,8 @@ function fixStopLine(stop: FixStop, root: string): string {
       return `rebasing onto ${shortSha(stop.tip)} conflicts in ${stop.paths.join(", ")}`;
     case "red-gate":
       return `the gate is red on ${shortSha(stop.tip)}; its log is ${stop.log}`;
+    case "uncommitted":
+      return `the fix run's worktree holds changes that no commit holds: ${stop.paths.join(", ")}`;
     case "dirty":
       return `an uncommitted change in ${root}'s final worktree would be overwritten: ${stop.paths.join(", ")}`;
     case "pull-request":

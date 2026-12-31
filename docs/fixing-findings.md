@@ -147,7 +147,13 @@ phax resume fix-gate-retry-f5 --yes
 ✓ commented F5 on https://github.com/acme/shop/pull/42
 ```
 
-The fate names the commit that landed, which is the rebased one. The phase record still names the commit from before the rebase, and `phax records explain` finds the record through the `Run-Id` trailer. The second gate's log is in the fix run's folder, under `landing/`. When that gate is red, the landing stops with `✗ landing stopped: the gate is red on <tip>; its log is <path>`, and once the tree is fixed, `phax resume <fix run> --yes` gates it again.
+The fate names the commit that landed, which is the rebased one. The phase record still names the commit from before the rebase, and `phax records explain` finds the record through the `Run-Id` trailer. The second gate's log is in the fix run's folder, under `landing/`.
+
+When that gate is red, the landing stops with `✗ landing stopped: the gate is red on <tip>; its log is <path>`. Correct the fix in the fix run's worktree and commit the correction, because phax lands commits only. Then `phax resume <fix run> --yes` gates the corrected tree and lands it. If the worktree still holds a change that no commit holds, the landing stops before the gate and names its path:
+
+```text
+✗ landing stopped: the fix run's worktree holds changes that no commit holds: src/app/retry.ts
+```
 
 ### The rebase conflicts
 

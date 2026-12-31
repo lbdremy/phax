@@ -182,7 +182,8 @@ const FixGateSchema = closed(
 const FixLandingSchema = Schema.Union([
   closed(
     Schema.Struct({ status: Schema.Literal("waiting") }).annotate({
-      description: "The landing has not started: the fix run has not reached its review.",
+      description:
+        "The landing waits: nothing recorded yet says that the fix run's own code review was asked.",
     }),
   ),
   closed(
@@ -220,6 +221,16 @@ const FixLandingSchema = Schema.Union([
       log: Schema.NonEmptyString,
     }).annotate({
       description: "The landing stopped: the gate of the tree to land was red, its log named.",
+    }),
+  ),
+  closed(
+    Schema.Struct({
+      status: Schema.Literal("stopped"),
+      reason: Schema.Literals(["uncommitted"]),
+      paths: RepoPathsSchema,
+    }).annotate({
+      description:
+        "The landing stopped: the fix run's own worktree holds changes at these paths that no commit holds.",
     }),
   ),
   closed(

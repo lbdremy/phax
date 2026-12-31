@@ -293,6 +293,48 @@ describe("phax resume of a fix run whose landing was held or stopped", { timeout
     expect(backendCalls(fakes)).toBe(calls);
   });
 
+  // F2 of fix-runs-that-land: the gate reads the worktree's files, the landing takes its HEAD.
+  it("never lands the red commit when its correction is not committed, and lands the correction once it is", async () => {
+    run = await buildReviewedRun({ pullRequest: PULL_REQUEST });
+    const w = run;
+    const fakes = fixFakes({ review: [BUG] });
+    const fix = await heldFix(w, fakes, ["F2"]);
+    // The root moves on, so the fix is rebased and gated again: red.
+    writeFileSync(join(w.worktree, "README.md"), "# Acme\n\nAnother commit.\n");
+    gitIn(w.worktree, "commit", "-q", "-am", "chore: another commit");
+    const moved = w.finalTip();
+    fakes.shell.impl.setResponse("pnpm docs:check", { exitCode: 1, stdout: "", stderr: "red" });
+    const red = await phax(w, fakes, ["resume", fix.shortName, "--yes"]);
+    expect(red.code).toBe(13);
+    expect(red.stdout).toContain("✗ landing stopped: the gate is red on");
+    expect(red.stdout).toContain("commit the correction");
+
+    // The correction is written, and the gate would pass on it, but no commit holds it.
+    const fixWorktree = fixWorktreeOf(fix.runFolder);
+    const path = join(fixWorktree, RETRY_FILE);
+    writeFileSync(path, `${readFileSync(path, "utf8")}// corrected\n`);
+    writeFileSync(join(fixWorktree, "notes.txt"), "a new file\n");
+    fakes.shell.impl.setResponse("pnpm docs:check", { exitCode: 0, stdout: "", stderr: "" });
+    const uncommitted = await phax(w, fakes, ["resume", fix.shortName, "--yes"]);
+
+    expect(uncommitted.code).toBe(13);
+    expect(uncommitted.stdout).toContain(
+      `✗ landing stopped: the fix run's worktree holds changes that no commit holds: ${RETRY_FILE}, notes.txt`,
+    );
+    expect(w.finalTip()).toBe(moved);
+    expect((await fatesOf(w))["F2"]).toEqual({ fate: "open", fixed: 0 });
+
+    gitIn(fixWorktree, "add", "-A");
+    gitIn(fixWorktree, "commit", "-q", "-m", "fix: correct the fix");
+    const landed = await phax(w, fakes, ["resume", fix.shortName, "--yes"]);
+
+    expect(landed.code).toBe(0);
+    expect(w.finalTip()).toBe(gitIn(fixWorktree, "rev-parse", "HEAD").trim());
+    expect(w.git("show", `${w.finalBranch}:${RETRY_FILE}`)).toContain("// corrected");
+    // The fate names the fix commit, which carries the finding's key.
+    expect((await fatesOf(w))["F2"]).toEqual({ fate: "fixed", fixed: 1 });
+  });
+
   // F1 of fix-runs-that-land: a run cut short in review, before its landing asked the review.
   it.each([
     ["reports a bug", true, { status: "held", cause: "bug", findings: ["F1"] }],
