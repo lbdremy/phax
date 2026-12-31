@@ -130,13 +130,15 @@ const plannedPaths = (plan: {
 
 /**
  * The warning lines for the open runs of `namespace` that plan one of `taskPaths`: the registry's
- * runs neither archived nor completed, each read from its run folder's phax-plan.json. A run whose
+ * runs neither archived nor completed, each read from its run folder's phax-plan.json. The run a
+ * fix lands on (`landsOn`) is left out: the fix starts from its tip and never merges beside it. A run whose
  * plan does not read is skipped silently; another project's runs are never read.
  */
 function overlapWarnings(
   stateRoot: string,
   namespace: string,
   taskPaths: ReadonlyArray<string>,
+  landsOn: string | null,
 ): Effect.Effect<ReadonlyArray<string>, never, FileSystem> {
   return Effect.gen(function* () {
     const registryPath = join(stateRoot, "registry.json");
@@ -145,6 +147,7 @@ function overlapWarnings(
     const open = [];
     for (const run of openRunsOf(namespace, registry.success.runs)) {
       const qualifiedName = runKey(namespace, run.shortName);
+      if (qualifiedName === landsOn) continue;
       const planPath = join(stateRoot, "runs", qualifiedName, "phax-plan.json");
       const plan = readPhaxPlanFile(planPath, yield* readJson(planPath));
       if (Result.isFailure(plan)) continue;
@@ -254,6 +257,7 @@ export function doRun(
       stateRoot,
       namespace,
       taskFiles(prepared.document),
+      prepared.fixes?.root.qualifiedName ?? null,
     )) {
       output.warn(warning);
     }
