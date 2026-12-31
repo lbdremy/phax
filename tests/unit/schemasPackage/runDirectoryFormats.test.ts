@@ -78,12 +78,13 @@ const FORMATS: ReadonlyArray<RunDirectoryFormat> = [
     phax: decodeRunStatusFile,
     toLatest: toLatestRunStatus,
     // No phax that wrote a pre-schema status could hold a run, or recorded its mode, priority
-    // and finish.
+    // and finish; none ran a fix run.
     unrecorded: {
       hold: { selection: "none" },
       security: UNKNOWN,
       providerPriority: UNKNOWN,
       finish: UNKNOWN,
+      fix: null,
     },
   },
   {

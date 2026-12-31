@@ -239,6 +239,7 @@ function writeRunStatus(
       gateProfileId: "full",
       hold,
       ...RECORDED_RUN,
+      fix: null,
     }),
   );
 }

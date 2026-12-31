@@ -1,0 +1,205 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax task request",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/do-request\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+      "description": "The do-request format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/do-request/<X.Y.Z>.json"
+    },
+    "input": {
+      "type": "string",
+      "enum": [
+        "task-file",
+        "task-stdin",
+        "arguments",
+        "fixes"
+      ],
+      "description": "How the task came in: a file named by `--task`, stdin through `--task -`, the shorthand's arguments, or the findings named by `--fixes` with no task document."
+    },
+    "requester": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "operator"
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/NonEmptyString"
+            },
+            "email": {
+              "$ref": "#/$defs/NonEmptyString_1"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "email"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "machine"
+              ]
+            },
+            "grant": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "description": "The grant the machine declared with `--by machine:<grant>`, in kebab case."
+            }
+          },
+          "required": [
+            "kind",
+            "grant"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Who asked for the task: the operator, or a machine by its grant."
+    },
+    "model": {
+      "$ref": "#/$defs/NonEmptyString_2"
+    },
+    "effort": {
+      "type": "string",
+      "enum": [
+        "none",
+        "off",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultracode",
+        "ultra"
+      ],
+      "description": "The effort the task ran with, resolved."
+    },
+    "modelSource": {
+      "type": "string",
+      "enum": [
+        "task",
+        "catalog"
+      ],
+      "description": "Where the model came from: the task document named it, or it was null and the routing catalog's default was taken."
+    },
+    "effortSource": {
+      "type": "string",
+      "enum": [
+        "task",
+        "catalog"
+      ],
+      "description": "Where the effort came from: the task document named it, or it was null and the routing catalog's default was taken."
+    },
+    "fixes": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "run": {
+              "$ref": "#/$defs/NonEmptyString_3"
+            },
+            "runId": {
+              "$ref": "#/$defs/NonEmptyString_4"
+            },
+            "findings": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The findings to fix, in the order `--fixes` named them.",
+              "items": {
+                "type": "string",
+                "pattern": "^F[1-9][0-9]*$",
+                "description": "A code review finding's id, F<n>."
+              }
+            },
+            "startTip": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+              "description": "The tip of the reviewed run's final branch the fix run started from."
+            }
+          },
+          "required": [
+            "run",
+            "runId",
+            "findings",
+            "startTip"
+          ],
+          "additionalProperties": false,
+          "description": "The findings named by `--fixes`: the reviewed run, its run id, the findings and the start tip."
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The findings a fix run fixes, named by `--fixes`; null for an ordinary task."
+    },
+    "testFirst": {
+      "anyOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/NonEmptyString_5"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The regression test files asked for first, repo-relative; null when the call asked for none."
+    }
+  },
+  "required": [
+    "$schema",
+    "input",
+    "requester",
+    "model",
+    "effort",
+    "modelSource",
+    "effortSource",
+    "fixes",
+    "testFirst"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "NonEmptyString": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The operator's git user.name."
+    },
+    "NonEmptyString_1": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The operator's git user.email."
+    },
+    "NonEmptyString_2": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The model the task ran with, resolved."
+    },
+    "NonEmptyString_3": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The qualified name of the reviewed run whose findings are fixed."
+    },
+    "NonEmptyString_4": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The run id of the reviewed run."
+    },
+    "NonEmptyString_5": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$"
+    }
+  }
+}

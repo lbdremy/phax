@@ -22,14 +22,18 @@ export const RECORDED_RUN: RunRecording = {
 
 /**
  * The facts a test gives a run status: every required field but `hold`, which defaults to none,
- * and `security`, `providerPriority` and `finish`, which default to `RECORDED_RUN`'s.
+ * `security`, `providerPriority` and `finish`, which default to `RECORDED_RUN`'s, and `fix`,
+ * which defaults to null (not a fix run).
  */
-export type RunStatusFields = Omit<RunStatus, "hold" | "security" | "providerPriority" | "finish"> &
-  Partial<Pick<RunStatus, "hold" | "security" | "providerPriority" | "finish">>;
+export type RunStatusFields = Omit<
+  RunStatus,
+  "hold" | "security" | "providerPriority" | "finish" | "fix"
+> &
+  Partial<Pick<RunStatus, "hold" | "security" | "providerPriority" | "finish" | "fix">>;
 
-/** A run status in memory: `hold: { selection: "none" }` and `RECORDED_RUN` unless given. */
+/** A run status in memory: `hold: { selection: "none" }`, `RECORDED_RUN` and `fix: null` unless given. */
 export function runStatus(fields: RunStatusFields): RunStatus {
-  return { hold: { selection: "none" }, ...RECORDED_RUN, ...fields };
+  return { hold: { selection: "none" }, ...RECORDED_RUN, fix: null, ...fields };
 }
 
 /**

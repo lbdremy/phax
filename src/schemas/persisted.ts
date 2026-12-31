@@ -371,6 +371,7 @@ import {
 import { decodeHandoffFindingsFile, type HandoffFindings } from "./handoffFindings.js";
 import { decodeDoTaskFile, type DoTaskFile } from "./doTask.js";
 import { decodeDoRequestFile, type DoRequestFile } from "./doRequest.js";
+import { decodeDoRequestV0_51_0 } from "./history/do-request/0.51.0.js";
 import { liftMarkedQuestions } from "./questions.js";
 import {
   decodePhaseFileReconciliationFile,
@@ -1320,7 +1321,7 @@ function legacyRunStatus<T>(
  * one without `$schema` by the frozen pre-schema decoder. None is lifted: a
  * writer refuses it (src/app/runStatusStore.ts), and a command that only
  * reads takes `runStatusView` of it. A current-stamp document without
- * `security`, `providerPriority` or `finish` is refused.
+ * `security`, `providerPriority`, `finish` or `fix` is refused.
  */
 export const readRunStatusFile: Reader<RunStatusRead> = (file, input) => {
   const stamp = legacyRunStatusStampOf(input);
@@ -1371,7 +1372,7 @@ export const readRunStatusFile: Reader<RunStatusRead> = (file, input) => {
  */
 export type RunStatusView = Omit<
   RunStatus,
-  "hold" | "security" | "providerPriority" | "allowSkillEdits" | "finish"
+  "hold" | "security" | "providerPriority" | "allowSkillEdits" | "finish" | "fix"
 > & {
   readonly hold?: RunHold;
 };
@@ -1384,6 +1385,7 @@ export function runStatusView(read: RunStatusRead): RunStatusView {
       providerPriority: _providerPriority,
       allowSkillEdits: _allowSkillEdits,
       finish: _finish,
+      fix: _fix,
       ...view
     } = read.status;
     return view;
@@ -2861,18 +2863,42 @@ export const readDoTaskFile: Reader<DoTask> = (file, input) =>
   });
 
 /**
- * Reads a phase record's `do-request.json`: how a `phax do` task came in, who
- * asked and what it ran with. Born with `$schema`, and read at its current
- * stamp only: another stamp is refused, never lifted.
+ * Reads a run folder's or a phase record's `do-request.json`: how a `phax do`
+ * task came in, who asked, what it ran with, the findings a fix run fixes and
+ * the test files asked for first. Born with `$schema`. A document stamped from
+ * 0.51.0 below the current stamp was written by phax 0.51.0 up to 0.53.0: the
+ * frozen 0.51.0 decoder reads it, and it lifts to the current value with
+ * `fixes` and `testFirst` null, since no call could name either then. A stamp
+ * below 0.51.0 names no shape phax ever wrote and is refused. A document at
+ * the current stamp is read by the current decoder, which refuses it without
+ * `fixes` or `testFirst`, and a newer stamp is refused by release.
  */
-export const readDoRequestFile: Reader<DoRequest> = (file, input) =>
-  readCurrentStampOnly(input, {
+export const readDoRequestFile: Reader<DoRequest> = (file, input) => {
+  if (isDocumentObject(input) && isStampedBelowCurrent("do-request", input)) {
+    if (!isStampedAtOrAbove("do-request", input, "0.51.0")) {
+      return Result.fail(
+        readError(
+          file,
+          "do-request",
+          `do request is stamped below ${schemaUrl("do-request", "0.51.0")}, the oldest shape this phax reads`,
+        ),
+      );
+    }
+    const older = decodeDoRequestV0_51_0(input);
+    if (Result.isFailure(older)) {
+      return Result.fail(readError(file, "do-request", formatFirstViolation(older.failure)));
+    }
+    const { $schema: _schema, ...request } = older.success;
+    return Result.succeed({ ...request, fixes: null, testFirst: null });
+  }
+  return readSchemaBornPersisted(input, {
     format: "do-request",
     label: "do request",
     file,
     decodeCurrent: decodeDoRequestFile,
     fromCurrent: ({ $schema: _schema, ...request }) => request,
   });
+};
 
 /**
  * `readSchemaBornPersisted` for a format read at its current stamp only: a

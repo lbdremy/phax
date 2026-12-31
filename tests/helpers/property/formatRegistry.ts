@@ -158,6 +158,7 @@ import { AdjustPlanSessionPreSchemaSchema } from "../../../src/schemas/history/a
 import { PhaxConfigPreSchemaSchema } from "../../../src/schemas/history/phax-config/pre-schema.js";
 import { PhaxConfigV0_48_0Schema } from "../../../src/schemas/history/phax-config/0.48.0.js";
 import { PhaxConfigV0_51_0Schema } from "../../../src/schemas/history/phax-config/0.51.0.js";
+import { DoRequestV0_51_0Schema } from "../../../src/schemas/history/do-request/0.51.0.js";
 import { PhaxUserOverlayPreSchemaSchema } from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
@@ -245,6 +246,7 @@ import {
   readArchitectureReport,
   readBriefRecordFile,
   readBriefReport,
+  readDoRequestFile,
   readBriefRequestFile,
   readCodeReviewFile,
   readCodeReviewSessionFile,
@@ -1082,6 +1084,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
     shape("0.48.0", PhaxConfigV0_48_0Schema, { repairs: [unsetKeysAreAbsent] }),
     shape("0.51.0", PhaxConfigV0_51_0Schema, { repairs: [unsetKeysAreAbsent] }),
   ],
+  "do-request": [shape("0.51.0", DoRequestV0_51_0Schema)],
   "phax-user-overlay": [
     shape("pre-schema", PhaxUserOverlayPreSchemaSchema, { repairs: [unsetKeysAreAbsent] }),
   ],
@@ -1539,9 +1542,7 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
   }),
   "do-request": entry("do-request", {
     schema: DoRequestSchema,
-    phax: null,
-    writeOnly:
-      "no phax reader of a task request exists yet: its writer and readers land in phases 06 and 07 of plan phax-do",
+    phax: read(persisted(readDoRequestFile)),
     parse: fromPackage(parseDoRequest),
   }),
   "plan-audit-request": entry("plan-audit-request", {

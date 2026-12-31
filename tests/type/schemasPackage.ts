@@ -218,6 +218,7 @@ import type {
   parseDoTask,
   toLatestDoTask,
   DoRequest,
+  DoRequestV0_51_0,
   DoRequestShape,
   LatestDoRequest,
   parseDoRequest,
@@ -624,6 +625,7 @@ import type {
 import type { PhaxUserOverlayPreSchema as FrozenPhaxUserOverlay } from "../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import type { DoTaskFile as PhaxDoTaskFile } from "../../src/schemas/doTask.js";
 import type { DoRequestFile as PhaxDoRequestFile } from "../../src/schemas/doRequest.js";
+import type { DoRequestV0_51_0 as FrozenDoRequestV0_51_0 } from "../../src/schemas/history/do-request/0.51.0.js";
 import type {
   PlanAuditReportFile as PhaxPlanAuditReportFile,
   PlanAuditRequestFile as PhaxPlanAuditRequestFile,
@@ -2155,8 +2157,8 @@ if (document.ok && document.format === "phax-user-overlay") {
   void exact;
 }
 // The task phax do runs and the request phax records beside it are born with
-// $schema at the opened release: phax's own file types, one current shape each,
-// in-memory values without $schema.
+// $schema: phax's own file types as their current shapes, the request's frozen
+// 0.51.0 module's type as its one release, in-memory values without $schema.
 const doTypes: [
   Equals<DoTask, PhaxDoTaskFile>,
   Equals<DoTaskShape, Current<"do-task">>,
@@ -2164,21 +2166,23 @@ const doTypes: [
   Equals<LatestDoTask, Omit<PhaxDoTaskFile, "$schema">>,
   Equals<Parameters<typeof toLatestDoTask>, [value: PhaxDoTaskFile]>,
   Equals<DoRequest, PhaxDoRequestFile>,
-  Equals<DoRequestShape, Current<"do-request">>,
-  Equals<Value<typeof parseDoRequest>, PhaxDoRequestFile>,
+  Equals<DoRequestV0_51_0, FrozenDoRequestV0_51_0>,
+  Equals<DoRequestShape, "0.51.0" | Current<"do-request">>,
+  Equals<ShapeValue<typeof parseDoRequest, "0.51.0">, FrozenDoRequestV0_51_0>,
+  Equals<ShapeValue<typeof parseDoRequest, Current<"do-request">>, PhaxDoRequestFile>,
   Equals<LatestDoRequest, Omit<PhaxDoRequestFile, "$schema">>,
-  Equals<Parameters<typeof toLatestDoRequest>, [value: PhaxDoRequestFile]>,
+  Equals<Parameters<typeof toLatestDoRequest>, [value: FrozenDoRequestV0_51_0 | PhaxDoRequestFile]>,
   // The in-memory task and task request carry no $schema
   Equals<"$schema" extends keyof LatestDoTask ? true : false, false>,
   Equals<"$schema" extends keyof LatestDoRequest ? true : false, false>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true];
 void doTypes;
 if (document.ok && document.format === "do-task") {
   const exact: Equals<typeof document.value, PhaxDoTaskFile> = true;
   void exact;
 }
 if (document.ok && document.format === "do-request") {
-  const exact: Equals<typeof document.value, PhaxDoRequestFile> = true;
+  const exact: Equals<typeof document.value, FrozenDoRequestV0_51_0 | PhaxDoRequestFile> = true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

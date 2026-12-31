@@ -68,7 +68,7 @@ export const CURRENT_SHAPES = {
   "phax-config": "next",
   "phax-user-overlay": "0.48.0",
   "do-task": "0.51.0",
-  "do-request": "0.51.0",
+  "do-request": "next",
   "plan-audit-request": "0.52.0",
   "plan-audit-report": "0.52.0",
   "message-line": "0.53.0",

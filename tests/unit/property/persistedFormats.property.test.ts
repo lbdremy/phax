@@ -268,6 +268,7 @@ const runStatus: Document = {
     publish: { value: "pull-request", source: "project" },
     leftOut: [],
   },
+  fix: null,
 };
 
 const phaseStatus: Document = {

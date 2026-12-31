@@ -682,6 +682,7 @@ describe("phax's bridge and the package agree", () => {
       security: UNKNOWN,
       providerPriority: UNKNOWN,
       finish: UNKNOWN,
+      fix: null,
     });
     const read = readRunStatusFile("/work/example-repo/run-status.json", document);
     expect(read).toEqual(Result.succeed({ kind: "legacy", stamp: "pre-schema", status: document }));
@@ -690,6 +691,7 @@ describe("phax's bridge and the package agree", () => {
       security: _security,
       providerPriority: _providerPriority,
       finish: _finish,
+      fix: _fix,
       ...facts
     } = lifted;
     expect(Result.map(read, runStatusView)).toEqual(Result.succeed(facts));

@@ -1336,6 +1336,7 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
         publish: { value: "pull-request" as const, source: "project" as const },
         leftOut: [],
       },
+      fix: null,
     }),
   ),
   "phase-status": encoded(
@@ -1859,6 +1860,8 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
       effort: "medium",
       modelSource: "catalog",
       effortSource: "catalog",
+      fixes: null,
+      testFirst: null,
     }),
   ),
   "plan-audit-request": encoded(

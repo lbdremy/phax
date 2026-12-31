@@ -40,6 +40,8 @@ const request = {
   effort: "medium",
   modelSource: "catalog",
   effortSource: "catalog",
+  fixes: null,
+  testFirst: null,
 };
 
 type Issue = { readonly path: string; readonly message: string };

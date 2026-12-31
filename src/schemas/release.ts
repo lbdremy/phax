@@ -65,7 +65,7 @@ export const CURRENT_STAMPS = {
   "phax-config": "0.54.0",
   "phax-user-overlay": "0.48.0",
   "do-task": "0.51.0",
-  "do-request": "0.51.0",
+  "do-request": "0.54.0",
   "plan-audit-request": "0.52.0",
   "plan-audit-report": "0.52.0",
   "message-line": "0.53.0",

@@ -1444,6 +1444,8 @@ describe("records explain and list (real git)", () => {
             effort: "high",
             modelSource: "catalog",
             effortSource: "task",
+            fixes: null,
+            testFirst: null,
           }),
         );
 

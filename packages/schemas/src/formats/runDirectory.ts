@@ -16,7 +16,8 @@
 // `mode: "headless"` and `stop: null`. Run status also lists its 0.33.0 shape,
 // written before `security` and `providerPriority`, which it lifts with both
 // `Unknown`, and its 0.47.0 shape, written before `finish`, which it lifts
-// with `finish` `Unknown`.
+// with `finish` `Unknown`. Every shape older than the current one lifts with
+// `fix` null: no fix run predates it.
 import { Array as Arr } from "effect";
 import {
   ComplianceReviewFileSchema,
@@ -287,6 +288,7 @@ export type LatestRunStatus =
  * Upgrades a parsed run status in memory. Keeps every recorded fact; never
  * invents one: a shape older than `finish` has it `Unknown`, and a shape
  * older than `security` and `providerPriority` has both `Unknown` too. A
+ * shape older than `fix` has it null, since no fix run predates it. A
  * 0.26.0 hold selection `oracle` is lifted to `acceptance`.
  */
 export function toLatestRunStatus(
@@ -304,9 +306,14 @@ export function toLatestRunStatus(
   }
   if ("security" in value) {
     const { $schema: _schema, ...recorded } = value;
-    return { ...recorded, finish: UNKNOWN };
+    return { ...recorded, finish: UNKNOWN, fix: null };
   }
-  const unrecorded = { security: UNKNOWN, providerPriority: UNKNOWN, finish: UNKNOWN };
+  const unrecorded = {
+    security: UNKNOWN,
+    providerPriority: UNKNOWN,
+    finish: UNKNOWN,
+    fix: null,
+  };
   // No earlier phax could hold a run, so a value without `hold` is lifted with `none`.
   if ("hold" in value) {
     const { $schema: _schema, hold, ...recorded } = value;
