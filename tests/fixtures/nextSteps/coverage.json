@@ -839,6 +839,19 @@
           "because": null
         },
         {
+          "id": "fix-landed/not-pushed",
+          "when": "a fix run landed on a run with no pull request and recorded its findings fixed, but its push failed",
+          "next": [
+            {
+              "argv": null,
+              "missing": [],
+              "approval": "none",
+              "why": "Push the final branch from the final worktree of the reviewed run, once the cause is fixed."
+            }
+          ],
+          "because": null
+        },
+        {
           "id": "fix-held",
           "when": "a fix run's landing is held by a bug in its own code review, or by a review that failed",
           "next": [
@@ -1746,6 +1759,11 @@
           "id": "fix-landed/not-posted",
           "when": "a fix run landed and recorded its findings fixed, but its push or a comment failed",
           "sameAs": "do#fix-landed/not-posted"
+        },
+        {
+          "id": "fix-landed/not-pushed",
+          "when": "a fix run landed on a run with no pull request and recorded its findings fixed, but its push failed",
+          "sameAs": "do#fix-landed/not-pushed"
         },
         {
           "id": "fix-held",

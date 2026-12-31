@@ -48,6 +48,7 @@ import {
   fixHeldSteps,
   fixLandedSteps,
   fixNotPostedSteps,
+  fixNotPushedSteps,
   fixOffBranchSteps,
   fixPullRequestStoppedSteps,
   fixRedGateSteps,
@@ -572,6 +573,7 @@ type StepsOf<States> = (states: States) => ReadonlyArray<NextStep>;
 export const fixLandingStates = [
   ["fix-landed", fixLandedSteps],
   ["fix-landed/not-posted", fixNotPostedSteps],
+  ["fix-landed/not-pushed", fixNotPushedSteps],
   ["fix-held", fixHeldSteps],
   ["fix-stopped/conflict", fixConflictSteps],
   ["fix-stopped/dirty", fixStoppedSteps],
@@ -585,6 +587,11 @@ export const fixLandingStates = [
 interface FixLandingStates {
   readonly "fix-landed"?: true;
   readonly "fix-landed/not-posted"?: { readonly run: string; readonly ids: readonly string[] };
+  readonly "fix-landed/not-pushed"?: {
+    readonly run: string;
+    readonly branch: string;
+    readonly remote: string;
+  };
   readonly "fix-held"?: string;
   readonly "fix-stopped/conflict"?: { readonly fixRun: string; readonly tip: string };
   readonly "fix-stopped/dirty"?: string;
@@ -596,7 +603,7 @@ interface FixLandingStates {
 
 /**
  * The outcome of the fix run `fixRun`'s landing, with its steps. A landed fix run whose push or
- * comments failed answers `fix-landed` with the `phax finding post` step: its caller raises the
+ * comments failed answers `fix-landed` with the step that publishes what is left: its caller raises the
  * failure once it has said the lines. A stop's gate log is named under `runFolder`.
  */
 function fixLandingOutcome(
@@ -623,7 +630,15 @@ function fixLandingOutcome(
         next: steps(
           failure === null
             ? { "fix-landed": true }
-            : { "fix-landed/not-posted": { run: landing.reviewedRef, ids: failure.unposted } },
+            : failure._tag === "FixBranchNotPushedError"
+              ? {
+                  "fix-landed/not-pushed": {
+                    run: failure.root,
+                    branch: failure.branch,
+                    remote: failure.remote,
+                  },
+                }
+              : { "fix-landed/not-posted": { run: landing.reviewedRef, ids: failure.unposted } },
         ),
       };
     }
@@ -690,7 +705,7 @@ function fixLandingOutcome(
 /**
  * What `phax do` and `phax resume` answer for a fix run's landing: its outcome, or, for a landed
  * fix run whose push or a comment failed, its lines said through `say` and then the failure, exit
- * 1 with the `phax finding post` step. The landing and the fates stay either way.
+ * 1 with the step that publishes what is left. The landing and the fates stay either way.
  */
 export function fixLandingAnswer(
   landing: LandingAnswer,

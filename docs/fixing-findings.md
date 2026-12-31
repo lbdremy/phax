@@ -113,6 +113,8 @@ help: phax finding post gate-retry F2
 
 Once the cause is fixed, run `phax finding post gate-retry F2`, which pushes and posts without recording again. phax posts each comment at most once. So if phax stops between a comment reaching GitHub and its record, that finding is left to your own `phax finding post`.
 
+When the reviewed run has no pull request, `phax finding post` has nothing to post on. So when the push of such a run fails, phax names the `git push` to run from the reviewed run's final worktree instead.
+
 ## When phax refuses the call
 
 phax refuses a call before any run folder, registry entry, branch or worktree exists.
@@ -301,7 +303,7 @@ Land that fix run first, or give it up with `phax archive fix-gate-retry-f5`, th
 | Code | Meaning                                                                                                   |
 | ---- | --------------------------------------------------------------------------------------------------------- |
 | 0    | The fix landed and was recorded, and the pull request was updated when the finish allows it.              |
-| 1    | The fix landed and was recorded, but a push or a comment failed. Retry with `phax finding post`.          |
+| 1    | The fix landed and was recorded, but a push or a comment failed. The last lines name the retry.           |
 | 11   | The run or a finding cannot be fixed, or the pull request is merged or closed. Nothing was created.       |
 | 13   | The landing was held or stopped. Nothing landed, and `phax resume <fix run> --yes` lands it again.        |
 | 64   | phax cannot read the call: `--fixes` without an id, with an intent, or with an id that is not an id.      |
