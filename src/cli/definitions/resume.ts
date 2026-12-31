@@ -7,7 +7,7 @@
 // run in review, a stop (13) or a pause, whose code a verdict reads from it. A run already in
 // review answers with an empty render and today's stderr lines as notes, whatever the flags, except
 // a fix run, whose landing is owed: with --yes, resume retries only that landing under the run's
-// lock (resumeLanding: no agent phase, no review, never held again) and answers it as `phax do`
+// lock (resumeLanding: no agent phase, no review, not held twice) and answers it as `phax do`
 // does, and without --yes or --dry-run it exits 15. A fix run whose resumed phase reaches review
 // lands as `phax do` lands it. The retired --skip-oracle is refused by the runner with its
 // sentence, before anything is read.

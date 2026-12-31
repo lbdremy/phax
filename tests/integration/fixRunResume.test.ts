@@ -1,11 +1,11 @@
 // `phax resume <fix run> --yes` on a fix run in review whose landing was held, stopped or cut short
 // retries only the landing (spec finding-fix-runs §5.12, §5.16–§5.19, §5.21): no agent phase, no
-// handoff and no review session, never held again on the fix's own review. Each fix run is started
+// handoff and no review session, and held at most once on the fix's own review. Each fix run is started
 // below the command (tests/fixtures/fixRun/reviewedRun.ts) and resumed through the real `phax
 // resume`, under the fake backend, GitHub and shell over real git with a bare origin. A landing cut
 // short is played by a GitHub that crashes phax at a comment, and by the run-status a crash leaves:
 // from each recorded status, the fates and comments are those of one landing, never two.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Layer, Result } from "effect";
 import * as Schema from "effect/Schema";
@@ -292,6 +292,41 @@ describe("phax resume of a fix run whose landing was held or stopped", { timeout
     expect((await fatesOf(w))["F2"]).toEqual({ fate: "fixed", fixed: 1 });
     expect(backendCalls(fakes)).toBe(calls);
   });
+
+  // F1 of fix-runs-that-land: a run cut short in review, before its landing asked the review.
+  it.each([
+    ["reports a bug", true, { status: "held", cause: "bug", findings: ["F1"] }],
+    ["never ran", false, { status: "held", cause: "review-failed" }],
+  ] as const)(
+    "holds a landing still waiting when the fix's review %s, then lands it when resumed again",
+    async (_label, reviewed, held) => {
+      run = await buildReviewedRun({ pullRequest: PULL_REQUEST });
+      const w = run;
+      const fakes = fixFakes({ review: [BUG] });
+      const fix = await heldFix(w, fakes, ["F2"]);
+      const before = w.finalTip();
+      setLanding(fix.runFolder, { status: "waiting" });
+      if (!reviewed) {
+        rmSync(join(fix.runFolder, "code-review.json"));
+        // The records hold nothing else than what the fix run wrote.
+        w.git("update-ref", "-d", "refs/heads/phax/records/v1");
+      }
+
+      const resumed = await phax(w, fakes, ["resume", fix.shortName, "--yes"]);
+
+      expect(resumed.code).toBe(13);
+      expect(resumed.stdout).toContain("✗ landing held: the fix's code review");
+      expect(w.finalTip()).toBe(before);
+      expect((await fatesOf(w))["F2"]).toEqual({ fate: "open", fixed: 0 });
+      expect(commentsOn(fakes, "F2")).toBe(0);
+      expect(runStatusOf(fix.runFolder).fix?.landing).toEqual(held);
+
+      const again = await phax(w, fakes, ["resume", fix.shortName, "--yes"]);
+
+      expect(again.code).toBe(0);
+      expect(w.finalTip()).toBe(fix.tip);
+    },
+  );
 
   it("still refuses to resume a fix run that completed", async () => {
     run = await buildReviewedRun({ pullRequest: PULL_REQUEST });
