@@ -83,6 +83,20 @@ describe("phax finding list offers fix runs", { timeout: 180_000 }, () => {
     expect(text.stdout).toContain(`\`phax do --fixes ${REVIEWED} F2 --by <who>\``);
   });
 
+  // F8 of fix-runs-that-land: phax do --fixes refuses a fix run that has not landed.
+  it("offers to land a held fix run or to give it up, never a fix of its own findings", async () => {
+    const world = (current = await makeFixRunWorld());
+    world.fixReview("bug");
+    const held = await world.call(["do", "--fixes", REVIEWED, "F2", "--by", "operator"]);
+    expect(held.code).toBe(13);
+
+    const { findings, next } = await listOf(world, FIX_F2);
+
+    expect(findings).toEqual([{ id: "F1", fate: "open" }]);
+    expect(commandsOf(next)).toEqual([`phax resume ${FIX_F2} --yes`, `phax archive ${FIX_F2}`]);
+    expect(next.map(({ approval }) => approval)).toEqual(["operator", "operator"]);
+  });
+
   // F6 of fix-runs-that-land: the chained fix lands on gate-retry, and so does its publication.
   it("posts a chained fix's comment with the retry its failed push names, and finds the fix where it landed", async () => {
     const world = (current = await makeFixRunWorld());

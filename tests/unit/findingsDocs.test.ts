@@ -170,7 +170,10 @@ const settled = (finding: Finding): FindingFixOutput => ({
 
 /** What `phax finding list` prints of the findings, its next steps included. */
 function listText(findings: readonly Finding[]): string {
-  const next = declaredSteps("finding list", findingListStatesOf(run.shortName, findings, true));
+  const next = declaredSteps(
+    "finding list",
+    findingListStatesOf(run.shortName, findings, "in-review"),
+  );
   const list: FindingListFile = {
     $schema: currentSchemaUrl("finding-list"),
     run,

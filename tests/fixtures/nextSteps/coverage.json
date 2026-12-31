@@ -1190,6 +1190,11 @@
           "because": null
         },
         {
+          "id": "open/code-review-fix-not-landed",
+          "when": "a code review finding is open, and the run is a fix run in review that has not landed",
+          "sameAs": "do#fix-held"
+        },
+        {
           "id": "open/compliance",
           "when": "compliance findings are open",
           "next": [
