@@ -9,6 +9,8 @@ import type { PrFinding } from "../../../src/domain/publish/prFindings.js";
 import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 import { makeFakeGit } from "../../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
+import { resolvedConfig } from "../../helpers/stoppedRunFixture.js";
+import { testHome } from "../../helpers/testHome.js";
 
 // One failed comment among several: the others are still posted, and the error and its retry name
 // only the ids left, so `phax finding post` neither posts a comment twice nor leaves one out.
@@ -71,6 +73,14 @@ const input = (findings: readonly PrFinding[]): PushAndCommentInput => ({
   recorded: findings.map((finding) => finding.id),
   commit: null,
   repoRoot: "/made-up/repo",
+  // Read only to name the fix run of a fixed finding, which these dismissed findings are not.
+  config: resolvedConfig({
+    root: "/made-up",
+    repoRoot: "/made-up/repo",
+    stateRoot: "/made-up/state",
+    cleanup: () => {},
+  }),
+  home: testHome("/made-up/phax-home"),
 });
 
 describe("pushAndComment", () => {

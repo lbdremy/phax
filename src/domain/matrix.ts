@@ -52,6 +52,8 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Unexpected",
     HoldPointFailed: "Unexpected",
     StopRecordRefused: "Unexpected",
+    FixLandingRecorded: "Rejected",
+    FixRunLanded: "Rejected",
   },
   running: {
     RunStarted: "Rejected",
@@ -95,6 +97,8 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Handled",
     HoldPointFailed: "Handled",
     StopRecordRefused: "Handled",
+    FixLandingRecorded: "Rejected",
+    FixRunLanded: "Rejected",
   },
   rate_limited: {
     RunStarted: "Rejected",
@@ -138,6 +142,8 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Unexpected",
     HoldPointFailed: "Stale",
     StopRecordRefused: "Stale",
+    FixLandingRecorded: "Rejected",
+    FixRunLanded: "Rejected",
   },
   interrupted: {
     RunStarted: "Rejected",
@@ -181,6 +187,8 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Stale",
     HoldPointFailed: "Stale",
     StopRecordRefused: "Stale",
+    FixLandingRecorded: "Rejected",
+    FixRunLanded: "Rejected",
   },
   review_open: {
     RunStarted: "Rejected",
@@ -224,6 +232,8 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Unexpected",
     HoldPointFailed: "Unexpected",
     StopRecordRefused: "Unexpected",
+    FixLandingRecorded: "Handled",
+    FixRunLanded: "Handled",
   },
   awaiting_review: {
     RunStarted: "Rejected",
@@ -267,6 +277,8 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Stale",
     HoldPointFailed: "Stale",
     StopRecordRefused: "Stale",
+    FixLandingRecorded: "Rejected",
+    FixRunLanded: "Rejected",
   },
   failed: {
     RunStarted: "Rejected",
@@ -310,6 +322,8 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Stale",
     HoldPointFailed: "Stale",
     StopRecordRefused: "Stale",
+    FixLandingRecorded: "Rejected",
+    FixRunLanded: "Rejected",
   },
   completed: {
     RunStarted: "Rejected",
@@ -353,6 +367,8 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Stale",
     HoldPointFailed: "Stale",
     StopRecordRefused: "Stale",
+    FixLandingRecorded: "Rejected",
+    FixRunLanded: "Ignored",
   },
   stopped: {
     RunStarted: "Rejected",
@@ -396,6 +412,8 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Stale",
     HoldPointFailed: "Stale",
     StopRecordRefused: "Stale",
+    FixLandingRecorded: "Rejected",
+    FixRunLanded: "Rejected",
   },
   archived: {
     RunStarted: "Rejected",
@@ -439,5 +457,7 @@ export const phaxDispositionMatrix = {
     HeldStopClosed: "Stale",
     HoldPointFailed: "Stale",
     StopRecordRefused: "Stale",
+    FixLandingRecorded: "Rejected",
+    FixRunLanded: "Rejected",
   },
 } as const satisfies EventDispositionMatrix<PhaxStateName, PhaxEventType>;

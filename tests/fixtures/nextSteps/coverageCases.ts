@@ -34,6 +34,8 @@ const settled = (command: string, state: string, input: unknown = SETTLED): Cove
 });
 
 const RUN_VALUES = { run: RUN };
+const FIX_RUN = "fix-gate-retry-f2";
+const FIX_VALUES = { "fix-run": FIX_RUN };
 const DEVIATION = "docs/export page.md";
 const PHASE_VALUES = { run: RUN, phase: PHASE };
 const AT_PHASE = { shortName: RUN, phaseId: PHASE };
@@ -106,6 +108,23 @@ export const COVERAGE_CASES: readonly CoverageCase[] = [
     input: { task: { kind: "given", intent: TASK }, options: [], requester: "known" },
     values: { task: TASK },
   },
+  // ── A fix run's landing on the run it reviewed ───────────────────────────
+  { command: "do", state: "fix-landed", input: true, values: {} },
+  {
+    command: "do",
+    state: "fix-landed/not-posted",
+    input: { run: RUN, ids: ["F2"] },
+    values: { run: RUN, findings: "F2" },
+  },
+  { command: "do", state: "fix-held", input: FIX_RUN, values: FIX_VALUES },
+  {
+    command: "do",
+    state: "fix-stopped/conflict",
+    input: { fixRun: FIX_RUN, tip: "9d0c3e7" },
+    values: FIX_VALUES,
+  },
+  { command: "do", state: "fix-stopped/dirty", input: FIX_RUN, values: FIX_VALUES },
+  { command: "do", state: "fix-stopped/pull-request", input: FIX_RUN, values: FIX_VALUES },
   {
     command: "resume",
     state: "dry-run",

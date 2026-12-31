@@ -1820,6 +1820,48 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
         default:
           return assertNever(state);
       }
+
+    // A fix run's landing records each step in its run-status `fix` while it is in review: the run
+    // stays where it is, and only `fix` is written.
+    case "FixLandingRecorded":
+      switch (state.run) {
+        case "review_open":
+          return handled(state, [{ type: "PersistState", patch: { run: { fix: event.fix } } }]);
+        case "created":
+        case "running":
+        case "rate_limited":
+        case "interrupted":
+        case "awaiting_review":
+        case "failed":
+        case "completed":
+        case "stopped":
+        case "archived":
+          return rejected(`cannot record a fix run's landing on a run in ${state.run}`);
+        default:
+          return assertNever(state);
+      }
+
+    // A landed fix run completes, its `fix` written with the `landed` status in the same write.
+    case "FixRunLanded":
+      switch (state.run) {
+        case "review_open":
+          return handled({ run: "completed" }, [
+            { type: "PersistState", patch: { run: { fix: event.fix } } },
+          ]);
+        case "completed":
+          return ignored("the fix run is already completed");
+        case "created":
+        case "running":
+        case "rate_limited":
+        case "interrupted":
+        case "awaiting_review":
+        case "failed":
+        case "stopped":
+        case "archived":
+          return rejected(`cannot complete a fix run's landing from ${state.run}`);
+        default:
+          return assertNever(state);
+      }
   }
 }
 

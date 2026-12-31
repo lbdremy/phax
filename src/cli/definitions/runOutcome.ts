@@ -11,6 +11,7 @@ import { Data, Effect, absurd } from "effect";
 import * as Schema from "effect/Schema";
 import { finishSettingLines, formatDryRunReport, type DryRunReport } from "../../app/dryRun.js";
 import type { RunCompletionReport } from "../../app/completeRunArtifacts.js";
+import type { LandingAnswer } from "../../app/landFixRun.js";
 import {
   AgentInvocationError,
   type AwaitingReviewStopError,
@@ -42,7 +43,15 @@ import {
 } from "../../domain/finish/resolveFinish.js";
 import { approveSteps, planLintStep } from "../../domain/nextSteps/artifactSteps.js";
 import { SETUP_PROVIDERS_STEP } from "../../domain/nextSteps/configSteps.js";
-import type { ReviewFindings } from "../../domain/nextSteps/findingSteps.js";
+import {
+  fixConflictSteps,
+  fixHeldSteps,
+  fixLandedSteps,
+  fixNotPostedSteps,
+  fixPullRequestStoppedSteps,
+  fixStoppedSteps,
+  type ReviewFindings,
+} from "../../domain/nextSteps/findingSteps.js";
 import { commandLine, stepList } from "../../domain/nextSteps/render.js";
 import { namingRunAs } from "../../domain/nextSteps/runRef.js";
 import { type RunnableStep, stepRunFrom } from "../../domain/nextSteps/step.js";
@@ -371,6 +380,63 @@ const DoDryRunReportSchema = Schema.Struct({
 
 type DoDryRunReport = typeof DoDryRunReportSchema.Type;
 
+/** Why a fix run's landing stopped, as run-status `fix.landing` records it. */
+const FixStopSchema = Schema.Union([
+  Schema.Struct({
+    reason: Schema.Literal("conflict"),
+    tip: Schema.String,
+    paths: Schema.Array(Schema.String),
+  }),
+  Schema.Struct({ reason: Schema.Literal("red-gate"), tip: Schema.String, log: Schema.String }),
+  Schema.Struct({ reason: Schema.Literal("dirty"), paths: Schema.Array(Schema.String) }),
+  Schema.Struct({
+    reason: Schema.Literal("pull-request"),
+    url: Schema.String,
+    state: Schema.Literals(["merged", "closed"]),
+  }),
+]);
+
+type FixStop = typeof FixStopSchema.Type;
+
+/** A fix run that landed: the commits it brought onto the root's final branch, the commit each
+ *  finding is recorded fixed by, and what reached the root's pull request. */
+const FixLandedSchema = Schema.Struct({
+  kind: Schema.Literal("fix-landed"),
+  branch: Schema.String,
+  commits: Schema.Number,
+  commit: Schema.String,
+  findings: Schema.Array(Schema.String),
+  pullRequest: Schema.NullOr(Schema.String),
+  pushed: Schema.NullOr(Schema.Struct({ remote: Schema.String, branch: Schema.String })),
+  posted: Schema.Array(Schema.Struct({ finding: Schema.String, url: Schema.String })),
+  next: Next,
+});
+
+/** A fix run whose landing its own code review held: each bug, or a review that failed. */
+const FixHeldSchema = Schema.Struct({
+  kind: Schema.Literal("fix-held"),
+  cause: Schema.Literals(["bug", "review-failed"]),
+  bugs: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      file: Schema.String,
+      line: Schema.NullOr(Schema.Number),
+      message: Schema.String,
+    }),
+  ),
+  next: Next,
+});
+
+/** A fix run whose landing stopped, landing nothing: why, the root run's short name and the fix
+ *  run's branch, which keeps its commits. */
+const FixStoppedSchema = Schema.Struct({
+  kind: Schema.Literal("fix-stopped"),
+  stop: FixStopSchema,
+  root: Schema.String,
+  fixBranch: Schema.String,
+  next: Next,
+});
+
 const Outcome = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("dry-run"), report: DryRunReportSchema, next: Next }),
   Schema.Struct({ kind: Schema.Literal("do-dry-run"), report: DoDryRunReportSchema, next: Next }),
@@ -428,6 +494,9 @@ const Outcome = Schema.Union([
     /** The lines a person reads on stderr, today's text of the pause. */
     lines: Schema.Array(Schema.String),
   }),
+  FixLandedSchema,
+  FixHeldSchema,
+  FixStoppedSchema,
 ]);
 
 /** What run and resume answer. */
@@ -469,6 +538,109 @@ export const leftOutState = ["review_open/left-out", leftOutReviewSteps] as cons
 
 /** The steps of the states an answer reports, built through the command's own `answers`. */
 type StepsOf<States> = (states: States) => ReadonlyArray<NextStep>;
+
+/** The ends of a fix run's landing, as do declares them after its review states. */
+export const fixLandingStates = [
+  ["fix-landed", fixLandedSteps],
+  ["fix-landed/not-posted", fixNotPostedSteps],
+  ["fix-held", fixHeldSteps],
+  ["fix-stopped/conflict", fixConflictSteps],
+  ["fix-stopped/dirty", fixStoppedSteps],
+  ["fix-stopped/red-gate", fixStoppedSteps],
+  ["fix-stopped/pull-request", fixPullRequestStoppedSteps],
+] as const;
+
+/** The input of each state of a landing's end. */
+interface FixLandingStates {
+  readonly "fix-landed"?: true;
+  readonly "fix-landed/not-posted"?: { readonly run: string; readonly ids: readonly string[] };
+  readonly "fix-held"?: string;
+  readonly "fix-stopped/conflict"?: { readonly fixRun: string; readonly tip: string };
+  readonly "fix-stopped/dirty"?: string;
+  readonly "fix-stopped/red-gate"?: string;
+  readonly "fix-stopped/pull-request"?: string;
+}
+
+/**
+ * The outcome of the fix run `fixRun`'s landing, with its steps. A landed fix run whose push or
+ * comments failed answers `fix-landed` with the `phax finding post` step: its caller raises the
+ * failure once it has said the lines. A stop's gate log is named under `runFolder`.
+ */
+export function fixLandingOutcome(
+  landing: LandingAnswer,
+  call: { readonly fixRun: string; readonly runFolder: string },
+  steps: StepsOf<FixLandingStates>,
+): Extract<Outcome, { readonly kind: "fix-landed" | "fix-held" | "fix-stopped" }> {
+  const { fixRun } = call;
+  switch (landing.kind) {
+    case "landed": {
+      const { failure } = landing;
+      return {
+        kind: "fix-landed",
+        branch: landing.branch,
+        commits: landing.commits,
+        commit: landing.commit,
+        findings: landing.findings,
+        pullRequest: landing.pullRequest,
+        pushed:
+          landing.pushed === null
+            ? null
+            : { remote: landing.pushed.remote, branch: landing.pushed.branch },
+        posted: landing.posted,
+        next: steps(
+          failure === null
+            ? { "fix-landed": true }
+            : { "fix-landed/not-posted": { run: landing.reviewedRef, ids: failure.unposted } },
+        ),
+      };
+    }
+    case "held":
+      return {
+        kind: "fix-held",
+        cause: landing.hold.cause,
+        bugs: landing.bugs,
+        next: steps({ "fix-held": fixRun }),
+      };
+    case "stopped": {
+      const { stop } = landing;
+      const shared = {
+        kind: "fix-stopped",
+        root: landing.root.shortName,
+        fixBranch: landing.fixBranch,
+      } as const;
+      switch (stop.reason) {
+        case "conflict":
+          return {
+            ...shared,
+            stop: { reason: "conflict", tip: stop.tip, paths: stop.paths },
+            next: steps({ "fix-stopped/conflict": { fixRun, tip: shortSha(stop.tip) } }),
+          };
+        case "red-gate":
+          return {
+            ...shared,
+            stop: { reason: "red-gate", tip: stop.tip, log: join(call.runFolder, stop.log) },
+            next: steps({ "fix-stopped/red-gate": fixRun }),
+          };
+        case "dirty":
+          return {
+            ...shared,
+            stop: { reason: "dirty", paths: stop.paths },
+            next: steps({ "fix-stopped/dirty": fixRun }),
+          };
+        case "pull-request":
+          return {
+            ...shared,
+            stop: { reason: "pull-request", url: stop.url, state: stop.state },
+            next: steps({ "fix-stopped/pull-request": fixRun }),
+          };
+        default:
+          return absurd(stop);
+      }
+    }
+    default:
+      return absurd(landing);
+  }
+}
 
 /** The stop as the answer carries it, with its steps. */
 export function stoppedOutcome(
@@ -634,6 +806,54 @@ function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
 const previewSteps = (next: ReadonlyArray<NextStep>): ReadonlyArray<string> =>
   next.length === 0 ? [] : ["", stepList(next)];
 
+const shortSha = (sha: string): string => sha.slice(0, 7);
+
+/** The lines of a fix run that landed: the fast-forward, the fates, then the push and the comments
+ *  that happened. */
+export function fixLandedLines(
+  landed: Omit<typeof FixLandedSchema.Type, "kind" | "next">,
+): ReadonlyArray<string> {
+  const { commits, pushed, pullRequest } = landed;
+  const posted = landed.posted.map(({ finding }) => finding);
+  return [
+    `✓ landed ${commits} ${commits === 1 ? "commit" : "commits"} on ${landed.branch} (fast-forward)`,
+    `✓ recorded ${landed.findings.join(", ")} fixed by ${shortSha(landed.commit)} on phax/records/v1`,
+    ...(pushed === null ? [] : [`✓ pushed ${pushed.branch} to ${pushed.remote}`]),
+    ...(posted.length === 0 || pullRequest === null
+      ? []
+      : [`✓ commented ${posted.join(", ")} on ${pullRequest}`]),
+  ];
+}
+
+/** The lines of a landing its fix's own code review held: one per bug, or the failed review. */
+function fixHeldLines(held: typeof FixHeldSchema.Type): ReadonlyArray<string> {
+  if (held.cause === "review-failed") {
+    return [
+      "✗ landing held: the fix's code review failed or wrote no answer, so nothing cleared the fix",
+    ];
+  }
+  return held.bugs.map(
+    ({ id, file, line, message }) =>
+      `✗ landing held: the fix's code review reports ${id} bug — \`${line === null ? file : `${file}:${line}`}\` — ${message}`,
+  );
+}
+
+/** Why a landing stopped, as its first line says it. */
+function fixStopLine(stop: FixStop, root: string): string {
+  switch (stop.reason) {
+    case "conflict":
+      return `rebasing onto ${shortSha(stop.tip)} conflicts in ${stop.paths.join(", ")}`;
+    case "red-gate":
+      return `the gate is red on ${shortSha(stop.tip)}; its log is ${stop.log}`;
+    case "dirty":
+      return `an uncommitted change in ${root}'s final worktree would be overwritten: ${stop.paths.join(", ")}`;
+    case "pull-request":
+      return `pull request ${stop.url} is ${stop.state}`;
+    default:
+      return absurd(stop);
+  }
+}
+
 /** Today's stdout lines of an outcome, each as the command logged it: the dry-run report whole,
  *  every other line one by one, a preview's steps last. `headline` writes run's `reached review`
  *  line. */
@@ -663,6 +883,16 @@ function outcomeSections(value: RunAnswer, headline: boolean): ReadonlyArray<str
     case "already-in-review":
     case "paused":
       return [];
+    case "fix-landed":
+      return [...fixLandedLines(outcome), ...previewSteps(outcome.next)];
+    case "fix-held":
+      return [...fixHeldLines(outcome), ...previewSteps(outcome.next)];
+    case "fix-stopped":
+      return [
+        `✗ landing stopped: ${fixStopLine(outcome.stop, outcome.root)}`,
+        `  nothing landed; the fix stays on ${outcome.fixBranch}`,
+        ...previewSteps(outcome.next),
+      ];
     default:
       return absurd(outcome);
   }
@@ -712,6 +942,9 @@ export function outcomeNotes(value: RunAnswer): string {
     case "do-dry-run":
     case "preview":
     case "stopped":
+    case "fix-landed":
+    case "fix-held":
+    case "fix-stopped":
       return "";
     default:
       return absurd(outcome);
@@ -723,14 +956,18 @@ const pausedWith =
   (value: RunAnswer): boolean =>
     value.outcome.kind === "paused" && value.outcome.exit === code;
 
-/** The codes run and resume answer with: a stop's 13, and each pause's own. */
+/** The codes run and resume answer with: a stop's 13, a fix run's held or stopped landing's 13,
+ *  which a resume takes up, and each pause's own. */
 export const runVerdicts = {
   1: pausedWith(1),
   4: pausedWith(4),
   5: pausedWith(5),
   8: pausedWith(8),
   9: pausedWith(9),
-  13: (value: RunAnswer): boolean => value.outcome.kind === "stopped",
+  13: (value: RunAnswer): boolean =>
+    value.outcome.kind === "stopped" ||
+    value.outcome.kind === "fix-held" ||
+    value.outcome.kind === "fix-stopped",
   14: pausedWith(14),
 } as const;
 

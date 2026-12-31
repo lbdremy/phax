@@ -34,6 +34,7 @@ import type {
 } from "../../../src/domain/state.js";
 import type { LastClose, ReviewStop } from "../../../src/schemas/reviewStop.js";
 import { ReviewStopFileSchema } from "../../../src/schemas/reviewStop.js";
+import type { FixRecord } from "../../../src/schemas/status.js";
 import { fromSchema } from "./fromEffect.js";
 
 // --- Base pieces -------------------------------------------------------------------------------
@@ -56,6 +57,33 @@ const timestamp = fc
   .map((d) => d.toISOString());
 const attempt = fc.nat({ max: 5 });
 const hash = fc.stringMatching(/^[0-9a-f]{7,40}$/);
+
+const fullSha = fc.stringMatching(/^[0-9a-f]{40}$/);
+const fixRunRef = fc.record({ qualifiedName: word, shortName: word, runId: word });
+
+/** A fix run's `fix`, its landing at any status of those that carry no list of paths. */
+const fixRecord: fc.Arbitrary<FixRecord> = fc.record({
+  reviewed: fixRunRef,
+  root: fixRunRef,
+  findings: fc.constant<FixRecord["findings"]>(["F1"]),
+  startTip: fullSha,
+  onto: fullSha,
+  gates: fc.array(
+    fc.record({
+      tree: fullSha,
+      outcome: fc.constantFrom("green" as const, "red" as const),
+      log: fc.constant(null),
+    }),
+    { maxLength: 2 },
+  ),
+  landing: fc.oneof(
+    fc.constant<FixRecord["landing"]>({ status: "waiting" }),
+    fc.constant<FixRecord["landing"]>({ status: "held", cause: "review-failed" }),
+    fc
+      .tuple(fullSha, fullSha)
+      .map(([from, to]): FixRecord["landing"] => ({ status: "landing", from, to })),
+  ),
+});
 
 const baseFields = fc.record({
   eventId: word,
@@ -402,6 +430,8 @@ export const EVENT_GENERATORS: {
     "StopRecordRefused",
     fc.record({ phaseId, cause: stopCause, phaseCommit: hash, worktreePath, reason: text }),
   ),
+  FixLandingRecorded: event("FixLandingRecorded", fc.record({ fix: fixRecord })),
+  FixRunLanded: event("FixRunLanded", fc.record({ fix: fixRecord })),
 };
 
 /** The event types with no registry entry, in the order given. */

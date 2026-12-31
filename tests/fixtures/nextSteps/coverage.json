@@ -818,6 +818,106 @@
           "id": "review_open/left-out",
           "when": "in review, and the run's finish left out a review the project turns on",
           "sameAs": "run#review_open/left-out"
+        },
+        {
+          "id": "fix-landed",
+          "when": "a fix run landed on its reviewed run, and posted all it had to",
+          "next": [],
+          "because": "The fix landed: its findings are recorded fixed and the fix run is completed."
+        },
+        {
+          "id": "fix-landed/not-posted",
+          "when": "a fix run landed and recorded its findings fixed, but its push or a comment failed",
+          "next": [
+            {
+              "argv": ["phax", "finding", "post", "{run}", "{findings}"],
+              "missing": [],
+              "approval": "none",
+              "why": "Post what is missing on the pull request, once the cause is fixed."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "fix-held",
+          "when": "a fix run's landing is held by a bug in its own code review, or by a review that failed",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{fix-run}", "--yes"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Land the fix all the same, once a person has read its review."
+            },
+            {
+              "argv": ["phax", "archive", "{fix-run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Give the fix up; its findings stay open."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "fix-stopped/conflict",
+          "when": "a fix run's landing stopped: rebasing it onto the reviewed run's new tip conflicts",
+          "next": [
+            {
+              "argv": null,
+              "missing": [],
+              "approval": "none",
+              "why": "Rebase the fix onto the new tip in the fix run's worktree, resolving the conflicts."
+            },
+            {
+              "argv": ["phax", "resume", "{fix-run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Land the fix again, once the cause is gone."
+            },
+            {
+              "argv": ["phax", "archive", "{fix-run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Give the fix up; its findings stay open."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "fix-stopped/dirty",
+          "when": "a fix run's landing stopped: an uncommitted change in the reviewed run's final worktree is in the way",
+          "next": [
+            {
+              "argv": ["phax", "resume", "{fix-run}", "--yes"],
+              "missing": [],
+              "approval": "none",
+              "why": "Land the fix again, once the cause is gone."
+            },
+            {
+              "argv": ["phax", "archive", "{fix-run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Give the fix up; its findings stay open."
+            }
+          ],
+          "because": null
+        },
+        {
+          "id": "fix-stopped/red-gate",
+          "when": "a fix run's landing stopped: the gate of the fix rebased onto a new tip is red",
+          "sameAs": "fix-stopped/dirty"
+        },
+        {
+          "id": "fix-stopped/pull-request",
+          "when": "a fix run's landing stopped: the reviewed run's pull request is merged or closed",
+          "next": [
+            {
+              "argv": ["phax", "archive", "{fix-run}"],
+              "missing": [],
+              "approval": "operator",
+              "why": "Give the fix up; its findings stay open."
+            }
+          ],
+          "because": null
         }
       ],
       "neverSuggested": null

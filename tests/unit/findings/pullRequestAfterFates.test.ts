@@ -11,6 +11,7 @@ import { makeFakeGit } from "../../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
 import type { PullRequestState } from "../../../src/ports/github.js";
 import { type ResolvedConfig, resolvePublishConfig } from "../../../src/schemas/phaxConfig.js";
+import { testHome } from "../../helpers/testHome.js";
 
 // A fix reaches only an open pull request: on a merged or closed one, or when its state cannot be
 // read, nothing is pushed and nothing commented, while the records and the commit the caller
@@ -93,6 +94,7 @@ const settle = (verb: "fix" | "dismiss" | "defer", layer: ReturnType<typeof setU
         recorded: ["F2"],
         commit: verb === "fix" ? SHA : null,
         config,
+        home: testHome("/made-up/phax-home"),
       }).pipe(Effect.provide(layer)),
     ),
   );

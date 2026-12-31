@@ -40,6 +40,7 @@ import type { PhaxPlan } from "../schemas/phaxPlan.js";
 import { fixStartLine } from "../domain/fixRun/fixTask.js";
 import { type ExecutePlanError, type ExecutePlanResult, executePlan } from "./executePlan.js";
 import type { FixTarget } from "./fixTarget.js";
+import { type LandFixRunError, type LandingAnswer, landFixRun } from "./landFixRun.js";
 import type { UsableHome } from "./phaxHome.js";
 import { withRunLock } from "./lock.js";
 import { availableShortName, type PreparedTask } from "./prepareDoTask.js";
@@ -90,11 +91,15 @@ type DoRunError =
   | FsError
   | RegistryCorruptionError
   | LockConflictError
-  | DoHandoffUnreadableError;
+  | DoHandoffUnreadableError
+  | LandFixRunError;
 
 interface DoRunDone {
   readonly named: DoRunNamed;
   readonly outcome: Result.Result<DoRunReview, DoRunError>;
+  /** How a fix run's landing ended once it reached review; null for any other do run, and for a
+   *  run that did not reach review. */
+  readonly landing: LandingAnswer | null;
 }
 
 /** A JSON file through the FileSystem port, parsed, or null when it is absent or not JSON. */
@@ -335,17 +340,44 @@ export function doRun(
             allowSkillEdits: false,
             verbose: context.verbose,
             runKind: "do",
-          }).pipe(Effect.provide(context.telemetryFor(runPath, runId))),
-        ),
-        Effect.flatMap((result) =>
-          Effect.map(readDoHandoffAnswer(runFolder, result.finalPhaseId), (answer) => ({
-            result,
-            answer,
-          })),
+          }).pipe(
+            Effect.flatMap((result) =>
+              Effect.map(readDoHandoffAnswer(runFolder, result.finalPhaseId), (answer) => ({
+                result,
+                answer,
+              })),
+            ),
+            // A fix run in review lands on its root, under the run's own lock still.
+            Effect.flatMap(
+              (
+                review,
+              ): Effect.Effect<
+                { readonly review: DoRunReview; readonly landing: LandingAnswer | null },
+                LandFixRunError | LockConflictError,
+                FileSystem | Git | GitHub | Shell | Lock | SystemTelemetry
+              > =>
+                target === null
+                  ? Effect.succeed({ review, landing: null })
+                  : Effect.map(
+                      landFixRun({
+                        runFolder,
+                        config,
+                        home: context.home,
+                        hold: "on-bug",
+                        reachedReview: { finalPhaseId: review.result.finalPhaseId },
+                        output,
+                      }),
+                      (landing) => ({ review, landing }),
+                    ),
+            ),
+            Effect.provide(context.telemetryFor(runPath, runId)),
+          ),
         ),
       ),
     );
     const outcome = yield* Effect.result(program);
-    return { named, outcome };
+    return Result.isSuccess(outcome)
+      ? { named, outcome: Result.succeed(outcome.success.review), landing: outcome.success.landing }
+      : { named, outcome: Result.fail(outcome.failure), landing: null };
   });
 }

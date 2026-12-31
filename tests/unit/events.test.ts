@@ -10,6 +10,7 @@ import type { PhaxEvent, PhaxEventType } from "../../src/domain/events.js";
 import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
 import { AgentSessionFailedError, RateLimitError } from "../../src/domain/errors.js";
 import { Result } from "effect";
+import type { FixRecord } from "../../src/schemas/status.js";
 import { reviewStop } from "../helpers/phaseStatusFixture.js";
 
 function unwrap<T>(e: Result.Result<T, unknown>): T {
@@ -21,6 +22,17 @@ const runId = unwrap(decodeRunId("run-1"));
 const phaseId = unwrap(decodePhaseId("phase-01"));
 const sessionId = unwrap(decodeClaudeSessionId("session-1"));
 const worktreePath = unwrap(decodeWorktreePath("/tmp/wt"));
+
+const ROOT = { qualifiedName: "test.run-0", shortName: "run-0", runId: "run-0" };
+const FIX: FixRecord = {
+  reviewed: ROOT,
+  root: ROOT,
+  findings: ["F1"],
+  startTip: "a".repeat(40),
+  onto: "a".repeat(40),
+  gates: [],
+  landing: { status: "waiting" },
+};
 
 const reviewInfo: RunReviewInfo = {
   namespace: "test",
@@ -280,6 +292,8 @@ const samples = {
     worktreePath,
     reason: "records destination refused",
   },
+  FixLandingRecorded: { ...base, type: "FixLandingRecorded", fix: FIX },
+  FixRunLanded: { ...base, type: "FixRunLanded", fix: FIX },
 } satisfies { readonly [K in PhaxEventType]: PhaxEvent & { type: K } };
 
 function assertNever(x: never): never {
@@ -360,6 +374,9 @@ function visit(event: PhaxEvent): string {
       return `${event.type}:${event.phaseId}:${event.reason}`;
     case "StopRecordRefused":
       return `${event.type}:${event.phaseId}:${event.cause}:${event.reason}`;
+    case "FixLandingRecorded":
+    case "FixRunLanded":
+      return `${event.type}:${event.fix.landing.status}`;
     default:
       return assertNever(event);
   }

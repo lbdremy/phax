@@ -74,7 +74,7 @@ describe("renderFateComment", () => {
       { status: "found", by: "key", commit: NEW, branch: "main", recorded: SHA },
       "F2",
     );
-    expect(renderFateComment(finding, "gate-retry-2026-11-18")?.split("\n")[1]).toBe(
+    expect(renderFateComment(finding, "gate-retry-2026-11-18", null)?.split("\n")[1]).toBe(
       "Fixed by 8b04d6e on main (tests) · gate-retry-2026-11-18 F2",
     );
   });
@@ -103,23 +103,23 @@ describe("renderFateComment", () => {
     ],
     ["unresolved (null)", null, "Fixed by abcdef0 (code, tests) · gate-retry-1 F3"],
   ])("names the fix of a finding %s", (_name, landed, second) => {
-    expect(renderFateComment(codeFinding("fixed", [fixed], landed), RUN)).toBe(head + second);
+    expect(renderFateComment(codeFinding("fixed", [fixed], landed), RUN, null)).toBe(head + second);
   });
 
   it("answers the fix of a finding dismissed then fixed", () => {
-    expect(renderFateComment(codeFinding("fixed", [dismissed("no"), fixed]), RUN)).toBe(
+    expect(renderFateComment(codeFinding("fixed", [dismissed("no"), fixed]), RUN, null)).toBe(
       "F3 fixed — `src/a.ts:12` — it breaks\nFixed by abcdef0 (code, tests) · gate-retry-1 F3",
     );
   });
 
   it("keeps a dismissal's reason on one line, without mentions", () => {
     expect(
-      renderFateComment(codeFinding("dismissed", [dismissed("too\nsmall @octocat")]), RUN),
+      renderFateComment(codeFinding("dismissed", [dismissed("too\nsmall @octocat")]), RUN, null),
     ).toBe("F3 dismissed — `src/a.ts:12` — it breaks\nReason: too small `@octocat`");
   });
 
   it("names the document that takes a deferral over", () => {
-    expect(renderFateComment(codeFinding("deferred", [deferred]), RUN)).toBe(
+    expect(renderFateComment(codeFinding("deferred", [deferred]), RUN, null)).toBe(
       "F3 deferred — `src/a.ts:12` — it breaks\nTaken over by `docs/briefs/gate-retry-docs.md`",
     );
   });
@@ -136,14 +136,47 @@ describe("renderFateComment", () => {
       history: [fixed],
       landed: null,
     };
-    expect(renderFateComment(finding, RUN)).toBe(
+    expect(renderFateComment(finding, RUN, null)).toBe(
       "C1 fixed — phase-02 tests — missing test\nFixed by abcdef0 (code, tests) · gate-retry-1 C1",
     );
   });
 
   it("answers null for open and unrecorded findings, and for a mismatched history", () => {
-    expect(renderFateComment(codeFinding("open", []), RUN)).toBeNull();
-    expect(renderFateComment(codeFinding("unrecorded", []), RUN)).toBeNull();
-    expect(renderFateComment(codeFinding("fixed", [deferred]), RUN)).toBeNull();
+    expect(renderFateComment(codeFinding("open", []), RUN, null)).toBeNull();
+    expect(renderFateComment(codeFinding("unrecorded", []), RUN, null)).toBeNull();
+    expect(renderFateComment(codeFinding("fixed", [deferred]), RUN, null)).toBeNull();
+  });
+});
+
+describe("renderFateComment — the proof of a fix a fix run made", () => {
+  const fixedLines =
+    "F3 fixed — `src/a.ts:12` — it breaks\nFixed by abcdef0 (code, tests) · gate-retry-1 F3";
+  const first = "No test failed first: fixed in one phase by fix-gate-retry-f3";
+
+  it.each<[string, number | null, string]>([
+    ["its review left no finding open", 0, "Its own review left no finding open"],
+    [
+      "its review left one finding open",
+      1,
+      "Its own review left 1 finding open: see `phax finding list fix-gate-retry-f3`",
+    ],
+    [
+      "its review left two findings open",
+      2,
+      "Its own review left 2 findings open: see `phax finding list fix-gate-retry-f3`",
+    ],
+    ["no code review ran on it", null, "No code review ran on the fix"],
+  ])("adds two lines when %s", (_name, openFindings, review) => {
+    const proof = { fixRun: "fix-gate-retry-f3", openFindings };
+    expect(renderFateComment(codeFinding("fixed", [fixed]), RUN, proof)).toBe(
+      `${fixedLines}\n${first}\n${review}`,
+    );
+  });
+
+  it("adds nothing to a fate that is not fixed", () => {
+    const proof = { fixRun: "fix-gate-retry-f3", openFindings: 0 };
+    expect(renderFateComment(codeFinding("deferred", [deferred]), RUN, proof)).toBe(
+      "F3 deferred — `src/a.ts:12` — it breaks\nTaken over by `docs/briefs/gate-retry-docs.md`",
+    );
   });
 });
