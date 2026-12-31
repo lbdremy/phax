@@ -543,9 +543,9 @@ phax run --plan plan.md --dry-run
 
 ## `phax do`
 
-- **Usage:** `phax do [FLAGS] [intent]`
+- **Usage:** `phax do [FLAGS] [intent-or-id]…`
 
-phax do runs one task in its own Git worktree, kept open for review.
+phax do runs one task in its own Git worktree, kept open for review. With --fixes, it fixes code-review findings of a run in review.
 
 Exit codes:
 
@@ -568,26 +568,27 @@ Exit codes:
 
 ### task
 
-The do-task document is JSON with these keys, every one required: $schema (the do-task format of this release), title, intent, gateProfile, model and effort (null for the routing catalog's default), plannedFilesToCreate, plannedFilesToEdit, optionalFilesToEdit and commit { subject, body }. `phax do --json-schema` prints its JSON Schema as the task input. A document that does not decode is refused with exit 64, naming the file or the field, and nothing is created. --task is exclusive with an intent, --files, --gate, --model and --effort.
+The do-task document is JSON with these keys, every one required: $schema (the do-task format of this release), title, intent, gateProfile, model and effort (null for the routing catalog's default), plannedFilesToCreate, plannedFilesToEdit, optionalFilesToEdit and commit { subject, body }. `phax do --json-schema` prints its JSON Schema as the task input. A document that does not decode is refused with exit 64, naming the file or the field, and nothing is created. --task is exclusive with an intent, --files, --gate, --model and --effort. With --fixes, a --task document adds its intent, its files and its commit text to the fix.
 
 ### refusals
 
-Before a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile, an invalid security mode or provider priority, and a --finish that phax.json does not define. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. A refused call creates nothing.
+Before a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile, an invalid security mode or provider priority, and a --finish that phax.json does not define. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. With --fixes, it refuses with exit 64 a call that names no finding id, that gives an intent, or whose operand is not an id such as F2 or C1. It refuses with exit 11 a fix that cannot be made, which is a run that is neither in review nor a completed fix run, an unknown id, a compliance id, a finding about an acceptance test file of the run's plan, or a pull request that is merged or closed. A refused call creates nothing.
 
 ### Arguments
-- **`[intent]`** — Give the task in words, or - for stdin
+- **`[intent-or-id]…`** — The task in words, or - for stdin
 
 ### Flags
-- **`--files <paths>`** — Plan these comma-separated paths, edited if committed, else created
-- **`--gate <profile>`** — Check the task with this profile of phax.json
-- **`--model <model>`** — Run the task on this model, else the catalog default
-- **`--effort <effort>`** — Run the task at this effort, else the catalog default
-- **`--name <short-name>`** — Call the run this, else the title's first four words
+- **`--fixes <run>`** — Fix this run's findings, named as operands
+- **`--files <paths>`** — Plan these comma-separated paths, created if not committed
+- **`--gate <profile>`** — Check the task with this phax.json profile
+- **`--model <model>`** — Use this model, else the catalog default
+- **`--effort <effort>`** — Use this effort, else the catalog default
+- **`--name <short-name>`** — Call the run this, else from the title
 - **`--by <requester>`** — Record who asks: operator or machine:<grant>
-- **`--security <mode>`** — Override the configured security mode: secure, unsafe or isolated
-- **`--provider-priority <list>`** — Override the comma-separated provider priority
-- **`--allow-dirty`** — Start even with a dirty working tree
-- **`--finish <id>`** — Override reviews and publication with this phax.json finish
+- **`--security <mode>`** — Override the security mode: secure, unsafe or isolated
+- **`--provider-priority <list>`** — Override the provider priority
+- **`--allow-dirty`** — Start on a dirty tree
+- **`--finish <id>`** — Apply this phax.json finish's reviews and publication
 - **`--dry-run`** — Preview the run, creating nothing
 - **`--task <file|->`** — Read the do-task document from this file, or - for stdin
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -601,11 +602,11 @@ Before a run is named, phax do refuses with exit 64 a call it cannot read: no ta
 ### Examples
 
 ```
-phax do --task task.json --by machine:orchestrator
+phax do "Fix the docs typo" --files docs/export.md --gate docs
 ```
 
 ```
-phax do "Fix the typo in the export docs" --files docs/export.md --gate docs
+phax do --fixes gate-retry F2 F5 --by machine:orchestrator
 ```
 
 ## `phax review-handoff`

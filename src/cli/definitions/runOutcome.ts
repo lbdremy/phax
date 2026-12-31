@@ -376,6 +376,26 @@ const DoDryRunReportSchema = Schema.Struct({
   ]),
   /** The reviews and the publication the run would apply after the gate, each with its source. */
   finish: AppliedFinishSchema,
+  /** What a fix run fixes and where it lands, or null for an ordinary task. */
+  fixes: Schema.NullOr(
+    Schema.Struct({
+      reviewed: Schema.String,
+      root: Schema.String,
+      startTip: Schema.String,
+      landsOn: Schema.String,
+      pullRequest: Schema.NullOr(Schema.String),
+      findings: Schema.Array(
+        Schema.Struct({ id: Schema.String, severity: Schema.String, location: Schema.String }),
+      ),
+      subject: Schema.String,
+      gateFrom: Schema.Literals(["reviewed-run", "call"]),
+      publication: Schema.Struct({
+        level: Schema.Literals(["none", "push", "pull-request"]),
+        source: Schema.Literals(["project", "finish"]),
+        does: Schema.String,
+      }),
+    }),
+  ),
 });
 
 type DoDryRunReport = typeof DoDryRunReportSchema.Type;
@@ -796,6 +816,24 @@ function requesterLine(requester: DoDryRunReport["requester"]): string {
 const sourceOf = (source: "task" | "catalog"): string =>
   source === "task" ? "from the task" : "routing catalog default";
 
+/** A fix run's dry-run lines, after its `Would run`: where it starts and lands, when it lands, the
+ *  findings it records and what its publication does. */
+function doDryRunFixLines(
+  fixes: NonNullable<DoDryRunReport["fixes"]>,
+  codeReview: boolean,
+): ReadonlyArray<string> {
+  const { publication } = fixes;
+  const publicationSource =
+    publication.source === "finish" ? "from the finish" : "from phax.json publish";
+  return [
+    `starts from: ${fixes.landsOn} at ${shortSha(fixes.startTip)}`,
+    `lands on: ${fixes.landsOn} · ${fixes.pullRequest === null ? "no pull request" : `pull request ${fixes.pullRequest}`} · opens no pull request`,
+    `lands when: ${codeReview ? "the gate is green and the fix's code review reports no bug" : "the gate is green"}`,
+    `records when landed: ${fixes.findings.map(({ id, severity, location }) => `${id} fixed (${severity}, ${location})`).join(", ")}`,
+    `publishes when landed: ${publication.does} (${publication.level} ${publicationSource}${publication.level === "pull-request" ? ", which pushes for a fix run" : ""})`,
+  ];
+}
+
 /** The do dry run's lines: the run it would be, its gate, its finish and the settings it applies,
  *  its files against the bound, its model and effort, its security mode, its provider priority and
  *  its requester. */
@@ -814,10 +852,17 @@ function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
     report.providerPriority.source === "flag"
       ? "from --provider-priority"
       : "from model-routing.json";
+  const { fixes } = report;
+  const source =
+    fixes === null
+      ? DO_INPUT_LABELS[report.input]
+      : `fixes ${fixes.findings.map(({ id }) => id).join(", ")} of ${fixes.reviewed}`;
   return [
-    `Would run: ${report.qualifiedName} (phax do, 1 phase, ${DO_INPUT_LABELS[report.input]})`,
+    `Would run: ${report.qualifiedName} (phax do, 1 phase, ${source})`,
+    ...(fixes === null ? [] : doDryRunFixLines(fixes, report.finish.codeReview.value)),
     `task: ${report.title}`,
-    `gate ${report.gateProfile.id}: ${steps.length === 0 ? "no steps" : steps.join(" · ")}`,
+    ...(fixes === null ? [] : [`commit: ${fixes.subject}`]),
+    `gate ${report.gateProfile.id}: ${steps.length === 0 ? "no steps" : steps.join(" · ")}${fixes?.gateFrom === "reviewed-run" ? " (the reviewed run's profile)" : ""}`,
     `finish: ${report.finish.id ?? "none"}`,
     ...finishSettingLines(report.finish).map((line) => `  ${line}`),
     `files: create ${listOrNone(files.create)} · edit ${listOrNone(files.edit)} · optional ${listOrNone(files.optional)} (${bound.count} of ${bound.max} allowed, ${boundSource(bound)})`,

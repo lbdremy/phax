@@ -396,7 +396,8 @@ export const runPreviewSteps = ({
 
 /** The dry run of a task: the task it previews, with the options of the call. A task read from
  *  stdin or from a file is a value the step leaves out, as is a requester the call did not name
- *  where phax could not ask for it. */
+ *  where phax could not ask for it. A fix's findings are named by `--fixes` among the options, so a
+ *  fix with no `--task` document adds no task word. */
 export function taskPreviewSteps({
   task,
   options,
@@ -405,10 +406,23 @@ export function taskPreviewSteps({
   readonly task:
     | { readonly kind: "given"; readonly intent: string }
     /** `intent`: read from stdin as `-`; `document`: the `--task` document. */
-    | { readonly kind: "read"; readonly as: "intent" | "document" };
+    | { readonly kind: "read"; readonly as: "intent" | "document" }
+    /** The findings `--fixes` names, written in the options. */
+    | { readonly kind: "fixes" };
   readonly options: readonly string[];
   readonly requester: "known" | "missing";
 }): readonly NextStep[] {
+  if (task.kind === "fixes") {
+    return requester === "known"
+      ? [phaxStep(["do", ...options], "Start the fix run.", "none")]
+      : [
+          unwrittenStep(
+            "Start the fix run",
+            ["do", ...options, "--by", [{ missing: "requester" }]],
+            "none",
+          ),
+        ];
+  }
   // Words that start with `-` would read as an option, so they come last, after `--`.
   const dashed = task.kind === "given" && task.intent.startsWith("-");
   if (task.kind === "given" && requester === "known") {
