@@ -59,6 +59,7 @@ The five default doctrines agree with each other and with the generated model po
 - **base practice** — In the terms of `project-doctrine`: a rule that any project should follow, whatever its taste.
 - **taste** — In the terms of `project-doctrine`: a rule that a project may reasonably set another way.
 - **generated region** — The block of the planning doctrine between `<!-- BEGIN generated: phase-model-policy -->` and its END marker, written from the phase-model policy.
+- **model name** — A catalog model id (such as `claude-opus-5-6`) or the name of one of the catalog's model families (Opus, Sonnet, Haiku, Fable, and any other family the catalog holds).
 
 ## 5. Functional requirements
 
@@ -66,9 +67,9 @@ The five default doctrines agree with each other and with the generated model po
 
 The default decide-plan doctrine shall state its model principle by reference to the phase-model policy of the planning doctrine in force, naming no model, tier or effort as a default.
 
-### 5.2 A model named outside the generated region fails the tests
+### 5.2 A model name outside the generated region fails the tests
 
-IF any default doctrine names a catalog model id outside the generated region THEN the test suite SHALL fail, naming the doctrine and the model id.
+IF any default doctrine names a model name, whether a catalog model id or a model family of the catalog, anywhere outside the generated region THEN the test suite SHALL fail, naming the doctrine and the model name.
 
 ### 5.3 A spec is bounded by scope
 
@@ -116,7 +117,7 @@ WHERE a plan opens a path that the code does not have yet, THE default planning 
 
 ### 5.14 A mechanism needs a named need
 
-The default decide doctrines shall each hold a principle under which an option that adds a mechanism, check, report or gesture with no named need is not a candidate, however strict it is.
+The default decide doctrines shall each hold a principle under which an option that adds a mechanism, check, report or gesture with no named need is not a candidate, however strict it is, and which states that answering an input that can exist is not a mechanism and stays owed, without citing an id of the other decide doctrine.
 
 ### 5.15 An unattended process stops only on a loss
 
@@ -164,10 +165,11 @@ after:
 
 ### internal: doctrine model-name test — indicative
 
-Summary: When a default doctrine names a catalog model outside the generated policy, the test suite fails and names the doctrine and the model.
+Summary: When a default doctrine names a model or a model family outside the generated policy, the test suite fails and names the doctrine and the name.
 
     FAIL  default doctrines name no model outside the phase-model-policy region
-      phax-decide-plan-doctrine names claude-opus-5-6 outside the generated region
+      phax-decide-plan-doctrine names "Opus" outside the generated region
+      phax-decide-plan-doctrine names "Sonnet" outside the generated region
 
 ### file: phax-spec-doctrine, size rule — indicative
 
@@ -307,12 +309,42 @@ after:
 
     - `S11` (`C5`) **A mechanism needs a named need.** A check, report, gesture or step that
       no named reader, consumer or failure asks for is not a candidate, however strict.
+      Answering an input that can exist is not a mechanism: it stays owed.
     - `S12` (`C2`) **Stop only on a loss.** A process that runs without a person stops only
       when going on would lose or hide something; otherwise it goes on and records a
       warning where the person will read it. Refusing an input before work starts stays `S3`.
 
-    - `P10` (`C5`) **A mechanism needs a named need.** (same text)
+    - `P10` (`C5`) **A mechanism needs a named need.** A check, report, gesture or step that
+      no named reader, consumer or failure asks for is not a candidate, however strict.
+      Answering an input that can exist is not a mechanism: it stays owed.
     - `P11` (`C2`) **Stop only on a loss.** (same text)
+
+### file: phax-decide-spec-doctrine and phax-decide-plan-doctrine, precedence when two pairs conflict — indicative
+
+Summary: Both decide doctrines rank choosing less in the same order: a mechanism nobody needs is never a candidate, an unattended process stops only on a loss, and the security floor stays above everything.
+
+before:
+
+    1. `E0` is eligibility, not a tie-breaker: an option that leaves something implicit is
+       not a candidate.
+    2. Ask who consumes: ...
+    3. `C2` beats `C1` only when the existing thing is loose — a principle is violated;
+       otherwise `C1`, the existing default stands. A refusal that widens the artifact is not
+       "strict", it belongs to another artifact.
+    4. Among what remains, `C4`: ...
+
+after:
+
+    1. `E0` and the named need are eligibility, not tie-breakers. An option that leaves
+       something implicit, or that adds a mechanism nobody named a need for, is not a candidate.
+    2. Ask who consumes: ...
+    3. `C2` beats `C1` only when the existing thing is loose — a principle is violated;
+       otherwise `C1`, the existing default stands. A refusal that widens the artifact is not
+       "strict", it belongs to another artifact. For a process that runs without a person,
+       `C2` does not ask for a stop: it stops only when going on would lose or hide something.
+    4. Among what remains, `C4`: ...
+
+    Nothing in this order lowers the security floor that the contract states.
 
 ### file: docs/upgrading.md — indicative
 
@@ -345,9 +377,9 @@ Summary: An owner who copied a default doctrine can read which rules changed and
 
 Given the default decide-plan doctrine after the change, when its `P6` list item is read, then it names no catalog model id, no tier word (Opus, Sonnet, Haiku) and no effort level, and it refers to the planning doctrine's phase-model policy. (refs §5.1)
 
-### A stray model id fails the suite
+### A stray model name fails the suite
 
-Given a copy of a default doctrine with `claude-opus-5-6` added outside the generated region, when the doctrine model-name test runs against it, then the test fails, and its message names the doctrine and `claude-opus-5-6`, while the unchanged defaults pass. (refs §5.2)
+Given a copy of the default decide-plan doctrine whose `P6` holds the old text "default Opus-tier, Sonnet for mechanical work", and a copy of a default doctrine with `claude-opus-5-6` added outside the generated region, when the doctrine model-name test runs against each copy, then it fails on both, and its messages name the doctrine and "Opus" and "Sonnet" for the first and `claude-opus-5-6` for the second. The five default doctrines after the change pass, including the model names inside the generated region. (refs §5.2)
 
 ### No page limit in the spec doctrine
 
@@ -395,7 +427,7 @@ Given the default planning doctrine after the change, when its ordering guidance
 
 ### Both decide doctrines hold the named-need principle
 
-Given the default decide-spec and decide-plan doctrines after the change, when their principles are read, then `S11` and `P10` each state that an option adding a mechanism, check, report or gesture with no named need is not a candidate. (refs §5.14)
+Given the default decide-spec and decide-plan doctrines after the change, when their principles are read, then `S11` and `P10` each state that an option adding a mechanism, check, report or gesture with no named need is not a candidate, and that answering an input that can exist is not a mechanism and stays owed, and `P10` cites no `S` id. (refs §5.14)
 
 ### Both decide doctrines hold the keep-going principle
 
@@ -403,7 +435,7 @@ Given the default decide-spec and decide-plan doctrines after the change, when t
 
 ### The precedence places the new principles identically
 
-Given the default decide-spec and decide-plan doctrines after the change, when their precedence sections are compared, then both rank the named-need and keep-going rules below the contract's security floor, with the same words. (refs §5.16)
+Given the default decide-spec and decide-plan doctrines after the change, when their "Precedence when two pairs conflict" sections are compared, then both have the same words. Item 1 makes the named need part of eligibility beside `E0`, item 3 says that `C2` asks an unattended process to stop only when going on would lose or hide something, a closing sentence says that nothing in the order lowers the contract's security floor, and the section names no `S` or `P` id. (refs §5.16)
 
 ### The texts grow no longer
 
@@ -472,20 +504,23 @@ Settled:
 - The schema policy leaves the default spec doctrine and is rewritten as a request to state the project's own compatibility policy. phax's no-shim policy already lives in its AGENTS.md, which its sessions load, so phax adds no `.phax/doctrine/spec.md` of its own (that file would replace the default whole).
 - New ids are `S11`, `S12`, `P10` and `P11`. Every id from `S1`–`S10`, `P1`–`P9`, `E0` and `C1`–`C5` keeps its title and meaning. `P2`, `P5` and `P6` lose numbers and a wrong default but keep their principle.
 - S2 keeps its meaning. The named-need principle removes options from candidacy before S2 picks the stricter of the ones that remain.
+- The named-need principle does not contradict `S5`. Covering a state or input that can exist is not a mechanism, so `S11` and `P10` say that it stays owed. `P10` says so in its own words, without citing an `S` id.
+- The model-name test looks for catalog model ids and for the names of the catalog's model families (Opus, Sonnet, Haiku, Fable, and the others), anywhere outside the generated region. The old `P6` holds no id, so a test that looked for ids alone would have passed it. Today `P6` is the only place in the default doctrines that names a family or an id outside that region.
+- The count that `q-plan-smells` left to the planner was made on 2027-01-01 on December's 29 plans. Leaving out the regenerated files, 146 of the 264 phases still list more than three optional files, against 154 with them. So the regenerated files do not explain the count, which confirms that the quota of three does not describe the work.
 - Base or taste, for the rules added or kept. Base: one change per spec approved in one read, ask what each input can be, state what must not change, put the risk first, arbitrate on what each option abandons, acceptance tests written first and frozen, fakes held to the real adapter by a contract suite, a review that starts from using the change, optional files named, state the compatibility policy, and a mechanism needs a named need. Taste: join a new path thinly first (it rests on the literature alone), split by surface and not by size (P2), the phase-model policy and P6, and stop an unattended process only on a loss (S12 and P11).
 - Success is read from the records, not tested. Compare the share of omission and unexplored-input among the bug findings of code reviews (the baseline is 39 of 55) between runs whose spec and plan were authored under the old doctrine hashes and runs authored under the new ones.
 
 Left open:
 
 - The final wording of each rule, within its surface sketch and the 8,208-word ceiling.
-- Whether the model-name test reads the catalog or a fixed list of model ids, and how it counts words, if it counts them.
+- Whether the model-name test reads the catalog or a fixed list of model ids and families, and how it counts words, if it counts them.
 - Which existing text is cut to pay for the additions, for example the spike section or lines that repeat the contract.
 
 Constraints:
 
 - A project with its own doctrine file sees no change in what its sessions receive.
 - Decision records and the sidecars of past decisions stay byte for byte.
-- The ground, pair and precedence section stays word for word the same in both decide doctrines.
+- The ground, pair and precedence section stays word for word the same in both decide doctrines, and names no `S` or `P` id, because the two doctrines number their principles differently.
 - Every rule and example is written for any project.
 - tests/unit/doctrine/principles.test.ts and skillSplit.test.ts are updated to the new ids and texts, and keep checking the split between each contract and its doctrine.
 - Any edit to docs/upgrading.md follows the write-docs skill.
