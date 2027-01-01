@@ -1,0 +1,402 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "The schema describes the format",
+  "ground": [
+    {
+      "path": ".claude/skills/phax-spec/SKILL.md",
+      "note": "Its \"Headless authoring\" section lists the top-level keys in a table (`version`, `kind` → `1`, `\"spec\"`), the constrained shapes, the container rules and the traceability checks. It sits outside every layout block, so both headless and interactive sessions receive it."
+    },
+    {
+      "path": ".claude/skills/phax-planning/SKILL.md",
+      "note": "Its \"Headless authoring\" section starts \"Top-level keys: `version`: `1`; `kind`: `\"plan\"`\". It then lists every key of the preamble and of a phase, mixing in their meaning and the rules about `assignmentReason`, the order of a phase's keys and skill files. The layout block opens after it, with the example phase."
+    },
+    {
+      "path": "src/schemas/specDocument.ts",
+      "note": "The saved spec document has no `version` key, and unknown keys are refused. Only `summary` and the root traceability note carry a description."
+    },
+    {
+      "path": "src/schemas/planDocument.ts",
+      "note": "Only `testStrategy`, `assignmentReason`, `completesSpec` and the root carry a description."
+    },
+    {
+      "path": "src/schemas/questions.ts",
+      "note": "Open questions and verdicts (`chosen`, `abandoned`, `advocate`, `principles`, `reversibility`, `revised`, `history`). The only descriptions are on ids and dates."
+    },
+    {
+      "path": "src/domain/authoring/prompt.ts",
+      "note": "The output contract repeats what the skill says: JSON only, no code fence, no files written, the JSON as the final message, the reserved `other`, and `arbitratedQuestions` set to `[]`. For a plan it also restates the shape of an open question. It then prints the whole JSON Schema."
+    },
+    {
+      "path": "src/domain/doctrine/contract.ts",
+      "note": "A headless session gets the contract without its layout and pointer blocks. An interactive session keeps the layout blocks."
+    },
+    {
+      "path": "tests/unit/skills.test.ts",
+      "note": "It checks that the headless section holds certain phrases (\"`testStrategy`: an array of test lines\", \"`assignmentReason: null`\"). Nothing compares the keys a section names with the schema."
+    },
+    {
+      "path": "packages/schemas/build/equivalence.ts",
+      "note": "The schemas check compares two JSON Schemas with `description`, `title` and `examples` removed, so adding a description changes no verdict."
+    },
+    {
+      "path": ".claude/skills/phax-decide-spec/SKILL.md",
+      "note": "A JSON example of a verdict, followed by bullets. Some bullets give meaning (`why`, `advocate`) and some state rules (`abandoned` is exactly the other listed options, `principles` cite list-item ids, `by`/`at` are overwritten)."
+    },
+    {
+      "path": "docs/structured-answers.md",
+      "note": "Claude Code gets the schema on `--json-schema`, Codex on `--output-schema`, and Mistral Vibe only in the prompt."
+    },
+    {
+      "path": "scripts/generate-model-catalog.ts",
+      "note": "How a marked region of a skill is generated from code and kept fresh."
+    }
+  ],
+  "context": "A headless authoring session gets the prompt built in `src/domain/authoring/prompt.ts`, in this order: the contract skill without its layout blocks, then the doctrine, then an output contract, then the document's JSON Schema in full, then the brief. Claude Code and Codex also get that schema as a CLI option. Mistral Vibe reads it only in the prompt.\n\nThe \\\"Headless authoring\\\" sections of `phax-spec` (686 of the 1,985 words a headless spec session receives) and `phax-planning` (705 of 4,807) describe the same format a second time, by hand. The spec section has a key table whose first row is `version`, `kind` | `1`, `\\\"spec\\\"`. The plan section opens with \\\"`version`: `1`; `kind`: `\\\"plan\\\"`\\\". The documents dropped `version` in 0.32.0 (2026-10-30) and refuse unknown keys.\n\nThe schemas hold almost no meaning. Of the spec schema's 102 fields, 10 carry a description, and of the plan schema's 104, 15 do. Most of those are on ids and dates. A description is an annotation (`Schema.annotate({ description })`), and the schemas check (`packages/schemas/build/equivalence.ts`) ignores annotations when it compares two shapes.\n\nThe decide skills show a verdict as a JSON block. `phax-review` lists the values of severity, lens and escape, each with its meaning, and a test keeps that list equal to the code-review schema. An interactive session writes Markdown that no schema checks while it writes, so it gets the contract with its layout blocks.",
+  "problem": "The format is described in two places, and the hand-written one has drifted without anyone noticing. Since 0.32.0, every headless spec and plan session has been told to write `version: 1`, a key the schema refuses. On the operator's machine, 257 Claude Code sessions since then were given that line, and none of their 290 answers holds `version`. The sessions follow the schema. The key lists in the contract cost words in every prompt and guide nothing.\n\nNothing catches the next drift. The skills test looks for phrases, and no test compares the keys a contract names with its schema.\n\nMeanwhile, what a field means lives in that same prose (what `abandons` is, when `before` is null), and a reader of the published schema never sees it.\n\nThe output contract also repeats several of the contract's rules, so one rule can be stated two or three times in a single prompt, in wordings that may drift apart.",
+  "productGoal": {
+    "statement": "A spec's or plan's JSON Schema becomes the only description of its shape, and each field's meaning travels with the field as its description. The contract skills keep only the rules that a schema cannot state, and each rule is said once in a prompt. A test fails as soon as a contract names a key that its schema does not hold.",
+    "guidingRule": "If a JSON Schema can say it, only the schema says it. If it cannot, the contract says it, once."
+  },
+  "terminology": [
+    {
+      "term": "contract skill",
+      "definition": "One of `phax-spec`, `phax-planning`, `phax-decide-spec`, `phax-decide-plan` and `phax-review`: the text phax sends as the rules of a session, whatever the doctrine."
+    },
+    {
+      "term": "shape",
+      "definition": "A document's keys, their types, which keys are required, the values a field allows and what may be null. Everything a JSON Schema validator checks."
+    },
+    {
+      "term": "meaning",
+      "definition": "What a field holds when its name does not say so, for example what an `abandons` states or when `before` is null. It is carried as the field's `description` in the JSON Schema."
+    },
+    {
+      "term": "rule",
+      "definition": "A constraint phax enforces or a planner must respect that a JSON Schema cannot state: one that ties several fields together, or that reaches outside the document (files, commands, the doctrine, the operator)."
+    },
+    {
+      "term": "output instructions",
+      "definition": "The \"Headless authoring — output contract\" block that phax adds after the contract and the doctrine in a headless prompt: the container rules and the facts of this session."
+    },
+    {
+      "term": "named key",
+      "definition": "A token in backticks in a contract skill that is a JSON identifier, a dotted path of identifiers (`preamble.openQuestions`), or the identifier before the colon in an expression like `assignmentReason: null`."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "r-shape",
+      "title": "The contracts state no shape",
+      "pattern": "ubiquitous",
+      "statement": "The contract skills shall not list a document's keys or types, nor the values a JSON Schema enumerates for a field, unless the skill gives each value a meaning of its own."
+    },
+    {
+      "id": "r-meaning",
+      "title": "Each field carries its meaning",
+      "pattern": "ubiquitous",
+      "statement": "The spec-document and plan-document JSON Schemas shall carry a description on every field whose name does not state its meaning."
+    },
+    {
+      "id": "r-rules",
+      "title": "No rule is lost",
+      "pattern": "ubiquitous",
+      "statement": "The headless authoring prompt shall state, in the contract or in the output instructions, every rule that phax enforces on its document and that the JSON Schema cannot state."
+    },
+    {
+      "id": "r-once",
+      "title": "Each rule is said once",
+      "pattern": "ubiquitous",
+      "statement": "The headless authoring prompt shall state each rule once across the contract and the output instructions."
+    },
+    {
+      "id": "r-layout",
+      "title": "Interactive sessions keep the layout",
+      "pattern": "state",
+      "statement": "WHILE a session authors a spec or a plan interactively THE system SHALL send it the contract with its layout blocks."
+    },
+    {
+      "id": "r-drift",
+      "title": "A named key that drifts fails the suite",
+      "pattern": "unwanted",
+      "statement": "IF a contract skill names a key that the JSON Schema of its document does not hold THEN the test suite SHALL fail, naming the skill and the key."
+    },
+    {
+      "id": "r-accept",
+      "title": "Verdicts do not move",
+      "pattern": "ubiquitous",
+      "statement": "phax shall accept and refuse exactly the spec and plan documents it accepts and refuses before the change."
+    },
+    {
+      "id": "r-bytes",
+      "title": "Saved documents stay byte for byte",
+      "pattern": "ubiquitous",
+      "statement": "phax shall leave every saved spec and plan sidecar, and its rendered Markdown, byte for byte as before the change."
+    },
+    {
+      "id": "r-no-loss",
+      "title": "Authoring does not get worse",
+      "pattern": "ubiquitous",
+      "statement": "Over the same briefs on each provider, the headless authoring sessions shall produce no more refused answers, and no more plans that fail `phax plans lint`, than before the change."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "file: .claude/skills/phax-spec/SKILL.md, section Headless authoring",
+      "summary": "A headless spec session reads one short paragraph that points to the schema instead of a hand-kept key table that had drifted.",
+      "binding": "normative",
+      "before": "## Headless authoring\n…\n| Key                  | Shape                          | Renders to |\n| -------------------- | ------------------------------ | ---------- |\n| `version`, `kind`    | `1`, `\"spec\"`                  | —          |\n| `title`              | string                         | `# <Title>`|\n| `ground`             | `[{ path, note }]` — files you read to write §1 | §1 |\n…\nThe constrained shapes:\n- **`pattern`** — the requirement's EARS pattern: …\n- **`before` / `after`** — … `before` is its current form, or `null` for a new element.",
+      "after": "## Headless authoring\n\nWhen the session is spawned by `phax artifact new spec <slug> --headless --brief <file|->`,\nor revises a headless spec under `phax artifact revise`, the deliverable is the spec\ndocument: a JSON object from which phax renders the sections above. phax writes the `.md`\nwith its JSON sidecar beside it and commits both. The prompt carries the document's JSON\nSchema, which gives every key and what each field means; `phax artifact schema spec` prints\nthe same schema. The rules of this contract do not change, only the container does."
+    },
+    {
+      "surface": "file: .claude/skills/phax-planning/SKILL.md, section Headless authoring",
+      "summary": "A headless plan session reads only the rules that its schema cannot state, not a list of every key of the plan and of a phase.",
+      "binding": "normative",
+      "before": "Top-level keys:\n\n- `version`: `1`; `kind`: `\"plan\"`.\n- `sourceSpec`: the `--spec` path given to phax, or `null` without one …\n- `run`: `{ shortName, title, requiredCommands, gateProfile }` — …\n…\nA phase's keys, in the document's order: `id`, `title`, `objective`, …\n- `testStrategy`: an array of test lines `{ guarantee, size, technique, oracle, loop, criterion }`, …",
+      "after": "## Headless authoring\n\nWhen the session is spawned by `phax artifact new plan <slug> --headless --brief <file|->`,\nor revises a headless plan under `phax artifact revise`, the deliverable is the plan\ndocument: a JSON object from which phax renders the plan's Markdown. phax writes the `.md`\nwith its JSON sidecar beside it, seeds the extraction cache and commits both. The prompt\ncarries the JSON Schema, which gives every key and what each field means; `phax artifact\nschema plan` prints it.\n\n- Skill files follow \"Editing skill files\": the `plannedFilesToCreate`,\n  `plannedFilesToEdit` and `optionalFilesToEdit` arrays are the declaration.\n- Write a phase's content first and its assignment (`assignmentReason`, `model`,\n  `effort`) last.\n- Put each departure's reason in that phase's `assignmentReason`, write\n  `assignmentReason: null` on every phase that conforms to its governing bound, and never\n  put a reason in `preamble.technicalArbitrations`."
+    },
+    {
+      "surface": "cli: phax artifact schema spec",
+      "summary": "The spec schema now says what each field holds, so a session or a reader learns what `abandons` or a null `before` means from the schema itself.",
+      "binding": "normative",
+      "before": "\"before\": { \"anyOf\": [{ \"type\": \"string\" }, { \"type\": \"null\" }] }",
+      "after": "ground — The files read to write the context, each with what it showed.\nground.note — What this file showed that the context relies on.\ncontext — The situation today, quoting config, artifacts or behavior; no problem statement.\nproblem — What is wrong or missing, and why the current state is unacceptable.\nproductGoal.statement — The change stated as the outcome it brings, not as a solution.\nproductGoal.guidingRule — The one sentence a reader can hold the whole spec against.\nrequirements.id — Your id, cited by criteria refs; phax numbers §5 by position and rewrites refs.\nrequirements.statement — One EARS sentence: one trigger, one behavior, phax or a named component as subject.\nsurface.surface — The element's kind, then its name as the consumer meets it.\nsurface.binding — normative: the exact name and shape are the contract; indicative: the intent binds, the planner may adjust them.\nsurface.before — The element as it is today, quoted as it really is; null for a new element.\nsurface.after — The element as the consumer will see it: an invocation and output, a config block, a payload or a file excerpt.\nacceptanceCriteria.id — Your id; a plan's test line names it in its criterion.\nacceptanceCriteria.when — The action, citing a normative surface element verbatim.\nacceptanceCriteria.then — The observable outcome a test checks.\nacceptanceCriteria.refs — The ids of the requirements this criterion proves.\nplanningNote.settled / open / constraints — What the plan takes as decided / what is left to the planner / what the plan must respect.\ndocsPage.reader / example / why — Who reads the page / an example it shows / why no page is needed."
+    },
+    {
+      "surface": "cli: phax artifact schema plan",
+      "summary": "The plan schema now says what each field holds and how it renders, such as a path written without backticks or a null `boundaryContracts`.",
+      "binding": "normative",
+      "before": "\"boundaryContracts\": { \"anyOf\": [{ \"$ref\": \"#/$defs/NonEmptyString\" }, { \"type\": \"null\" }] }",
+      "after": "sourceSpec — The path of the spec this plan implements, or null without one; phax sets it from --spec.\nrun.requiredCommands — The commands the phases need granted, as plain strings without backticks.\nrun.gateProfile — The id of one gate profile that phax.json defines.\npreamble.summary — The prose under the plan's title.\npreamble.requiredCommandsNote — The note rendered after the required-commands list.\npreamble.technicalArbitrations — One sentence per arbitration the author settled; never an assignment reason.\nphases.id — phase-NN, two digits, in order.\nphases.planMarkdownAnchor — #phase-NN-<slug>, rendered as the heading's {#phase-NN-<slug>}.\nphases.plannedFilesToCreate / plannedFilesToEdit / optionalFilesToEdit — Repository paths the phase creates / edits / may edit, as plain strings without backticks.\nphases.mode — interactive for a phase kept open for human review, headless otherwise.\nphases.acceptance — null, or on an acceptance phase, the phase that makes its tests pass and the test files it writes.\nphases.boundaryContracts — The contracts the phase holds at a boundary; null when it crosses none, and the section is then omitted.\ntestStrategy.guarantee — The one guarantee the test adds or changes.\ntestStrategy.size — What the test touches: small is one process, medium one machine, large anything beyond.\ntestStrategy.technique — How the inputs are chosen.\ntestStrategy.oracle — What judges the result.\ntestStrategy.loop — Which loop owns the test: acceptance, frozen until its passing phase, or in-phase, written with the code.\ntestStrategy.criterion — The id of the source spec's criterion the line proves, or null.\nphases.verification / expectedHandoff — How the result is checked before handoff / what the phase leaves for the next one.\nphases.model / effort — The recommended model from the model catalog / the reasoning effort it runs at."
+    },
+    {
+      "surface": "cli: phax artifact schema spec, question and verdict fields (shared with plan)",
+      "summary": "A question's options and a verdict's fields now explain themselves in both schemas: what an option abandons, what `advocate` holds, what `revised` lists.",
+      "binding": "normative",
+      "before": "\"abandons\": { \"$ref\": \"#/$defs/NonEmptyString\" }",
+      "after": "options — Two or more ways to answer the question.\noptions.label — The option, in a few words.\noptions.abandons — The strongest thing choosing this option gives up: its dominant loss.\nrecommendation — The id of the option the author recommends.\nrationale — Why the recommended option's loss is the acceptable one.\narbitratedQuestions — The questions the operator decided, each with its verdict; phax artifact decide fills it.\nverdict.chosen — The id of the chosen option, or the reserved other.\nverdict.abandoned — The ids of the listed options not chosen.\nverdict.why — Why the option was chosen.\nverdict.advocate — The strongest case for an abandoned option, as its advocate would make it.\nverdict.principles — The ids of the doctrine list items the decision cites.\nverdict.reversibility — What going back on the decision costs.\nverdict.by — Who decided; phax sets it from the committing git identity.\nverdict.revised — The body sections the verdict changed; empty when none.\nhistory — The earlier verdicts on this question, oldest first."
+    },
+    {
+      "surface": "file: .claude/skills/phax-decide-spec/SKILL.md and phax-decide-plan/SKILL.md, section The verdict",
+      "summary": "A decide session reads the rules a verdict must follow and no longer reads a hand-drawn JSON copy of its shape.",
+      "binding": "indicative",
+      "before": "```json\n{ \"id\": \"Q1\", \"question\": \"…\", \"options\": [ … ], \"recommendation\": \"keep\",\n  \"verdict\": { \"kind\": \"decided\", \"chosen\": \"keep\", \"abandoned\": [\"drop\"],\n    \"reversibility\": \"cheap\" | \"costly\" | \"irreversible\", … },\n  \"history\": [] }\n```\n- The cost of going back: `reversibility` is `cheap`, `costly` or `irreversible`.",
+      "after": "A decided question moves to `arbitratedQuestions` unchanged and carries a `decided`\nverdict, in the shape its JSON Schema gives.\n\n- `chosen` is an option id or the reserved `other`; `abandoned` is exactly the other\n  listed option ids, so every listed option when `chosen` is `other`.\n- `principles` lists ids that open list items in the loaded doctrine.\n- A verdict whose `chosen` departs from the recommendation revises the body it implies\n  and names it in `revised`.\n- phax sets `by` and `at`; a value given there is overwritten."
+    },
+    {
+      "surface": "internal: the headless authoring prompt's output instructions",
+      "summary": "A headless session reads each rule once: the container rules and this session's facts in the output instructions, and every other rule in the contract.",
+      "binding": "indicative",
+      "before": "- `other` is a reserved id, implicit on every question: never list an option with the id `other`, and never recommend it.\n…\n- Leave each technical arbitration you cannot settle as an open question in `preamble.openQuestions`, in the same shape as a spec's: `id`, `question`, `options` (each with `id`, `label` and `abandons`), `recommendation` naming one option id, and `rationale`. …",
+      "after": "- Return ONLY a JSON object valid against the plan document JSON Schema below.\n- No code fences, no Markdown, no commentary before or after the JSON.\n- Write no files: phax renders the Markdown artifact from your JSON, writes it and commits it.\n- The JSON object is your final message.\n- Set `sourceSpec` to `docs/specs/…`.\n- Set `preamble.arbitratedQuestions` to `[]`: an authoring session arbitrates no question."
+    }
+  ],
+  "nonGoals": [
+    "The doctrines, which belong to the `default-doctrine-review` spec. The two changes touch different files and can land in either order.",
+    "Changing what a spec or a plan holds, or what phax refuses.",
+    "Having an interactive session answer in JSON, which would remove the Markdown layout.",
+    "Sending the schema only once when a provider also receives it as an option.",
+    "Adding descriptions to the other answer schemas (code review, compliance review, first reading, closing handoff, plan extraction).",
+    "Changing `phax-review`'s list of severity, lens and escape values. Each value carries its own meaning there, and a test already keeps the list equal to the code-review schema.",
+    "Rewriting the schema's root note that lists the checks its parser makes. It stays as the published schema's record of what it cannot express."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-no-version",
+      "name": "No session is told to write version",
+      "given": "the current `phax-spec` and `phax-planning` contract skills",
+      "when": "phax builds the headless authoring prompt for a spec and for a plan",
+      "then": "neither prompt names `version` as a key to write",
+      "refs": [
+        "r-shape",
+        "r-drift"
+      ]
+    },
+    {
+      "id": "ac-no-inventory",
+      "name": "The headless sections list no keys",
+      "given": "the Headless authoring section of `phax-spec` and of `phax-planning`",
+      "when": "the skills test reads each section",
+      "then": "neither section holds a table or a list item that opens with a named key followed by its type or shape, and the spec section holds no key table",
+      "refs": [
+        "r-shape"
+      ]
+    },
+    {
+      "id": "ac-descriptions",
+      "name": "The schemas carry the descriptions",
+      "given": "phax built with the change",
+      "when": "`phax artifact schema spec` and `phax artifact schema plan` print their schemas",
+      "then": "every field listed in the Surface section for that schema carries its description verbatim, and so do the question and verdict fields in both",
+      "refs": [
+        "r-meaning"
+      ]
+    },
+    {
+      "id": "ac-rules-kept",
+      "name": "Every kept rule reaches the session",
+      "given": "the triage's list of rules that are kept (traceability, a recommendation that names one option, the reserved `other`, `abandoned` holding exactly the other options, an edited file that exists or that an earlier phase creates, the required commands, the security floor, assignment reasons, the order of a phase's keys, skill-file declarations, `arbitratedQuestions` left empty)",
+      "when": "phax builds the headless authoring prompt of the matching kind",
+      "then": "each rule appears in the contract or in the output instructions",
+      "refs": [
+        "r-rules"
+      ]
+    },
+    {
+      "id": "ac-once",
+      "name": "Container and reserved-id rules appear once",
+      "given": "a headless spec prompt and a headless plan prompt",
+      "when": "the prompts are searched for the reserved-`other` rule, the no-files rule and the final-message rule",
+      "then": "each of those rules is stated exactly once in the contract and output instructions together",
+      "refs": [
+        "r-once"
+      ]
+    },
+    {
+      "id": "ac-layout",
+      "name": "Interactive contract keeps its layout",
+      "given": "the `phax-planning` contract skill",
+      "when": "phax builds the contract for an interactive session",
+      "then": "it holds the \"Example well-formed phase\" layout block, and the headless contract does not",
+      "refs": [
+        "r-layout"
+      ]
+    },
+    {
+      "id": "ac-drift",
+      "name": "A wrong named key fails the suite",
+      "given": "a copy of `phax-planning` whose Headless authoring section adds the line `- \\`version\\`: \\`1\\`.`",
+      "when": "the drift test runs on it",
+      "then": "it fails and names `phax-planning` and `version`, while the shipped contract skills pass",
+      "refs": [
+        "r-drift"
+      ]
+    },
+    {
+      "id": "ac-decide",
+      "name": "The decide skills keep their rules without the JSON copy",
+      "given": "the `phax-decide-spec` and `phax-decide-plan` contract skills",
+      "when": "the skills test reads their verdict section",
+      "then": "it holds no fenced JSON verdict example, and it still states that `abandoned` is exactly the other listed options and that phax sets `by` and `at`",
+      "refs": [
+        "r-shape",
+        "r-rules"
+      ]
+    },
+    {
+      "id": "ac-same-verdicts",
+      "name": "Documents are accepted and refused as before",
+      "given": "the schemas corpus and every spec and plan sidecar in the repository",
+      "when": "phax decodes them after the change, and the schemas check compares the new JSON Schemas with the current ones",
+      "then": "every document gets the verdict it got before, and the schemas check finds the shapes equivalent",
+      "refs": [
+        "r-accept"
+      ]
+    },
+    {
+      "id": "ac-bytes",
+      "name": "Saved documents are untouched",
+      "given": "every spec and plan sidecar in the repository with its rendered Markdown",
+      "when": "phax re-renders each one after the change",
+      "then": "the sidecar and the Markdown are byte for byte what they were",
+      "refs": [
+        "r-bytes"
+      ]
+    },
+    {
+      "id": "ac-no-loss",
+      "name": "Same briefs, no more refusals",
+      "given": "a fixed set of spec and plan briefs, authored before the change on Claude Code, Codex and Mistral Vibe",
+      "when": "the same briefs are authored after the change on each provider",
+      "then": "on no provider does the count of refused answers (invalid JSON, a missing key or a broken rule) rise, and neither does the count of plans that fail `phax plans lint`",
+      "refs": [
+        "r-no-loss"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-interactive-meaning",
+      "question": "Where does an interactive agent read what a field means?",
+      "options": [
+        {
+          "id": "hand-kept",
+          "label": "Keep \"What a spec holds\" and \"What a plan holds\" written by hand, as they are",
+          "abandons": "A single source: the section prose and the field descriptions can drift apart in wording."
+        },
+        {
+          "id": "generated-region",
+          "label": "Generate a region of each contract from the schema's descriptions, held fresh the way the model catalog is",
+          "abandons": "Prose written for someone who writes Markdown sections: the region speaks in JSON field paths that the Markdown never shows."
+        }
+      ],
+      "recommendation": "hand-kept",
+      "rationale": "An interactive agent writes sections, not fields, and \"What a spec holds\" already explains sections in those terms. The drift that did harm was in key names, and the drift test now catches that. Two wordings of the same meaning is the smaller loss."
+    },
+    {
+      "id": "q-stamp",
+      "question": "Does adding or changing a field description move the format's `$schema` stamp?",
+      "options": [
+        {
+          "id": "no-stamp",
+          "label": "No. Descriptions are annotations, and the published schema at the current stamp is regenerated with them",
+          "abandons": "Fixed bytes at a published URL: a reader who cached the current schema file sees its descriptions change under the same stamp."
+        },
+        {
+          "id": "stamp-moves",
+          "label": "Yes. Every description change is a new shape with its own stamp",
+          "abandons": "Byte-for-byte saved documents and a shape history that tracks contract changes only: every newly written document gets a new stamp, and a frozen shape is added for a change that accepts and refuses nothing new."
+        }
+      ],
+      "recommendation": "no-stamp",
+      "rationale": "The stamp names the release that last changed what a document may hold, and the schemas check already ignores descriptions when it compares shapes. Moving the stamp would break the byte-for-byte constraint for no change in verdicts."
+    },
+    {
+      "id": "q-authoring-schema",
+      "question": "Does an authoring session get a schema of its own, narrower than the saved document's?",
+      "options": [
+        {
+          "id": "one-schema",
+          "label": "Keep one schema for the answer and the file; the empty `arbitratedQuestions` stays a rule stated in the output instructions",
+          "abandons": "Having the schema enforce the rule: a session still sees verdict fields it may never fill, and a breach costs a corrective resume instead of being refused by the provider's validation."
+        },
+        {
+          "id": "narrow-schema",
+          "label": "Publish an authoring-answer schema in which `arbitratedQuestions` can only be empty",
+          "abandons": "One shape for the answer and the file: it adds a published format with its own stamp, and revise and decide sessions need their own choice of schema."
+        }
+      ],
+      "recommendation": "one-schema",
+      "rationale": "The rule is stated once already, and the decoder enforces it. Nothing shows sessions breaking it. A new published format is a bigger change than what this spec is for, and it can follow if the comparison shows refusals on that rule."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "Removing the `version` line from both contract skills can land first, alone, as a small fix.",
+      "Triage of `phax-spec` Headless authoring. The key table and the \"constrained shapes\" list are shape and are removed. Their meanings go to descriptions. The container rules (JSON as the final message, no code fence, no files written, `arbitratedQuestions` set to `[]`) stay in the output instructions. The traceability checks stay in \"Acceptance criteria and traceability\". The reserved `other` stays in \"What a spec holds\". The paragraph on what the session delivers stays.",
+      "Triage of `phax-planning` Headless authoring. The top-level and phase key lists are shape and are removed. The render notes (no backticks in paths, null `boundaryContracts` omits the section, `sourceSpec` and `completesSpec` set by phax) become descriptions. Three rules stay in the section: assignment reasons, the order of a phase's keys, and the skill-file declaration. The shape of an open question leaves the output instructions. The reserved `other` and the rule that approval waits for open questions go into the contract's body if it does not already state them.",
+      "Triage of the decide skills: the JSON verdict example is removed. The bullets that state rules stay (`abandoned` exact, `principles` citable, `revised` on a departure, `by`/`at` overwritten), and the meaning bullets become descriptions in the question and verdict schemas.",
+      "The output instructions keep the container rules and the facts of the session (slug, source spec path, `completesSpec`, criterion ids, configured providers, gate profiles). A rule that an interactive agent also needs lives in the contract and leaves the output instructions.",
+      "The schema's root note on what the parser checks stays as it is."
+    ],
+    "open": [
+      "How many briefs per kind and per provider the before/after comparison uses, and which ones. The baseline is the 290 Claude Code answers since 0.32.0, of which 35 were refused.",
+      "The drift test's list of backticked words that are not keys (for example `other`, `null`, `cheap`), which the test keeps in the open and reviewers can see.",
+      "Where the descriptions live in code: on each field, or on a shared field definition."
+    ],
+    "constraints": [
+      "No rule that phax enforces disappears from what a session reads: each one is in the contract, in the output instructions or in the schema.",
+      "Saved documents stay byte for byte, and the schemas equivalence check must find every changed JSON Schema equivalent to the current one.",
+      "The skills-test assertions that pin today's key lists (\"`testStrategy`: an array of test lines\", \"{ guarantee, size, technique, oracle, loop, criterion }\") are rewritten to check the schema's descriptions instead. The protected architecture guards are not touched.",
+      "Skill text is edited under `write-docs`: a changed paragraph is rewritten whole.",
+      "Mistral Vibe, which has no schema option, must be part of the comparison: there, phax's decoder and its one corrective resume are the only check."
+    ]
+  },
+  "docsPage": {
+    "kind": "page",
+    "page": "docs/structured-answers.md",
+    "reader": "An operator choosing which provider authors specs and plans, who wants to know where a session learns a document's format.",
+    "example": "A paragraph saying the JSON Schema is the only description of a spec's and a plan's shape, and that each field's meaning is its description, with: `phax artifact schema spec | jq '.properties.surface.items.properties.before.description'` printing \"The element as it is today, quoted as it really is; null for a new element.\""
+  }
+}
