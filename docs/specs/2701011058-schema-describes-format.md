@@ -90,9 +90,9 @@ phax shall accept and refuse exactly the spec and plan documents it accepts and 
 
 phax shall leave every saved spec and plan sidecar, and its rendered Markdown, byte for byte as before the change.
 
-### 5.9 Authoring does not get worse
+### 5.9 The prompt still gives what the removed text gave
 
-Over the same briefs on each provider, the headless authoring sessions shall produce no more refused answers, and no more plans that fail `phax plans lint`, than before the change.
+The headless authoring prompt shall still give a session every shape, meaning and rule that the removed text gave it, so that no refused answer and no plan that fails `phax plans lint` comes from text the change removed.
 
 ## 6. Surface
 
@@ -342,9 +342,9 @@ Given the schemas corpus and every spec and plan sidecar in the repository, when
 
 Given every spec and plan sidecar in the repository with its rendered Markdown, when phax re-renders each one after the change, then the sidecar and the Markdown are byte for byte what they were. (refs §5.8)
 
-### Same briefs, no more refusals
+### No refusal comes from removed text
 
-Given a fixed set of spec and plan briefs, authored before the change on Claude Code, Codex and Mistral Vibe, when the same briefs are authored after the change on each provider, then on no provider does the count of refused answers (invalid JSON, a missing key or a broken rule) rise, and neither does the count of plans that fail `phax plans lint`. (refs §5.9)
+Given two spec briefs and two plan briefs authored with the change on each of Claude Code, Codex and Mistral Vibe, once, by hand, before the change is merged, when every refused answer and every plan that fails `phax plans lint` is read, then none of them comes from a shape, a meaning or a rule that the removed text stated and the prompt no longer states, and the result is written in the pull request. (refs §5.9)
 
 ## 9. Open questions
 
@@ -383,10 +383,11 @@ Settled:
 - Triage of the decide skills: the JSON verdict example is removed. The bullets that state rules stay (`abandoned` exact, `principles` citable, `revised` on a departure, `by`/`at` overwritten), and the meaning bullets become descriptions in the question and verdict schemas.
 - The output instructions keep the container rules and the facts of the session (slug, source spec path, `completesSpec`, criterion ids, configured providers, gate profiles). A rule that an interactive agent also needs lives in the contract and leaves the output instructions.
 - The schema's root note on what the parser checks stays as it is.
+- The check that nothing is lost is made once, by hand, before the change is merged, and is not part of the gate. It authors two spec briefs and two plan briefs on each of Claude Code, Codex and Mistral Vibe with the change, then reads every refused answer and every plan that fails `phax plans lint`. The change does not merge while one of them comes from a shape, a meaning or a rule that the removed text stated and the prompt no longer states. The result is written in the pull request. A count is not the measure: in the baseline, 35 of 290 answers were refused, so on a handful of briefs one refusal more or fewer is chance.
 
 Left open:
 
-- How many briefs per kind and per provider the before/after comparison uses, and which ones. The baseline is the 290 Claude Code answers since 0.32.0, of which 35 were refused.
+- Which briefs the check uses: two spec briefs and two plan briefs, the same on every provider.
 - The drift test's list of backticked words that are not keys (for example `other`, `null`, `cheap`), which the test keeps in the open and reviewers can see.
 - Where the descriptions live in code: on each field, or on a shared field definition.
 
@@ -396,7 +397,8 @@ Constraints:
 - Saved documents stay byte for byte, and the schemas equivalence check must find every changed JSON Schema equivalent to the current one.
 - The skills-test assertions that pin today's key lists ("`testStrategy`: an array of test lines", "{ guarantee, size, technique, oracle, loop, criterion }") are rewritten to check the schema's descriptions instead. The protected architecture guards are not touched.
 - Skill text is edited under `write-docs`: a changed paragraph is rewritten whole.
-- Mistral Vibe, which has no schema option, must be part of the comparison: there, phax's decoder and its one corrective resume are the only check.
+- Mistral Vibe, which has no schema option, must be part of the check: there, phax's decoder and its one corrective resume are the only check.
+- A described field renders its type and its description in place in the published schema, or keeps a shared definition whose name means something. A description on a shared named string such as `NonEmptyString` makes the generator write one numbered definition per field (`NonEmptyString_1`, `NonEmptyString_2`, …), which a reader cannot follow (checked on 2027-01-01 with `renderPublishedJsonSchema`). No `$ref` carries a `description` beside it, because some providers refuse that in their strict mode.
 
 ## 11. Docs page
 
