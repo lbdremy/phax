@@ -1,0 +1,635 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "Default doctrine review: the five default doctrines say what phax's history shows to work",
+  "ground": [
+    {
+      "path": ".claude/skills/phax-spec-doctrine/SKILL.md",
+      "note": "The 1–3 pages rule appears three times (size section, rules of thumb, review checklist). The no-shim rule names \"phax's schema policy\". No rule asks what each input can be or what must not change."
+    },
+    {
+      "path": ".claude/skills/phax-planning-doctrine/SKILL.md",
+      "note": "The generated phase-model-policy region gives the default as claude-sonnet-5-6 at medium. The anti-patterns list the {#phase-NN-<slug>} anchor, which is an extraction rule. The spike section names microVM escape and live egress, and uses \"rapatriates\" and \"à vide\". Nothing says to put risk first, and \"Implement inside-out\" leaves the join between the parts to the end."
+    },
+    {
+      "path": ".claude/skills/phax-decide-plan-doctrine/SKILL.md",
+      "note": "P2 calls six phases or eleven files smells, P5 sets three optional files per phase, and P6 says \"default Opus-tier, Sonnet for mechanical work\", written by hand."
+    },
+    {
+      "path": ".claude/skills/phax-decide-spec-doctrine/SKILL.md",
+      "note": "Step 2 names S0 in parentheses, so it cannot be cited. S2 allows a deviation only toward the stricter option and S3 says refuse rather than warn. The ground, the pairs and the precedence are word for word the same as in decide-plan."
+    },
+    {
+      "path": ".claude/skills/phax-review-doctrine/SKILL.md",
+      "note": "Defines the escapes omission and unexplored-input, which the review looks for after the code is written."
+    },
+    {
+      "path": "docs/your-doctrine.md",
+      "note": "A project file replaces the default whole and receives no later improvement. Owners are told to start by copying the default. Lint and the gate never read a doctrine. A citable id is a backticked name that opens a list item."
+    },
+    {
+      "path": "tests/unit/doctrine/principles.test.ts",
+      "note": "Pins the citable ids of each decide doctrine in document order (\"S0 stays prose\")."
+    },
+    {
+      "path": "tests/unit/doctrine/skillSplit.test.ts",
+      "note": "Pins the split between each contract and its doctrine, and where the generated phase-model-policy region sits."
+    },
+    {
+      "path": "scripts/generate-model-catalog.ts",
+      "note": "Writes the phase-model-policy region between the BEGIN/END generated markers from PHASE_MODEL_POLICY."
+    },
+    {
+      "path": "AGENTS.md",
+      "note": "phax's own instructions already state \"No back-compat shims in persisted schemas\"."
+    }
+  ],
+  "context": "phax sends every authoring, review and decide session two texts. The contract states what phax checks. The doctrine states how to do the work well. Five default doctrines exist: spec, planning, review, decide-spec and decide-plan. A project that has no file under `.phax/doctrine/` follows the default, and `docs/your-doctrine.md` tells a project that wants its own doctrine to start by copying the default. `customizable-authoring-skills` (0.52.0) split each skill into a contract and a doctrine line by line, so the doctrines still hold rules from 2026-06 and 2026-09.\n\nThe decide doctrines give citable ids: `E0`, `C1`–`C5`, `S1`–`S10` and `P1`–`P9`. Past verdicts cite them, and their decision records and sidecars are kept. The planning doctrine holds a region generated from `PHASE_MODEL_POLICY`:\n\n- Default: `claude-sonnet-5-6` at `medium`.\n\n`P6` of decide-plan, written by hand, says \"default Opus-tier, Sonnet for mechanical work\".\n\nThe repository's own history gives the counts this spec relies on. The 26 specs of December have a median of 6,453 words, and the shortest has 4,010. Of December's 29 plans, 25 have six phases or more, and 100 of their 264 phases plan eleven files or more. In 154 of those phases, more than three optional files are listed. The 75 code reviews from 2026-10-28 to 2026-12-31 found 55 findings of severity bug, and 39 of them escaped as omission (22) or unexplored-input (17). The operator departed from the recommendation in 46 of 378 decided questions, several times toward the less strict option, with a reason that no principle states. Together, the five texts hold 8,208 words.",
+  "problem": "The defaults contradict themselves, and they ask for things the work does not do. `P6` names a default model that the generated policy contradicts. The 1–3 page limit on specs, the six-phase and eleven-file smells of `P2`, and the three optional files of `P5` are broken by nearly every spec and plan. A number that is always broken teaches an agent that the doctrine's numbers do not count.\n\nSome text is in the wrong place. One anti-pattern restates an extraction rule the contract owns. Several examples only make sense in phax's own repository (the schema policy, knip, microVM escape, live egress) or use French words. `S0` looks like a principle, yet no verdict can cite it.\n\nThe rules that the history asks for are missing. Most bugs come from inputs and cases that nobody asked about before the code existed, and the spec and planning doctrines never ask for them. No doctrine asks what must stay unchanged, to put the riskiest phase first, or to join a new path end to end before filling it. The decide doctrines only let a decision go toward the stricter option. So an agent deciding alone would refuse where the operator, with a reason, chose less: no mechanism without a need, a warning rather than a stop in a run that should stay autonomous, and no gesture when the person has nothing to learn.\n\nAll of this reaches every project that has no doctrine of its own, and every project that copies the default.",
+  "productGoal": {
+    "statement": "The five default doctrines agree with each other and with the generated model policy. They hold no number that good work breaks and no rule a contract already owns. Every example in them makes sense in any project. They add the rules that phax's own bugs and decisions ask for: cover each input case before the code, state what must not change, put the risk first, join a new path thinly first, and choose less when nothing needs more. The ids that past verdicts cite keep their meaning, and the texts grow no longer.",
+    "guidingRule": "A default doctrine rule stays only if phax's own specs, plans, reviews and decisions show that following it works, and every rule is written so that any project can follow it."
+  },
+  "terminology": [
+    {
+      "term": "default doctrine",
+      "definition": "One of the five texts phax sends when the project has no file of its own under `.phax/doctrine/`: phax-spec-doctrine, phax-planning-doctrine, phax-review-doctrine, phax-decide-spec-doctrine, phax-decide-plan-doctrine."
+    },
+    {
+      "term": "citable id",
+      "definition": "A backticked name that opens a list item of a decide doctrine, such as `S3`, and that a verdict may cite."
+    },
+    {
+      "term": "retired id",
+      "definition": "A citable id that no longer opens a list item in any default doctrine. It is never given to another rule."
+    },
+    {
+      "term": "input case",
+      "definition": "One of the states an input, or a step of the surface, can be in that is not the happy path: empty, too large, malformed, interrupted, or already done by an earlier attempt."
+    },
+    {
+      "term": "frame",
+      "definition": "The behaviour that a change must leave exactly as it is, as distinct from the non-goals, which bound the work rather than its effects."
+    },
+    {
+      "term": "thin path",
+      "definition": "The narrowest slice of a new path through the code that runs end to end, before any part of it is complete (a walking skeleton)."
+    },
+    {
+      "term": "named need",
+      "definition": "A reader, consumer or failure that a mechanism, check, report or gesture exists to serve, named in the decision that adds it."
+    },
+    {
+      "term": "base practice",
+      "definition": "In the terms of `project-doctrine`: a rule that any project should follow, whatever its taste."
+    },
+    {
+      "term": "taste",
+      "definition": "In the terms of `project-doctrine`: a rule that a project may reasonably set another way."
+    },
+    {
+      "term": "generated region",
+      "definition": "The block of the planning doctrine between `<!-- BEGIN generated: phase-model-policy -->` and its END marker, written from the phase-model policy."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "model-one-source",
+      "title": "The decide-plan doctrine names no default model",
+      "pattern": "ubiquitous",
+      "statement": "The default decide-plan doctrine shall state its model principle by reference to the phase-model policy of the planning doctrine in force, naming no model, tier or effort as a default."
+    },
+    {
+      "id": "model-guard",
+      "title": "A model named outside the generated region fails the tests",
+      "pattern": "unwanted",
+      "statement": "IF any default doctrine names a catalog model id outside the generated region THEN the test suite SHALL fail, naming the doctrine and the model id."
+    },
+    {
+      "id": "spec-bound-scope",
+      "title": "A spec is bounded by scope",
+      "pattern": "ubiquitous",
+      "statement": "The default spec doctrine shall bound a spec by its scope, as one change that a person can approve in one read, and shall hold no page limit."
+    },
+    {
+      "id": "plan-size-unbroken",
+      "title": "No size number that good plans break",
+      "pattern": "ubiquitous",
+      "statement": "The default decide-plan doctrine shall hold no phase count, planned-file count or optional-file quota that more than half of December's 29 plans break, and P2 shall keep its rule to split by surface and not by size."
+    },
+    {
+      "id": "no-contract-rule",
+      "title": "The planning doctrine repeats no rule of the extraction",
+      "pattern": "ubiquitous",
+      "statement": "The default planning doctrine shall hold no rule about the format of a plan that the planning contract or the extraction enforces."
+    },
+    {
+      "id": "any-project",
+      "title": "Every example makes sense in any project",
+      "pattern": "ubiquitous",
+      "statement": "The default doctrines shall hold no example, tool name or policy that only phax's own repository would understand, and no word that is not English."
+    },
+    {
+      "id": "s0-retired",
+      "title": "S0 is no longer an id",
+      "pattern": "ubiquitous",
+      "statement": "The default decide-spec doctrine shall state its step of arguing for the abandoned option without the id S0."
+    },
+    {
+      "id": "ids-stable",
+      "title": "An id keeps its meaning or is retired",
+      "pattern": "ubiquitous",
+      "statement": "The default decide doctrines shall keep the meaning of every id that opens a list item before the change, or retire it, and shall give each new principle an id that no past verdict could cite."
+    },
+    {
+      "id": "input-cases",
+      "title": "The spec asks what each input can be",
+      "pattern": "ubiquitous",
+      "statement": "The default spec doctrine shall ask, for each input and each step of the surface, what happens in each input case. Each case is answered by an unwanted-pattern requirement or by a non-goal that names it as left out on purpose."
+    },
+    {
+      "id": "input-case-tests",
+      "title": "The plan tests each input case",
+      "pattern": "ubiquitous",
+      "statement": "The default planning doctrine shall ask for a Test strategy line for each input case that the source spec answers with a requirement."
+    },
+    {
+      "id": "frame",
+      "title": "The spec states what must not change",
+      "pattern": "ubiquitous",
+      "statement": "The default spec doctrine shall ask for the behaviour that the change must leave as it is, next to the surface that shows it, and for an acceptance criterion wherever a test can hold it."
+    },
+    {
+      "id": "risk-first",
+      "title": "The plan puts the risk first",
+      "pattern": "ubiquitous",
+      "statement": "The default planning doctrine shall ask which phase is most likely to prove the plan wrong, and shall place that phase as early as its dependencies allow."
+    },
+    {
+      "id": "thin-path",
+      "title": "A new path is joined before it is filled",
+      "pattern": "optional",
+      "statement": "WHERE a plan opens a path that the code does not have yet, THE default planning doctrine SHALL ask for the thin path to be connected end to end before its parts are filled."
+    },
+    {
+      "id": "named-need",
+      "title": "A mechanism needs a named need",
+      "pattern": "ubiquitous",
+      "statement": "The default decide doctrines shall each hold a principle under which an option that adds a mechanism, check, report or gesture with no named need is not a candidate, however strict it is."
+    },
+    {
+      "id": "keep-going",
+      "title": "An unattended process stops only on a loss",
+      "pattern": "ubiquitous",
+      "statement": "The default decide doctrines shall each hold a principle under which a process that runs without a person stops only when continuing would lose or hide something, and otherwise records a warning where the person will read it."
+    },
+    {
+      "id": "precedence-stated",
+      "title": "The new principles have a place in the precedence",
+      "pattern": "ubiquitous",
+      "statement": "The default decide doctrines shall state where the named-need and keep-going principles rank among the pairs, below the contract's security floor, with the same words in both doctrines."
+    },
+    {
+      "id": "no-longer",
+      "title": "The texts grow no longer",
+      "pattern": "ubiquitous",
+      "statement": "The five default doctrines together shall hold at most 8,208 words."
+    },
+    {
+      "id": "project-untouched",
+      "title": "A project doctrine is unaffected",
+      "pattern": "unwanted",
+      "statement": "IF a project has its own doctrine file for a kind of work THEN the text phax sends for that kind SHALL be the same as before the change."
+    },
+    {
+      "id": "records-untouched",
+      "title": "Past records stay as they are",
+      "pattern": "ubiquitous",
+      "statement": "The change shall leave every decision record and every sidecar of a past decision byte for byte as it was."
+    },
+    {
+      "id": "upgrade-note",
+      "title": "The upgrade page lists what changed",
+      "pattern": "ubiquitous",
+      "statement": "The upgrading page shall list, under the release that ships the change, each default doctrine rule that was added, changed or removed, and each id that was added or retired."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "file: phax-decide-plan-doctrine, principle P6",
+      "summary": "A decision on a plan follows the same default model as the planning doctrine, instead of a second default that contradicts it.",
+      "binding": "normative",
+      "before": "- `P6` (`C4`) **Model and effort are the planner's.** No doctrine fixes effort by phase kind.\n  Follow the catalog rule of the planning skill (default Opus-tier, Sonnet for\n  mechanical work, a stated reason for anything above, the lowest effort that\n  succeeds); the usage guard protects the operator's margin.",
+      "after": "- `P6` (`C4`) **Model and effort are the planner's.** No doctrine fixes effort by phase kind.\n  Follow the phase-model policy of the planning doctrine in force: its default, its\n  stronger and lighter cases, and a stated reason for any other model; the usage guard\n  protects the operator's margin."
+    },
+    {
+      "surface": "internal: doctrine model-name test",
+      "summary": "When a default doctrine names a catalog model outside the generated policy, the test suite fails and names the doctrine and the model.",
+      "binding": "indicative",
+      "before": null,
+      "after": "FAIL  default doctrines name no model outside the phase-model-policy region\n  phax-decide-plan-doctrine names claude-opus-5-6 outside the generated region"
+    },
+    {
+      "surface": "file: phax-spec-doctrine, size rule",
+      "summary": "A spec is held to one change that a person can approve in one read, not to a page count.",
+      "binding": "indicative",
+      "before": "- Keep a spec to **1–3 pages**. If it grows past that, the feature is too big — split it into\n  separate specs. A bounded spec is what makes the `Draft → Approved` gate meaningful.",
+      "after": "- **One spec, one change a person approves in one read.** When approving it means deciding\n  two things that could ship apart, split it into two specs. A bounded spec is what makes\n  the `Draft → Approved` gate meaningful."
+    },
+    {
+      "surface": "file: phax-decide-plan-doctrine, principles P2 and P5",
+      "summary": "A plan's size follows its surface, and no count tells the planner to split a plan that good plans never split.",
+      "binding": "indicative",
+      "before": "- `P2` (`C5`) **Split by surface, not by size.** ... Six phases or eleven planned files in one\n  phase are *smells* that make you ask the question; they are not the rule.\n- `P5` (`C3`) **Optional files: three per phase, named.** Regenerated artifacts ... are\n  declared once at plan level as *regenerated files*, outside the quota. A phase that\n  needs more splits or declares.",
+      "after": "- `P2` (`C5`) **Split by surface, not by size.** Each plan ships a piece of surface that is\n  useful on its own; split when two pieces are useful separately, never split a piece\n  that is only useful whole.\n- `P5` (`C3`) **Optional files named.** Each optional file is one the phase may really touch.\n  Regenerated artifacts are declared once at plan level as *regenerated files*."
+    },
+    {
+      "surface": "file: phax-planning-doctrine, anti-patterns and spike section",
+      "summary": "The planning doctrine no longer repeats the anchor rule the contract owns, and its spike advice reads the same in any project.",
+      "binding": "indicative",
+      "before": "- Skipping the `{#phase-NN-<slug>}` anchor — the extraction uses it as the\n  `planMarkdownAnchor` field and will error without it.\n...\n  A closing synthesis phase rapatriates the judgment into a go/no-go.\n...\n  Gates passing trivially (\"à vide\") is acceptable for a spike\n...\n  real-world effects (a microVM escape, a live egress block).",
+      "after": "  A closing synthesis phase brings the judgment back into a go/no-go.\n...\n  Gates that pass with nothing to check are acceptable for a spike\n...\n  real-world effects (a live service's answer, a network rule taking effect)."
+    },
+    {
+      "surface": "file: phax-spec-doctrine, compatibility rule",
+      "summary": "The spec doctrine asks every spec to state the project's own compatibility policy, rather than quoting phax's.",
+      "binding": "indicative",
+      "before": "- **No back-compat shims in persisted behavior.** Consistent with phax's schema policy: new\n  fields/behaviors are required, removed ones are removed (rejected at validation), not retained\n  as ignored-optional. Say so in the spec when it applies.",
+      "after": "- **State the compatibility policy for what is persisted.** When the change adds or removes a\n  stored field or behavior, say whether older data is migrated, accepted or refused, as the\n  project's own policy sets it."
+    },
+    {
+      "surface": "file: phax-decide-spec-doctrine, step 2",
+      "summary": "Arguing for the abandoned option remains a step of deciding, and no longer looks like a principle that a verdict could cite.",
+      "binding": "normative",
+      "before": "2. **Argue for the abandoned option first** (`S0`). Write one sentence for the option the\n   recommendation gives up, as its strongest advocate would.",
+      "after": "2. **Argue for the abandoned option first.** Write one sentence for the option the\n   recommendation gives up, as its strongest advocate would."
+    },
+    {
+      "surface": "file: phax-spec-doctrine, input cases and frame",
+      "summary": "A spec author is asked, before any code exists, what each input can be and what the change must leave as it is.",
+      "binding": "indicative",
+      "before": null,
+      "after": "## Ask what each input can be\n\nFor each input and each step of the surface, ask what happens when it is empty, too\nlarge, malformed, interrupted, or already done by an earlier attempt. Answer each case\nwith an `unwanted` requirement, or name it in the non-goals as left out on purpose.\n\n## Say what must not change\n\nNext to the surface the change touches, state the behaviour it must leave as it is.\nGive it an acceptance criterion wherever a test can hold it."
+    },
+    {
+      "surface": "file: phax-planning-doctrine, risk, thin path and input-case tests",
+      "summary": "A planner puts the phase most likely to prove the plan wrong first, joins a new path end to end before filling it, and tests each input case the spec answers.",
+      "binding": "indicative",
+      "before": "- **Implement inside-out.** Order the work from the parts others depend on to\n  the surface, so the surface never claims a behavior the core does not yet\n  provide.",
+      "after": "- **Implement inside-out.** Order the work from the parts others depend on to\n  the surface, so the surface never claims a behavior the core does not yet\n  provide.\n- **Put the risk first.** Ask which phase could prove the plan wrong, and place it as\n  early as its dependencies allow.\n- **Join a new path before filling it.** When the plan opens a path the code does not\n  have, connect its thinnest slice end to end first, then fill it inside-out.\n- **One test line per input case** that the spec answers with a requirement."
+    },
+    {
+      "surface": "file: phax-decide-spec-doctrine and phax-decide-plan-doctrine, choosing less",
+      "summary": "A decision may choose the less strict option when nothing needs the mechanism, or when an unattended process can go on without losing or hiding anything, and cite a principle for it.",
+      "binding": "indicative",
+      "before": "- `S10` (`C5`) **Words for the reader.** ...\n\n- `P9` (`C1`) **Amend, don't drift.** ...",
+      "after": "- `S11` (`C5`) **A mechanism needs a named need.** A check, report, gesture or step that\n  no named reader, consumer or failure asks for is not a candidate, however strict.\n- `S12` (`C2`) **Stop only on a loss.** A process that runs without a person stops only\n  when going on would lose or hide something; otherwise it goes on and records a\n  warning where the person will read it. Refusing an input before work starts stays `S3`.\n\n- `P10` (`C5`) **A mechanism needs a named need.** (same text)\n- `P11` (`C2`) **Stop only on a loss.** (same text)"
+    },
+    {
+      "surface": "file: docs/upgrading.md",
+      "summary": "An owner who copied a default doctrine can read which rules changed and choose which to take into their copy.",
+      "binding": "indicative",
+      "before": null,
+      "after": "### 0.55.0 — the default doctrines changed\n\nIf you copied a default doctrine into `.phax/doctrine/`, your copy did not change.\n\n- Spec: the 1–3 page limit became one change approved in one read; new sections ask\n  what each input can be and what must not change.\n- Planning: risk first; join a new path before filling it; one test line per input case.\n- Decide-spec: `S0` is retired; `S11` and `S12` are new.\n- Decide-plan: `P6` points to the planning policy; `P2` and `P5` lose their counts;\n  `P10` and `P11` are new."
+    }
+  ],
+  "nonGoals": [
+    "The contracts, the JSON formats of specs, plans and verdicts, and what `phax plans lint` or the gate refuse. The only new check is the model-name test.",
+    "The project doctrine document, its entries and its commands, which belong to `project-doctrine`.",
+    "Merging a project's doctrine with the default. A project file still replaces the default whole.",
+    "Changing `PHASE_MODEL_POLICY` or the generated region's text.",
+    "Removing the ground and pair section that the two decide doctrines and `phax-decide-review` share word for word.",
+    "Linting specs for size, input cases or a frame. Every new rule remains a request to the agent.",
+    "Rewriting past specs, plans or verdicts to the new rules."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-p6-no-default",
+      "name": "P6 names no default model",
+      "given": "the default decide-plan doctrine after the change",
+      "when": "its `P6` list item is read",
+      "then": "it names no catalog model id, no tier word (Opus, Sonnet, Haiku) and no effort level, and it refers to the planning doctrine's phase-model policy",
+      "refs": [
+        "model-one-source"
+      ]
+    },
+    {
+      "id": "ac-model-guard",
+      "name": "A stray model id fails the suite",
+      "given": "a copy of a default doctrine with `claude-opus-5-6` added outside the generated region",
+      "when": "the doctrine model-name test runs against it",
+      "then": "the test fails, and its message names the doctrine and `claude-opus-5-6`, while the unchanged defaults pass",
+      "refs": [
+        "model-guard"
+      ]
+    },
+    {
+      "id": "ac-spec-bound",
+      "name": "No page limit in the spec doctrine",
+      "given": "the default spec doctrine after the change",
+      "when": "it is searched for a page count",
+      "then": "no occurrence of \"pages\" as a limit remains, and the size rule, the rules of thumb and the review checklist each bound a spec by one change approved in one read",
+      "refs": [
+        "spec-bound-scope"
+      ]
+    },
+    {
+      "id": "ac-plan-size",
+      "name": "No size count that good plans break",
+      "given": "the default decide-plan doctrine after the change, and December's 29 plan sidecars",
+      "when": "every phase count, planned-file count or optional-file quota in `P2` and `P5` is checked against those plans",
+      "then": "none is broken by more than half of them, and `P2` still states \"Split by surface, not by size\"",
+      "refs": [
+        "plan-size-unbroken"
+      ]
+    },
+    {
+      "id": "ac-no-anchor",
+      "name": "The anchor rule leaves the planning doctrine",
+      "given": "the default planning doctrine after the change",
+      "when": "it is searched for `{#phase-NN-<slug>}` and `planMarkdownAnchor`",
+      "then": "neither occurs",
+      "refs": [
+        "no-contract-rule"
+      ]
+    },
+    {
+      "id": "ac-any-project",
+      "name": "No phax-only example or French word",
+      "given": "the five default doctrines after the change",
+      "when": "they are searched for \"phax's schema policy\", \"knip\", \"microVM\", \"egress\", \"rapatriates\" and \"à vide\"",
+      "then": "none occurs",
+      "refs": [
+        "any-project"
+      ]
+    },
+    {
+      "id": "ac-s0",
+      "name": "S0 is gone and stays unused",
+      "given": "the default decide-spec doctrine after the change",
+      "when": "its text is searched for `S0`, and its citable ids are read",
+      "then": "`S0` occurs nowhere, step 2 still asks for the advocate sentence, and no citable id is `S0`",
+      "refs": [
+        "s0-retired"
+      ]
+    },
+    {
+      "id": "ac-ids",
+      "name": "Old ids keep their place, new ids are new",
+      "given": "the default decide doctrines after the change",
+      "when": "their citable ids are read in document order",
+      "then": "decide-spec defines `E0`, `C1`–`C5` and `S1`–`S12`, decide-plan defines `E0`, `C1`–`C5` and `P1`–`P11`, and the title of each of `S1`–`S10` and `P1`–`P9` is unchanged",
+      "refs": [
+        "ids-stable"
+      ]
+    },
+    {
+      "id": "ac-input-cases",
+      "name": "The spec doctrine asks for each input case",
+      "given": "the default spec doctrine after the change",
+      "when": "its section on inputs is read",
+      "then": "it names empty, too large, malformed, interrupted and already done, and it sends each case either to an `unwanted` requirement or to a non-goal",
+      "refs": [
+        "input-cases"
+      ]
+    },
+    {
+      "id": "ac-input-tests",
+      "name": "The planning doctrine asks a test line per case",
+      "given": "the default planning doctrine after the change",
+      "when": "its test guidance is read",
+      "then": "it asks for one Test strategy line for each input case that the spec answers with a requirement",
+      "refs": [
+        "input-case-tests"
+      ]
+    },
+    {
+      "id": "ac-frame",
+      "name": "The spec doctrine asks what must not change",
+      "given": "the default spec doctrine after the change",
+      "when": "its guidance on the surface is read",
+      "then": "it asks for the behaviour to be left as it is next to the surface that shows it, and for an acceptance criterion where a test can hold it",
+      "refs": [
+        "frame"
+      ]
+    },
+    {
+      "id": "ac-risk",
+      "name": "The planning doctrine puts risk first",
+      "given": "the default planning doctrine after the change",
+      "when": "its ordering guidance is read",
+      "then": "it asks which phase could prove the plan wrong, and to place that phase as early as its dependencies allow",
+      "refs": [
+        "risk-first"
+      ]
+    },
+    {
+      "id": "ac-thin-path",
+      "name": "The planning doctrine joins a new path first",
+      "given": "the default planning doctrine after the change",
+      "when": "its ordering guidance is read",
+      "then": "it asks a plan that opens a new path to connect a thin slice end to end before filling it, and keeps \"Implement inside-out\" for the filling",
+      "refs": [
+        "thin-path"
+      ]
+    },
+    {
+      "id": "ac-named-need",
+      "name": "Both decide doctrines hold the named-need principle",
+      "given": "the default decide-spec and decide-plan doctrines after the change",
+      "when": "their principles are read",
+      "then": "`S11` and `P10` each state that an option adding a mechanism, check, report or gesture with no named need is not a candidate",
+      "refs": [
+        "named-need"
+      ]
+    },
+    {
+      "id": "ac-keep-going",
+      "name": "Both decide doctrines hold the keep-going principle",
+      "given": "the default decide-spec and decide-plan doctrines after the change",
+      "when": "their principles are read",
+      "then": "`S12` and `P11` each state that an unattended process stops only when going on would lose or hide something, and otherwise records a warning where the person reads it, and `S3` is unchanged",
+      "refs": [
+        "keep-going"
+      ]
+    },
+    {
+      "id": "ac-precedence",
+      "name": "The precedence places the new principles identically",
+      "given": "the default decide-spec and decide-plan doctrines after the change",
+      "when": "their precedence sections are compared",
+      "then": "both rank the named-need and keep-going rules below the contract's security floor, with the same words",
+      "refs": [
+        "precedence-stated"
+      ]
+    },
+    {
+      "id": "ac-length",
+      "name": "The texts grow no longer",
+      "given": "the five default doctrines after the change",
+      "when": "their words are counted the way the 8,208 baseline was counted",
+      "then": "the total is at most 8,208",
+      "refs": [
+        "no-longer"
+      ]
+    },
+    {
+      "id": "ac-project-untouched",
+      "name": "A project file is sent unchanged",
+      "given": "a repository with its own `.phax/doctrine/plan.md`",
+      "when": "a headless plan session is started before and after the change",
+      "then": "the doctrine text sent, and its sha256 in the authoring record, are the same",
+      "refs": [
+        "project-untouched"
+      ]
+    },
+    {
+      "id": "ac-records-untouched",
+      "name": "Past records stay byte for byte",
+      "given": "the repository's decision records and sidecars from before the change",
+      "when": "the change is applied",
+      "then": "git reports no change to any of them",
+      "refs": [
+        "records-untouched"
+      ]
+    },
+    {
+      "id": "ac-upgrade-note",
+      "name": "The upgrading page lists the changes",
+      "given": "`docs/upgrading.md` after the change",
+      "when": "the entry for the release that ships it is read",
+      "then": "it names each added, changed and removed rule of the five doctrines, the retired `S0` and the new `S11`, `S12`, `P10` and `P11`, and says that a copied doctrine did not change",
+      "refs": [
+        "upgrade-note"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-spec-bound",
+      "question": "What bounds a spec now: only the question of scope, or a word count beside it that every good spec of December passes?",
+      "options": [
+        {
+          "id": "scope-only",
+          "label": "Only the scope: one change that a person approves in one read",
+          "abandons": "a quick check that an agent can apply to its own draft without judgment"
+        },
+        {
+          "id": "scope-and-count",
+          "label": "The scope, and a word ceiling set above December's largest good spec",
+          "abandons": "a bound that means something, since a ceiling chosen so that every spec passes stops none and invites padding up to it"
+        }
+      ],
+      "recommendation": "scope-only",
+      "rationale": "phax lints no spec, so either option stays a request. A number set to pass everything repeats the mistake that the 1–3 pages rule made. What the approval gate actually judges is whether one read settles one change."
+    },
+    {
+      "id": "q-plan-smells",
+      "question": "What do the smells of P2 and the quota of P5 become: new numbers recounted from December's plans, or no number?",
+      "options": [
+        {
+          "id": "recount",
+          "label": "New numbers, set after counting without the regenerated files",
+          "abandons": "a rule with no number to outgrow, since every count taken from today's plans ages the way the old ones did"
+        },
+        {
+          "id": "no-number",
+          "label": "No number: P2 keeps split by surface, and P5 keeps every optional file named",
+          "abandons": "a mechanical prompt that makes the planner ask whether to split"
+        }
+      ],
+      "recommendation": "no-number",
+      "rationale": "A plan's size follows its surface, and P2's own principle already says so. The regenerated files that P5 asks to declare once probably explain much of the optional-file count. The planner should still count them before writing the new text, and if it finds that they do not, it should raise this question again."
+    },
+    {
+      "id": "q-frame-home",
+      "question": "Where does a spec write what must not change, given that the spec format stays as it is?",
+      "options": [
+        {
+          "id": "as-requirements",
+          "label": "As requirements of their own (\"The system shall keep …\"), each traced by a criterion, with a frame that no test can hold written as a non-goal",
+          "abandons": "seeing the frame at a glance, since it is mixed with the new behaviour in the requirements section"
+        },
+        {
+          "id": "in-surface",
+          "label": "In the surface section, as elements whose before and after are the same",
+          "abandons": "truthful release notes, which print every surface element as something the consumer sees differently"
+        },
+        {
+          "id": "in-non-goals",
+          "label": "In the non-goals, under a heading of their own",
+          "abandons": "a test, because non-goals are not traced to any criterion"
+        }
+      ],
+      "recommendation": "as-requirements",
+      "rationale": "A frame is behaviour, so EARS already expresses it, and the traceability check then guarantees that it has a criterion. This spec writes its own frame that way (the project-untouched and records-untouched requirements)."
+    },
+    {
+      "id": "q-warning",
+      "question": "How does a decision allow a warning instead of a stop without weakening S3?",
+      "options": [
+        {
+          "id": "own-principle",
+          "label": "A principle of its own (S12 and P11), ranked in the precedence below the security floor, with S3 left unchanged for inputs refused before work starts",
+          "abandons": "one place to read about refusals, so a reader of S3 alone may miss the case"
+        },
+        {
+          "id": "s3-exception",
+          "label": "An exception written into S3",
+          "abandons": "the meaning of S3 that past verdicts cited, which breaks the rule that an id keeps its meaning or is retired"
+        }
+      ],
+      "recommendation": "own-principle",
+      "rationale": "The ids that past verdicts cite must keep their meaning, and S3 was cited as unconditional. A new principle scoped to unattended processes leaves those verdicts true. The security floor belongs to the contract and stays above both."
+    },
+    {
+      "id": "q-order",
+      "question": "Does this change ship before or after `project-doctrine`?",
+      "options": [
+        {
+          "id": "before",
+          "label": "Before: this spec changes texts only, and project-doctrine then sorts rules that are right",
+          "abandons": "sorting once, since project-doctrine's Draft must be revised to the new rules (its q-legacy is stale already)"
+        },
+        {
+          "id": "after",
+          "label": "After: project-doctrine sorts the current rules first",
+          "abandons": "a correct sort, since it would file rules that this change removes or rewrites"
+        }
+      ],
+      "recommendation": "before",
+      "rationale": "The base-or-taste labels given in this spec's planning note let `project-doctrine` adopt the sort without doing it again, and that Draft already needs revising for 0.52.0."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "Only the texts of the five default doctrines change, plus one doctrine test and the upgrading page. The contracts, formats, lint and gate are not touched.",
+      "The id `S0` is retired rather than made citable. Arguing for the abandoned option is a step of the procedure, and the verdict's `advocate` field already records it. `S0` is never reused.",
+      "The schema policy leaves the default spec doctrine and is rewritten as a request to state the project's own compatibility policy. phax's no-shim policy already lives in its AGENTS.md, which its sessions load, so phax adds no `.phax/doctrine/spec.md` of its own (that file would replace the default whole).",
+      "New ids are `S11`, `S12`, `P10` and `P11`. Every id from `S1`–`S10`, `P1`–`P9`, `E0` and `C1`–`C5` keeps its title and meaning. `P2`, `P5` and `P6` lose numbers and a wrong default but keep their principle.",
+      "S2 keeps its meaning. The named-need principle removes options from candidacy before S2 picks the stricter of the ones that remain.",
+      "Base or taste, for the rules added or kept. Base: one change per spec approved in one read, ask what each input can be, state what must not change, put the risk first, arbitrate on what each option abandons, acceptance tests written first and frozen, fakes held to the real adapter by a contract suite, a review that starts from using the change, optional files named, state the compatibility policy, and a mechanism needs a named need. Taste: join a new path thinly first (it rests on the literature alone), split by surface and not by size (P2), the phase-model policy and P6, and stop an unattended process only on a loss (S12 and P11).",
+      "Success is read from the records, not tested. Compare the share of omission and unexplored-input among the bug findings of code reviews (the baseline is 39 of 55) between runs whose spec and plan were authored under the old doctrine hashes and runs authored under the new ones."
+    ],
+    "open": [
+      "The final wording of each rule, within its surface sketch and the 8,208-word ceiling.",
+      "Whether the model-name test reads the catalog or a fixed list of model ids, and how it counts words, if it counts them.",
+      "Which existing text is cut to pay for the additions, for example the spike section or lines that repeat the contract."
+    ],
+    "constraints": [
+      "A project with its own doctrine file sees no change in what its sessions receive.",
+      "Decision records and the sidecars of past decisions stay byte for byte.",
+      "The ground, pair and precedence section stays word for word the same in both decide doctrines.",
+      "Every rule and example is written for any project.",
+      "tests/unit/doctrine/principles.test.ts and skillSplit.test.ts are updated to the new ids and texts, and keep checking the split between each contract and its doctrine.",
+      "Any edit to docs/upgrading.md follows the write-docs skill."
+    ]
+  },
+  "docsPage": {
+    "kind": "page",
+    "page": "docs/upgrading.md",
+    "reader": "The owner of a project who copied a default doctrine into .phax/doctrine/ and does not receive the new defaults",
+    "example": "### 0.55.0 — the default doctrines changed\n\nIf you copied a default doctrine into `.phax/doctrine/`, your copy did not change. The spec doctrine now asks what each input can be and what must not change, and it bounds a spec by one change approved in one read instead of 1–3 pages. The planning doctrine puts the riskiest phase first and joins a new path before filling it. In decide-spec, `S0` is retired and `S11` and `S12` are new. In decide-plan, `P6` points to the planning policy, `P2` and `P5` lose their counts, and `P10` and `P11` are new. Compare each with your copy and take what you want."
+  }
+}
