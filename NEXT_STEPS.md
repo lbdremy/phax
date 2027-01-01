@@ -407,7 +407,16 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       that a lock file could be read before its holder had written it, for every run; #387 fixes it.
       Left over: `skillEditHookAllow.test.ts` compares two durations, and it failed once while other
       work loaded the machine.
-- [ ] **`agent-checks`** — `docs/briefs/agent-checks.md` (2026-12-31), small, first in line: a plan with no
+- [ ] **`default-doctrine-review`** — `docs/briefs/default-doctrine-review.md` (2027-01-01), spec being
+      authored, taken up first by the operator. The five default doctrines, corrected against phax's
+      own history: the default model that two of them state differently, the size rules that
+      December's specs and plans do not follow, and what no doctrine asks for yet, first what each
+      input can be, since 39 of the 55 bugs that reviews found escaped that way. Texts only.
+- [ ] **`schema-describes-format`** — `docs/briefs/schema-describes-format.md` (2027-01-01), spec being
+      authored beside it. The JSON Schema becomes the only place that describes the shape of a spec or
+      a plan, and the contract skills keep the rules that a schema cannot state. They still ask for a
+      `version` key that the documents have refused since 0.32.0.
+- [ ] **`agent-checks`** — `docs/briefs/agent-checks.md` (2026-12-31), small, next after them: a plan with no
       spec. On a private project, half of the agents' own checks were refused and 9 of 13 `phax do`
       runs failed their first gate, all on lint. phax warns when a gate step has no partial command, the
       prompt lists what the agent may run, and the run counts the refused commands. It takes the prompt's
