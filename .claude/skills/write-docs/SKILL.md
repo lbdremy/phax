@@ -1,6 +1,6 @@
 ---
 name: write-docs
-description: Write or rewrite a page of documentation so that a reader understands it the first time they read it. Use it for any page that a person reads to learn or use a tool, whether a tutorial, a how-to guide, an explanation, a reference page, a README, or a command line's help and manual.
+description: Write or rewrite a page of documentation so that a reader understands it the first time they read it. Use it for any page that a person reads to learn or use a tool, whether a tutorial, a how-to guide, an explanation, a reference page, a README, or a command line's help and manual. Use it too for the text inside an application, such as its first screen, an empty screen or a side panel.
 ---
 
 # Write documentation that reads the first time
@@ -17,6 +17,9 @@ lesson that a new reader follows to learn the tool. A how-to guide gives the ste
 already has. An explanation says why the tool works the way it does. A reference page describes the machinery,
 entry by entry, for a reader who looks something up. A command line's help and its manual are reference too, but
 each has a form of its own, so each has its own file, `types/help.md` and `types/manual.md`.
+
+Some texts are not pages, because their reader did not come to read. The text inside an application is one of them, and
+`types/app.md` is for its first screen, its empty screens and what explains the things it shows.
 
 Each type asks for a different page, so decide which one you are writing before you start. Then read its file in
 `types/`, which says what the page does, how its sentences read, and what the praised documentation measures for
